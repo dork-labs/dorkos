@@ -10,6 +10,7 @@
  *
  * @module services/conversations/chat-messages/report-undelivered-notice
  */
+import type { SessionStaysOn } from '@dorkos/shared/schemas';
 import type { NotificationActionDTO } from '@dorkos/shared/notification-schemas';
 import type { NotificationRegistryEntry } from '../../notifications/notification-registry.js';
 
@@ -41,6 +42,8 @@ export interface ReportUndeliveredPayloads {
     reportId?: string;
     deliveryUnknown?: boolean;
     recoveryUnavailable?: boolean;
+    /** The computer the parent chat stays on, when it does (W18). */
+    parentStaysOn?: SessionStaysOn;
   };
 }
 
@@ -48,6 +51,21 @@ export interface ReportUndeliveredPayloads {
 const OPEN_CHAT_ACTION: NotificationActionDTO[] = [
   { id: 'open-chat', label: 'Open chat', style: 'primary' },
 ];
+
+/** The card's body: what became of the report. */
+function whyNotArrived(p: ReportUndeliveredPayloads['report.undelivered']): string {
+  if (p.recoveryUnavailable) {
+    return 'This report can’t resume after a restart. Open the chat to check it.';
+  }
+  if (p.deliveryUnknown) {
+    return 'Delivery couldn’t be confirmed. Open the chat to read the report.';
+  }
+  if (p.parentStaysOn) {
+    const computer = p.parentStaysOn.computerName ?? 'another computer';
+    return `This report couldn’t reach its parent chat, which stays on ${computer}.`;
+  }
+  return 'It never reached the chat that started it. Open the chat to read it.';
+}
 
 /** The undelivered-report entry, spread into the registry's `ENTRIES`. */
 export const REPORT_UNDELIVERED_ENTRIES: {
@@ -69,12 +87,7 @@ export const REPORT_UNDELIVERED_ENTRIES: {
         : p.deliveryUnknown
           ? `A report from ${p.sessionLabel} needs checking`
           : `A report from ${p.sessionLabel} didn't arrive`,
-    body: (p) =>
-      p.recoveryUnavailable
-        ? 'This report can’t resume after a restart. Open the chat to check it.'
-        : p.deliveryUnknown
-          ? 'Delivery couldn’t be confirmed. Open the chat to read the report.'
-          : 'It never reached the chat that started it. Open the chat to read it.',
+    body: whyNotArrived,
     actions: () => OPEN_CHAT_ACTION,
     dedupeKey: (p) => `report-undelivered:${p.reportId ?? `${p.sessionId}:${p.at}`}`,
     relay: 'never',

@@ -122136,7 +122136,7 @@ export interface operations {
                              * @description Why DorkOS declined, from one closed set.
                              * @enum {string}
                              */
-                            reason: "agent_busy" | "not_addressed_to_me" | "turn_failed" | "agent_gone" | "cascade_depth" | "cascade_repeat" | "room_budget" | "agent_left" | "agent_declined" | "session_bind_failed" | "runtime_gone" | "agent_paused" | "teammate_fence" | "space_wake_budget" | "teammate_spend_limit" | "teammate_wake_held" | "interaction_expired" | "no_approval_surface" | "no_binding" | "chat_blocked" | "unreadable_subject" | "binding_paused" | "receive_denied" | "agent_missing" | "session_failed" | "rate_limited" | "budget_exceeded" | "delivery_failed" | "empty_content";
+                            reason: "agent_busy" | "not_addressed_to_me" | "turn_failed" | "agent_gone" | "cascade_depth" | "cascade_repeat" | "room_budget" | "agent_left" | "agent_declined" | "session_bind_failed" | "runtime_gone" | "agent_paused" | "teammate_fence" | "space_wake_budget" | "teammate_spend_limit" | "teammate_wake_held" | "interaction_expired" | "no_approval_surface" | "no_binding" | "chat_blocked" | "unreadable_subject" | "binding_paused" | "receive_denied" | "agent_missing" | "agent_elsewhere" | "session_failed" | "rate_limited" | "budget_exceeded" | "delivery_failed" | "empty_content";
                             /**
                              * @description Whether the refusal was shown to anyone.
                              * @enum {string}

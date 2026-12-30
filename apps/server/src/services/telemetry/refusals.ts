@@ -179,6 +179,8 @@ export const REFUSAL_REASONS = {
   receive_denied: 'the connection may not send to its agent',
   /** The bound agent is not in the mesh registry. */
   agent_missing: 'the agent is not registered',
+  /** The agent runs on another computer, and the chat the message is for does not. */
+  agent_elsewhere: 'the agent runs on another computer',
   /** A session for the inbound message could not be created. */
   session_failed: 'a session could not be created',
   /** The relay's per-sender rate limit refused the publish. */

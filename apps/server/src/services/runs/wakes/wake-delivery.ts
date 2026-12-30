@@ -16,8 +16,20 @@ import type { RunStore, TurnRun } from '../run-store.js';
 import { TurnStartRefusedError, type SpaceTurnPort, type WordSource } from '../turn-port.js';
 import type { EffectAnswer, EffectContext } from '../effects/effect-handler.js';
 import type { TurnEffect } from '../effects/effect-types.js';
-import { WAKE_FIRE_SOURCE } from './wake-fire.js';
+import { CORE_EVENT_PREFIX, WAKE_FIRE_SOURCE } from './wake-fire.js';
 import type { BeatOfChat, WakeStore } from './wake-store.js';
+
+/** A watch that ended because its chat stays on the computer its agent left. */
+interface LeftBehindWatch {
+  /** The update that found it so. */
+  fireId: string;
+  /** The watch. */
+  watchId: string;
+  /** Its chat. */
+  sessionId: string;
+  /** Its app. */
+  extensionId: string;
+}
 
 /** How soon a fire held behind an earlier one of its registration looks again (§5.3 step 2). */
 const WATCHER_ORDER_RETRY_MS = 1_000;
@@ -45,6 +57,10 @@ export interface WatcherDeliveryDeps {
   >;
   runs: Pick<RunStore, 'findByStartKey' | 'transaction'>;
   port: Pick<SpaceTurnPort, 'start'>;
+  /** Save the person's notice about a watch whose chat stays behind, in the open transaction. */
+  noteLeftBehind: (watch: LeftBehindWatch, now: number) => void;
+  /** Where a chat stays after its agent left (W18); `undefined` when it can take a turn. */
+  staysOn?: (sessionId: string) => object | undefined;
   /**
    * The room a chat is bound to, if any: space data, read from the rooms
    * domain, which startup hands in. Absent, no chat counts as a room's.
@@ -113,6 +129,10 @@ export function deliverWatcherWake(
     keepForBeat(deps, beat, fire.id, registration, ctx);
     return { kind: 'done' };
   }
+  if (deps.staysOn?.(registration.sessionId)) {
+    endLeftBehind(deps, fire, registration, ctx);
+    return { kind: 'done' };
+  }
   // A scheduled run's chat keeps its schedule's own mode as a bound (§4.6, Security's ruling).
   const ceiling = deps.scheduleCeilingOf?.(registration.sessionId);
   try {
@@ -141,6 +161,32 @@ export function deliverWatcherWake(
     });
     return { kind: 'done' };
   }
+}
+
+/**
+ * End a watch whose chat stays on the computer its agent left (W18): the chat
+ * takes no turn, so its fire is dropped, and the person is told once for the
+ * watch. DorkOS's own ended notice was never the app's update, so it raises no
+ * card. One transaction, with the effect's end.
+ */
+function endLeftBehind(
+  deps: Pick<WatcherDeliveryDeps, 'wakes' | 'runs' | 'noteLeftBehind'>,
+  fire: { id: string; eventId: string },
+  registration: { id: string; sessionId: string; extensionId: string },
+  ctx: EffectContext
+): void {
+  const { id: registrationId, sessionId, extensionId } = registration;
+  deps.runs.transaction(() => {
+    deps.wakes.dropFire(fire.id);
+    deps.wakes.endForUnreachableChat(registrationId);
+    if (!fire.eventId.startsWith(CORE_EVENT_PREFIX))
+      deps.noteLeftBehind(
+        { fireId: fire.id, watchId: registrationId, sessionId, extensionId },
+        ctx.now()
+      );
+    ctx.markDone({ dropped: 'stays_on' });
+  });
+  logger.info('[wakes] a watch ended: its chat stays on another computer', { registrationId });
 }
 
 /**

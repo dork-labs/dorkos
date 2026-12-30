@@ -29,7 +29,7 @@
  *
  * @module services/core/session-relay/relay-request-server
  */
-import type { InterruptReceipt, QueuedMessage } from '@dorkos/shared/schemas';
+import type { InterruptReceipt, QueuedMessage, SessionStaysOn } from '@dorkos/shared/schemas';
 import type { StartTurnInput } from '@dorkos/shared/turn-port';
 import {
   RelayRequestSchema,
@@ -57,6 +57,7 @@ import { newApprovalChallengeBook, type ApprovalChallengeBook } from './approval
 import { challengeApproval, respondApproval, type RelayApprovalDeps } from './relay-approvals.js';
 import {
   RELAY_ANSWER_REFUSED,
+  RELAY_CHAT_STAYS,
   RELAY_INTERNAL,
   RELAY_INVALID,
   RELAY_NO_AGENT,
@@ -118,6 +119,8 @@ export interface RelayRequestServerDeps extends RelayApprovalDeps {
    * wired the run record.
    */
   handOverTurn: (input: StartTurnInput) => Promise<HandOverNowAnswer> | undefined;
+  /** Where a chat stays after its agent left (W18); `undefined` when it can take a turn. */
+  staysOn?: (sessionId: string) => SessionStaysOn | undefined;
   /** The runtime that owns a chat. */
   resolveRuntime: (sessionId: string) => Promise<RelayRuntime>;
   /** Empty a chat's queue, returning what was waiting. */
@@ -470,6 +473,11 @@ export class SessionRelayRequestServer implements RelayRequestServer {
     const placed = relayedMessage(request, facts, this.deps.agents());
     if (!placed.ok) {
       refused(placed.error);
+      return;
+    }
+    // Saved nothing yet: a message there would wait for an agent that has left.
+    if (this.deps.staysOn?.(sessionId)) {
+      refused(placed.startsChat ? RELAY_NOT_FOUND : RELAY_CHAT_STAYS);
       return;
     }
     // A new chat takes one of the web's slots until its turn is over, and

@@ -32574,6 +32574,7 @@
                               "binding_paused",
                               "receive_denied",
                               "agent_missing",
+                              "agent_elsewhere",
                               "session_failed",
                               "rate_limited",
                               "budget_exceeded",

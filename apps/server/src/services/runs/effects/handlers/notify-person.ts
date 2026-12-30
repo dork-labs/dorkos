@@ -29,6 +29,7 @@
  * @module services/runs/effects/handlers/notify-person
  */
 import { z } from 'zod';
+import type { SessionStaysOn } from '@dorkos/shared/schemas';
 import { notify } from '../../../notifications/notification-service.js';
 import type { NotificationStoredWitness } from '../../../notifications/notification-store.js';
 import { sessionLabelFor } from '../../../notifications/notification-copy.js';
@@ -37,7 +38,10 @@ import type { NewEffect } from '../effect-store.js';
 import type { EffectAnswer, EffectContext, EffectHandler } from '../worker.js';
 import { WorkNotStartedPayloadSchema } from '../work-not-started.js';
 import { RestartNoticePayloadSchema } from '../restart-notices.js';
-import { WakeNotDeliveredPayloadSchema } from '../wake-not-delivered.js';
+import {
+  WakeNotDeliveredPayloadSchema,
+  WatchLeftBehindPayloadSchema,
+} from '../wake-not-delivered.js';
 import { RefusedScheduleNoticeSchema, type RefusedSchedules } from '../refused-schedule.js';
 
 /** How long a "finished" notice may still be told (§6.2). */
@@ -103,6 +107,8 @@ export interface NotifyPersonDeps {
   placeOf?: (sessionId: string) => ChatPlace;
   /** A mini app's manifest name, by its id. Absent, the row names the app by its id. */
   appNameOf?: (extensionId: string) => string | undefined;
+  /** Where a chat stays after its agent left (W18); `undefined` when it can take a turn. */
+  staysOn?: (sessionId: string) => SessionStaysOn | undefined;
   /** Writes the notice about a schedule that keeps being refused a tool (DOR-4545). */
   refusedSchedules?: Pick<RefusedSchedules, 'tellPerson'>;
 }
@@ -153,6 +159,17 @@ export function notifyPersonHandler(deps: NotifyPersonDeps = {}): EffectHandler 
           sessionLabel: sessionLabelFor(deps.placeOf?.(sessionId).cwd),
           extensionId,
           name: deps.appNameOf?.(extensionId) ?? extensionId,
+        };
+        return tell(ctx, (onStored) => notify('wake.expired', payload, { onStored }));
+      }
+      const leftBehind = WatchLeftBehindPayloadSchema.safeParse(effect.payload);
+      if (leftBehind.success) {
+        const { notice: _notice, ...watch } = leftBehind.data;
+        const payload = {
+          ...watch,
+          sessionLabel: sessionLabelFor(deps.placeOf?.(watch.sessionId).cwd),
+          name: deps.appNameOf?.(watch.extensionId) ?? watch.extensionId,
+          staysOn: deps.staysOn?.(watch.sessionId) ?? {},
         };
         return tell(ctx, (onStored) => notify('wake.expired', payload, { onStored }));
       }

@@ -72,8 +72,10 @@
  * ## A report that cannot be delivered
  *
  * It is logged and tried again on {@link DELIVERY_RETRY_MS}, with the parent read
- * afresh each time. A report that never lands ends in one error line naming the
- * chat and its parent, and tells the person once through an Inbox card. Reports
+ * afresh each time. A parent that stays on a computer its agent has left (W18)
+ * takes no turn, so a report to it is not tried again. A report that never lands
+ * ends in one error line naming the chat and its parent, and tells the person
+ * once through an Inbox card. Reports
  * stay in the hand-off outbox while waiting. A restart resumes unstarted reports;
  * a delivery that may have started is never replayed and leaves an Inbox notice.
  *
@@ -176,6 +178,8 @@ export interface ChatReportBackDeps {
   store: Pick<ChatMessageStore, 'listStopsOf' | 'latestInterruptFrom'>;
   /** The parent a chat reports to, or null when it does not report. */
   reportTargetOf: (sessionId: string) => ReportTarget | null;
+  /** Where a chat stays after its agent left (W18): no report can start a turn there. */
+  staysOn?: (sessionId: string) => object | undefined;
   /** The chat's agent home, or null. */
   agentPathOf: (sessionId: string) => Promise<string | null>;
   /** The marks the chat's latest turn carries. Read as a turn ends, before anything can change it. */
@@ -722,7 +726,7 @@ export class ChatReportBack {
         });
         return true;
       } catch (err) {
-        const wait = DELIVERY_RETRY_MS[attempt];
+        const wait = this.deps.staysOn?.(parent) ? undefined : DELIVERY_RETRY_MS[attempt];
         const fields = { sessionId, parent, reason, attempt: attempt + 1, ...logError(err) };
         if (wait === undefined) {
           logger.error('[chat report-back] gave up on a report; its parent never got it', fields);

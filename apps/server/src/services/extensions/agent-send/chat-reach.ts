@@ -44,7 +44,7 @@ export interface ChatReachFacts {
  * Why a mini app may not reach a chat:
  * - `not_found`: no runtime is bound to it;
  * - `not_reachable`: a room answers for it, or its launch origin is not one a
- *   mini app may write into;
+ *   mini app may write into, or it stays on a computer its agent left (`reachOf`);
  * - `other_app`: it belongs to another mini app.
  */
 export type ChatReachRefusal = 'not_found' | 'not_reachable' | 'other_app';

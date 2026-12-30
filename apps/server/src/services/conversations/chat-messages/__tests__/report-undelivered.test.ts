@@ -123,3 +123,20 @@ it('names a recovery save problem without claiming the live report was lost', as
     'This report can’t resume after a restart. Open the chat to check it.'
   );
 });
+
+it.each([
+  [{ computerName: 'Garage box' }, 'Garage box'],
+  [{}, 'another computer'],
+])('says where the parent chat stays, when its agent left it (%o)', async (stays, name) => {
+  const { all, notify } = deps({ staysOn: (id) => (id === 'parent-1' ? stays : undefined) });
+  await notifyUndeliveredReport(REPORT, all);
+  const payload = notify.mock.calls[0]![1];
+  const entry = REPORT_UNDELIVERED_ENTRIES['report.undelivered'];
+  expect(entry.body?.(payload)).toBe(
+    `This report couldn’t reach its parent chat, which stays on ${name}.`
+  );
+  // It opens the spin-off, where the report can be read.
+  expect(entry.locate(payload)).toMatchObject({ sessionId: 'spin-off-1' });
+  // A delivery nobody can confirm keeps its own words.
+  expect(entry.body?.({ ...payload, deliveryUnknown: true })).toContain('couldn’t be confirmed');
+});

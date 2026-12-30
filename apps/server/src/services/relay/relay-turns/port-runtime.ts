@@ -50,6 +50,7 @@ import type { AgentRuntime } from '@dorkos/shared/agent-runtime';
 import type { TurnAnswer } from '@dorkos/shared/turn-answer';
 import type { SpaceTurnPort, TurnRun } from '../../runs/index.js';
 import { logger } from '../../../lib/logger.js';
+import { keptChatTakesTurns } from './chat-takes-turns.js';
 
 /** What `ensureSession` was told for the turn about to start on a session. */
 type EnsuredSession = Parameters<AgentRuntimeLike['ensureSession']>[1];
@@ -274,11 +275,14 @@ function notRunning(runtime: string): InterruptReceipt {
   return { outcome: 'not-running', reason: 'no-open-turn', runtime };
 }
 
+/** What a sender reads when its message started no turn. It never says where the agent runs. */
+const COULD_NOT_START = 'The agent could not start on this message, so it was not answered.';
+
 /** Why a run the port never started did not start, in a sentence the sender reads. */
 function notStartedLine(run: TurnRun): string {
   return run.endingDetail.cancelledBecause === 'expired'
     ? 'The message waited too long for the agent to be free, so it was not answered.'
-    : 'The agent could not start on this message, so it was not answered.';
+    : COULD_NOT_START;
 }
 
 /**
@@ -388,6 +392,10 @@ export function portBackedRuntime(
       from === TASK_SCHEDULER_PRINCIPAL ? holdTaskWords(note.taskRunId, content, deps) : undefined;
     try {
       const input = await startInputOf(turn, session, opts, deps, face, held);
+      // A chat its agent has left takes no turn (W18). Asked on every try, a held message's too.
+      if (from !== TASK_SCHEDULER_PRINCIPAL && !keptChatTakesTurns(sessionId)) {
+        throw new Error(COULD_NOT_START);
+      }
       const wasBound = await deps.chats.isBound(sessionId);
       return {
         face,

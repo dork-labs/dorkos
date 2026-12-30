@@ -10,9 +10,15 @@
  * `notify:wake-fire:<fireId>:expired`, so it is told once. The payload holds
  * references only; the app's name and the chat's are read when it is told.
  *
+ * The same card tells of a watch that ended because its chat stays on the
+ * computer its agent left (spec `space-computer-contract` §9, step W18): that
+ * chat takes no turn. Written where the watch is ended (`wakes/wake-delivery.ts`)
+ * and keyed by the watch, so many waiting updates raise one card.
+ *
  * @module services/runs/effects/wake-not-delivered
  */
 import { z } from 'zod';
+import type { SessionStaysOn } from '@dorkos/shared/schemas';
 import type { NotificationRegistryEntry } from '../../notifications/notification-registry.js';
 import type { NewEffect } from './effect-store.js';
 import { NOTIFY_PERSON_NOT_AFTER_MS } from './handlers/notify-person.js';
@@ -31,6 +37,10 @@ export interface WakeNotDeliveredPayloads {
     extensionId: string;
     /** Its manifest name, or its id when DorkOS no longer has it. */
     name: string;
+    /** The watch that ended, when its chat stays on the computer its agent left. */
+    watchId?: string;
+    /** Where that chat stays, as far as it is still known. */
+    staysOn?: SessionStaysOn;
   };
 }
 
@@ -42,9 +52,31 @@ export const WakeNotDeliveredPayloadSchema = z.strictObject({
   extensionId: z.string().min(1),
 });
 
-/** The notice's key, and its row's dedupe key. */
-function noticeKey(fireId: string): string {
-  return `notify:wake-fire:${fireId}:expired`;
+/** The payload of a watch that ended because its chat stays behind. */
+export const WatchLeftBehindPayloadSchema = z.strictObject({
+  notice: z.literal('watch_left_behind'),
+  fireId: z.string().min(1),
+  watchId: z.string().min(1),
+  sessionId: z.string().min(1),
+  extensionId: z.string().min(1),
+});
+
+/** The notice's key, and its row's dedupe key: the watch's when it ended, else the fire's. */
+function noticeKey({ fireId, watchId }: { fireId: string; watchId?: string }): string {
+  return watchId === undefined
+    ? `notify:wake-fire:${fireId}:expired`
+    : `notify:wake-watch:${watchId}:left_behind`;
+}
+
+/** The card's body: why the update never reached its chat. */
+function whyNotWoken(p: WakeNotDeliveredPayloads['wake.expired']): string {
+  if (p.watchId !== undefined) {
+    const computer = p.staysOn?.computerName ?? 'another computer';
+    return `That chat stays on ${computer}, so its watch ended. Use a new chat.`;
+  }
+  return p.sessionLabel === 'A chat'
+    ? 'Its update waited too long and was dropped.'
+    : `Its update for ${p.sessionLabel} waited too long and was dropped.`;
 }
 
 /** The app as a sentence names it: "The Flow app" (as `extension.stopped` does). */
@@ -63,11 +95,8 @@ export const WAKE_NOT_DELIVERED_ENTRIES: {
     subjectType: 'session',
     locate: (p) => ({ subjectId: p.sessionId, sessionId: p.sessionId }),
     title: (p) => `${theApp(p.name)} couldn’t wake a chat`,
-    body: (p) =>
-      p.sessionLabel === 'A chat'
-        ? 'Its update waited too long and was dropped.'
-        : `Its update for ${p.sessionLabel} waited too long and was dropped.`,
-    dedupeKey: (p) => noticeKey(p.fireId),
+    body: whyNotWoken,
+    dedupeKey: noticeKey,
     relay: 'never',
   },
 };
@@ -84,10 +113,33 @@ export function wakeNotDeliveredNotice(
 ): NewEffect {
   return {
     kind: 'notify_person',
-    key: noticeKey(fire.fireId),
+    key: noticeKey(fire),
     sessionId: fire.sessionId,
     payload: { notice: 'wake_expired', ...fire } satisfies z.infer<
       typeof WakeNotDeliveredPayloadSchema
+    >,
+    delivery: 'repeatable',
+    notAfter: now + NOTIFY_PERSON_NOT_AFTER_MS,
+  };
+}
+
+/**
+ * The notice for one watch that ended because its chat stays on the computer
+ * its agent left.
+ *
+ * @param watch - The watch, the update that found it so, its chat and its app.
+ * @param now - The clock, epoch ms.
+ */
+export function watchLeftBehindNotice(
+  watch: { fireId: string; watchId: string; sessionId: string; extensionId: string },
+  now: number
+): NewEffect {
+  return {
+    kind: 'notify_person',
+    key: noticeKey(watch),
+    sessionId: watch.sessionId,
+    payload: { notice: 'watch_left_behind', ...watch } satisfies z.infer<
+      typeof WatchLeftBehindPayloadSchema
     >,
     delivery: 'repeatable',
     notAfter: now + NOTIFY_PERSON_NOT_AFTER_MS,

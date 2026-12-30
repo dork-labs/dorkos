@@ -330,7 +330,11 @@ export function wireChatMessaging(deps: WireChatMessagingDeps): {
     emitActivity: emitChatActivity,
     operatorName: readOperatorDisplayName,
   });
-  wireChatReportBack(service, deps.store, deps.wakeHeld, deps.cardOpen);
+  wireChatReportBack(service, deps.store, {
+    wakeHeld: deps.wakeHeld,
+    cardOpen: deps.cardOpen,
+    staysOn: deps.turns?.staysOn,
+  });
   setQueuedChatCeilingResolver((messageId) => service.ceilingForQueuedMessage(messageId));
   setQueuedChatHoldResolver((messageId) => rowsHoldOf(deps.store.listByQueueMessage(messageId)));
   // What a carried hold read from, for the turn seam (spec `fewer-asks` §8.2).
@@ -467,16 +471,16 @@ export async function deliverToRoomSeat(
  *
  * @param service - The chat-message service the reports are sent through.
  * @param store - The chat-message store.
- * @param wakeHeld - Wakes a chat whose held background work ended with no turn after it.
- * @param cardOpen - Whether a DorkOS card still waits for an answer, by its saved state.
+ * @param reads - Wakes a chat whose held background work ended with no turn after it, whether a
+ *   DorkOS card still waits for an answer (by its saved state), and where a chat stays (W18).
  * @returns A function that stops listening.
  */
 export function wireChatReportBack(
   service: ChatMessageService,
   store: ChatMessageStore,
-  wakeHeld?: HeldWatchHooks['wake'],
-  cardOpen?: WireChatMessagingDeps['cardOpen']
+  reads: Pick<WireChatMessagingDeps, 'wakeHeld' | 'cardOpen'> & Pick<ChatTurnPort, 'staysOn'> = {}
 ): () => void {
+  const { wakeHeld, cardOpen, staysOn } = reads;
   const openAskIds = (sessionId: string) => peekProjector(sessionId)?.openAskIds();
   const reportBack = new ChatReportBack({
     outbox: store.handoffOutbox,
@@ -495,6 +499,7 @@ export function wireChatReportBack(
     },
     openAskIds,
     cardOpen,
+    staysOn,
     statusOf: (sessionId) => peekProjector(sessionId)?.getStatus() ?? null,
     history: chatHistoryOf,
     toRoomSeat: (parentSessionId, report) => deliverToRoomSeat(parentSessionId, report),
@@ -507,6 +512,7 @@ export function wireChatReportBack(
         titleOf: chatTitleOf,
         agentPathOf: (id) => runtimeRegistry.getSessionAgentPath(id),
         agentIdOf: resolveAgentIdForPath,
+        staysOn,
         notify,
       }),
   });

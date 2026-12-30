@@ -263,6 +263,7 @@ export async function wireSessionServices(refs: ServerRefs, built: WireSessionSe
       meshCore: () => refs.meshCore,
       // Wired later in boot; read at call time, like Mesh.
       roomSessionPlace: () => refs.roomSessionPlacePort,
+      staysOn: chatStaysOnNow,
     })
   );
   // Chats messaging chats (spec `spin-off-chats`): `chat_send`, `chat_read`

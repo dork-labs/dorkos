@@ -48,7 +48,7 @@ import {
 } from '../../wakes/wake-delivery.js';
 import { WatcherDeadlinePayloadSchema } from '../../wakes/wake-ended.js';
 import { CORE_EVENT_PREFIX, WatcherWakePayloadSchema } from '../../wakes/wake-fire.js';
-import { wakeNotDeliveredNotice } from '../wake-not-delivered.js';
+import { wakeNotDeliveredNotice, watchLeftBehindNotice } from '../wake-not-delivered.js';
 
 /** What the handler needs. */
 export interface WakeChatDeps {
@@ -72,6 +72,8 @@ export interface WakeChatDeps {
   scheduleCeilingOf?: WatcherDeliveryDeps['scheduleCeilingOf'];
   /** Whose beat a chat is (`WatcherDeliveryDeps.beatOfChat`). */
   beatOfChat?: WatcherDeliveryDeps['beatOfChat'];
+  /** Where a chat stays after its agent left (`WatcherDeliveryDeps.staysOn`). */
+  staysOn?: WatcherDeliveryDeps['staysOn'];
   /** The tasks domain's reads for a refused schedule's wake (DOR-4545). */
   refusedSchedules?: RefusedSchedules;
   /** The clock, epoch ms, for what an expiry writes. */
@@ -117,12 +119,17 @@ export function wakeChatHandler(deps: WakeChatDeps): EffectHandler {
         const watcher = WatcherWakePayloadSchema.safeParse(effect.payload);
         if (!watcher.success) return { kind: 'drop', reason: 'unreadable_payload' };
         if (!deps.wakes) return { kind: 'drop', reason: 'no_wake_store' };
-        const { wakes, runs, port, roomForSession, scheduleCeilingOf, beatOfChat } = deps;
+        const { wakes, runs, port, effects, roomForSession, scheduleCeilingOf } = deps;
+        const { beatOfChat, staysOn } = deps;
         return deliverWatcherWake(
           {
             wakes,
             runs,
             port,
+            noteLeftBehind: (watch, at) => {
+              effects.insert(watchLeftBehindNotice(watch, at));
+            },
+            ...(staysOn ? { staysOn } : {}),
             ...(roomForSession ? { roomForSession } : {}),
             ...(scheduleCeilingOf ? { scheduleCeilingOf } : {}),
             ...(beatOfChat ? { beatOfChat } : {}),

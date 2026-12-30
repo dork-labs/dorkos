@@ -28,16 +28,33 @@ export interface OutgoingReport {
 }
 
 /**
+ * Refuse a report to a chat that stays on a computer its agent has left (spec
+ * `space-computer-contract` §9): it takes no turn, so the report would wait
+ * there unseen.
+ *
+ * @param deps - Where a chat stays.
+ * @param parent - The chat the report goes to.
+ * @throws When the chat stays behind.
+ */
+export function assertParentTakesTurns(
+  deps: Pick<ChatReportBackDeps, 'staysOn'>,
+  parent: string
+): void {
+  if (deps.staysOn?.(parent)) throw new Error('The parent chat stays on another computer.');
+}
+
+/**
  * One try at a report. Throws when it did not land.
  *
  * @param deps - Report-back's dependencies: the agent home, the seat route and the sender.
  * @param report - The report.
  */
 export async function deliverReport(
-  deps: Pick<ChatReportBackDeps, 'agentPathOf' | 'toRoomSeat' | 'service'>,
+  deps: Pick<ChatReportBackDeps, 'agentPathOf' | 'toRoomSeat' | 'service' | 'staysOn'>,
   report: OutgoingReport
 ): Promise<void> {
   const { sessionId, parent, reason, marks, message, outsideWords, keyLimit } = report;
+  assertParentTakesTurns(deps, parent);
   const agentPath = await deps.agentPathOf(sessionId).catch(() => null);
   if (!agentPath) throw new Error('The chat has no agent home to report as.');
   // A room's seat gets the report as a turn of its own, never through chat_send's seat path,

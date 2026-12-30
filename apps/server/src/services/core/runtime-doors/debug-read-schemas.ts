@@ -97,6 +97,7 @@ const REFUSAL_REASONS: Record<RefusalReason, true> = {
   binding_paused: true,
   receive_denied: true,
   agent_missing: true,
+  agent_elsewhere: true,
   session_failed: true,
   rate_limited: true,
   budget_exceeded: true,
