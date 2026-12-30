@@ -162,11 +162,16 @@ jobs:
           RERUN_TOKEN: ${{ github.token }}
           DRY_RUN: ${{ inputs.dry_run }}
           ONLY_PR: ${{ inputs.pr }}
+          QUEUE_BUILD_FAILED: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.event == 'merge_group' && github.event.workflow_run.conclusion != 'success' }}
         run: |
           # Not -e (GitHub's default shell sets it): every failure is handled.
           set +e -uo pipefail
           [[ -n "$GH_TOKEN" ]] || { echo "::warning::queue-reentry: no app token; nothing swept"; exit 0; }
           [[ -f scripts/queue-reentry.sh ]] || { echo "::warning::queue-reentry: main has no scripts/queue-reentry.sh"; exit 0; }
+          # GitHub takes the pull request out of the queue some seconds after its
+          # queue build fails. On 2026-12-30 the sweep read the list 6 seconds
+          # before #6556 was taken out, and nothing started another sweep.
+          [[ "$QUEUE_BUILD_FAILED" == true ]] && sleep 60
           args=()
           [[ "$DRY_RUN" == true ]] && args=(--dry-run)
           bash scripts/queue-reentry.sh sweep "${args[@]}" \
