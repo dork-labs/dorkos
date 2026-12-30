@@ -20,7 +20,6 @@ import { registerDevicesOpenApi } from '../auth/sessions/devices-openapi.js';
 import { registerTelemetryCardOpenApi } from './telemetry-card-openapi.js';
 import { registerOwnerFactorsOpenApi } from '../auth/factors/owner-factors-openapi.js';
 import { registerCommunityRoomsOpenApi } from './communities/rooms-openapi.js';
-import { registerCommunityConnectionsOpenApi } from './communities/connections-openapi.js';
 import { registerExtensionAppOpenApi } from './extensions/extension-app-openapi.js';
 import { registerAdminSystemOpenApi } from './host/admin-system-openapi.js';
 import { registerProblemOpenApi } from './problem-openapi.js';
@@ -56,7 +55,6 @@ export function registerDomainOpenApi(registry: OpenAPIRegistry): void {
   registerTelemetryCardOpenApi(registry);
   registerOwnerFactorsOpenApi(registry);
   registerCommunityRoomsOpenApi(registry);
-  registerCommunityConnectionsOpenApi(registry);
   registerExtensionAppOpenApi(registry);
   registerAdminSystemOpenApi(registry);
   registerEventsOpenApi(registry);

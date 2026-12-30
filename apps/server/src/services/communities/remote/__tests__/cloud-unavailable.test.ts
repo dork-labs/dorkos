@@ -184,7 +184,7 @@ vi.mock('../../../core/config-manager.js', () => ({
   },
 }));
 
-import { createCommunityConnectionsRoutes } from '../../../../routes/community-connections.js';
+import { communityConnectionGroups } from '../../../../routes/__tests__/community-connection-groups.js';
 import { remoteCommunityGroups } from '../../../../routes/__tests__/remote-community-groups.js';
 import { honoGroupListener } from '../../../../http/__tests__/hono-group-listener.js';
 import {
@@ -326,10 +326,10 @@ beforeAll(async () => {
   };
   const routes = honoGroupListener(
     [
-      {
-        path: '/api/community-connections',
-        routes: createCommunityConnectionsRoutes(getRemotePairingService(), navigation as never),
-      },
+      ...communityConnectionGroups({
+        connections: getRemotePairingService(),
+        navigation: navigation as never,
+      }),
       ...remoteCommunityGroups(),
       stepUpFixtureRoutes({
         ownerId: () => 'owner-a',

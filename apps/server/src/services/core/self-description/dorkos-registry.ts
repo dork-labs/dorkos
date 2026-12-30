@@ -93,6 +93,7 @@ import { relayTraceAgentToolsDomain } from '../../relay/agent-tools/trace-capabi
 import { relaySetupReadDomain } from '../../relay/setup-reads/relay-setup-read-capabilities.js';
 import { claimFeedDomain } from '../../relay/claim-feed/claim-feed-capabilities.js';
 import { RELAY_BUS_DOMAINS } from '../../relay/bus-doors/relay-bus-capabilities.js';
+import { spaceConnectionsDomain } from '../../communities/doors/space-connection-capabilities.js';
 import { meshAgentToolsDomain } from '../../mesh/agent-tools/mesh-agent-capabilities.js';
 import { extensionBuilderToolsDomain } from '../../extensions/builder-tools/builder-tool-capabilities.js';
 import { relayMessageAgentToolsDomain } from '../../relay/agent-tools/relay-message-capabilities.js';
@@ -400,9 +401,10 @@ export function composeDorkOsCapabilityRegistry(
   if (deps.relaySetupReadDeps) domains.push(relaySetupReadDomain);
   // The claim feed on `/api/relay/unclaimed-chats`, where its hand routes were (DOR-4978).
   if (deps.claimFeedDeps) domains.push(claimFeedDomain);
-  // On every server, Relay's doors and the owner's side of a space: each path answers its own 404
-  // first while Relay, its chat-connection manager or spaces are off (DOR-4978).
-  domains.push(...RELAY_BUS_DOMAINS, spacesDomain);
+  // On every server, Relay's doors, the owner's space connections and the owner's side of a space:
+  // each path answers its own 404 first while Relay, its chat-connection manager or spaces are off
+  // (DOR-4978).
+  domains.push(...RELAY_BUS_DOMAINS, spaceConnectionsDomain, spacesDomain);
   // The room reads on their REST paths, beside the room tools (DOR-4978).
   if (deps.roomDeps) domains.push(...ROOM_DOMAINS);
   if (kitRuns(deps, sessionDomain)) domains.push(sessionDomain);
@@ -612,6 +614,7 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
     relaySetupReadDomain,
     claimFeedDomain,
     ...RELAY_BUS_DOMAINS,
+    spaceConnectionsDomain,
     spacesDomain,
     ...ROOM_DOMAINS,
     sessionDomain,

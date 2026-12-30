@@ -20,6 +20,16 @@ export const PERSON_READS: Readonly<Record<string, DorkosToolRead>> = {
   'profile.unlink_identity': 'local',
   'read-cursors.get': 'local',
   'read-cursors.advance': 'local',
+  // The owner's saved order of spaces and what leaving one removes: ids, places and the team's own
+  // agent names.
+  'space-connections.cancel_pairing': 'local',
+  'space-connections.get_disconnect_impact': 'local',
+  'space-connections.disconnect': 'local',
+  'space-connections.get_navigation': 'local',
+  'space-connections.move_in_navigation': 'local',
+  'space-connections.save_last_page': 'local',
+  'space-connections.save_last_room': 'local',
+  'space-connections.get_last_room': 'local',
   // The owner's writes in a space that answer nothing, yes and no, or a count.
   'spaces.remove_agent': 'local',
   'spaces.add_agent_to_room': 'local',

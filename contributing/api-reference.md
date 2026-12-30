@@ -339,7 +339,7 @@ The command words the lint refuses are in `COMMAND_WORDS` in `scripts/api-lint/r
 - `POST /api/capabilities/{id}/invoke`: the documented RPC door onto every capability (ADR `261123-170830`).
 - `POST /api/auth/api-key/create` and `POST /api/auth/api-key/update`: Better Auth's own API key plugin paths. The library names them; this API serves them as they are.
 - `POST /api/hub/link`: a cloud-api contract path between a computer and its hub, which can run different versions. Renaming it is a contract change on both sides, not a rename here.
-- Three community routes: `POST /api/community-connections/{ref}/cancel`, `POST /api/community-connections/navigation/move` and `POST /api/cloud/communities/moves/{moveId}/cancel`. These are the app's own routes, not the frozen space server, so nothing holds them back: each keeps its name only until its route moves onto a capability, and is renamed in that change. The list is closed: a fourth needs the architect's ruling.
+- One community route: `POST /api/cloud/communities/moves/{moveId}/cancel`. It is the app's own route, not the frozen space server's, so nothing holds it back: it keeps its name only until it moves onto a capability, and is renamed in that change. The list is closed: another needs the architect's ruling.
 
 **Every list pages by cursor.** `cursor` and `limit` go in, `nextCursor` comes out (`null` on the last page). A cursor the list did not give is a `400`, never read as page one. Paging must not change the order the app shows: write down today's order first and test that all pages read in that order.
 

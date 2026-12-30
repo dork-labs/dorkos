@@ -1,18 +1,4 @@
 {
   "$comment": "Hand routes still waiting to move onto a capability http surface (ADR 261123-170830). This list may only shrink: never add a route. See apps/server/src/http/__tests__/hand-route-census.test.ts.",
-  "routes": [
-    "DELETE /api/community-connections/:ref",
-    "GET /api/community-connections",
-    "GET /api/community-connections/:ref",
-    "GET /api/community-connections/:ref/disconnect-impact",
-    "GET /api/community-connections/navigation",
-    "GET /api/community-connections/navigation/:ref/destination",
-    "POST /api/community-connections",
-    "POST /api/community-connections/:ref/cancel",
-    "POST /api/community-connections/:ref/poll",
-    "POST /api/community-connections/navigation/move",
-    "POST /api/relay/messages",
-    "PUT /api/community-connections/navigation/destination",
-    "PUT /api/community-connections/navigation/installation"
-  ]
+  "routes": ["POST /api/relay/messages"]
 }

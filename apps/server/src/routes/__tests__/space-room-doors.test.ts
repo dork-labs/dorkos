@@ -335,6 +335,10 @@ const OTHERS: readonly Ask[] = [
     given: () =>
       reached.postEntry.mockRejectedValue(new PinnedHttpError(429, 'COMMUNITY_SLOW_MODE', 12)),
   }),
+  but('spaces.post_message', 'post to a space that answers 426', {
+    status: 426,
+    given: () => reached.postEntry.mockRejectedValue(new PinnedHttpError(426)),
+  }),
   but('spaces.halt_room', 'stop agents when stopping fails', {
     status: 502,
     given: () => reached.haltRoom.mockRejectedValue(new Error('made-up failure')),

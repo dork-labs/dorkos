@@ -243,6 +243,13 @@ const ACCOUNT_OWNER_PLACE_ROWS: ReadonlySet<string> = new Set(['POST /api/onboar
 const PLACE_ROWS: ReadonlySet<string> = new Set(['POST /api/sign-in-landings/:id/retries']);
 
 /**
+ * The only refused row whose capability may declare the `space-owner` bar, by row key: connecting a
+ * space, whose hand route ran the owner check first and then refused the network at its hold, which
+ * is always asked (DOR-4978).
+ */
+const SPACE_OWNER_ROWS: ReadonlySet<string> = new Set(['POST /api/community-connections']);
+
+/**
  * The only `handler-rules` row whose capability declares `lowers-power`, by row key: cancelling a
  * held action is an agent's tool too, and `handler-rules` takes no MCP surface. It has no caller
  * bar and its row keeps no rule, so the mount lets the same callers through (DOR-4978).
@@ -305,8 +312,8 @@ describe('the network reach baseline', () => {
   // change, behind the connector-requester bar (DOR-4978). The next nine are the owner's agents,
   // direct messages and conduct in a space, and the last ten its rooms and what its owner decides
   // about it, all behind the space-owner bar but the spend limit, which the network never reaches
-  // (DOR-4978).
-  it('holds its rows: 209, by reach (Security signed the first 122, and the DOR-4977 three)', () => {
+  // (DOR-4978). The last seven are the owner's space connections (DOR-4978).
+  it('holds its rows: 216, by reach (Security signed the first 122, and the DOR-4977 three)', () => {
     const count = (reach: Reach) => rows.filter(([, row]) => row.reach === reach).length;
     expect({
       all: rows.length,
@@ -317,12 +324,12 @@ describe('the network reach baseline', () => {
       barred: rows.filter(([, row]) => row.bar).length,
       movesWith: rows.filter(([, row]) => row.movesWith).length,
     }).toEqual({
-      all: 209,
+      all: 216,
       list: 10,
-      refused: 45,
+      refused: 46,
       observe: 20,
-      handlerRules: 134,
-      barred: 82,
+      handlerRules: 140,
+      barred: 88,
       movesWith: 0,
     });
   });
@@ -352,7 +359,7 @@ describe('the network reach baseline', () => {
         },
       ]);
     expect(createHash('sha256').update(JSON.stringify(signed)).digest('hex')).toBe(
-      '7acd8577bace44c83a17f75faddcde71b04a459662b9c498e0714eddfa0d5801'
+      'cb23a9586ea93f059f60b574543139e375ddb8f6b2699f84c89b96caefa6bff2'
     );
   });
 
@@ -436,6 +443,7 @@ describe('a moved route keeps its network reach', () => {
         (backup && bar === 'person-at-this-computer') ||
         (place && bar === 'place') ||
         (ownerHere && bar === 'account-owner') ||
+        (SPACE_OWNER_ROWS.has(entry) && bar === 'space-owner') ||
         afterNetwork;
       expect(allowed ? undefined : bar, 'caller bar').toBeUndefined();
       expect(capability.confirmFirst?.bar, 'front-door hold').not.toBe('front-door');
@@ -462,6 +470,7 @@ describe('a moved route keeps its network reach', () => {
       ...PERSON_AT_THIS_COMPUTER_ROWS,
       ...PLACE_ROWS,
       ...ACCOUNT_OWNER_PLACE_ROWS,
+      ...SPACE_OWNER_ROWS,
     ];
     for (const key of pinned) expect(byKey.get(key)?.reach, key).toBe('refused');
   });

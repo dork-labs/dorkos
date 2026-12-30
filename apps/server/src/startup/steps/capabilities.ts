@@ -14,6 +14,7 @@ import { offeredAgentToolsReader } from '../agent-tool-reach/offered-agent-tools
 import type { ServerPrincipalProof } from '../../services/core/connections-lease/index.js';
 import { initAgentRaiseCards } from '../../services/core/approvals/agent-raise/agent-raise-cards.js';
 import { wirePreparedStarts } from './capability-wiring/prepared-starts.js';
+import { spaceConnectionDeps } from './capability-wiring/doors/space-connections.js';
 import { registerNotifyUserHold } from './capability-wiring/notify-user-hold.js';
 import { mcpCapabilityDepsOf } from './capability-wiring/mcp-capability-deps.js';
 import { wireApprovalSubjectNames } from './capability-wiring/approval-subject-names.js';
@@ -389,6 +390,7 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
       // A program's claims on work, behind the program bar (DOR-5463).
       programClaimDeps: programClaims.capabilityDeps,
       ...chatTurnCapabilityDeps(() => refs.meshCore),
+      ...spaceConnectionDeps(),
       ...kitDepsFor(() => refs.meshCore), // the computer tools kit, in process (§5.9)
     },
     // A beat's direct room posts and chat sends are counted (spec `heartbeats` §8).

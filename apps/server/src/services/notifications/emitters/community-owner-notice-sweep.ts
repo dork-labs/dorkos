@@ -2,7 +2,7 @@
  * Asks every connected space, in the background, whether someone wants to take over a space
  * this person owns, and tells them once (DOR-2760).
  *
- * The connection list asks the same thing on every read (`routes/community-connections.ts`), but
+ * The connection list asks the same thing on every read (`space-connections.list`), but
  * that list is not read while spaces are switched off, so an owner would not hear of a takeover
  * request until they turned spaces back on. This check runs whatever the switch says, so it is
  * the one thing that still reaches a switched-off space, and it reaches as little as it can: it

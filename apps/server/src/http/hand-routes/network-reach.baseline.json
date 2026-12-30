@@ -941,6 +941,46 @@
       "bar": "room-caller",
       "reason": "Chat level: opening a canvas document's discussion in a room the caller is in. The room routes' own caller (http.roomCaller) decides, room first, so a non-member gets the hand route's 404 before anything else; it posts one line that addresses nobody and starts no turn."
     },
+    "POST /api/community-connections": {
+      "reach": "refused",
+      "reason": "Connecting a space always waits for the owner to confirm it's them, and that hold's front-door bar refuses the network, as it did on the hand route."
+    },
+    "POST /api/community-connections/:ref/poll": {
+      "reach": "handler-rules",
+      "rules": ["none"],
+      "bar": "space-owner",
+      "reason": "The space-owner bar decides, as the hand route's owner check did: the owner of this DorkOS, signed in, may check a pending connection from another device."
+    },
+    "DELETE /api/community-connections/:ref/pairing": {
+      "reach": "handler-rules",
+      "rules": ["none"],
+      "bar": "space-owner",
+      "reason": "The space-owner bar decides, as the hand route's owner check did: the owner of this DorkOS, signed in, may cancel a pending connection from another device. The old path was POST /api/community-connections/:ref/cancel."
+    },
+    "DELETE /api/community-connections/:ref": {
+      "reach": "handler-rules",
+      "rules": ["none"],
+      "bar": "space-owner",
+      "reason": "The space-owner bar decides, as the hand route's owner check did: the owner of this DorkOS, signed in, may disconnect a space from another device."
+    },
+    "PATCH /api/community-connections/navigation/order": {
+      "reach": "handler-rules",
+      "rules": ["none"],
+      "bar": "space-owner",
+      "reason": "The space-owner bar decides, as the hand route's owner check did: the owner of this DorkOS, signed in, may reorder their spaces from another device. The old path was POST /api/community-connections/navigation/move."
+    },
+    "PUT /api/community-connections/navigation/installation": {
+      "reach": "handler-rules",
+      "rules": ["none"],
+      "bar": "space-owner",
+      "reason": "The space-owner bar decides, as the hand route's owner check did: the owner of this DorkOS, signed in, may save the page they were on from another device."
+    },
+    "PUT /api/community-connections/navigation/destination": {
+      "reach": "handler-rules",
+      "rules": ["none"],
+      "bar": "space-owner",
+      "reason": "The space-owner bar decides, as the hand route's owner check did: the owner of this DorkOS, signed in, may save the room they had open from another device."
+    },
     "POST /api/communities/:ref/agents/:localAgentId/enroll": {
       "reach": "handler-rules",
       "rules": ["none"],

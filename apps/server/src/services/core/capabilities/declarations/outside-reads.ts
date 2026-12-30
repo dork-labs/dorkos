@@ -26,6 +26,11 @@ export const OUTSIDE_READS: Readonly<Record<string, DorkosToolRead>> = {
   'local_browser.observe': 'outside',
   'local_browser.screenshot': 'outside',
   'local_browser.act': 'outside',
+  // ── A space's own name, in every answer about a connection to it (DOR-4978) ─
+  'space-connections.list': 'outside',
+  'space-connections.connect': 'outside',
+  'space-connections.get': 'outside',
+  'space-connections.poll': 'outside',
   // ── A space: its members' names and messages, and its rules (DOR-4978) ─────
   'spaces.list_agents': 'outside',
   'spaces.add_agent': 'outside',

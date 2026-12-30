@@ -378,6 +378,7 @@ const ON_DISK = 'files and folders on this computer';
  */
 export const PERSON_DOMAINS: Readonly<Record<string, string>> = {
   rooms: 'rooms, their direct messages, canvases and files',
+  'space-connections': 'the owner’s spaces and the rooms they last had open',
   spaces: 'rooms, the owner’s agents, direct messages, own conduct and decisions in a space',
   relay: 'the relay bus, its mailboxes, dead letters and chat platforms',
   canvas: 'documents and events of chats and rooms',

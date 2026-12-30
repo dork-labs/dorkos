@@ -65,7 +65,6 @@ import {
   createCapabilityHttpRoutes,
   mountedCapabilities,
 } from '../routes/capability-http.js';
-import { createCommunityConnectionsRoutes } from '../routes/community-connections.js';
 import configRoutes from '../routes/config.js';
 import { installBackupActions } from '../routes/config-backups.js';
 import {
@@ -393,9 +392,10 @@ export function createHonoApi(options: HonoApiOptions): Hono<ApiEnv> {
   // Spaces (rooms on another server) are an experiment, off by default
   // (DOR-2740): both groups refuse until a person turns `spaces.enabled` on,
   // except for the official space (spec `official-community-space` D5), which
-  // each gate lets through by its `:ref`. A space's credentials stay here.
+  // each gate lets through by its `:ref`. A space's credentials stay here. The
+  // connections' own routes are capabilities on the mount; their gate stays for
+  // every other path below it.
   app.use('/api/community-connections/*', gateCommunityConnections());
-  app.route('/api/community-connections', createCommunityConnectionsRoutes());
   app.use('/api/communities/*', gateRemoteCommunities());
   app.route('/api/communities', createRemoteCommunitiesRoutes());
   // The media bytes; the JSON file doors are capabilities the mount serves (DOR-4978).

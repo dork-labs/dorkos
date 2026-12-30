@@ -104,6 +104,22 @@ export function conformanceMountMoveSamples(
     'cloud.set_default_credits': { runtime: 'conformance-runtime', useCredits: false },
     'cloud.release_seat': { seatId: 'conformance-seat' },
     'cloud.cancel_move': { moveId: 'conformance-move' },
+    // The owner's space connections: refused below the mount, with no owner's pass.
+    'space-connections.get': { ref: 'conformance-space' },
+    'space-connections.poll': { ref: 'conformance-space' },
+    'space-connections.cancel_pairing': { ref: 'conformance-space' },
+    'space-connections.get_disconnect_impact': { ref: 'conformance-space' },
+    'space-connections.disconnect': { ref: 'conformance-space' },
+    'space-connections.get_last_room': { ref: 'conformance-space' },
+    'space-connections.connect': { url: 'https://space.example', installName: 'Conformance' },
+    'space-connections.move_in_navigation': { ref: 'conformance-space', direction: 'up' },
+    'space-connections.save_last_page': { destination: { path: '/', search: {} } },
+    'space-connections.save_last_room': {
+      ref: 'conformance-space',
+      roomId: 'conformance-room',
+      threadId: null,
+      scrollAnchorEntryId: null,
+    },
     // The owner's side of a space: refused below the mount, with no owner's pass.
     'spaces.list_agents': { ref: 'conformance-space' },
     'spaces.add_agent': { ref: 'conformance-space', localAgentId: 'conformance-agent' },

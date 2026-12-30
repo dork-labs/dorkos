@@ -145,6 +145,7 @@ export const SPACE_ERRORS = {
   423: {
     description: '`space_taken_down`, `space_suspended`, `space_on_hold` or `space_read_only`',
   },
+  426: { description: '`invalid_request`: the space did not accept the request' },
   429: {
     description:
       '`rate_limited` or `space_slow_mode`, with `Retry-After` when the space gave a wait',

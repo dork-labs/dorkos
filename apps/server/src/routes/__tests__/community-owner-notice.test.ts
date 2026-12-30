@@ -29,7 +29,7 @@ vi.mock('../../services/core/auth/index.js', () => ({
 }));
 // The `/api` chain these routes run behind reads login and the host allowlist from config.
 vi.mock('../../services/core/config-manager.js', () => ({
-  configManager: { get: vi.fn(() => undefined) },
+  configManager: { get: vi.fn((key) => (key === 'spaces' ? { enabled: true } : undefined)) },
 }));
 vi.mock('../../lib/caller-authority.js', () => ({
   isLocalCaller: () => true,
@@ -42,19 +42,17 @@ const adapters = vi.hoisted(() => ({
 }));
 vi.mock('../../services/communities/remote/state.js', () => ({
   getRemoteCommunityAdapter: (ref: string, owner: string) => adapters.make!(ref, owner),
+  getOfficialSpace: vi.fn(),
   getRemotePairingService: vi.fn(),
   getRemoteWakePolicy: () => ({ get: vi.fn(), set: vi.fn() }),
 }));
 
-import { createCommunityConnectionsRoutes } from '../community-connections.js';
+import { communityConnectionGroups } from './community-connection-groups.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 import { RemoteConnectionStore } from '../../services/communities/remote/connection-store.js';
 import { RemoteCommunityPairingService } from '../../services/communities/remote/pairing-service.js';
 import { RemoteCommunityAdapter } from '../../services/communities/remote/remote-community-adapter.js';
-import {
-  CommunityAttentionCache,
-  COMMUNITY_ATTENTION_BUDGET_MS,
-} from '../../services/communities/remote/community-attention-cache.js';
+import { COMMUNITY_ATTENTION_BUDGET_MS } from '../../services/communities/remote/community-attention-cache.js';
 import { CommunityOwnerNoticeCache } from '../../services/communities/remote/community-owner-notice-cache.js';
 import { CommunityOwnerNoticeAnnouncer } from '../../services/notifications/emitters/community-owner-replacement.js';
 
@@ -262,16 +260,9 @@ async function router(
   });
   announcers.push(announcer);
   const server = createServer(
-    honoGroupListener({
-      path: '/api/community-connections',
-      routes: createCommunityConnectionsRoutes(
-        service,
-        undefined,
-        new CommunityAttentionCache(),
-        noticeCache,
-        announcer
-      ),
-    })
+    honoGroupListener(
+      communityConnectionGroups({ connections: service, ownerNotice: noticeCache, announcer })
+    )
   ).listen(0, '127.0.0.1');
   await once(server, 'listening');
   openServers.push(server);
