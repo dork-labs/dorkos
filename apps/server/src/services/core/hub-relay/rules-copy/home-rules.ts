@@ -358,6 +358,21 @@ export class HomeRules {
   }
 
   /**
+   * Whether a run's background copy, as this home holds it now, lets one item go
+   * on: the copy lives, its deadline has not passed, and nobody stopped the item.
+   *
+   * @param runId - The run.
+   * @param backgroundWorkId - The item.
+   */
+  letsGoOn(runId: string, backgroundWorkId: string): boolean {
+    const view = this.views.live(runId);
+    const endedAt = this.turnEnds.get(runId);
+    if (view?.run.phase !== 'background' || endedAt === undefined) return false;
+    if (backgroundDeadlinePassed(endedAt, this.steady())) return false;
+    return this.unstopped(runId, view.run.backgroundWorkIds ?? []).includes(backgroundWorkId);
+  }
+
+  /**
    * End a run's background copy: it is never renewed again, and the computer
    * is told with its next status ({@link HomeRules.dropExpired}).
    *

@@ -446,7 +446,7 @@ describe('a mark the computer reports as a record (C1)', () => {
 });
 
 describe('a DorkOS tool call from a remote turn’s background work', () => {
-  it('is refused once the turn ended: no level is frozen for a run on another computer', async () => {
+  it('is refused once the turn ended with no level saved for it', async () => {
     const runId = cleanRun('running');
     report({
       op: 'records.put',

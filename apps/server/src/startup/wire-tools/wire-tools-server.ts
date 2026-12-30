@@ -82,6 +82,7 @@ import {
 import { wireRuleOf } from '../../services/core/capabilities/wire/wire-table.js';
 import { computerOwner } from '../../services/core/computer-owner/computer-owner.js';
 import { getAgentIdentityService } from '../../services/core/agent-identity/agent-identity-service.js';
+import { remoteRunRules } from '../../services/core/hub-relay/rules-copy/remote-run-rules.js';
 import { noteReadMark } from '../../services/core/turn-power/live-outsider-turns.js';
 import { runAsMarkedCall } from '../../services/core/turn-power/running-turn-marks.js';
 import { primaryOf } from '../../services/session/resolution/session-key-registry.js';
@@ -148,11 +149,11 @@ interface ProvenComputer {
   readonly hold: () => boolean;
 }
 
-/** The run a call was bound to, and whether it came from the run's background work. */
+/** The run a call was bound to, and the item of its background work it came from, if one. */
 interface BoundRun {
   readonly id: string;
   readonly sessionId: string;
-  readonly background: boolean;
+  readonly item?: string;
 }
 
 /** What a computer someone else linked hears when a tool fails on the home. */
@@ -227,6 +228,7 @@ export function createWireToolsServer(wiring: WireToolsWiring): WireToolsServer 
       runById: (runId) => getRunRecord()?.store.get(runId),
       placementHostOf: (agentId) => computers.placementHostOf(agentId),
       leaving: (agentId) => computers.leaving(agentId),
+      letsGoOn: (runId, item) => remoteRunRules()?.letsGoOn(runId, item) ?? false,
       isOwnedBy,
     },
   };
@@ -313,12 +315,15 @@ export function createWireToolsServer(wiring: WireToolsWiring): WireToolsServer 
     };
   }
 
-  /** Whether the run still takes calls: its chat open, and for the main thread, live and not stopping. */
+  /**
+   * Whether the run still takes calls: its chat open, and the run live and not stopping, or ended
+   * with the home still letting the calling item go on.
+   */
   function stillTakesCalls(run: BoundRun): boolean {
     if (!reads.background || reads.background.chatEnded(run.sessionId, run.id)) return false;
-    if (run.background) return true;
     const live = reads.liveRunOf(run.sessionId);
-    return live?.id === run.id && (live.endingDetail.stopRequests ?? []).length === 0;
+    if (live) return live.id === run.id && (live.endingDetail.stopRequests ?? []).length === 0;
+    return run.item !== undefined && (reads.wire?.letsGoOn(run.id, run.item) ?? false);
   }
 
   /** The context the call names. */
@@ -434,7 +439,7 @@ export function createWireToolsServer(wiring: WireToolsWiring): WireToolsServer 
     const run: BoundRun = {
       id: bound.run.id,
       sessionId: bound.run.sessionId,
-      background: call.backgroundWorkId !== undefined,
+      ...(call.backgroundWorkId !== undefined ? { item: call.backgroundWorkId } : {}),
     };
     const caller = await callerOf(registry, call, proof, computer, run);
     if (!caller) return refused;

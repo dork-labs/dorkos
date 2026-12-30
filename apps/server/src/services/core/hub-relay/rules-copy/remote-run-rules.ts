@@ -34,6 +34,7 @@ import type {
 } from '@dorkos/shared/agent-runtime';
 import {
   READ_ONLY_LEVEL,
+  ceilingBounds,
   mergeTeammateOrigins,
   stricterLevel,
 } from '@dorkos/shared/permission-semantics';
@@ -76,8 +77,8 @@ type ToolList = Omit<TurnRulesTools, 'held'>;
 
 /**
  * The level that holds one run as the home reads it: never empty, since the
- * other computer's own stored mode may be looser. A level it cannot read is the
- * strictest one.
+ * other computer's own stored mode may be looser. A level it cannot read is
+ * `READ_ONLY_LEVEL` itself, that very object, which a level it did read never is.
  */
 type RemoteLevelOf = (runId: string, inputs: RemoteRunInputs) => Promise<TurnPermissionLevel>;
 
@@ -86,7 +87,7 @@ export interface RemoteRunRulesDeps {
   /** Step 6's builder: the turn's rules object, as a Mac's turn gets it. */
   build(input: RemoteRulesBuild): TurnRules;
   /** The home's rules copies; read at call time, since they are built over these rules. */
-  rules(): Pick<HomeRules, 'putRules' | 'dropRules' | 'dropAgent' | 'views'>;
+  rules(): Pick<HomeRules, 'putRules' | 'dropRules' | 'dropAgent' | 'views' | 'letsGoOn'>;
   /** The computer's live connection, or `null` while it is away. */
   channel(computerId: string): RulesChannel | null;
   /** The agent's level for a run, as the home reads it now. A throw counts as the strictest level. */
@@ -102,6 +103,8 @@ interface Kept {
   readonly inputs: RemoteRunInputs;
   /** The agent's level at its strictest so far; unread holds the run to the strictest level. */
   readonly level: TurnPermissionLevel | undefined;
+  /** Set once a read of the level failed: the run ends with no level to save. */
+  readonly unreadable?: true;
   /** The tool list as last read with the level. */
   readonly tools?: ToolList;
 }
@@ -129,6 +132,7 @@ export class RemoteRunRules {
     this.kept.set(runId, {
       inputs,
       level: before?.level,
+      ...(before?.unreadable ? { unreadable: true as const } : {}),
       ...(before?.tools ? { tools: before.tools } : {}),
     });
   }
@@ -189,6 +193,39 @@ export class RemoteRunRules {
    */
   async readLevel(runId: string): Promise<void> {
     await this.hold(runId);
+  }
+
+  /**
+   * The level a run is held to now, with every mark this process knows it
+   * carries: what the home saves as its turn ends, for the calls its background
+   * work makes afterwards. `undefined` when the home cannot say: a run it does
+   * not keep (it restarted since), a level not read or that could not be, or a
+   * bound that names only the runtime's own default.
+   *
+   * @param runId - The run.
+   */
+  levelNow(runId: string): TurnPermissionLevel | undefined {
+    const kept = this.kept.get(runId);
+    if (!kept?.level || kept.unreadable) return undefined;
+    const levels: TurnPermissionLevel[] = [];
+    for (const bound of ceilingBounds(ceilingOf(kept))) {
+      if (bound === 'runtime-default') return undefined;
+      levels.push(bound);
+    }
+    const level = levels.reduce(stricterLevel);
+    // The run's own marks, by the one rule that joins two levels' marks.
+    return stricterLevel(level, { ...level, ...kept.inputs.marks });
+  }
+
+  /**
+   * Whether the home lets one item of an ended run's background work go on now
+   * (`HomeRules.letsGoOn`).
+   *
+   * @param runId - The run.
+   * @param backgroundWorkId - The item.
+   */
+  letsGoOn(runId: string, backgroundWorkId: string): boolean {
+    return this.deps.rules().letsGoOn(runId, backgroundWorkId);
   }
 
   /**
@@ -326,7 +363,12 @@ export class RemoteRunRules {
     const before = this.rulesOf({ runId });
     const level = now.level ? stricterLevel(now.level, read) : read;
     const { tools: _before, ...rest } = now;
-    this.kept.set(runId, { ...rest, level, ...(tools ? { tools } : {}) });
+    this.kept.set(runId, {
+      ...rest,
+      level,
+      ...(read === READ_ONLY_LEVEL ? { unreadable: true as const } : {}),
+      ...(tools ? { tools } : {}),
+    });
     return before;
   }
 }

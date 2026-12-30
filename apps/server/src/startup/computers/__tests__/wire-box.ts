@@ -134,7 +134,7 @@ export class Box {
       computerKey: () => this.key,
       appVersion: '0.163.0',
       // What it calls its home with is named beside what it serves; an agent computer names no chat feature.
-      server: fakeComputer([...REMOTE_COMPUTER_MIN_FEATURES]),
+      server: fakeComputer([...REMOTE_COMPUTER_MIN_FEATURES, 'tools.call.marks']),
       agents,
       rules,
       leases,
