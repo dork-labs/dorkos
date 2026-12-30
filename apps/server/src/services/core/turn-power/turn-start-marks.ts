@@ -21,6 +21,7 @@ import { isOwnersCleanTurn } from './held-chat-mark.js';
 import { noteWordsJoinedTurn, startSourcesOf } from './carried-sources.js';
 import {
   addEverSources,
+  carryEverRead,
   everSourcesOf,
   readSourcesOf,
   type ReadMarkSource,
@@ -139,6 +140,17 @@ export function noteCarryJoinedTurn(
 export function carryEverSources(from: string, to: string): void {
   const [source, target] = [primaryOf(from), primaryOf(to)];
   if (source !== target) addEverSources(target, everSourcesOf(source) ?? [UNKNOWN_READ_SOURCE]);
+}
+
+/**
+ * Give a chat that starts with another's summary what the old one ever read, as `carryEverRead`
+ * does by first id. Called before {@link carryEverSources}.
+ *
+ * @param from - The chat being continued, by any id it answers to here.
+ * @param to - The chat that continues it.
+ */
+export function carryReadHistory(from: string, to: string): void {
+  carryEverRead(primaryOf(from), primaryOf(to));
 }
 
 /**

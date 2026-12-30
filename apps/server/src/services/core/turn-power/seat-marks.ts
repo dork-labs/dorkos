@@ -12,9 +12,10 @@ import { forgetRoomTurnWords } from './outside-words.js';
 import { carryTurnLevel } from './turn-levels.js';
 import { chatHoldsOutsideText } from './chat-outside-words.js';
 import { writeMovedChatHold } from './continuation-hold.js';
-import { carryEverRead } from './live-outsider-turns.js';
-import { carryEverSources } from './turn-start-marks.js';
-import { primaryOf } from '../../session/resolution/session-key-registry.js';
+import { carryEverSources, carryReadHistory } from './turn-start-marks.js';
+
+// The saved half of a seat's move, beside the marks in memory below.
+export { writeMovedSeatRecord } from './continuation-hold.js';
 
 /**
  * Give `to` every mark `from` carries: its recorded level, merged stricter, and every source
@@ -41,7 +42,7 @@ export function carrySessionMarks(from: string, to: string): void {
  */
 export function carrySummaryMarks(from: string, to: string): void {
   // Before the turn level: an outside mark it carries adds a source, and would open the set.
-  carryEverRead(primaryOf(from), primaryOf(to));
+  carryReadHistory(from, to);
   carrySessionMarks(from, to);
 }
 

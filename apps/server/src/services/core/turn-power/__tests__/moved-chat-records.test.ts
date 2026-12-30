@@ -14,10 +14,11 @@ import {
   movedChatRecord,
   noteBridgedSender,
   setContinuationHoldDb,
+  writeMovedSeatRecord,
 } from '../continuation-hold.js';
 import { noteOwnersCleanSend } from '../held-chat-mark.js';
 import { noteReadMark, resetLiveOutsiderTurns } from '../live-outsider-turns.js';
-import { carryAccountMoveMarks, carryMovedChatMarks } from '../seat-marks.js';
+import { carryAccountMoveMarks, carryMovedChatMarks, carrySummaryMarks } from '../seat-marks.js';
 import { recordTurnLevels } from '../turn-levels.js';
 
 let db: Db;
@@ -51,6 +52,11 @@ function chat(sessionId: string, launchOrigin: 'relay-binding' | 'interactive'):
 
 /** Each way a chat moves, by what it carries. */
 const MOVES = {
+  seat: (from: string, to: string) => {
+    // As `replaceRoomSeat` does for a move that carries the summary.
+    carrySummaryMarks(from, to);
+    db.transaction((tx) => writeMovedSeatRecord(tx, from, to), { behavior: 'immediate' });
+  },
   account: (from: string, to: string) => {
     // As `carryOverSession` does: the row in its own transaction, then the marks.
     db.insert(sessionMetadata)

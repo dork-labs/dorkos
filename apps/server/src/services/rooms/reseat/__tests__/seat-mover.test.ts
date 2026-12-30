@@ -69,6 +69,21 @@ describe('RoomSeatMover', () => {
     expect(marksOf('new-seat', undefined)).toEqual({ outsider: true });
   });
 
+  it('saves the old chat’s records only for a move that carries its summary', async () => {
+    const rebind = vi.fn(() => true);
+    await mover({ rebind }).m.byHand(SEAT, BY_HAND);
+    await mover({ rebind, summaryOf: async () => '' }).m.byHand(SEAT, BY_HAND);
+    const expired = mover({ rebind, transcriptState: async () => 'missing' });
+    await expired.m.beforeTurn(SEAT, 'entry-1', { hideAccounts: false });
+
+    const moved = ['room-1', 'ana', 'new-seat'];
+    expect(rebind.mock.calls).toEqual([
+      [...moved, expect.any(Function)],
+      [...moved, undefined],
+      [...moved, undefined],
+    ]);
+  });
+
   it('moves a seat that stored no mode at the level it ran at: an agent at Full stays Full (Must 1)', async () => {
     const asked: Array<[string, string]> = [];
     const { m, settings } = mover({

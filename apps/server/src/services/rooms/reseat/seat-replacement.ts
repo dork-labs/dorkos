@@ -1,7 +1,13 @@
 /** Shared seat replacement primitive for ordinary moves and narrow failed-seat recovery. */
 import { randomUUID } from 'node:crypto';
 import { logger } from '../../../lib/logger.js';
-import { carrySessionMarks } from '../../core/turn-power/seat-marks.js';
+import {
+  carrySessionMarks,
+  carrySummaryMarks,
+  writeMovedSeatRecord,
+} from '../../core/turn-power/seat-marks.js';
+import { RoomError } from '../room-errors.js';
+import type { SeatMoveWrite } from '../session-bindings/room-session-ledger.js';
 import type { RecoveryBirthContext } from '../../core/runtime-seam/recovery-birth-source.js';
 import type { NamedAccount } from '@dorkos/shared/turn-account';
 import type { ReseatNoticeReason } from '../notices/notice-copy.js';
@@ -103,11 +109,14 @@ export async function replaceRoomSeat(
     seedContext =
       'Your earlier room chat stopped on a server error. This is new work, not a retry.';
   } else {
-    // Power and marks come before publication, in the same order as before.
+    // Power and marks come before publication; the marks once the summary they are for is written,
+    // with nothing awaited between them and the move.
     await deps.saveSettings(newSessionId, replacementSettings);
-    if (old !== null) carrySessionMarks(old, newSessionId);
     seedContext = await hooks.seedFor();
-    if (!deps.rebind(seat.roomId, seat.authorId, newSessionId))
+    const summarised = plan.trigger === 'person' && seedContext !== undefined;
+    if (old !== null) (summarised ? carrySummaryMarks : carrySessionMarks)(old, newSessionId);
+    const within = old !== null && summarised ? recordsOf(seat, old, newSessionId) : undefined;
+    if (!deps.rebind(seat.roomId, seat.authorId, newSessionId, within))
       throw new Error('The room would not move this seat to its new session.');
   }
   if (old !== null) hooks.recordSeatMove(old);
@@ -138,6 +147,25 @@ export async function replaceRoomSeat(
     toAccountId: plan.target?.id ?? null,
   });
   return { newSessionId, reason: reasonOf(plan) };
+}
+
+/** The write that saves the old chat's records on the new one, or refuses the move. */
+function recordsOf(seat: Seat, old: string, newSessionId: string): SeatMoveWrite {
+  return (tx) => {
+    try {
+      writeMovedSeatRecord(tx, old, newSessionId);
+    } catch (err) {
+      logger.warn('[rooms] could not carry a chat’s records; the seat stays', {
+        roomId: seat.roomId,
+        authorId: seat.authorId,
+        error: err instanceof Error ? err.message : String(err),
+      });
+      throw new RoomError(
+        'AGENT_RECORDS_UNREADABLE',
+        'DorkOS couldn’t read this agent’s chat records, so it wasn’t moved. Try again.'
+      );
+    }
+  };
 }
 
 /** The room line's reason for a move. */

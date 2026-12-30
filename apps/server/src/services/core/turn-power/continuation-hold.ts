@@ -607,6 +607,27 @@ export function writeMovedChatHold(
 }
 
 /**
+ * Save the old chat's records ({@link movedChatRecord}) on the fresh chat a room seat moves to, in
+ * the transaction that moves the seat.
+ *
+ * @param tx - The seat move's transaction.
+ * @param fromId - The seat's old chat.
+ * @param toId - Its fresh chat.
+ * @throws When the records cannot be read or saved, so the seat does not move.
+ */
+export function writeMovedSeatRecord(tx: DbTransaction, fromId: string, toId: string): void {
+  const record = movedChatRecord(fromId);
+  if (Object.keys(record).length === 0) return;
+  withinSessionBirthWrite(tx, toId, undefined, (writer) =>
+    writer
+      .insert(sessionMetadata)
+      .values({ sessionId: toId, runtime: null, createdAt: new Date().toISOString(), ...record })
+      .onConflictDoUpdate({ target: sessionMetadata.sessionId, set: record })
+      .run()
+  );
+}
+
+/**
  * Whether a chat's latest turn was held, read under the chat's first id.
  * `false` when nothing is recorded, or when there is no database to record in
  * (tests, and nothing writes a hold there either); `true` when the record
