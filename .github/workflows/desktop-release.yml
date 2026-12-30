@@ -252,11 +252,11 @@ jobs:
           NODE_OPTIONS: --max-old-space-size=4096
         run: pnpm exec turbo build --filter=@dorkos/desktop
 
-      # Builds node-pty for Electron right before
+      # Flips better-sqlite3/node-pty to Electron's ABI right before
       # packaging (electron-builder.yml has npmRebuild: false — see
       # scripts/rebuild-natives.ts for why its built-in rebuild is bypassed).
-      # Deliberately NOT part of `pnpm build`: on a dev machine it changes the
-      # node-pty binary the whole monorepo shares.
+      # Deliberately NOT part of `pnpm build`: on a dev machine that flip
+      # poisons the shared pnpm store for plain-Node vitest monorepo-wide.
       - name: Rebuild native modules for Electron
         run: pnpm --filter @dorkos/desktop exec tsx scripts/rebuild-natives.ts
 
@@ -499,7 +499,7 @@ jobs:
     # while no `name:` is set. Keep it that way, or change that lookup with it.
     # Pinned to windows-2022, NOT windows-latest, on purpose. windows-latest now
     # ships Visual Studio 18 (2026), and node-gyp 11.x — which @electron/rebuild
-    # uses to force-compile node-pty against Electron's ABI —
+    # uses to force-compile better-sqlite3 + node-pty against Electron's ABI —
     # does not yet recognize VS 18: its VisualStudioFinder rejects the unknown
     # version and fails with "Could not find any Visual Studio installation to
     # use", even with the vcvars environment fully set up. windows-2022 ships
@@ -567,11 +567,11 @@ jobs:
           NODE_OPTIONS: --max-old-space-size=4096
         run: pnpm exec turbo build --filter=@dorkos/desktop
 
-      # Builds node-pty for Electron right before
+      # Flips better-sqlite3/node-pty to Electron's ABI right before
       # packaging (electron-builder.yml has npmRebuild: false — see
       # scripts/rebuild-natives.ts for why its built-in rebuild is bypassed).
-      # Deliberately NOT part of `pnpm build`: on a dev machine it changes the
-      # node-pty binary the whole monorepo shares.
+      # Deliberately NOT part of `pnpm build`: on a dev machine that flip
+      # poisons the shared pnpm store for plain-Node vitest monorepo-wide.
       - name: Rebuild native modules for Electron
         run: pnpm --filter @dorkos/desktop exec tsx scripts/rebuild-natives.ts
 

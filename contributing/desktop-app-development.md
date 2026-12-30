@@ -21,7 +21,7 @@ apps/desktop/
 ├── scripts/
 │   ├── build-server.ts     # esbuild-bundles server-entry.ts → dist/server/server-entry.mjs
 │   ├── check-renderer-defines.ts # fails the build if a renderer `define` was left unsubstituted
-│   ├── rebuild-natives.ts  # @electron/rebuild for node-pty
+│   ├── rebuild-natives.ts  # @electron/rebuild for better-sqlite3 / node-pty (Electron ABI)
 │   └── smoke-packaged.ts   # launches the packaged app and asserts it serves
 ├── electron-builder.yml # packaging, signing, notarization, files/asarUnpack
 └── electron.vite.config.ts
@@ -166,16 +166,20 @@ Unpacking is the **only** way to put a file outside the asar. Do not add a secon
 
 `node_modules` is deliberately **not** in that list. electron-builder derives it from the production dependency tree with its own copier and reads only _negative_ patterns from `files`, so a positive entry would do nothing. **If you add a runtime read of a new top-level path, add it to `files`** — a missing entry packages green and fails only once installed. `pnpm --filter @dorkos/desktop pack` plus `npx @electron/asar list …/Resources/app.asar` is how you check.
 
-### node-pty is rebuilt at packaging time only
+### Native ABI rebuild happens at packaging time only
 
-In the pnpm store, `node-pty` is built for **system Node**, so dev and vitest work. Packaging builds it for **Electron**. That rebuild:
+`better-sqlite3`/`node-pty` are compiled for **system Node** in the pnpm store (so dev + vitest work). Packaging needs them compiled for **Electron's** ABI. That rebuild:
 
-- runs in the `pack`/`dist` scripts and the release workflow, **never** in a plain `pnpm build`, because it changes the binary every package shares.
-- is done by `apps/desktop/scripts/rebuild-natives.ts` calling `@electron/rebuild` **directly**. `electron-builder`'s own `npmRebuild` is disabled (`npmRebuild: false`) because it was observed producing a native binary that passed size and hash checks yet failed to `dlopen`.
+- runs in the `pack`/`dist` scripts and the release workflow — **never** in a plain `pnpm build`. Putting it in `build` flips the store-shared binary to Electron's ABI and breaks plain-Node vitest across the whole monorepo — see the gotcha below.
+- is done by `apps/desktop/scripts/rebuild-natives.ts` calling `@electron/rebuild` **directly**. `electron-builder`'s own `npmRebuild` is disabled (`npmRebuild: false`) because it was observed producing a `better-sqlite3` that passed size/hash checks yet failed to `dlopen` with a misleading `NODE_MODULE_VERSION` error.
 
-After packaging on your own machine, run `pnpm rebuild node-pty` from the repo root to put the system-Node build back.
+### ⚠️ Vitest gotcha: "Worker exited unexpectedly" means a poisoned better-sqlite3
 
-`better-sqlite3` needs none of this. Since version 13 it uses Node-API: the package carries one binary per platform (`prebuilds/<platform>-<arch>.node`) that both Node and Electron load. `electron-builder.yml` leaves out the ones for platforms we don't package.
+If `pnpm --filter @dorkos/desktop pack` or `dist` has run on this machine (both run `rebuild-natives.ts` first — or you ran `rebuild-natives.ts` directly), the shared `better_sqlite3.node` in the pnpm store is now compiled for Electron's ABI, not system Node. macOS code-signing enforcement then kills every plain-Node `dlopen` of it: the process exits **137** with **"Code Signature Invalid"**, one level below anything Vitest itself can catch or report.
+
+**Symptom:** Vitest workers die silently — `Worker exited unexpectedly`, no assertion failures — in every package whose tests load the shared better-sqlite3 binary: mesh/relay/client via `@dorkos/db`, site via better-auth's drizzle adapter. The pre-push test gate then blocks every push, with nothing in the output pointing at Electron packaging as the cause.
+
+**Fix:** `pnpm rebuild better-sqlite3 node-pty` from the repo root. Re-run it any time you package the desktop app locally — packaging re-poisons the shared binaries.
 
 ## 3. Bundling the tools the app runs on
 
@@ -297,7 +301,7 @@ pnpm --filter @dorkos/desktop exec tsx scripts/rebuild-natives.ts
 cd apps/desktop && CSC_IDENTITY_AUTO_DISCOVERY=false npx electron-builder --mac --arm64 --dir --config electron-builder.yml
 pnpm --filter @dorkos/desktop exec tsx scripts/smoke-packaged.ts
 
-pnpm rebuild node-pty   # ← from the repo root. See §2.
+pnpm rebuild better-sqlite3 node-pty   # ← from the repo root. Not optional. See §2.
 ```
 
 In CI this is `.github/workflows/desktop-smoke.yml` — a single macOS job (unsigned `--dir` pack, so it needs no Apple credentials), ~6 minutes end to end, running on PRs that touch `apps/desktop/**` and on pushes to `main` that touch the server, client or workspace packages. That asymmetry is deliberate — macOS runners are capped, and the server-bundle half of the risk is already covered on PRs by the ubuntu CLI smoke test; the workflow header explains it in full. The job runs **no tests** on purpose — it rebuilds the native modules for Electron's ABI, and that must never share a runner with vitest (§2).

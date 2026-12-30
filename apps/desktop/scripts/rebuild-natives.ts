@@ -6,27 +6,41 @@ import { fileURLToPath } from 'url';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DESKTOP_PKG = path.resolve(__dirname, '..');
 
-const NATIVE_MODULES = ['node-pty'];
+const NATIVE_MODULES = ['better-sqlite3', 'node-pty'];
 
 /**
- * Rebuild node-pty for Electron's own Node, immediately before packaging.
- *
- * `better-sqlite3` is not here on purpose: since 13 it is built on Node-API
- * and ships one ready-made binary per platform, which Node and Electron both
- * load. `--only` keeps it out; `-w` would add to the default list, not limit it.
+ * Rebuild the two native addons the packaged server needs — better-sqlite3
+ * and node-pty — against Electron's own Node ABI, immediately before
+ * packaging.
  *
  * Runs from the PACKAGING entry points only (`pack`/`dist` scripts and the
- * desktop-release workflow), never from `build`: the rebuilt binary lives in
- * the pnpm store shared by the whole monorepo, and a plain build must leave
- * that store alone. After packaging locally, `pnpm rebuild node-pty` puts the
- * system-Node binary back.
+ * desktop-release workflow), never from `build`: the rebuilt binaries live
+ * in the pnpm store shared by the whole monorepo, so flipping them to
+ * Electron's ABI breaks vitest/dev for every other package under plain Node
+ * until a manual `pnpm rebuild better-sqlite3 node-pty`. Keeping the flip
+ * scoped to packaging means a bare `pnpm build` (root turbo) stays
+ * side-effect-free. After packaging locally, run that `pnpm rebuild` to
+ * restore the system-Node binaries.
  *
- * It calls the `@electron/rebuild` CLI instead of electron-builder's built-in
- * `npmRebuild`, which was observed producing a native binary that looked right
- * and still failed to `dlopen`. It runs as a subprocess because the package's
- * JS API throws `paths[0] must be of type string` in this monorepo's
- * npm-config environment. electron-builder.yml sets `npmRebuild: false` so the
- * binary built here is packaged as it is.
+ * Why this exists instead of electron-builder's built-in `npmRebuild`: that
+ * automated step (`@electron/rebuild` invoked internally by electron-builder)
+ * was observed producing a better-sqlite3 binary that reported a plausible
+ * size/hash yet still failed to `dlopen` at runtime with a misleading "wrong
+ * NODE_MODULE_VERSION" error — Node's generic fallback message for a native
+ * addon load failure it can't otherwise explain, even with electron-builder's
+ * `buildDependenciesFromSource: true` forcing a from-source compile. The
+ * `@electron/rebuild` CLI, invoked directly (this script, via `execFileSync`
+ * — its JS API throws `paths[0] must be of type string` in this monorepo's
+ * npm-config environment, a known issue with calling it as a library rather
+ * than a subprocess), reliably produces a working binary: it fetches the
+ * correct prebuilt from npm's `_prebuilds` cache
+ * (`<module>-v<pkgVersion>-electron-v<abi>-<platform>-<arch>.tar.gz`) via
+ * `prebuild-install`, unlike whatever path electron-builder's internal
+ * wrapper was taking. Verified by extracting that exact cached tarball and
+ * `require()`-ing it directly under `ELECTRON_RUN_AS_NODE=1` — it loads
+ * fine. electron-builder.yml sets `npmRebuild: false` so electron-builder
+ * packages this already-correct binary as-is instead of redoing (and
+ * re-breaking) the work.
  */
 function main(): void {
   const electronPkg = JSON.parse(
@@ -49,22 +63,27 @@ function main(): void {
   );
   execFileSync(
     cli,
-    ['-f', '-v', electronPkg.version, '-a', process.arch, '--only', NATIVE_MODULES.join(',')],
+    ['-f', '-v', electronPkg.version, '-a', process.arch, '-w', NATIVE_MODULES.join(',')],
     { cwd: DESKTOP_PKG, stdio: 'inherit', shell: isWindows }
   );
-  console.log('✓ Native addon rebuilt for Electron.');
+  console.log('✓ Native addons rebuilt for Electron.');
 }
 
 main();
 
-// Its own block, not a bare console.log line: electron-builder and
-// @electron/rebuild both stream verbose output, and one line gets lost in it.
-// Only a successful rebuild reaches it, because a failed one throws.
+// Distinct multi-line block, not a bare console.log line — electron-builder
+// and @electron/rebuild both stream verbose output, and a single line gets
+// lost in it. Placed after `main()` returns (not inside it, and not guarded
+// by any env check): a failed rebuild throws out of `main()`, which exits
+// the process before this line is ever reached, so the warning only fires on
+// the success path where the shared binaries were actually poisoned.
 const RULE = '═'.repeat(70);
 console.log(`
 ${RULE}
-⚠️  ${NATIVE_MODULES.join(' and ')} in the shared pnpm store is now built for Electron.
-   To put the system-Node build back:
+⚠️  ${NATIVE_MODULES.join(' and ')} are now built for Electron's ABI, not
+   system Node. These binaries live in the pnpm store shared by the whole
+   monorepo — expect mesh/relay/site/client vitest workers to fail until
+   you rebuild them for system Node:
 
        pnpm rebuild ${NATIVE_MODULES.join(' ')}
 
