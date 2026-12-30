@@ -49576,7 +49576,7 @@
                         "$ref": "#/components/schemas/ChannelType"
                       },
                       {
-                        "description": "Optional channel type filter: dm, group, channel, or thread"
+                        "description": "Optional channel type filter: dm or group"
                       }
                     ]
                   },

@@ -359,7 +359,7 @@ export class BindingStore {
    *
    * @param adapterId - The adapter that received the message
    * @param chatId - Optional chat identifier from the message subject
-   * @param channelType - Optional channel type from envelope metadata
+   * @param channelType - `'group'` from the subject; none, with a chat, is a direct message
    */
   resolve(adapterId: string, chatId?: string, channelType?: string): AdapterBinding | undefined {
     return this._resolve(adapterId, chatId, channelType, { includeDisabled: false });
@@ -377,7 +377,7 @@ export class BindingStore {
    *
    * @param adapterId - The adapter that received the message
    * @param chatId - Optional chat identifier from the message subject
-   * @param channelType - Optional channel type from envelope metadata
+   * @param channelType - `'group'` from the subject; none, with a chat, is a direct message
    */
   resolveIncludingDisabled(
     adapterId: string,
@@ -411,7 +411,7 @@ export class BindingStore {
       else return 0; // explicit chatId mismatch
     }
     if (binding.channelType) {
-      if (binding.channelType === channelType) score += 2;
+      if (binding.channelType === (channelType ?? (chatId ? 'dm' : undefined))) score += 2;
       else return 0; // explicit channelType mismatch
     }
     return score;

@@ -94,6 +94,16 @@ function refuseUnknownAgent(manager: ChatRouteManager, agentId: string): void {
   }
 }
 
+/**
+ * Refuse a chat kind no message arrives as: every one is a direct message or a
+ * group's. A stored route keeps the kind it has, so sending that back is fine.
+ */
+function refuseUnusedKind(asked: AdapterBinding['channelType'] | null, stored?: string): void {
+  if (asked && asked !== 'dm' && asked !== 'group' && asked !== stored) {
+    refuseChatRoute('RELAY_CHAT_ROUTE_KIND');
+  }
+}
+
 /** "One chat, one agent": the route that holds the chat, so the app can offer a move. */
 function chatTaken(err: BindingConflictError): never {
   refuseChatRoute('CHAT_ALREADY_BOUND', {
@@ -140,6 +150,7 @@ export async function createChatRoute(
   const bindingStore = storeOf(manager);
   const parsed = CreateBindingRequestSchema.safeParse(request);
   if (!parsed.success) throw parsed.error;
+  refuseUnusedKind(parsed.data.channelType);
   const widens = createWidens(parsed.data);
   if (!widening && widens.length > 0) refuseChatRoute('RELAY_CHAT_ROUTE_WIDENS', { widens });
   if (!manager.getAdapter(parsed.data.adapterId)) {
@@ -238,6 +249,7 @@ export async function updateChatRoute(
   // `bridge: 'room'` needs one chat, judged on the MERGED state: a change is partial.
   const existing = store.getById(id);
   if (existing) {
+    refuseUnusedKind(change.channelType, existing.channelType);
     const chatId = change.chatId !== undefined ? change.chatId : existing.chatId;
     if (!bridgeAllowsChatId({ bridge: change.bridge ?? existing.bridge, chatId })) {
       refuseChatRoute('RELAY_CHAT_ROUTE_NEEDS_ONE_CHAT');
