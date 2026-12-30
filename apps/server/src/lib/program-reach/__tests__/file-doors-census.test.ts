@@ -26,8 +26,8 @@ const BASELINE = path.resolve(__dirname, '../../../http/__tests__/route-census.b
 const routes = (JSON.parse(readFileSync(BASELINE, 'utf8')) as { routes: string[] }).routes;
 const capabilities = composeCapabilityRegistryForDocs().capabilities;
 
-/** Every input name anywhere in a tool's input. */
-function inputNames(schema: z.ZodType): Set<string> {
+/** Every input name anywhere in what a tool is sent: its input, and a body it reads itself. */
+function inputNames({ input, httpBody }: (typeof capabilities)[number]): Set<string> {
   const names = new Set<string>();
   const walk = (node: unknown): void => {
     if (Array.isArray(node)) return node.forEach(walk);
@@ -38,7 +38,9 @@ function inputNames(schema: z.ZodType): Set<string> {
     }
     Object.values(node).forEach(walk);
   };
-  walk(z.toJSONSchema(schema, { io: 'input', unrepresentable: 'any' }));
+  for (const schema of [input, httpBody]) {
+    if (schema) walk(z.toJSONSchema(schema, { io: 'input', unrepresentable: 'any' }));
+  }
   return names;
 }
 
@@ -67,7 +69,7 @@ describe('file doors census', () => {
   it('answers every tool a key can reach that is handed a path', () => {
     const unanswered = capabilities
       .filter((c) => c.surfaces.http?.audience !== 'person')
-      .filter((c) => [...inputNames(c.input)].some((name) => NAMES_A_PATH.test(name)))
+      .filter((c) => [...inputNames(c)].some((name) => NAMES_A_PATH.test(name)))
       .map((c): string => c.id)
       .filter((id) => fileCapabilityAnswer(id) === undefined);
     expect(unanswered).toEqual([]);
@@ -93,7 +95,7 @@ describe('file doors census', () => {
       if ('open' in row) return [];
       // `projectPath` and the rest are one list the package tools share: each uses some of it.
       const fields = [...(row.named ?? []), ...(row.local ?? [])];
-      const declared = inputNames(tool.input);
+      const declared = inputNames(tool);
       const used = fields.length === 0 || fields.some((field) => declared.has(field));
       // Every path the tool takes is one its row looks at.
       const missed =
@@ -155,7 +157,7 @@ describe('file doors census', () => {
     expect(ran.sort()).toEqual(['agent.send', 'runs.get', 'runs.halt']);
     const takesAPath = capabilities
       .filter((c) => ran.includes(c.id))
-      .filter((c) => [...inputNames(c.input)].some((name) => NAMES_A_PATH.test(name)));
+      .filter((c) => [...inputNames(c)].some((name) => NAMES_A_PATH.test(name)));
     expect(takesAPath.map((c) => c.id)).toEqual([]);
   });
 
