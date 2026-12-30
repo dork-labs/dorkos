@@ -22,6 +22,8 @@ export interface StartCaller {
   displayName?: string;
   /** The calling chat, or null with none. */
   chat: Pick<CallingChat, 'sessionId' | 'chosenFull'> | null;
+  /** The chat the agent's token names, for a call that names no chat of its own. */
+  tokenChat?: string;
   /**
    * Whether the gate decided this call on a permission other than Allowed (a card stood, or
    * would have stood, before it), as the registry's own gate view says. Absent where no gate
@@ -52,12 +54,12 @@ interface StartFactsInput {
  */
 export function outsiderStartCeiling(
   services: StartServices,
-  caller: Pick<StartCaller, 'agentPath' | 'chat'>
+  caller: Pick<StartCaller, 'agentPath' | 'chat' | 'tokenChat'>
 ): {
   permissionCeiling?: TurnPermissionCeiling;
   carriedMarks?: { outsider: true };
 } {
-  const bound = services.markedBoundOf(caller.chat?.sessionId, caller.agentPath);
+  const bound = services.markedBoundOf(caller.chat?.sessionId, caller.agentPath, caller.tokenChat);
   // A named calling chat answers for itself, never through its agent's other chats (DOR-4698).
   // A spin-off's start carries no sources, so trusted reads still hold here (fewer-asks §8.2).
   const chat = caller.chat?.sessionId;

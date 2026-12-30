@@ -162,10 +162,10 @@ export function directSendDepsFor(
         });
         return chat.ok ? { chatId: chat.chatId, agentPath: chat.agentPath } : undefined;
       },
-      agentTurnHold: (agentPath, chat) => {
+      agentTurnHold: (agentPath, chat, tokenChat) => {
         const ceiling = chat
           ? markedBoundOf(chat.chatId, undefined)
-          : markedBoundOf(undefined, agentPath);
+          : markedBoundOf(undefined, agentPath, tokenChat);
         return {
           ...(ceiling !== undefined ? { ceiling } : {}),
           marked: chat

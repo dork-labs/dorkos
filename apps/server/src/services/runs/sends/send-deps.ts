@@ -71,9 +71,14 @@ export interface DirectSendDeps {
   /**
    * What a calling agent's work carries (§7.6): its bounds, and whether it holds
    * outside words. Asked of the calling chat alone, as a `chat_send` is; with no
-   * chat, of the agent's running turns.
+   * chat, of the agent's running turns, but a key's limit of the chat its token
+   * names when it names one.
    */
-  readonly agentTurnHold: (agentPath: string, chat: CallingChat | undefined) => AgentTurnHold;
+  readonly agentTurnHold: (
+    agentPath: string,
+    chat: CallingChat | undefined,
+    tokenChat?: string
+  ) => AgentTurnHold;
   /**
    * The computer side's facts for a kept chat (§6.3): whether it is bound, and
    * to which agent home. A chat that is gone answers unbound.
