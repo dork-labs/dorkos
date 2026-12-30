@@ -30,7 +30,7 @@ import { sessionOriginResolvers } from '../reads/session-origins.js';
 import { connectorEventMiniApps } from './capability-wiring/connector-event-mini-apps.js';
 import * as heartbeats from '../../services/heartbeats/index.js';
 import { heartbeatMarks } from '../records/agent-file-wiring.js';
-import { localBirthGuard } from '../computers/agent-run-starts.js';
+import { beatChatRules } from '../computers/moved-chats/beat-chat-places.js';
 import { chatStaysOnNow } from '../computers/remote-hand-over.js';
 import { getRunRecord, handOverTurn, turnPort } from '../../services/runs/index.js';
 import { sessionListBroadcaster } from '../../services/session/catalog/session-list-broadcaster.js';
@@ -251,7 +251,7 @@ export function mountCoreRoutes(refs: ServerRefs, built: MountCoreRoutesInput) {
   const origins = sessionOriginResolvers(refs, roomStore);
   // Agents wake on a beat or an event (spec `heartbeats`); sets the beat-chat label resolver.
   heartbeats.startHeartbeats({
-    checkFreshChat: localBirthGuard(),
+    ...beatChatRules(db),
     origins,
     db,
     meshCore: () => refs.meshCore,

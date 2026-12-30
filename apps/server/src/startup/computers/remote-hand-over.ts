@@ -507,6 +507,11 @@ export function runStartSources(db: Db, refs: Pick<ServerRefs, 'meshCore' | 'tas
 /** What the target rule reads, once the hand-over is composed; none on an agent computer. */
 let targets: RemoteTargetSources | undefined;
 
+/** What the target rule reads now, for a reader that asks it itself. */
+export function remoteTargetsNow(): RemoteTargetSources | undefined {
+  return targets;
+}
+
 /**
  * The computer a chat stays on after its agent moved away, for the chat's read
  * and for every door that takes a message (W18), or `undefined` when it can take

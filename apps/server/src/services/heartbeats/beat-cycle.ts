@@ -27,7 +27,7 @@ import {
 } from '@dorkos/shared/heartbeat-schemas';
 import { isWithinWorkingHours, type ResolvedWorkingHours } from '@dorkos/shared/working-hours';
 import { FAILURE_STORM_AT, type BeatClock } from './beat-scheduler.js';
-import { resolveBeatChat, type BeatChat } from './beat-chat.js';
+import type { BeatChat } from './beat-chat.js';
 import type { BeatTurnEnd, BeatTurnLauncher } from './beat-launch.js';
 import type { AccountPreview } from '../runs/index.js';
 import type { BeatAccounts } from './accounts/beat-accounts.js';
@@ -36,6 +36,7 @@ import type { BeatPlan } from './beat-plan.js';
 import { buildBeatPrompt, type ReportMaterial } from './beat-prompt.js';
 import { liveBeatTurn, registerBeatTurn, settleBeatTurn, type BeatTurn } from './beat-turns.js';
 import type { HeartbeatStore } from './heartbeat-store.js';
+import { beatChatNow, type BeatChatPlaces } from './moved-chat/moved-beat-chat.js';
 import { combineCeilings, startSourcesFor } from './raises/beat-marks.js';
 import {
   runGatherers,
@@ -95,6 +96,8 @@ export interface BeatCycleDeps {
   triage?: BeatTriagePort;
   /** Which account a beat turn runs on (`beat-accounts.ts`); absent, it runs where its chat is. */
   accounts?: BeatAccounts;
+  /** Where beat chats stay once their agent moved (W20). Absent, every chat takes a turn. */
+  chatPlaces?: BeatChatPlaces;
   /** Marks a kept watch fire read by a beat's run (`watch-items.ts`); absent, none is read. */
   readKeptFire?(fireId: string, runId: string): boolean;
   /** Which watch fires are still kept as the beat's turn starts; absent, none is looked at again. */
@@ -312,12 +315,8 @@ export async function runTurn(
 ): Promise<BeatResult> {
   const { agent } = ctx;
   const state = deps.store.getState(agent.id);
-  const today = resolveBeatChat(
-    state,
-    new Date(deps.clock.now()),
-    deps.hoursFor(agent.id).timezone,
-    deps.mintId
-  );
+  const zone = deps.hoursFor(agent.id).timezone;
+  const today = beatChatNow(deps, agent.id, state, deps.clock.now(), zone);
   if (!today.isNew && deps.launcher.isBusy(today.sessionId)) return busy(deps, ctx);
   // Out of usage: move to a fresh chat on another account, or skip (`beat-accounts.ts`).
   const outlook = (await deps.accounts?.preview(agent, today.sessionId, { afterLimit })) ?? {
@@ -329,6 +328,7 @@ export async function runTurn(
     outlook.kind === 'move'
       ? { ...today, sessionId: (deps.mintId ?? randomUUID)(), isNew: true }
       : today;
+  const moved = deps.chatPlaces?.heldTo({ ...chat, agentId: agent.id, zone });
   // A ULID: the turn port names the beat's run by it, and the dispatcher starts its turn under it.
   const messageId = ulid();
   const openRaises = deps.outbox.openRaises(agent.id);
@@ -377,7 +377,7 @@ export async function runTurn(
   );
   // Open to-dos given by others hold the beat to their lowest stored authority (DOR-3088, Must 4).
   const owed = deps.todoPromises.openCeiling?.(agent.id);
-  const carried = combineCeilings(ceilingCarrying(read), owed);
+  const carried = combineCeilings(combineCeilings(ceilingCarrying(read), owed), moved);
   // Resolves when the turn begins: after a wait, when every launch slot was taken.
   const launched = await deps.launcher.launch({
     ...selected,
