@@ -177,6 +177,11 @@ describe('a turn the home starts on an agent computer', () => {
     expect(await send({ carriedMarks: { outsider: true } })).toEqual({ accepted: true });
     expect(await send({ askedByRef })).toEqual({ accepted: true });
     await vi.waitFor(() => expect(heard).toHaveLength(2), 10_000);
+    // The one made from outside words begins marked; the other doesn't.
+    expect(runtime.sendMessage.mock.calls.map(([, , opts]) => opts?.carriedMarks)).toEqual([
+      { outsider: true },
+      undefined,
+    ]);
   }, 30_000);
 
   it('stops at the home’s word, and the run ends as stopped', async () => {
