@@ -1,7 +1,16 @@
-# Changelog archive: v0.1.0 – v0.158.0
+# Changelog archive: v0.1.0 – v0.158.1
 
 Released versions aged out of the top-level [CHANGELOG.md](../../CHANGELOG.md).
 See [changelog/README.md](../README.md) for the fragment workflow.
+
+## [0.158.1] - 2026-12-21
+
+### Fixed
+
+- DorkOS starts even when a message from a connected app was left half-delivered long enough for that app's notification to be cleaned up. Before, that one leftover stopped DorkOS starting every time, until someone edited its data by hand. It's now settled as "outcome unknown" with a line in the log, and the rest of startup carries on.
+- Usage data joins your DorkOS account only once linking this computer finishes. A link you start and don't finish leaves it anonymous. (DOR-5745)
+- When telemetry is turned off for this computer (for example with `DO_NOT_TRACK`), Settings › Privacy & data says so in one line at the top, and every sharing switch shows off and locked. Your choices come back when it's turned back on. (DOR-5745)
+- In Settings › Privacy & data, "Link usage data to your account" now sits indented under feature-usage events, the switch it depends on. (DOR-5745)
 
 ## [0.158.0] - 2026-12-20
 
@@ -10352,6 +10361,7 @@ save also made DorkOS reload that file. Now it writes only when something actual
 - Keyboard shortcuts for navigation
 - Directory picker for working directory selection
 
+[0.158.1]: https://github.com/dork-labs/dorkos/compare/v0.158.0...v0.158.1
 [0.158.0]: https://github.com/dork-labs/dorkos/compare/v0.157.0...v0.158.0
 [0.157.0]: https://github.com/dork-labs/dorkos/compare/v0.156.0...v0.157.0
 [0.156.0]: https://github.com/dork-labs/dorkos/compare/v0.155.0...v0.156.0
