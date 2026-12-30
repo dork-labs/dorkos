@@ -41,6 +41,7 @@ import { RestartNoticePayloadSchema } from '../restart-notices.js';
 import {
   ApprovalLeftBehindPayloadSchema,
   ChatLeftBehindPayloadSchema,
+  LostWorkGivenUpPayloadSchema,
   WakeNotDeliveredPayloadSchema,
   WatchLeftBehindPayloadSchema,
 } from '../wake-not-delivered.js';
@@ -183,6 +184,13 @@ export function notifyPersonHandler(deps: NotifyPersonDeps = {}): EffectHandler 
           sessionLabel: sessionLabelFor(deps.placeOf?.(chat.sessionId).cwd),
           staysOn: deps.staysOn?.(chat.sessionId) ?? {},
         };
+        return tell(ctx, (onStored) => notify('wake.expired', payload, { onStored }));
+      }
+      const givenUp = LostWorkGivenUpPayloadSchema.safeParse(effect.payload);
+      if (givenUp.success) {
+        const { notice: _notice, ...lost } = givenUp.data;
+        const sessionLabel = sessionLabelFor(deps.placeOf?.(lost.sessionId).cwd);
+        const payload = { ...lost, sessionLabel };
         return tell(ctx, (onStored) => notify('wake.expired', payload, { onStored }));
       }
       const untold = ApprovalLeftBehindPayloadSchema.safeParse(effect.payload);

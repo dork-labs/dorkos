@@ -3,8 +3,7 @@
  * background-work wake (DOR-2065), routed through the run record and
  * unchanged for the user. After a restart, a chat whose ended turn left
  * background work running gets a new turn with the same message, under the
- * same skips: a busy chat, a room's or a task's chat, a record past the age
- * bound (`RUNS.RESTART_AGE_BOUND_MS`, the one bound recovery reads too).
+ * same skips: a busy chat, a room's or a task's chat.
  *
  * Recovery saves one effect per record that wakes, before the worker starts,
  * and only for a chat whose runtime declares `wakesForLostBackgroundWork`
@@ -14,8 +13,13 @@
  * when an earlier one never began): a boot that dies mid-wake finds that run
  * and wakes nobody twice. A record is let go once its chat is settled: its turn
  * began, or the chat was busy or gone. A wake that throws is tried again with
- * the worker's backoff, until the effect's hour runs out; the record stays, and
- * the next boot owes the wake again while the record is young enough.
+ * the worker's backoff.
+ *
+ * **When the tries run out** (the effect's hour, its last failed try, or a
+ * record already past `RUNS.RESTART_AGE_BOUND_MS` at a restart) the person gets
+ * one card, saved in the write that ends the effect, and the record is let go
+ * after it. That card is the last word: no later boot tries again, and a wake
+ * still on its way starts no turn ({@link assertLostWorkMayStart}).
  *
  * **When the chat's agent moved** (spec `space-computer-contract` §9; step
  * W20) the chat takes no more turns, so none starts: the person's card is saved
@@ -30,6 +34,7 @@ import type { WakeOutcome } from '../../session/turn-port/index.js';
 import { chatKeyOf } from '../../session/turn-port/index.js';
 import type { EffectStore, NewEffect, TurnEffect } from '../effects/effect-store.js';
 import { retryDelayMs, type EffectAnswer, type EffectHandler } from '../effects/worker.js';
+import { lostWorkGivenUpNotice } from '../effects/wake-not-delivered.js';
 import { leftBehindCard, type StaysWhere } from '../remote-runs/left-behind.js';
 import { remoteTargetOf, type RemoteTargetSources } from '../remote-runs/remote-target.js';
 import type { RunStore, TurnRun } from '../run-store.js';
@@ -150,7 +155,7 @@ export function lostWorkSettled(runs: Pick<RunStore, 'findByStartKey'>, key: str
 /** What the handler needs. */
 export interface LostWorkWakeDeps {
   runs: RunStore;
-  effects: Pick<EffectStore, 'transaction' | 'insert'>;
+  effects: Pick<EffectStore, 'transaction' | 'insert' | 'byKey'>;
   /** Wake one chat: the computer face's seam (`wakeChatForLostWork`). */
   wakeLostWork: (chat: {
     sessionId: string;
@@ -175,21 +180,33 @@ function placeOf(
   return target.binding ? 'computer' : 'home';
 }
 
+/** Whether an effect ended with its work not done, so its person has the card. */
+function gaveUp(effect: Pick<TurnEffect, 'state'> | undefined): boolean {
+  return effect?.state === 'expired' || effect?.state === 'dropped';
+}
+
 /**
- * Ask again, in the write that starts a lost-work wake's turn, that its chat
- * still takes turns here: its agent may have left since the handler asked. A
- * throw undoes that write, so nothing runs, and the handler's next look finds
- * where the chat stays. Any other run passes.
+ * Ask again, in the write that starts a lost-work wake's turn, that it may
+ * still start: its effect may have ended while the wake was on its way, and
+ * its agent may have left since the handler asked. A throw undoes that write,
+ * so nothing runs, and the handler's next look finds where the chat stays. Any
+ * other run passes.
  *
+ * @param effects - The outbox, which holds the wake's effect.
  * @param remote - Where chats and agents are; none, every chat runs here.
  * @param run - The run, as just moved.
- * @throws When the chat takes no turn here, or where it is can't be read.
+ * @throws When the wake is over, the chat takes no turn here, or where it is can't be read.
  */
-export function assertLostWorkStartsHere(
+export function assertLostWorkMayStart(
+  effects: Pick<EffectStore, 'byKey'>,
   remote: RemoteTargetSources | undefined,
   run: Pick<TurnRun, 'status' | 'startKey' | 'sessionId'>
 ): void {
   if (run.status !== 'started' || !run.startKey?.startsWith(LOST_WORK_KEY)) return;
+  // A later try's key is its effect's with a number after it (`latestWake`).
+  const effect = effects.byKey(run.startKey) ?? effects.byKey(run.startKey.replace(/:\d+$/, ''));
+  if (effect?.state !== 'pending' && effect?.state !== 'leased')
+    throw new Error('This wake is over: its work was settled or given up.');
   if (placeOf(remote, run.sessionId) !== 'here')
     throw new Error('The chat takes no turn on this computer: its agent has moved.');
 }
@@ -200,11 +217,48 @@ export function assertLostWorkStartsHere(
  * @param deps - The run record, the wake, the record's release and where chats run.
  */
 export function lostWorkWakeHandler(deps: LostWorkWakeDeps): EffectHandler {
+  /** Where a chat stays for good, or `undefined` while it doesn't or that can't be read. */
+  const staysAt = (chatKey: string): StaysWhere | undefined => {
+    try {
+      const place = placeOf(deps.remote, chatKey);
+      return place === 'here' || place === 'moving' ? undefined : place;
+    } catch {
+      return undefined;
+    }
+  };
+  /** Save the card for work given up, in the caller's transaction; none when a turn began after all. */
+  const tellGivenUp = (effect: TurnEffect, now: number): void => {
+    if (effect.sessionId === null || lostWorkSettled(deps.runs, effect.key)) return;
+    const sessionId = chatKeyOf(effect.sessionId);
+    const where = staysAt(sessionId);
+    deps.effects.insert(
+      where
+        ? leftBehindCard(deps, { sessionId, what: 'background', where }, now)
+        : lostWorkGivenUpNotice({ sessionId, work: effect.key }, now)
+    );
+  };
+  /** The effect ended, inside that write: given up, it owes the card, and its record goes after it. */
+  const ended = ({ key }: TurnEffect): void => {
+    const effect = deps.effects.byKey(key);
+    if (!effect || !gaveUp(effect)) return;
+    tellGivenUp(effect, Date.parse(effect.settledAt!));
+    queueMicrotask(() => {
+      try {
+        // Read again: a write that was undone owes the wake as before.
+        if (gaveUp(deps.effects.byKey(key))) deps.release(key);
+      } catch {
+        // The next boot finds the effect ended, and lets the record go.
+      }
+    });
+  };
+
   return {
+    onExpired: ended,
+    onEnded: ended,
     async handle(effect, ctx) {
       const parsed = LostWorkPayloadSchema.safeParse(effect.payload);
       if (!parsed.success) return { kind: 'drop', reason: 'unreadable_payload' };
-      const { sessionId, cwd } = parsed.data;
+      const { sessionId, cwd, since } = parsed.data;
       const settle = (outcome: unknown): EffectAnswer => {
         deps.release(effect.key);
         return { kind: 'done', outcome };
@@ -217,6 +271,14 @@ export function lostWorkWakeHandler(deps: LostWorkWakeDeps): EffectHandler {
 
       const { run: last, made, nextKey } = latestWake(deps.runs, effect.key);
       if (last && settles(last)) return settle({ alreadyWoken: true });
+      // Too old to carry on by itself: said once, never dropped without a word.
+      if (ctx.now() - since > RUNS.RESTART_AGE_BOUND_MS) {
+        deps.effects.transaction(() => {
+          tellGivenUp(effect, ctx.now());
+          ctx.markDone({ givenUp: 'too_old' });
+        });
+        return settle({ givenUp: 'too_old' });
+      }
       if (last && last.status !== 'cancelled') return later(BEGAN_CHECK_MS, STARTING);
       // Taken, and then its turn never began: tried again, waiting longer each time.
       if (last && waitsFor(effect) === STARTING) return later(retryDelayMs(made), 'retry');

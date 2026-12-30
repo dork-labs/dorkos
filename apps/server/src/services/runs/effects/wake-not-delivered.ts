@@ -18,7 +18,9 @@
  * It tells, too, of any other run that ended for that reason
  * (`remote-runs/left-behind.ts`, W20): one card for each kind of start and each
  * stay of a chat, so a chat that keeps being woken raises one. An approval's
- * answer gets a card of its own, which says what became of it.
+ * answer gets a card of its own, which says what became of it. So does a chat's
+ * background work that a restart stopped and no turn could pick up again
+ * (`recovery/lost-work.ts`): one card for each time work was lost.
  *
  * @module services/runs/effects/wake-not-delivered
  */
@@ -31,7 +33,7 @@ import { NOTIFY_PERSON_NOT_AFTER_MS } from './handlers/notify-person.js';
 /** The notice kind's payload. */
 export interface WakeNotDeliveredPayloads {
   /** A watcher's wake waited too long and never reached its chat. */
-  'wake.expired': AppWakeNotDelivered | ChatLeftBehind | ApprovalLeftBehind;
+  'wake.expired': AppWakeNotDelivered | ChatLeftBehind | ApprovalLeftBehind | LostWorkGivenUp;
 }
 
 /** A mini app's wake that never reached its chat. */
@@ -96,6 +98,16 @@ interface ApprovalLeftBehind {
   ended: UntoldEnding;
 }
 
+/** Background work a restart stopped, which DorkOS no longer tries to pick up. */
+interface LostWorkGivenUp {
+  /** The chat that held the work. */
+  sessionId: string;
+  /** What to call the chat in a sentence. */
+  sessionLabel: string;
+  /** The key of the wake that was given up. */
+  work: string;
+}
+
 /** The `notify_person` payload that carries it: references only (§6.1). */
 export const WakeNotDeliveredPayloadSchema = z.strictObject({
   notice: z.literal('wake_expired'),
@@ -132,6 +144,18 @@ export const ApprovalLeftBehindPayloadSchema = z.strictObject({
   ended: UntoldEndingSchema,
 });
 
+/** The payload of lost background work that was given up. */
+export const LostWorkGivenUpPayloadSchema = z.strictObject({
+  notice: z.literal('lost_work_given_up'),
+  sessionId: z.string().min(1),
+  work: z.string().min(1),
+});
+
+/** That notice's key, and its row's dedupe key: one card for each time work was lost. */
+function givenUpKey({ work }: { work: string }): string {
+  return `notify:${work}:given_up`;
+}
+
 /** That notice's key, and its row's dedupe key: one card for each approval. */
 function untoldAnswerKey({ approvalId }: { approvalId: string }): string {
   return `notify:approval:${approvalId}:left_behind`;
@@ -166,6 +190,7 @@ function whyNotWoken(p: WakeNotDeliveredPayloads['wake.expired']): string {
       p.where === 'home' ? 'your main computer' : (p.staysOn.computerName ?? 'another computer');
     return `Its agent moved, but the chat stays on ${place}. Start a new chat.`;
   }
+  if ('work' in p) return 'A restart stopped its background work. Open the chat to carry on.';
   if (p.watchId !== undefined) {
     const computer = p.staysOn?.computerName ?? 'another computer';
     return `That chat stays on ${computer}, so its watch ended. Use a new chat.`;
@@ -191,12 +216,15 @@ export const WAKE_NOT_DELIVERED_ENTRIES: {
     subjectType: 'session',
     locate: (p) => ({ subjectId: p.sessionId, sessionId: p.sessionId }),
     title: (p) =>
-      'what' in p || 'ended' in p
-        ? `${p.sessionLabel} couldn’t carry on`
-        : `${theApp(p.name)} couldn’t wake a chat`,
+      'extensionId' in p
+        ? `${theApp(p.name)} couldn’t wake a chat`
+        : `${p.sessionLabel} couldn’t carry on`,
     body: whyNotWoken,
-    dedupeKey: (p) =>
-      'ended' in p ? untoldAnswerKey(p) : 'what' in p ? leftBehindKey(p) : noticeKey(p),
+    dedupeKey: (p) => {
+      if ('ended' in p) return untoldAnswerKey(p);
+      if ('what' in p) return leftBehindKey(p);
+      return 'work' in p ? givenUpKey(p) : noticeKey(p);
+    },
     relay: 'never',
   },
 };
@@ -260,6 +288,29 @@ export function chatLeftBehindNotice(chat: LeftBehindRef, now: number): NewEffec
     sessionId: chat.sessionId,
     payload: { notice: 'chat_left_behind', ...chat } satisfies z.infer<
       typeof ChatLeftBehindPayloadSchema
+    >,
+    delivery: 'repeatable',
+    notAfter: now + NOTIFY_PERSON_NOT_AFTER_MS,
+  };
+}
+
+/**
+ * The notice for background work a restart stopped, once DorkOS stops trying
+ * to pick it up. One for each time a chat lost work.
+ *
+ * @param lost - The chat, and the key of the wake that was given up.
+ * @param now - The clock, epoch ms.
+ */
+export function lostWorkGivenUpNotice(
+  lost: { sessionId: string; work: string },
+  now: number
+): NewEffect {
+  return {
+    kind: 'notify_person',
+    key: givenUpKey(lost),
+    sessionId: lost.sessionId,
+    payload: { notice: 'lost_work_given_up', ...lost } satisfies z.infer<
+      typeof LostWorkGivenUpPayloadSchema
     >,
     delivery: 'repeatable',
     notAfter: now + NOTIFY_PERSON_NOT_AFTER_MS,

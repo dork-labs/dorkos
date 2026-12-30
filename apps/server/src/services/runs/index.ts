@@ -62,7 +62,7 @@ import { SpaceTurnPort } from './turn-port.js';
 import { chatRunsOf, RunAnnouncer } from './run-view.js';
 import { RunRecovery, type BootFacts } from './recovery/run-recovery.js';
 import { RESTART_SOURCE, restartWordSource } from './recovery/continue-after-restart.js';
-import { assertLostWorkStartsHere } from './recovery/lost-work.js';
+import { assertLostWorkMayStart } from './recovery/lost-work.js';
 import { restartHandlers } from './recovery/restart-handlers.js';
 import { RoomOutcomes } from './effects/handlers/room-outcome.js';
 import { ScheduleCap, type ScheduleCapSource } from './schedule-cap.js';
@@ -232,7 +232,7 @@ export function createRunRecord(db: Db, opts: RunRecordOptions): RunRecord {
     // Its `start_turn` settles, goes back to `pending`, or wakes the waiting (read at call time).
     onMoved: (run, from, cause) => {
       // First: a throw undoes the move, before anything else hears of it (W20).
-      assertLostWorkStartsHere(opts.remote, run);
+      assertLostWorkMayStart(effects, opts.remote, run);
       // A protected source hears every move back in line with its cause, and
       // every ending after `started`, inside the move's transaction (T11b).
       if (from === 'starting' && run.status === 'queued') port.backInLine(run, cause);

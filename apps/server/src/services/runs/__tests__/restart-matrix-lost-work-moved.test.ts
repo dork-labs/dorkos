@@ -2,7 +2,8 @@
  * The wake for work a restart stopped (K13), when the chat's agent has moved
  * to another computer (spec `space-computer-contract` §9; step W20): the chat
  * takes no turn, the person gets one card, and the record of the lost work
- * goes only once a turn began or that card is saved.
+ * goes only once a turn began or that card is saved. The same card rule ends
+ * a wake whose tries ran out: one card, and nothing starts after it.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { eq, turnEffects } from '@dorkos/db';
@@ -10,7 +11,17 @@ import { CUT_SHORT_WAKE_MESSAGE } from '../../session/runtime-turns/wake-cut-sho
 import { RUNS } from '../../../config/constants.js';
 import type { RemoteStartDeps } from '../effects/handlers/start-remote.js';
 import type { LostWorkRecord } from '../recovery/lost-work.js';
-import { AGENT, boot, h, kill, pass, setUpHarness, tearDownHarness } from './restart-harness.js';
+import { WAKE_NOT_DELIVERED_ENTRIES } from '../effects/wake-not-delivered.js';
+import {
+  AGENT,
+  boot,
+  h,
+  kill,
+  pass,
+  settle,
+  setUpHarness,
+  tearDownHarness,
+} from './restart-harness.js';
 
 const AWAY = { hostId: 'dork:host:01KJXYKJYW4N8QGQ5W4GB6YH01', computerId: 'c1', moving: false };
 
@@ -56,14 +67,16 @@ function bootAgain(records = ledger) {
 }
 
 const wakes = () => h.answered.filter((words) => words === CUT_SHORT_WAKE_MESSAGE);
-const cards = () =>
+/** Every card about this chat's work, by its kind. */
+const told = () =>
   h.db
     .select()
     .from(turnEffects)
     .where(eq(turnEffects.kind, 'notify_person'))
     .all()
-    .map((row) => JSON.parse(row.payloadJson) as Record<string, unknown>)
-    .filter((card) => card.notice === 'chat_left_behind');
+    .map((row) => JSON.parse(row.payloadJson) as Record<string, unknown>);
+const cards = () => told().filter((card) => card.notice === 'chat_left_behind');
+const GIVEN_UP = expect.objectContaining({ notice: 'lost_work_given_up' });
 const wakeEffect = () =>
   h.db.select().from(turnEffects).where(eq(turnEffects.kind, 'lost_work_wake')).get();
 /** Let time pass, and give the worker its turn. */
@@ -140,18 +153,19 @@ describe('a chat whose agent is being moved', () => {
     expect([wakes().length, cards().length, ledger.length]).toEqual([woken, told, 0]);
   });
 
-  it('is owed its wake again by the next boot when the move outlasts it', async () => {
-    bootAgain([record()]);
+  it('gives up with one card when the move outlasts the hour', async () => {
+    const found = record();
+    bootAgain([found]);
     await pass();
     await after(RUNS.RESTART_FOLLOW_UP_MS + 1);
-    expect([wakeEffect()?.state, ledger.length]).toEqual(['expired', 1]);
+    expect([told(), ledger]).toEqual([[GIVEN_UP], []]);
 
+    // A boot that died before it let the record go: the card was the last word.
     kill();
     place = null;
-    bootAgain();
+    bootAgain([found]);
     await pass();
-    await after(1_001);
-    expect([wakes().length, cards().length, ledger.length]).toEqual([1, 0, 0]);
+    expect([wakes(), told(), ledger]).toEqual([[], [GIVEN_UP], []]);
   });
 });
 
@@ -205,4 +219,97 @@ it('keeps the record when the wake is taken but its turn never begins, and tries
   await after(5_001);
   await after(5_001);
   expect([wakes().length, cards().length, ledger.length, tries()]).toEqual([1, 0, 0, 3]);
+});
+
+it('gives up with one card after its last failed try, and no later boot tries again', async () => {
+  unreadable = true;
+  const found = record();
+  bootAgain([found]);
+  for (const ms of [0, 1_001, 5_001, 30_001, 120_001, 600_001, 600_001]) await after(ms);
+  expect([told(), ledger.length]).toEqual([[], 1]);
+  await after(600_001);
+  expect([told(), ledger]).toEqual([[GIVEN_UP], []]);
+  // The worker says it dropped an effect; nothing else complained.
+  expect(h.errors.mock.calls.splice(0)).toHaveLength(1);
+
+  kill();
+  [unreadable, place] = [false, null];
+  bootAgain([found]);
+  await pass();
+  expect([wakes(), told(), ledger]).toEqual([[], [GIVEN_UP], []]);
+});
+
+it('tells the person once about work already a day old at a restart, and wakes nobody', async () => {
+  place = null;
+  const old = record(h.now - RUNS.RESTART_AGE_BOUND_MS - 1);
+  for (let boots = 0; boots < 2; boots += 1) {
+    bootAgain([old]);
+    await pass();
+    expect([wakes(), told(), ledger]).toEqual([[], [GIVEN_UP], []]);
+    kill();
+  }
+});
+
+describe('a wake that ran out of time and begins late', () => {
+  /** A wake stuck before its run is made, past the worker's wait for it; call what it returns to let it begin. */
+  async function stuckWake(): Promise<() => Promise<void>> {
+    place = null;
+    let begin!: () => void;
+    const held = new Promise<void>((resolve) => {
+      begin = resolve;
+    });
+    h.inner.hasSession.mockReturnValue(false);
+    h.inner.getSession.mockImplementationOnce(async () => {
+      await held;
+      return { id: h.sessionId } as never;
+    });
+    bootAgain([record()]);
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      const taken = h.record!.worker.runOnce();
+      await vi.advanceTimersByTimeAsync(30_001);
+      await taken;
+    } finally {
+      vi.useRealTimers();
+    }
+    h.inner.hasSession.mockReturnValue(true);
+    expect([wakes().length, wakeEffect()?.state]).toEqual([0, 'pending']);
+    return async () => {
+      begin();
+      await settle();
+    };
+  }
+
+  it('starts no second turn once the next try ran', async () => {
+    const begin = await stuckWake();
+    await after(1_001);
+    await vi.waitFor(() => expect(wakes()).toHaveLength(1));
+    await vi.waitFor(() => expect(h.inner.isTurnOpen(h.sessionId)).toBe(false));
+
+    await begin();
+    await after(1_001);
+    expect([wakes().length, told(), ledger]).toEqual([1, [], []]);
+    expect(h.record!.store.listForChat(h.sessionId)).toHaveLength(1);
+    // Its run was refused, for its key is the other try's, and that is logged.
+    expect(h.errors.mock.calls.splice(0)).toHaveLength(1);
+  });
+
+  it('starts no turn after the card', async () => {
+    const begin = await stuckWake();
+    await after(RUNS.RESTART_FOLLOW_UP_MS + 1);
+    expect([told(), ledger]).toEqual([[GIVEN_UP], []]);
+
+    await begin();
+    await pass();
+    expect([wakes(), told()]).toEqual([[], [GIVEN_UP]]);
+  });
+});
+
+it('says what became of work that was given up', () => {
+  const card = WAKE_NOT_DELIVERED_ENTRIES['wake.expired'];
+  const payload = { sessionId: 'chat', sessionLabel: 'workshop', work: 'lost-work:chat:1' };
+  expect(card.title(payload)).toBe('workshop couldn’t carry on');
+  expect(card.body!(payload)).toBe(
+    'A restart stopped its background work. Open the chat to carry on.'
+  );
 });

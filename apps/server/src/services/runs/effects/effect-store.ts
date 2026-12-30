@@ -132,39 +132,6 @@ export class EffectStore {
   }
 
   /**
-   * Save an effect, also when one under its key ended with its work not done
-   * (expired, dropped or unknown): that one is owed again. An open or done one
-   * stays as it is.
-   *
-   * @param effect - The effect, whose work its caller knows is still owed.
-   */
-  insertAgain(effect: NewEffect): void {
-    const now = this.now();
-    const again = this.db
-      .update(turnEffects)
-      .set({
-        payloadJson: JSON.stringify(effect.payload ?? null),
-        state: 'pending',
-        availableAt: effect.availableAt ?? now,
-        notAfter: effect.notAfter,
-        attempts: 0,
-        leaseOwner: null,
-        leaseUntil: null,
-        outcome: null,
-        settledAt: null,
-      })
-      .where(
-        and(
-          eq(turnEffects.key, effect.key),
-          inArray(turnEffects.state, ['expired', 'dropped', 'unknown'])
-        )
-      )
-      .run().changes;
-    if (again > 0) this.announceWork();
-    else this.insert(effect);
-  }
-
-  /**
    * One effect by id.
    *
    * @param id - The effect.
