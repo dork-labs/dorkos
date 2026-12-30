@@ -296,7 +296,7 @@ relay: add_connection, claim_chat, save_connection, test_connection, turn_on_con
   no agent named              ddddd ddddd ddddd ddddd ddddd
 agent: get_send_policy, migrate_persona, set_send_policy
 agents: place
-approvals: list_declined_hooks
+approvals: answer_approval, ask_again, dismiss_suggestion, list_declined_hooks
 chat: stop_background_work, view_received_message
 cloud: assign_seat, cancel_link_flow, cancel_move, check_account_link, dismiss_credits_notice, keep_community, open_billing_page, release_seat, request_account_deletion, request_account_export, restore_community, set_default_credits, start_community, start_link_flow, take_community_claim_link, undo_filled_credits, unlink_account
 computers: create, get_frame, get_status, open_sign_in_window, return_control, send_input, start, start_chat, stop, take_control

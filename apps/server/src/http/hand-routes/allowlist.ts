@@ -10,10 +10,9 @@
  * from the network on purpose until the mount can tell an API key from a person
  * (`network-reachable`, DOR-5267), and three confirm-first connector writes
  * wait until the mount can hand a confirm what was bound at the ask
- * (`confirm-binds-at-ask`, DOR-5540). Three approval answers stay until
- * DOR-5542 rules their person bar (`person-bar-differs`). Four routes keep
- * caller checks of a shape no other route has, which the architect held off
- * the mount (`caller-shape-held`, bar 7). More shapes stay for good: a cookie
+ * (`confirm-binds-at-ask`, DOR-5540). Four routes keep caller checks of a
+ * shape no other route has, which the architect held off the mount
+ * (`caller-shape-held`, bar 7). More shapes stay for good: a cookie
  * of the route's own, the browser-viewer protocol, a proof in the body, a
  * `304` by ETag, an answer that is a secret, an answer built from the address
  * the caller used, and one path that runs several operations. Each entry says
@@ -58,12 +57,6 @@ type HandRouteCategory =
    * ruling, 2026-12-01.
    */
   | 'confirm-binds-at-ask'
-  /**
-   * A person-only approval answer that stays a hand route until DOR-5542 rules
-   * its person bar. NOT a hand route for good: these leave this list when it
-   * lands. The architect's ruling.
-   */
-  | 'person-bar-differs'
   /**
    * A route whose caller checks have a shape of their own, which the mount's
    * caller bar (bar 7) would have to learn for this one route alone. The
@@ -160,9 +153,6 @@ const NETWORK_REACHABLE_HELD =
 /** Why the confirm-first connector writes stay by hand for now (the architect's ruling). */
 const CONFIRM_BINDS_AT_ASK =
   'The confirm must run what the ask bound, which the mount cannot hand it yet, DOR-5540';
-
-/** Why the approval answers stay by hand for now (the architect's ruling). */
-const PERSON_BAR_DIFFERS = 'Stays a hand route until DOR-5542 rules its person bar';
 
 /** A write reachable from the network by design, held until A5 (DOR-5267). */
 const networkReachable = (
@@ -519,25 +509,6 @@ export const HAND_ROUTE_ALLOWLIST: readonly HandRouteAllowlistEntry[] = [
     path: '/api/connectors/reviews/:reviewRequestId/decision',
     category: 'confirm-binds-at-ask',
     reason: CONFIRM_BINDS_AT_ASK,
-  },
-  // Approval answers, until DOR-5542 rules their person bar.
-  {
-    method: 'POST',
-    path: '/api/approvals/:id/ask-again',
-    category: 'person-bar-differs',
-    reason: PERSON_BAR_DIFFERS,
-  },
-  {
-    method: 'POST',
-    path: '/api/approvals/:id/decision',
-    category: 'person-bar-differs',
-    reason: PERSON_BAR_DIFFERS,
-  },
-  {
-    method: 'POST',
-    path: '/api/approvals/:id/dismiss-suggestion',
-    category: 'person-bar-differs',
-    reason: PERSON_BAR_DIFFERS,
   },
   // Three caller shapes the mount's caller bar would learn for one route each (DOR-4978).
   callerShape(

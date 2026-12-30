@@ -448,13 +448,6 @@ export function createStepUpRoutes(deps: StepUpRouteDeps = liveDeps): Hono<ApiEn
         return refuse(c, 'precondition_failed');
       }
       const { status, body } = await taken.commit(honoRequestFacts(c));
-      // The approvals, tool-approval and extension-decision commits still say
-      // a changed request in their own old body (`409 different-request`);
-      // it is answered here as every other changed request is (DOR-4979).
-      if (status === 409 && (body as { code?: string } | null)?.code === 'different-request') {
-        await audit(c, taken, 'refused', 'different-request');
-        return refuse(c, 'precondition_failed');
-      }
       // The password matched, but a commit that answers 4xx or 5xx wrote nothing,
       // so the row says so rather than "Confirmed" (DOR-3836).
       if (status >= 400) await audit(c, taken, 'refused', `not-applied-${status}`);

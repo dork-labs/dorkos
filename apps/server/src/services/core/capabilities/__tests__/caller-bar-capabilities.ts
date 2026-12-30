@@ -206,6 +206,9 @@ export const CALLER_BAR_CAPABILITIES: Readonly<Record<string, HttpCallerBar>> = 
   'permissions.set_defaults': 'decision-authority',
   'permissions.undo_change': 'decision-authority',
   'approvals.list_declined_hooks': 'decision-authority',
+  'approvals.answer_approval': 'decision-authority',
+  'approvals.dismiss_suggestion': 'decision-authority',
+  'approvals.ask_again': 'decision-authority',
   'sessions.answer_ask': 'decision-authority',
   'canvas.allow_doc_route': 'decision-authority',
   // What agents are told, and a project's two agent-file writes, by their subjects (DOR-4978).

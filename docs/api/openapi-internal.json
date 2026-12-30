@@ -5274,305 +5274,6 @@
         "x-stability": "internal"
       }
     },
-    "/api/approvals/{id}/decision": {
-      "post": {
-        "operationId": "approvals.answer_approval",
-        "tags": [
-          "Approvals"
-        ],
-        "summary": "Allow or refuse the requested action",
-        "description": "One person's answer to a pending approval. `answer: 'once'` or `'always'` grants it so the requester can spend its token once, on exactly the capability and input the approval is bound to. Deciding is the human half of the gate, and it needs proof of a person rather than the absence of proof of a machine: a caller presenting an agent identity (`X-DorkOS-Agent`) or an approval token (`X-DorkOS-Approval`) is refused in every posture, and when local login is enabled an authenticated user is required. With login disabled DorkOS cannot tell the app apart from a local script, so every decision is recorded in the Activity feed with the posture it was made under.\n\n`answer: 'always'` also sets this action to Allowed for the agent that asked, written through the same permission service Settings uses, before the agent is told the answer, so the resumed call and the new setting agree. It records its own `permission.changed` event beside the `permission.answered` event every answer records. It is refused (409 `always_not_offered`) when DorkOS does not know which agent asked, the action has no permission area, or the area is one that is never Allowed (Safety limits, Permissions, Reach & secrets). The pending card says so in advance as `alwaysOffered`. A refusal comes before anything is granted. Away from this computer, a yes needs fresh confirmation for this request.\n\n`answer: 'deny'` refuses it, with an optional `reason` the requester sees. Who may deny is exactly as for a yes, and denying does not ask for confirmation. From another device on the network, only a deny with no reason is taken.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string"
-            },
-            "required": true,
-            "name": "id",
-            "in": "path"
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ApprovalDecisionBody"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Approval granted or denied",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApprovalDecisionResponse"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "`invalid_request`: the body failed its checks (an `answer` other than `once`, `always` or `deny`, or a `reason` on a yes), or the permission service refused the setting `answer: 'always'` would write (an unknown action, or one never Allowed)",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "`unauthenticated`: login is enabled and the caller is not signed in",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "`person_only`: an agent cannot decide, nor can the caller holding the approval token, and with login on only a person signed in to the DorkOS app can. `owner_only`: a paid run, and the caller is not the owner. `not_from_network`: a yes from your network",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "`not_found`: no such approval",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "`already_resolved`: already decided. `always_not_offered`: `answer: 'always'` on an approval that does not offer it, or a paid run. `spend_limit_reached`: the monthly limit stopped a paid run. `conflict`: a card that can only be declined. Nothing is granted",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "410": {
-            "description": "`expired`: it expired before it was decided",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "412": {
-            "description": "`precondition_failed`: an agent-raise card no longer counts, because the agent read outside words since it asked",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "428": {
-            "description": "Confirm this approval with the held step-up action; nothing granted yet",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/StepUpRequired"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "`internal_error`: Always allow couldn't be saved, so nothing was allowed; or another answer won and the saved Always allow couldn't be taken back",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "x-stability": "internal"
-      }
-    },
-    "/api/approvals/{id}/dismiss-suggestion": {
-      "post": {
-        "tags": [
-          "Approvals"
-        ],
-        "summary": "Stop suggesting Always allow",
-        "description": "\"Not now\" on a card that suggests Always allow: the suggestion never comes back for this agent and action. Recorded as a `permission.suggestion_dismissed` Activity event. Who may call it is exactly as for a decision.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string"
-            },
-            "required": true,
-            "name": "id",
-            "in": "path"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "The suggestion is off for this agent and action",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "ok": {
-                      "type": "boolean",
-                      "enum": [
-                        true
-                      ]
-                    },
-                    "approvalId": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "ok",
-                    "approvalId"
-                  ]
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "`unauthenticated`: login is enabled and the caller is not signed in",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "`person_only`: an agent cannot decide, nor can the caller holding the approval token",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "`not_found`: no such approval",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "`always_not_offered`: this request never suggests Always allow",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "operationId": "approvals.createDismissSuggestion",
-        "x-stability": "internal"
-      }
-    },
-    "/api/approvals/{id}/ask-again": {
-      "post": {
-        "tags": [
-          "Approvals"
-        ],
-        "summary": "Request a fresh review of one declined hook request",
-        "description": "Person-only, under the same authority checks as grant and deny. Rebuilds the current package request. Keeps the original denial and existing refusal until a fresh yes. Never grants permission or returns a token. No bulk action exists.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string"
-            },
-            "required": true,
-            "name": "id",
-            "in": "path"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Fresh review requested",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "ok": {
-                      "type": "boolean",
-                      "enum": [
-                        true
-                      ]
-                    },
-                    "approvalId": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "ok",
-                    "approvalId"
-                  ]
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "`unauthenticated`: sign-in required",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "`person_only`: only a person may ask again",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "`already_resolved`: already asked again. `conflict`: the request cannot be rebuilt",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "operationId": "approvals.createAskAgain",
-        "x-stability": "internal"
-      }
-    },
     "/api/permissions/trusted-sources": {
       "post": {
         "operationId": "permissions.add_trusted_source",
@@ -26143,6 +25844,482 @@
           },
           "409": {
             "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "internal"
+      }
+    },
+    "/api/approvals/{id}/decision": {
+      "post": {
+        "operationId": "approvals.answer_approval",
+        "tags": [
+          "Approvals"
+        ],
+        "summary": "Allow or refuse the requested action",
+        "description": "One person's answer to a pending approval. `answer: 'once'` or `'always'` grants it so the requester can spend its token once, on exactly the capability and input the approval is bound to. A caller presenting an agent identity (`X-DorkOS-Agent`) or an approval token (`X-DorkOS-Approval`) is refused in every posture, and when local login is enabled a signed-in person is required. With login disabled DorkOS cannot tell the app apart from a local script, so every decision is recorded in the Activity feed with the posture it was made under.\n\n`answer: 'always'` also sets this action to Allowed for the agent that asked, written through the same permission service Settings uses, before the agent is told the answer, so the resumed call and the new setting agree. It is refused (409 `always_not_offered`) when DorkOS does not know which agent asked, the action has no permission area, or the area is one that is never Allowed. The pending card says so in advance as `alwaysOffered`. A refusal comes before anything is granted. Away from this computer, a yes needs fresh confirmation for this request.\n\n`answer: 'deny'` refuses it, with an optional `reason` the requester sees. Who may deny is exactly as for a yes, and denying does not ask for confirmation. From another device on the network, only a deny with no reason is taken.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "The approval, by its id."
+            },
+            "required": true,
+            "description": "The approval, by its id.",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApprovalDecisionBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Allow or refuse the requested action result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalDecisionResponse"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the body failed its checks (an `answer` other than `once`, `always` or `deny`, or a `reason` on a yes), or the permission service refused the setting `answer: 'always'` would write (an unknown action, or one never Allowed).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`person_only`: an agent cannot decide, nor can the caller holding the approval token, and with login on only a person signed in to the DorkOS app can. `owner_only`: a paid run, and the caller is not the owner. `not_from_network`: a yes, or a reason on a no, from your network.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`not_found`: no such approval.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`already_resolved`: already decided. `always_not_offered`: `answer: 'always'` on an approval that does not offer it, or a paid run. `spend_limit_reached`: the monthly limit stopped a paid run. `conflict`: a card that can only be declined. Nothing is granted.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "`expired`: it expired before it was decided.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: the request changed while it was confirmed, or an agent’s raise no longer counts because the agent read outside words since it asked.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "Confirm this action in the app. Complete /api/step-up/{heldActionId}/password from the same signed-in browser. Nothing has changed yet. Narrowing and signing out your own device stay immediate. This answer is the step-up body below as `application/json`, not an `application/problem+json` document; read `heldActionId` and `requestCode` from it.",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always `no-store`: the held action is for this request only.",
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StepUpRequired"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: Always allow couldn't be saved, so nothing was allowed; or another answer won and the saved Always allow couldn't be taken back.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "internal"
+      }
+    },
+    "/api/approvals/{id}/dismiss-suggestion": {
+      "post": {
+        "operationId": "approvals.dismiss_suggestion",
+        "tags": [
+          "Approvals"
+        ],
+        "summary": "Stop suggesting Always allow",
+        "description": "\"Not now\" on a card that suggests Always allow: the suggestion never comes back for this agent and action. Recorded as a `permission.suggestion_dismissed` Activity event. Who may call it is exactly as for a decision.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "The approval, by its id."
+            },
+            "required": true,
+            "description": "The approval, by its id.",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Stop suggesting Always allow result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "approvalId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "approvalId"
+                  ]
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`person_only`: an agent cannot decide, nor can the caller holding the approval token, and with login on only a person signed in to the DorkOS app can.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`not_found`: no such approval.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`always_not_offered`: this request never suggests Always allow.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "internal"
+      }
+    },
+    "/api/approvals/{id}/ask-again": {
+      "post": {
+        "operationId": "approvals.ask_again",
+        "tags": [
+          "Approvals"
+        ],
+        "summary": "Request a fresh review of one declined hook request",
+        "description": "Rebuilds the current package request and asks again. The first answer stands until a fresh yes. It never grants permission or returns a token, and there is no bulk action. Who may call it is exactly as for a decision.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "The approval, by its id."
+            },
+            "required": true,
+            "description": "The approval, by its id.",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Request a fresh review of one declined hook request result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "approvalId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "approvalId"
+                  ]
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`person_only`: an agent cannot decide, nor can the caller holding the approval token, and with login on only a person signed in to the DorkOS app can.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`already_resolved`: already asked again. `conflict`: the request cannot be rebuilt.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -54727,79 +54904,6 @@
           }
         ]
       },
-      "ApprovalDecisionResponse": {
-        "type": "object",
-        "properties": {
-          "ok": {
-            "type": "boolean",
-            "enum": [
-              true
-            ]
-          },
-          "approvalId": {
-            "type": "string"
-          },
-          "outcome": {
-            "type": "string",
-            "enum": [
-              "granted",
-              "denied",
-              "incomplete"
-            ]
-          },
-          "answer": {
-            "type": "string",
-            "enum": [
-              "once",
-              "always"
-            ]
-          }
-        },
-        "required": [
-          "ok",
-          "approvalId",
-          "outcome"
-        ]
-      },
-      "ApprovalDecisionBody": {
-        "oneOf": [
-          {
-            "type": "object",
-            "properties": {
-              "answer": {
-                "type": "string",
-                "enum": [
-                  "once",
-                  "always"
-                ]
-              }
-            },
-            "required": [
-              "answer"
-            ],
-            "additionalProperties": false
-          },
-          {
-            "type": "object",
-            "properties": {
-              "answer": {
-                "type": "string",
-                "enum": [
-                  "deny"
-                ]
-              },
-              "reason": {
-                "type": "string",
-                "maxLength": 1024
-              }
-            },
-            "required": [
-              "answer"
-            ],
-            "additionalProperties": false
-          }
-        ]
-      },
       "TrustedSourcesChangeResponse": {
         "type": "object",
         "properties": {
@@ -57876,6 +57980,79 @@
         "required": [
           "name",
           "value"
+        ]
+      },
+      "ApprovalDecisionResponse": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "approvalId": {
+            "type": "string"
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "granted",
+              "denied",
+              "incomplete"
+            ]
+          },
+          "answer": {
+            "type": "string",
+            "enum": [
+              "once",
+              "always"
+            ]
+          }
+        },
+        "required": [
+          "ok",
+          "approvalId",
+          "outcome"
+        ]
+      },
+      "ApprovalDecisionBody": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "answer": {
+                "type": "string",
+                "enum": [
+                  "once",
+                  "always"
+                ]
+              }
+            },
+            "required": [
+              "answer"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "answer": {
+                "type": "string",
+                "enum": [
+                  "deny"
+                ]
+              },
+              "reason": {
+                "type": "string",
+                "maxLength": 1024
+              }
+            },
+            "required": [
+              "answer"
+            ],
+            "additionalProperties": false
+          }
         ]
       },
       "PermissionsResponse": {

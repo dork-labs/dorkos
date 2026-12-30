@@ -121,6 +121,24 @@ export const NETWORK_REACH_PROOFS: Readonly<
       invoke: 'refuses an agent whose turns the network holds a removal on /invoke',
     },
   },
+  // A person's answer to an approval (DOR-5542).
+  'POST /api/approvals/:id/decision': {
+    'no-yes': {
+      file: 'routes/__tests__/approval-answer-doors.test.ts',
+      rest: 'refuses a yes on the REST path',
+      invoke: 'refuses a yes on /invoke',
+    },
+    'no-reason-on-held-deny': {
+      file: 'routes/__tests__/approval-answer-doors.test.ts',
+      rest: 'refuses a no that carries words on the REST path',
+      invoke: 'refuses a no that carries words on /invoke',
+    },
+    'deny-runs': {
+      file: 'routes/__tests__/approval-answer-doors.test.ts',
+      rest: 'takes a plain no on the REST path',
+      invoke: 'takes a plain no on /invoke',
+    },
+  },
   // Answering a chat, and a click on a widget, which starts a turn (DOR-4978).
   'POST /api/sessions/:id/answers': {
     'no-yes': {

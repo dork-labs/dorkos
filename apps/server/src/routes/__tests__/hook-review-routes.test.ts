@@ -8,10 +8,6 @@ import { swappableServer } from '@dorkos/test-utils/listening-server';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 import { ApprovalService } from '../../services/core/approvals/approval-service.js';
 import { approvalGroups } from './approval-groups.js';
-import { createCapabilityHttpRoutes } from '../capability-http.js';
-import { composeRegistry } from '../../services/core/capabilities/index.js';
-import { declinedHooksCapability } from '../../services/core/approvals/doors/declined-hooks-capability.js';
-import { noopLogger } from '@dorkos/shared/logger';
 import { hookProjectionBinding } from '../../services/core/approvals/computer-asks/index.js';
 import {
   describeHookProjection,
@@ -74,25 +70,10 @@ afterEach(() => {
   db.$client.close();
   vi.restoreAllMocks();
 });
-/** The declined list, which the capability mount serves (DOR-4978). */
-function declinedList() {
-  const capabilities = [declinedHooksCapability];
-  const registry = composeRegistry([{ name: 'approvals', capabilities }], {
-    logger: noopLogger,
-    approvalWithdrawDeps: { db, declinedHooks: (page) => service.declinedHooks(page) },
-  });
-  return {
-    path: '/',
-    routes: createCapabilityHttpRoutes({ registry: () => registry, capabilities }),
-  };
-}
 function app(login: boolean, credential?: 'cookie' | 'api-key') {
   return target.mount(
     honoGroupListener(
-      [
-        ...approvalGroups(service, { dorkHome: '/test-home', isLoginEnabled: () => login }),
-        declinedList(),
-      ],
+      approvalGroups(service, { dorkHome: '/test-home', isLoginEnabled: () => login }),
       {
         before: async (c, next) => {
           if (credential) {
@@ -136,6 +117,12 @@ describe('person-only individual hook reviews', () => {
     expect(result.body).toEqual({ ok: true, approvalId: expect.any(String) });
     expect(service.listPending()).toHaveLength(1);
     expect(service.listPending()[0]?.detail).toBe(describeHookProjection(full));
+    const [asked] = db
+      .select()
+      .from(approvals)
+      .where(eq(approvals.id, result.body.approvalId))
+      .all();
+    expect(asked?.requestText).toBe('on-card');
     expect((await request(server).post(`/api/approvals/${id}/ask-again`)).status).toBe(409);
     expect(db.select().from(approvals).all()).toHaveLength(2);
   });

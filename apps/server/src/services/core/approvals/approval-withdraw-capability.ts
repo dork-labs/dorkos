@@ -13,11 +13,16 @@ import { z } from 'zod';
 import type { Db } from '@dorkos/db';
 import { type CapabilityHandlerContext } from '../capabilities/index.js';
 import {
-  defineCapability,
   type CapabilityDeps,
   type CapabilityDomain,
+  CapabilityToolError,
+  defineCapability,
 } from '../capabilities/capability-definition.js';
-import { CapabilityToolError } from '../capabilities/mcp-envelope.js';
+import {
+  answerApprovalCapability,
+  askAgainCapability,
+  dismissSuggestionCapability,
+} from './doors/approval-answer-capabilities.js';
 import { approvalFullDetailCapability } from './doors/approval-full-detail-capability.js';
 import { declinedHooksCapability } from './doors/declined-hooks-capability.js';
 import type { ApprovalService } from './approval-service.js';
@@ -92,7 +97,8 @@ const withdrawApprovalRequest = defineCapability({
 /**
  * The approvals domain: what an agent may do about its own requests, the request text behind a
  * waiting card (`doors/approval-full-detail-capability.ts`), and the person's own list of
- * declined hook requests (`doors/declined-hooks-capability.ts`).
+ * declined hook requests (`doors/declined-hooks-capability.ts`) and answers
+ * (`doors/approval-answer-capabilities.ts`).
  */
 export const approvalsDomain: CapabilityDomain = {
   name: 'approvals',
@@ -101,5 +107,12 @@ export const approvalsDomain: CapabilityDomain = {
       throw new Error('The approvals capability requires approvalWithdrawDeps.');
     }
   },
-  capabilities: [withdrawApprovalRequest, approvalFullDetailCapability, declinedHooksCapability],
+  capabilities: [
+    withdrawApprovalRequest,
+    approvalFullDetailCapability,
+    declinedHooksCapability,
+    answerApprovalCapability,
+    dismissSuggestionCapability,
+    askAgainCapability,
+  ],
 };

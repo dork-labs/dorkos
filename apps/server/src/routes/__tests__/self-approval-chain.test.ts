@@ -59,6 +59,7 @@ import {
 import { AGENT_IDENTITY_HEADER } from '../../lib/http/agent-identity-header.js';
 import { MainRequestAdmission } from '../../services/core/lifecycle/main-request-admission.js';
 import { composedListener } from '../../http/__tests__/composed-listener.js';
+import { approvalServerDeps } from './approval-groups.js';
 import { env } from '../../env.js';
 import { installProgramReach } from '../../lib/program-reach/program-reach.js';
 import { everyKeyReachesAll } from '../../lib/program-reach/__tests__/program-fixture.js';
@@ -156,9 +157,7 @@ describe('an agent holding the API key cannot approve its own work', () => {
     // parser, then the real gate, then the real routes. No middleware of this test's own, and no `isLoginEnabled`
     // override — the route reads the live config, as it does in production.
     fixtureTarget.mount(
-      composedListener(new MainRequestAdmission(), {
-        approvals: { service: approvals, options: {} },
-      })
+      composedListener(new MainRequestAdmission(), approvalServerDeps(approvals))
     );
     const signUp = await request(fixtureServer)
       .post('/api/auth/sign-up/email')

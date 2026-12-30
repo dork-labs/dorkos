@@ -7,7 +7,7 @@
  * the own tunnel, managed remote access or `https` gets what the desk gets
  * (`isOnEncryptedConnection` in `../gate-policy.ts`). So a network sign-in gets
  * a lower level: it can chat, read, and deny an approval. A yes to one is refused
- * at its own route (`refuseApprovalYesFromNetwork`, DOR-3648). It is refused (403,
+ * at its own door (`approvals.answer_approval`, DOR-3648). It is refused (403,
  * {@link NOT_FROM_NETWORK}) on everything in {@link NETWORK_REFUSED_ROUTES}:
  *
  * - **the terminal**, over HTTP and its WebSocket;
@@ -63,7 +63,7 @@ export const NOT_FROM_NETWORK = 'NOT_FROM_NETWORK';
  * What a network sign-in reads when an action's tier is beyond its level: a
  * capability that acts or destroys, called directly, or a destructive one
  * approved. Those two checks live where the tier is known
- * (`routes/capabilities-invoke.ts`, `routes/approvals.ts`), not in the list.
+ * (`routes/capabilities-invoke.ts`, `routes/approval-answers.ts`), not in the list.
  */
 export const NETWORK_ACTION_REFUSAL = 'Do this at this computer.';
 

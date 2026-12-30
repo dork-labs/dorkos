@@ -159,7 +159,6 @@ const heldByHand = new Set(
   HAND_ROUTE_ALLOWLIST.filter((entry) =>
     (
       [
-        'person-bar-differs',
         'confirm-binds-at-ask',
         'cookie',
         'viewer-protocol',
@@ -360,7 +359,7 @@ describe('the network reach baseline', () => {
         },
       ]);
     expect(createHash('sha256').update(JSON.stringify(signed)).digest('hex')).toBe(
-      '0466091a4a7cf1fe24a310d697d065386d55064be17333cb79755a00a16054c2'
+      '0c88af057d8473e14124837a1546e2069c5cea77d9271ff8cfe740cc2472b7e6'
     );
   });
 

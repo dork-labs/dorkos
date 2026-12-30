@@ -41,7 +41,7 @@ import {
 import { invokeCapabilityAsMcpResult } from '../../capabilities/mcp-projection.js';
 import { ApprovalService } from '../../approvals/index.js';
 import { APPROVAL_TOKEN_HEADER } from '../../capabilities/tier-enforcement.js';
-import { createApprovalsRoutes } from '../../../../routes/approvals.js';
+import { approvalAnswerGroups } from '../../../../routes/__tests__/approval-groups.js';
 import { honoGroupListener } from '../../../../http/__tests__/hono-group-listener.js';
 import request from '@dorkos/test-utils/supertest';
 import { swappableServer } from '@dorkos/test-utils/listening-server';
@@ -117,12 +117,7 @@ async function outsiderTurn(sessionId: string, opts: MessageOpts): Promise<void>
 /** Answer a card through the real decide route as the asking agent, with its token. */
 async function decideAsAsker(approvalId: string, approvalToken: string) {
   target.mount(
-    honoGroupListener([
-      {
-        path: '/api/approvals',
-        routes: createApprovalsRoutes(approvals, { isLoginEnabled: () => false }),
-      },
-    ])
+    honoGroupListener([...approvalAnswerGroups(approvals, { isLoginEnabled: () => false })])
   );
   return request(target.server)
     .post(`/api/approvals/${approvalId}/decision`)

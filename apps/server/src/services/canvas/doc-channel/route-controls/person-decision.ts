@@ -2,7 +2,7 @@
  * Proof that a person, not a program, is changing a document's routes.
  *
  * The route-control writes need the same bars an approval decision needs
- * (`routes/approvals.ts`): a caller that names itself an agent or holds an
+ * (`routes/approval-answers.ts`): a caller that names itself an agent or holds an
  * approval token is refused in every posture, and with login on only a session
  * cookie counts. Running those bars in the HTTP layer alone would leave the
  * service trusting whoever called it. So the bars run HERE, or on the capability

@@ -4,19 +4,19 @@
     "POST /api/approvals/:id/ask-again": {
       "reach": "handler-rules",
       "rules": ["none"],
-      "bar": "person",
+      "bar": "decision-authority",
       "reason": "An answer to what waits on a person, on the hand route's own terms."
     },
     "POST /api/approvals/:id/decision": {
       "reach": "handler-rules",
       "rules": ["no-yes", "no-reason-on-held-deny"],
-      "bar": "person",
+      "bar": "decision-authority",
       "reason": "An answer to an approval: from the network only a Deny, and a held Deny carries no reason."
     },
     "POST /api/approvals/:id/dismiss-suggestion": {
       "reach": "handler-rules",
       "rules": ["none"],
-      "bar": "person",
+      "bar": "decision-authority",
       "reason": "An answer to what waits on a person, on the hand route's own terms."
     },
     "GET /api/approvals/:id/full-detail": {

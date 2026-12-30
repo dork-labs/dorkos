@@ -36,7 +36,7 @@ import {
 } from '../../services/core/turn-power/live-outsider-turns.js';
 import { BindingStore } from '../../services/relay/binding-store.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
-import { createApprovalsRoutes } from '../approvals.js';
+import { approvalAnswerGroups } from './approval-groups.js';
 import { relayConnectionWritesGroup } from './relay-connection-writes-group.js';
 import { chatRouteAgentCard } from '../relay-binding-agent-card.js';
 import { capabilityGroup } from '../../http/__tests__/capability-group.js';
@@ -95,10 +95,7 @@ function app(ingress: 'own-tunnel' | 'lan' | 'desk' = 'own-tunnel') {
         ),
         // Saving a connection is on the mount, with the owner's card for an agent (DOR-4978).
         relayConnectionWritesGroup(manager),
-        {
-          path: '/api/approvals',
-          routes: createApprovalsRoutes(approvals, { isLoginEnabled: () => true }),
-        },
+        ...approvalAnswerGroups(approvals, { isLoginEnabled: () => true }),
         {
           path: '/api/step-up',
           routes: createStepUpRoutes({

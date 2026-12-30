@@ -160,7 +160,7 @@ export type TrustedCaller = TrustedCallerMarker;
  * Mint a {@link TrustedCaller} for a request, or `undefined` when the caller has
  * not shown it may decide approvals.
  *
- * Pass exactly what the decide endpoint passes — see `routes/approvals.ts` — so
+ * Pass exactly what the decide endpoint passes — see `routes/approval-answers.ts` — so
  * the two surfaces cannot drift apart in what they accept.
  *
  * @param request - What the caller presented; see {@link DecisionAuthorityRequest}.

@@ -29,7 +29,7 @@ import { initAuditTrail, resetAuditTrail } from '../../../services/record/audit/
 import { markIngress, type IngressKind } from '../../../services/core/remote/ingress-mark.js';
 import { resetHeldStepUpsForTests } from '../../../services/core/auth/step-up/step-up-holds.js';
 import { honoGroupListener } from '../../../http/__tests__/hono-group-listener.js';
-import { createApprovalsRoutes } from '../../../routes/approvals.js';
+import { approvalAnswerGroups } from '../../../routes/__tests__/approval-groups.js';
 import { createStepUpRoutes } from '../../../routes/step-up.js';
 import type { ComputerReportRuns } from '../../../services/core/hub-relay/computer-status/computer-reports.js';
 import { NativeCards } from '../../../services/core/hub-relay/native-cards/native-cards.js';
@@ -133,13 +133,10 @@ function app(ingress?: IngressKind) {
   return target.mount(
     honoGroupListener(
       [
-        {
-          path: '/api/approvals',
-          routes: createApprovalsRoutes(approvals, {
-            isLoginEnabled: () => true,
-            activity: { emit: async () => {} } as never,
-          }),
-        },
+        ...approvalAnswerGroups(approvals, {
+          isLoginEnabled: () => true,
+          activity: { emit: async () => {} } as never,
+        }),
         {
           path: '/api/step-up',
           routes: createStepUpRoutes({

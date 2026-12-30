@@ -403,6 +403,10 @@ export const DORKOS_AREAS: readonly DorkosAreaLine[] = [
       // no MCP tool.
       'approvals.get_full_detail',
       'approvals.list_declined_hooks',
+      // A person's own answers (DOR-5542): agents are refused, and there is no MCP tool.
+      'approvals.answer_approval',
+      'approvals.dismiss_suggestion',
+      'approvals.ask_again',
       'operator.config_',
       // How many agent chats run at once (DOR-3441 follow-up) is a setting with its own action.
       'runtimes.set_max_agent_chats',

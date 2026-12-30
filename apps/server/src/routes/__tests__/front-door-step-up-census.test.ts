@@ -95,8 +95,6 @@ const OTHER_FRONT_DOOR_CALLERS: Record<string, string> = {
     'The space connection owner check, for the routes and the mount; no routes. Connecting a space holds through the mount (`http.stepUp`).',
   'config-backups.ts':
     "Removes or moves the person's own older database copies; grants nothing (N).",
-  'approval-person-bars.ts':
-    'Shared approval answer bars; no routes. Its caller approvals.ts is classified below.',
   'cloud-community-move-http.ts': 'Delegated cloud-communities POST /moves hold, checked below.',
   'account-signin.ts': 'Runtime account sign-in is N.',
   'computers.ts': 'Computer naming and removal; own separate owner checks.',
@@ -140,12 +138,10 @@ const OTHER_FRONT_DOOR_CALLERS: Record<string, string> = {
   // Writes that only narrow, answer once, or touch the person's own records (N).
   'canvas-doc-work-review.ts': 'Replays or clears one batch of a page’s events (N).',
   'connector-execution.ts': 'Runs a call under grants already given; grants nothing (N).',
-  'hook-review-routes.ts': 'Asks about a hook again; grants nothing (N).',
   'read-cursors.ts': 'Moves a read marker (N).',
   'remote-communities.ts': 'The person’s own files in a space (N).',
   'session-queue-handler.ts': 'Edits, removes or steers one queued message (N).',
   // Held in DOR-3648 (remote approval step-up), which merges first or in the same release.
-  'approvals.ts': 'Card answers are held in DOR-3648.',
   'session-answers.ts': 'Always allow on a chat’s tool request is held in DOR-3648.',
   // DOR-4355 M3's route files are in M3_GROUPS, judged per route. These are their helpers.
   'connector-step-up.ts': 'Shared connector hold helpers; their routes are in M3_GROUPS.',

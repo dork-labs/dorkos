@@ -37,7 +37,6 @@ import {
 } from '../../services/core/capabilities/index.js';
 import { assertNarrowDeclarations } from '../../services/core/capabilities/declarations/narrow-declarations.js';
 import { personBarPassed } from '../../services/core/capabilities/context/owner-authority.js';
-import { createApprovalsRoutes } from '../approvals.js';
 import { createCanvasDocRouteControlRoutes } from '../canvas-doc-route-controls.js';
 import type { CapabilityDoorPorts } from '../capability-dispatch.js';
 import { createCapabilityHttpRoutes } from '../capability-http.js';
@@ -58,24 +57,23 @@ const AT_MARKETPLACE = { at: '/api/marketplace', routes: retiredMarketplaceBars 
 const AT_RUNTIMES = { at: '/api/runtimes', routes: retiredRuntimeBars } as const;
 
 /**
- * Whether a tool runs is asked by a capability alone, so its hand route is written out here: the
+ * A person's answers are asked by capabilities alone, so their hand route is written out here: the
  * approval answer's two bars, with the route's own sentence for an API key.
  */
-function answersAsAsked(): Hono<ApiEnv> {
-  return new Hono<ApiEnv>().post('/:id/answers', (c) => {
+const answering = (path: string, subject: DecisionSubject, detail: string) => () =>
+  new Hono<ApiEnv>().post(path, (c) => {
     const facts = honoRequestFacts(c);
     const authority = resolveDecisionAuthority(readCallerAuthority(facts));
     if (!authority.allowed) {
       const code = authority.code === 'AUTH_REQUIRED' ? 'unauthenticated' : 'person_only';
       return sendProblem(c, problemBody(code, { detail: authority.error }));
     }
-    if (requireOperatorCookieUnderLogin(facts, 'whether a tool runs')) {
-      const detail = 'A program with an API key can’t answer. Open DorkOS and answer it there.';
+    if (requireOperatorCookieUnderLogin(facts, subject)) {
       return sendProblem(c, problemBody('person_only', { detail }));
     }
     return c.json({ ok: true });
   });
-}
+const IN_THE_APP = 'Answer this inside DorkOS, signed in. An API key can’t answer for you.';
 
 /** Each subject's own route, and what it answers an agent and an API key with login on. */
 const SUBJECTS: Record<DecisionSubject, HandRoute & { agent: string; key: string }> = {
@@ -134,11 +132,18 @@ const SUBJECTS: Record<DecisionSubject, HandRoute & { agent: string; key: string
     key: 'person_only',
   },
   'declined hooks': {
-    // Its list is a capability; asking one again runs the same check by hand.
     method: 'POST',
     at: '/api/approvals',
     url: '/made-up/ask-again',
-    routes: () => createApprovalsRoutes({} as never),
+    routes: answering('/:id/ask-again', 'declined hooks', IN_THE_APP),
+    agent: 'person_only',
+    key: 'person_only',
+  },
+  'an approval': {
+    method: 'POST',
+    at: '/api/approvals',
+    url: '/made-up/decision',
+    routes: answering('/:id/decision', 'an approval', IN_THE_APP),
     agent: 'person_only',
     key: 'person_only',
   },
@@ -146,7 +151,11 @@ const SUBJECTS: Record<DecisionSubject, HandRoute & { agent: string; key: string
     method: 'POST',
     at: '/api/sessions',
     url: '/not-a-chat/answers',
-    routes: answersAsAsked,
+    routes: answering(
+      '/:id/answers',
+      'whether a tool runs',
+      'A program with an API key can’t answer. Open DorkOS and answer it there.'
+    ),
     agent: 'person_only',
     key: 'person_only',
   },
