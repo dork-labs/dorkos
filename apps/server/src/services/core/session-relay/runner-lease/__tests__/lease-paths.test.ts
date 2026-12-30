@@ -461,7 +461,8 @@ describe('who grants a lease (C15)', () => {
 
   it('keeps the holder to the shared package and its own folder', () => {
     const folder = path.join(SRC, 'services/core/session-relay/runner-lease');
-    for (const name of ['runner-leases.ts', 'lease-clock.ts', 'lease-ends.ts', 'end-chats.ts']) {
+    const names = ['runner-leases.ts', 'lease-clock.ts', 'lease-ends.ts', 'end-chats.ts'];
+    for (const name of [...names, 'real-dir.ts']) {
       const text = readFileSync(path.join(folder, name), 'utf8');
       const specifiers = [...text.matchAll(/from '([^']+)'/g)].map((match) => match[1]!);
       expect(

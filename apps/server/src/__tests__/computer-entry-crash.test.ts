@@ -41,9 +41,8 @@ let pem: string;
 beforeEach(() => {
   root = realpathSync(mkdtempSync(join(tmpdir(), 'computer-entry-')));
   dorkHome = join(root, 'dork');
-  agentHome = join(root, 'agents', 'tide-reader');
+  agentHome = join(root, 'dork', 'agent-computer', 'agents', AGENT, 'home');
   mkdirSync(dorkHome, { recursive: true });
-  mkdirSync(agentHome, { recursive: true });
   pem = generateKeyPairSync('ed25519').privateKey.export({
     type: 'pkcs8',
     format: 'pem',
@@ -129,16 +128,16 @@ describe('D20: a crash between the started fact and the words', () => {
     ]);
     runtime.getInternalSessionId.mockReturnValue(undefined);
     const home = new TestHome(createPrivateKey(pem), dorkHome);
-    const { agents, agentFacts, spaceTurns, turnStartHooks } = createSpaceDouble({
+    const { spaceTurns, turnStartHooks } = createSpaceDouble({
       id: AGENT,
       name: 'tide-reader',
-      home: agentHome,
+      home: root,
     }).ports;
     const entry = await startComputer({
       home: 'wire',
       wire: {
         connect: home.connect,
-        agentPorts: { agents, agentFacts, spaceTurns, turnStartHooks },
+        agentPorts: { spaceTurns, turnStartHooks },
       },
       dorkHome,
       port: 0,

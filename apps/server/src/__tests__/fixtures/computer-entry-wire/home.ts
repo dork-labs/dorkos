@@ -11,6 +11,12 @@ import type { RunFact } from '@dorkos/shared/turn-port';
 import type { RelayCall } from '@dorkos/shared/session-relay-agent-computer';
 import { AGENT_COMPUTER_FEATURES } from '@dorkos/shared/wire/features';
 import {
+  encodePauseConfigFrame,
+  parseAgentPauseAnswer,
+  parseConfigChangedAnswer,
+  type PauseConfigRequest,
+} from '@dorkos/shared/wire/pause-config';
+import {
   encodeRulesFrame,
   parseRulesAnswer,
   type RulesCopy,
@@ -154,18 +160,31 @@ export class TestHome {
     }
   }
 
-  /** Tell the computer about the one agent its runs are for. */
-  async syncAgent(): Promise<void> {
+  /** Tell the computer about the one agent its runs are for; the home it chose for it. */
+  async syncAgent(): Promise<string> {
     const synced = await this.live().syncAgent({
       op: 'agents.sync',
       agentId: AGENT,
       factsVersion: 1,
       authorId: null,
       manifest: { id: AGENT, name: 'tide-reader', runtime: 'test-mode' },
-      files: [],
+      files: [{ name: 'SOUL.md', text: 'You read the tides.' }],
       packages: [],
     });
-    if (!synced.ok) throw new Error(`the agent was not synced: ${JSON.stringify(synced)}`);
+    if (synced.ok && 'homePath' in synced.body) return synced.body.homePath;
+    throw new Error(`the agent was not synced: ${JSON.stringify(synced)}`);
+  }
+
+  /** Pause the agent on the computer, resume it, or send it settings; the computer's answer. */
+  async change(request: PauseConfigRequest): Promise<unknown> {
+    const answer = await this.live().sendControl(
+      [request.op === 'config.changed' ? 'config.changed' : 'agent.pause'],
+      (id) => encodePauseConfigFrame(id, request),
+      request.op === 'config.changed'
+        ? parseConfigChangedAnswer(request)
+        : parseAgentPauseAnswer(request)
+    );
+    return answer.ok ? answer.body : answer.error;
   }
 
   /** Sign a run's rules copy and put it on the computer. */

@@ -70,6 +70,27 @@ describe('turn.start', () => {
     expect(parts.face.start).toHaveBeenCalledTimes(1);
   });
 
+  it('never forgets whose a run is while it is held, however many came after it', async () => {
+    const { turns } = await running();
+    for (let later = 0; later < 1_100; later += 1) {
+      turns.take({ runId: `later-${later}`, sessionId: 'other-chat' });
+      turns.letGo(`later-${later}`);
+    }
+    expect(turns.agentOf(RUN)).toBe(AGENT);
+  });
+
+  it('gives a task’s turn the frame its home built, and keeps the start’s prompt text', async () => {
+    const parts = takerParts();
+    parts.put();
+    const start = turnStartOf(RUN);
+    const blocks = { ...start.blocks, taskAppend: 'You are running a schedule.' };
+    await parts.serve({ ...start, blocks });
+    expect(parts.face.start.mock.calls[0]![0].systemPromptAppend).toBe(
+      'Follow the room conventions.\n\nYou are running a schedule.'
+    );
+    expect(parts.prompts.unmarkedTurnClause()).toBe('carries no outsider mark');
+  });
+
   it('refuses a second run in a chat whose turn goes on', async () => {
     const parts = await running();
     parts.put({ runId: OTHER });

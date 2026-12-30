@@ -407,7 +407,6 @@ describe('what the home may give the entry', () => {
       'tools.list',
       'tools.call',
       'tools.call.run',
-      'agent.pause',
     ]);
   });
 

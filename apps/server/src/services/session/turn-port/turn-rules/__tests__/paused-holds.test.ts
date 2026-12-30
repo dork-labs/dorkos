@@ -65,6 +65,10 @@ describe('TurnRules.paused, from the pause set', () => {
     expect(turnRulesOf('chat-made-up', 'run-made-up')?.paused).toBe(true);
     expect(Object.isFrozen(turnRulesOf('chat-made-up', 'run-made-up'))).toBe(true);
     release.ended();
+    // A linked computer's object names its agent by id, as its home signed it.
+    const linked = holdTurnRulesForRun(rules({ agentId: ENTRY.agentId }), LEASE);
+    expect(turnRulesOf('chat-made-up', 'run-made-up')?.paused).toBe(true);
+    linked.ended();
     const other = holdTurnRulesForRun(
       rules({ agentId: '/projects/other', sessionId: 'chat-other' }),
       LEASE

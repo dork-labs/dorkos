@@ -145,8 +145,6 @@ export function statusRenewals(
 
 /**
  * One paused agent, as the computer face's pause set takes it (C17's `PauseEntry`).
- *
- * @public Staged for W20 (DOR-5163): the computer's entry composes the pause and config handler.
  */
 export interface ComputerPauseEntry {
   agentId: string;
@@ -157,18 +155,14 @@ export interface ComputerPauseEntry {
 
 /**
  * What serving pause, resume and the config notice needs from the computer.
- *
- * @public Staged for W20 (DOR-5163).
  */
 export interface PauseConfigServedDeps {
-  /** The computer face's `pause`: hold the agent and stop its runs here. */
-  pause(entry: ComputerPauseEntry, runIds: string[]): Promise<unknown> | unknown;
-  /** The computer face's `resume`. */
+  /** Hold the agent and end all it does here; throws while something may still go on. */
+  pause(entry: ComputerPauseEntry): Promise<unknown> | unknown;
+  /** Stop holding the agent. */
   resume(agentId: string): void;
-  /** The agent's synced facts: its name and its home here, or `undefined` when none are. */
-  agent(agentId: string): { name: string; home: string } | undefined;
-  /** The runs this computer holds for the agent. */
-  runsOf(agentId: string): readonly string[];
+  /** The agent's home here, and its name once its facts are synced; `undefined` for neither. */
+  agent(agentId: string): { name?: string; home: string } | undefined;
   /** Apply a config view over this computer's own config. */
   applyConfig(view: ComputerConfigView): void;
   /** The clock; injectable for tests. */
@@ -189,22 +183,22 @@ const NOT_APPLIED: RelayError = {
  * Serves one computer's pause, resume and config notice, keeping the order of
  * each (W19): see {@link servedRequest} for how a frame reaches it.
  *
- * - **Pause.** The computer face's `pause` holds the agent and stops its runs
- *   here, and only then is `paused: true` answered. An agent with no facts here
- *   is paused all the same, with no home, so its turns are held (fail closed).
+ * - **Pause.** The agent is held and its runs here are stopped, and only then
+ *   is `paused: true` answered: a stop that cannot be confirmed answers an
+ *   error, so the home sends the pause again. An agent with no facts here
+ *   is paused all the same, so its turns are held once they arrive.
  * - **Order.** A pause or resume no later than the last applied for that agent
  *   is answered with the state now and applies nothing (D11; Security, W19
- *   condition 8).
+ *   condition 8). A pause whose stop failed holds its place: only it sent
+ *   again, or a later one, is applied.
  * - **Config.** Applied only when newer than the last applied or from a new home
  *   boot; never merely because it differs.
- *
- * @public Staged for W20 (DOR-5163): the computer's entry composes it.
  */
 export class PauseConfigServed {
   /** Per agent, the last order applied and the state it left. */
   private readonly applied = new Map<
     string,
-    { homeBootId: string; orderId: string; paused: boolean }
+    { homeBootId: string; orderId: string; paused: boolean; done: boolean }
   >();
   /** The home process heard last, and those it replaced: a late frame of one of these is old. */
   private homeBoot: string | undefined;
@@ -281,10 +275,11 @@ export class PauseConfigServed {
     // Again: the home may have restarted while this one waited its turn.
     this.refuseRetired(homeBootId);
     const last = this.applied.get(agentId);
-    if (last?.homeBootId === homeBootId && orderId <= last.orderId) {
-      return answerOf(agentId, last.paused);
-    }
     const paused = request.op === 'agent.pause';
+    if (last?.homeBootId === homeBootId && orderId <= last.orderId) {
+      if (last.done) return answerOf(agentId, last.paused);
+      if (orderId < last.orderId) throw new Error('A later pause is not over yet.');
+    }
     if (paused) {
       const facts = this.deps.agent(agentId);
       const entry: ComputerPauseEntry = {
@@ -293,11 +288,12 @@ export class PauseConfigServed {
         pausedAt: (this.deps.now?.() ?? new Date()).toISOString(),
         home: facts?.home ?? '',
       };
-      await this.deps.pause(entry, [...this.deps.runsOf(agentId)]);
+      this.applied.set(agentId, { homeBootId, orderId, paused, done: false });
+      await this.deps.pause(entry);
     } else {
       this.deps.resume(agentId);
     }
-    this.applied.set(agentId, { homeBootId, orderId, paused });
+    this.applied.set(agentId, { homeBootId, orderId, paused, done: true });
     return answerOf(agentId, paused);
   }
 }
@@ -314,7 +310,6 @@ function answerOf(agentId: string, paused: boolean): AgentPauseAnswer {
  *
  * @param view - The view, parsed strictly.
  * @param config - This computer's config: `runtimes` read, then written.
- * @public Staged for W20 (DOR-5163).
  */
 export function applyComputerConfigView(view: ComputerConfigView, config: ConfigReadWriter): void {
   const current = config.get('runtimes');

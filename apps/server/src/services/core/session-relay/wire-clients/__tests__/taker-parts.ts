@@ -23,6 +23,7 @@ import { HeldTurns } from '../held-turns.js';
 import { LiveRules, type LiveRulesDeps } from '../live-rules.js';
 import { UnsendableError } from '../outbox/outbox-sink.js';
 import { rulesHolderFeed } from '../rules-holder-feed.js';
+import { StartPrompts } from '../start-prompts.js';
 import { TurnTaker, type PendingAsk, type TurnTakerDeps } from '../turn-taker.js';
 import { wireDispatcherFeed } from '../wire-dispatcher-feed.js';
 
@@ -101,6 +102,7 @@ export function takerParts() {
   });
   const listProcesses = vi.fn<TurnTakerDeps['listProcesses']>((roots) => roots);
   const refusal = vi.fn<TurnTakerDeps['refusal']>(() => undefined);
+  const prompts = new StartPrompts();
   const taker = new TurnTaker(
     {
       face: () => face,
@@ -112,7 +114,7 @@ export function takerParts() {
       cwdOf: () => '/tides',
       chatKeyOf: (id) => id,
     },
-    { rules, turns, askStop: feed.askStop }
+    { rules, turns, prompts, askStop: feed.askStop }
   );
   /** What the chat's held objects were given. */
   const raise = vi.fn<LiveRulesDeps['raise']>();
@@ -144,6 +146,7 @@ export function takerParts() {
     listProcesses,
     endProcesses,
     refusal,
+    prompts,
     asks,
     taker,
     holder: rulesHolderFeed(rules, turns, live, (id) => id),

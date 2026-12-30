@@ -21,7 +21,6 @@ import {
 } from '../hub-served.js';
 
 const AGENT = '01HZY8X3K7Q4M2N6P9R5T1V0WB';
-const RUN = '01KJXYKJYW4N8QGQ5W4GB6YR01';
 const ORDER_1 = '01KJXYKJYW4N8QGQ5W4GB6YT01';
 const ORDER_2 = '01KJXYKJYW4N8QGQ5W4GB6YT02';
 const BOOT_1 = '01KJXYKJYW4N8QGQ5W4GB6YB01';
@@ -60,13 +59,12 @@ const config = (version: number, view: unknown = VIEW, homeBootId = BOOT_1) =>
     request: { op: 'config.changed', version, homeBootId, view },
   }) as unknown as PauseConfigFrame;
 
-/** A computer with one agent synced and one run of it held. */
+/** A computer with one agent synced. */
 function computer(overrides: Partial<PauseConfigServedDeps> = {}) {
   const deps = {
     pause: vi.fn(async () => ({ runs: [], chats: [] })),
     resume: vi.fn(),
     agent: vi.fn(() => ({ name: 'Cedar', home: '/work/cedar' })),
-    runsOf: vi.fn(() => [RUN]),
     applyConfig: vi.fn(),
     now: () => new Date('2026-12-24T12:00:00.000Z'),
     ...overrides,
@@ -81,10 +79,12 @@ describe('pause and resume on the computer', () => {
   it('pauses through the face, then answers paused: the acknowledgement', async () => {
     const { deps, send, answers } = computer();
     await send(pause(ORDER_1));
-    expect(deps.pause).toHaveBeenCalledWith(
-      { agentId: AGENT, name: 'Cedar', pausedAt: '2026-12-24T12:00:00.000Z', home: '/work/cedar' },
-      [RUN]
-    );
+    expect(deps.pause).toHaveBeenCalledWith({
+      agentId: AGENT,
+      name: 'Cedar',
+      pausedAt: '2026-12-24T12:00:00.000Z',
+      home: '/work/cedar',
+    });
     expect(answers).toEqual([
       { type: 'result', id: `c${ORDER_1}`, ok: true, body: { agentId: AGENT, paused: true } },
     ]);
@@ -147,12 +147,22 @@ describe('pause and resume on the computer', () => {
     expect(answers.map((a) => a.type)).toEqual(['error', 'result']);
   });
 
+  it('never lets an older resume lift a pause whose stop failed', async () => {
+    const face = vi.fn().mockRejectedValueOnce(new Error('x')).mockResolvedValue(undefined);
+    const { deps, send, answers } = computer({ pause: face });
+    await send(pause(ORDER_2));
+    await send(pause(ORDER_1, 'agent.resume'));
+    expect(deps.resume).not.toHaveBeenCalled();
+    await send(pause(ORDER_2));
+    expect(face).toHaveBeenCalledTimes(2);
+    expect(answers.map((a) => a.type)).toEqual(['error', 'error', 'result']);
+  });
+
   it('pauses an agent it has no facts for, with no home, so its turns are held', async () => {
     const { deps, send, answers } = computer({ agent: vi.fn(() => undefined) });
     await send(pause(ORDER_1));
     expect(deps.pause).toHaveBeenCalledWith(
-      expect.objectContaining({ agentId: AGENT, name: 'This agent', home: '' }),
-      [RUN]
+      expect.objectContaining({ agentId: AGENT, name: 'This agent', home: '' })
     );
     expect((answers[0] as { body: unknown }).body).toEqual({ agentId: AGENT, paused: true });
   });

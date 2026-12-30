@@ -33,6 +33,8 @@ beforeEach(() => {
       cwdOf: () => undefined,
       runtimes: () => [],
     } as unknown as Parameters<typeof composeComputerLink>[0]['turns'],
+    pauses: { hold: () => undefined, lift: () => undefined },
+    settings: {} as Parameters<typeof composeComputerLink>[0]['settings'],
     endChatsUnder: async () => undefined as never,
   });
 });

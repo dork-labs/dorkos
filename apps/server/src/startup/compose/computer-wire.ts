@@ -17,14 +17,17 @@
  *   run, and read only while that copy is good (S2); with none, the send is
  *   refused. A copy that raises marks reaches the running turn, and any other
  *   change stops it (S4).
- * - P3 agent facts: no agent, no home, the unwired facts, until the synced
- *   copies answer them (S4). So a start is refused `invalid_agent_path` until
- *   then, outside a test that hands these ports in.
+ * - P3 agent facts: the copies the home synced here and the folders this
+ *   computer chose (`synced-agent-facts.ts`), and the prompt text each start
+ *   carried. An agent the home has not synced has no home, so its start is
+ *   refused `invalid_agent_path`.
  * - P4 config: this computer's own settings file, the writer held to
  *   `runtimes` and `providers`.
  * - P5 facts and records: into the outbox, which sends them to the home; the
  *   dispatcher half is the in-memory feed (ruling 4).
- * - P6 pauses: nothing takes the home's pushes yet, and the port says so (S4, W19).
+ * - P6 pauses: none at boot, when nothing runs either. The home sends the state
+ *   of every agent it placed here once it hears of this boot, and each change
+ *   after that, and the link holds the agent and stops its turns (W19).
  * - Asks: `asks.raise` to the home; refused at once while it is away.
  * - Space turns: a tool call, what happened to a held turn, and a package's
  *   hooks at Full go home as records (`computer-records-home.ts`). The rest are
@@ -33,16 +36,18 @@
  *
  * @module startup/compose/computer-wire
  */
+import path from 'node:path';
 import type { Db } from '@dorkos/db';
-import { UNWIRED_AGENT_FACTS } from '@dorkos/shared/agent-facts';
+import { setHomeIdentityReader } from '@dorkos/shared/agent-facts';
 import type { ComputerSpacePorts, ComputerTurnStartHooks } from '../../computer-entry.js';
-import { ownConfigPort } from '../../services/core/config-port.js';
+import { configReadWriter, ownConfigPort } from '../../services/core/config-port.js';
 import type { RuntimeRegistry } from '../../services/core/runtime-registry.js';
 import {
   composeComputerLink,
   type ComputerDialerOptions,
   type ComputerLink,
 } from '../../services/core/session-relay/computer-link/computer-dialer.js';
+import { syncedAgentFacts } from '../../services/core/session-relay/agent-sync/synced-agent-facts.js';
 import { queueKeyOf } from '../../services/session/resolution/session-key-registry.js';
 import {
   onProjectorInteractionChange,
@@ -53,6 +58,7 @@ import {
   listChatProcesses,
 } from '../../services/runtimes/claude-code/sessions/processes/chat-processes.js';
 import { getComputerTurnPort } from '../../services/session/turn-port/computer-face.js';
+import { holdAgentHere, resumeHere } from '../../services/session/turn-port/pause/pause-set.js';
 import { raiseTurnRules } from '../../services/session/turn-port/turn-rules/holder.js';
 import { composeRecordsHome } from './computer-records-home.js';
 import { gateRuntimeTurns, realRuntimeRefusal } from './real-runtime-gate.js';
@@ -75,8 +81,8 @@ export interface ComputerWireOptions {
   steady?: ComputerDialerOptions['steady'];
   /** The wall clock the rules copies run on. */
   wall?: ComputerDialerOptions['wall'];
-  /** Test seam: what S4 fills from the synced copies and the home's answers. */
-  agentPorts?: Pick<ComputerSpacePorts, 'agents' | 'agentFacts' | 'spaceTurns' | 'turnStartHooks'>;
+  /** Test seam: the ports the home's answers fill in S4. */
+  agentPorts?: Pick<ComputerSpacePorts, 'spaceTurns' | 'turnStartHooks'>;
 }
 
 /** The wire home: the ports, and the link that carries them. */
@@ -163,6 +169,8 @@ export function composeComputerWire(options: ComputerWireOptions): ComputerWire 
       chatKeyOf: queueKeyOf,
       raiseRules: raiseTurnRules,
     },
+    pauses: { hold: holdAgentHere, lift: resumeHere },
+    settings: configReadWriter(),
     endChatsUnder: (folder, stopped) => endChatsUnder(registry.listRuntimes(), folder, stopped),
     ...(options.connect ? { connect: options.connect } : {}),
     ...(options.steady ? { steady: options.steady } : {}),
@@ -172,6 +180,14 @@ export function composeComputerWire(options: ComputerWireOptions): ComputerWire 
   const unwatchAsks = onProjectorInteractionChange(() => link.turns.changed());
   const { reports } = link;
   const recordsHome = composeRecordsHome(link);
+  const synced = syncedAgentFacts({
+    agents: link.agents,
+    agentOfChat: (chat) => link.turns.agentOfChat(chat),
+    cwdOf: (chat) => peekProjector(chat)?.cwd,
+    roomsDir: path.join(options.dorkHome, 'rooms'),
+    prompts: link.prompts,
+  });
+  setHomeIdentityReader(synced.identity);
   const ports: ComputerSpacePorts = {
     tools: {
       principals: {
@@ -188,15 +204,15 @@ export function composeComputerWire(options: ComputerWireOptions): ComputerWire 
       serverFactory: () => null,
       agentServerFactory: () => null,
     },
-    agents: { getProjectPath: () => undefined, listWithPaths: () => [] },
-    agentFacts: UNWIRED_AGENT_FACTS,
+    agents: synced.agents,
+    agentFacts: synced.agentFacts,
     facts: {
       report: (fact) => reports.report(fact),
       record: (record) => reports.record(record),
       takes: (kind) => reports.takes(kind),
       dispatcher: link.dispatcher,
     },
-    pauses: () => undefined,
+    pauses: () => [],
     rules: link.turnRules,
     config: ownConfigPort(),
     asks: link.asks,
@@ -214,6 +230,7 @@ export function composeComputerWire(options: ComputerWireOptions): ComputerWire 
     chatOfRun: (runId) => link.turns.chatRanIn(runId),
     close: () => {
       unwatchAsks();
+      setHomeIdentityReader(undefined);
       recordsHome.close();
       link.close();
     },
