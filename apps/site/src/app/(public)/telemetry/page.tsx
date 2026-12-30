@@ -37,9 +37,9 @@ const BUILD_DEFAULTS = [
     counts: 'On, once the app has shown you a card that explains it',
   },
   {
-    build: 'npm (npx dorkos, or npm install -g dorkos)',
+    build: 'npm (npx dorkos, or npm install -g dorkos) and Homebrew',
     counts:
-      'Off in 0.148.0 until you say yes. From a later release: on, after a notice in your terminal, and sending starts the next time DorkOS starts',
+      'From 0.154.0: on, after a notice in your terminal, and sending starts the next time DorkOS starts. Earlier versions: off until you say yes',
   },
   {
     build: 'The official Docker image',
@@ -58,15 +58,15 @@ export default function TelemetryPage() {
       <article className="space-y-8">
         <header className="space-y-2">
           <h1 className="text-charcoal font-mono text-3xl font-bold">Telemetry</h1>
-          <p className="text-warm-gray text-lg">Last updated: December 26, 2026</p>
+          <p className="text-warm-gray text-lg">Last updated: December 30, 2026</p>
           <p className="text-warm-gray leading-relaxed">
-            DorkOS is made by {company.legalName}. From version 0.148.0, the builds we publish share
-            a little anonymous data by default, after telling you first, so we can see roughly how
-            many people run DorkOS. In the EU, the EEA, the UK and Switzerland, or when DorkOS can’t
-            tell where you are, nothing is sent until you choose. Builds from source send nothing
-            unless you turn it on. It is anonymous, not personal: no prompts, no code, no file
-            paths, no chat content, ever. This page shows the exact data, word for word, and how to
-            switch it on or off.
+            DorkOS is made by {company.legalName}. From version 0.148.0 (0.154.0 for npm and
+            Homebrew), the builds we publish share a little anonymous data by default, after telling
+            you first, so we can see roughly how many people run DorkOS. In the EU, the EEA, the UK
+            and Switzerland, or when DorkOS can’t tell where you are, nothing is sent until you
+            choose. Builds from source send nothing unless you turn it on. It is anonymous, not
+            personal: no prompts, no code, no file paths, no chat content, ever. This page shows the
+            exact data, word for word, and how to switch it on or off.
           </p>
         </header>
 
@@ -75,9 +75,8 @@ export default function TelemetryPage() {
           <ul className="text-warm-gray ml-5 list-disc space-y-1.5 leading-relaxed">
             <li>
               Three anonymous counts: a daily ping, marketplace install counts, and a few named
-              feature-usage events. The Mac app and the Windows alpha share them by default. npm
-              follows in a later release; npm 0.148.0 stays off until you say yes. The official
-              Docker image usually asks first.{' '}
+              feature-usage events. The Mac app and the Windows alpha share them by default. npm and
+              Homebrew do too, from 0.154.0. The official Docker image usually asks first.{' '}
               <a href="#each-build" className="text-charcoal hover:text-brand-orange underline">
                 What each build does
               </a>
