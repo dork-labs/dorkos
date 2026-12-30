@@ -330,6 +330,7 @@ describe('term 4: a stored old-name setting still decides each moved tool', () =
     config.defaults.actions.tasks_delete = 'ask';
     const input = { id: taskId };
     const old = approvals.request({
+      wholeRequest: { arguments: {} },
       capabilityId: 'tasks_delete',
       inputHash: hashApprovalInput(input),
       summary: 'Delete a scheduled task',

@@ -25,7 +25,11 @@ describe('K6d: a token from before the restart', () => {
 
   it('works once for the identical call, and is refused for a changed one', () => {
     const before = new ApprovalService(db);
-    const ticket = before.request({ ...shown, summary: 'Delete old.log' });
+    const ticket = before.request({
+      wholeRequest: { arguments: {} },
+      ...shown,
+      summary: 'Delete old.log',
+    });
     expect(before.grant(ticket.approvalId)).toBeUndefined();
 
     const restarted = new ApprovalService(db);

@@ -54,6 +54,7 @@ it.each(['agent', 'schedule', 'heartbeat', 'lan'] as const)(
       inputHash: hashApprovalInput({ enabled: true }),
     };
     const ticket = approvals.request({
+      wholeRequest: { arguments: {} },
       ...binding,
       summary: 'Scout wants to turn on Atlas’s queue',
       raisesPermissions: true,
@@ -72,6 +73,7 @@ it('a person can answer once, and a remote Always allow saves no standing grant'
     inputHash: hashApprovalInput({ target: 2 }),
   };
   const ticket = approvals.request({
+    wholeRequest: { arguments: {} },
     ...binding,
     summary: 'Scout wants Atlas to run two to-dos at once',
     requestedByPath: '/agents/scout',

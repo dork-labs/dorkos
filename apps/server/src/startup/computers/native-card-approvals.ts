@@ -31,6 +31,7 @@ import { hostRefOf } from '@dorkos/shared/space-computers';
 import type { TurnAnswer } from '@dorkos/shared/turn-answer';
 import { logger } from '../../lib/logger.js';
 import { familyInputHash } from '../../services/core/approvals/approval-retirement.js';
+import type { WholeRequest } from '../../services/core/approvals/request-text/whole-request.js';
 import { RUNTIME_TOOL_ASK_ID } from '../../services/core/approvals/model/runtime-tool-asks.js';
 import type { ApprovalService } from '../../services/core/approvals/approval-service.js';
 import type {
@@ -89,6 +90,20 @@ export function describeNativeAskCapability(
 const familyOf = (key: NativeCardKey) =>
   `native-ask:${key.hostId}:${key.bootId}:${key.runId}:${key.askId}`;
 
+/** The whole ask: its input, with the tool and the computer it would run on. */
+function wholeRequestOf(card: NativeCard): WholeRequest {
+  const besides = [
+    { name: 'Tool', value: card.toolName },
+    { name: 'Computer', value: card.label },
+  ];
+  return 'parts' in card.request
+    ? {
+        arguments: Object.fromEntries(card.request.parts.map((part) => [part.name, part.value])),
+        besides,
+      }
+    : { arguments: {}, needs: { name: 'Input', text: card.request.text }, besides };
+}
+
 /** Every native card shown on Needs you, by family. */
 export class NativeCardApprovals {
   private readonly shown = new Set<string>();
@@ -138,6 +153,7 @@ export class NativeCardApprovals {
         title: `${card.label} wants to run ${card.toolName}`,
         summary: CARD_SUMMARY,
         ...(card.preview ? { detail: card.preview } : {}),
+        wholeRequest: wholeRequestOf(card),
         requestedViaHostId: hostRefOf(card.hostId),
         area: null,
       });

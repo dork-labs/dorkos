@@ -13,10 +13,10 @@ import type { AdapterOutboundCallbacks, DeliveryResult } from '../../types.js';
 import {
   extractAgentIdFromEnvelope,
   extractSessionIdFromEnvelope,
-  formatToolDescription,
-  truncateText,
 } from '../../lib/payload-utils.js';
 import type { ApprovalData } from '../../lib/payload-utils.js';
+import { buildApprovalCard, shortToolName } from '../../lib/approval-card.js';
+import type { ApprovalCard } from '../../lib/approval-card.js';
 import { wrapSlackCall } from './stream.js';
 import type { ThreadParticipationTracker } from './thread-tracker.js';
 
@@ -45,11 +45,51 @@ export interface SlackOutboundState {
    * key forever — see {@link markSpoken}.
    */
   spokenStreams: Map<string, number>;
+  /**
+   * Asks whose card offered only Deny, by {@link askKey}.
+   *
+   * An approve press for one of these is refused, whatever the press carries.
+   * Kept across a timeout and a stop, because the ask can outlive both.
+   */
+  denyOnlyAsks: Set<string>;
+}
+
+/** Most deny-only asks remembered, oldest forgotten first. */
+const MAX_DENY_ONLY_ASKS = 2_000;
+
+/** One ask, by its chat and its tool call. */
+function askKey(sessionId: string, toolCallId: string): string {
+  return JSON.stringify([sessionId, toolCallId]);
+}
+
+/** Remember whether the card just built for an ask offers Approve. */
+function recordCardButtons(state: SlackOutboundState, key: string, canApprove: boolean): void {
+  state.denyOnlyAsks.delete(key);
+  if (canApprove) return;
+  state.denyOnlyAsks.add(key);
+  if (state.denyOnlyAsks.size <= MAX_DENY_ONLY_ASKS) return;
+  const oldest = state.denyOnlyAsks.values().next().value;
+  if (oldest !== undefined) state.denyOnlyAsks.delete(oldest);
+}
+
+/**
+ * Whether an ask's card offered only Deny.
+ *
+ * @param state - The outbound state container
+ * @param sessionId - The session the ask belongs to
+ * @param toolCallId - The tool call the ask is about
+ */
+export function isDenyOnlyAsk(
+  state: SlackOutboundState,
+  sessionId: string,
+  toolCallId: string
+): boolean {
+  return state.denyOnlyAsks.has(askKey(sessionId, toolCallId));
 }
 
 /** Create a fresh outbound state container for a single adapter instance. */
 export function createSlackOutboundState(): SlackOutboundState {
-  return { pendingApprovalTimeouts: new Map(), spokenStreams: new Map() };
+  return { pendingApprovalTimeouts: new Map(), spokenStreams: new Map(), denyOnlyAsks: new Set() };
 }
 
 /**
@@ -116,14 +156,55 @@ export function clearApprovalTimeout(state: SlackOutboundState, toolCallId: stri
   }
 }
 
+// === Approval card ===
+
+/** Most characters Slack takes in one section's text object. */
+const SLACK_TEXT_OBJECT_LIMIT = 3_000;
+
+/** Most characters of text on one card, Slack's own advice for one message. */
+const SLACK_CARD_LIMIT = 4_000;
+
+/** Escape the three characters Slack reads as control characters in any text object. */
+function escapeSlack(text: string): string {
+  return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+/** The escaped text of each section of a card, in order. */
+function sectionTexts(card: ApprovalCard): string[] {
+  const body = card.canApprove ? [card.request, ...card.notes] : [card.line];
+  return [`Tool approval required: ${card.toolName}`, ...body].map(escapeSlack);
+}
+
+/** Whether every section, and the card as a whole, is within Slack's limits. */
+function fitsSlack(card: ApprovalCard): boolean {
+  const lengths = sectionTexts(card).map((text) => text.length);
+  return (
+    lengths.every((length) => length <= SLACK_TEXT_OBJECT_LIMIT) &&
+    lengths.reduce((total, length) => total + length, 0) <= SLACK_CARD_LIMIT
+  );
+}
+
+/**
+ * A section whose text shows as typed: no mrkdwn, no links, no emoji codes, and
+ * open from the start rather than folded behind "See more".
+ */
+function plainSection(text: string) {
+  return {
+    type: 'section' as const,
+    text: { type: 'plain_text' as const, text, emoji: false },
+    expand: true,
+  };
+}
+
 // === Approval handler ===
 
 /**
  * Render a Block Kit approval card and post it to Slack.
  *
- * Posts an interactive message with Approve and Deny buttons. The button
- * value field encodes only the IDs needed for the round-trip — not the
- * full tool input — to keep payloads small and avoid sensitive data leakage.
+ * A card that shows the whole request has Approve and Deny buttons. Any other
+ * card has only Deny. The button value field encodes only the IDs needed for
+ * the round-trip — not the full tool input — to keep payloads small and avoid
+ * sensitive data leakage.
  *
  * @param channelId - Slack channel ID to post to
  * @param threadTs - Optional thread timestamp for threading
@@ -146,8 +227,9 @@ export async function handleApprovalRequired(
 ): Promise<DeliveryResult> {
   const agentId = extractAgentIdFromEnvelope(envelope) ?? 'unknown';
   const sessionId = extractSessionIdFromEnvelope(envelope) ?? 'unknown';
-  const inputPreview = truncateText(data.input, 500);
-  const toolDescription = formatToolDescription(data.toolName, data.input);
+  const card = buildApprovalCard(data, fitsSlack);
+  const [heading = '', ...body] = sectionTexts(card);
+  recordCardButtons(state, askKey(sessionId, data.toolCallId), card.canApprove);
 
   const buttonValue = JSON.stringify({
     toolCallId: data.toolCallId,
@@ -161,33 +243,26 @@ export async function handleApprovalRequired(
       const res = await client.chat.postMessage({
         channel: channelId,
         ...(threadTs ? { thread_ts: threadTs } : {}),
-        text: `Tool approval required: ${data.toolName} (fallback)`,
+        // Notifications and screen readers read this line in place of the blocks.
+        text: heading,
+        mrkdwn: false,
         blocks: [
-          {
-            type: 'section',
-            text: {
-              type: 'mrkdwn',
-              text: `*Tool Approval Required*\n\`${data.toolName}\` ${toolDescription}`,
-            },
-          },
-          {
-            type: 'section',
-            text: {
-              type: 'mrkdwn',
-              text: `\`\`\`\n${inputPreview}\n\`\`\``,
-            },
-          },
+          ...[heading, ...body].map(plainSection),
           {
             type: 'actions',
             block_id: 'tool_approval',
             elements: [
-              {
-                type: 'button',
-                text: { type: 'plain_text', text: 'Approve' },
-                style: 'primary',
-                action_id: 'tool_approve',
-                value: buttonValue,
-              },
+              ...(card.canApprove
+                ? [
+                    {
+                      type: 'button' as const,
+                      text: { type: 'plain_text' as const, text: 'Approve' },
+                      style: 'primary' as const,
+                      action_id: 'tool_approve',
+                      value: buttonValue,
+                    },
+                  ]
+                : []),
               {
                 type: 'button',
                 text: { type: 'plain_text', text: 'Deny' },
@@ -224,11 +299,9 @@ export async function handleApprovalRequired(
           blocks: [
             {
               type: 'section',
-              text: {
-                type: 'mrkdwn',
-                text: ':hourglass: *Tool Approval Timed Out*\n~`' + data.toolName + '`~',
-              },
+              text: { type: 'mrkdwn', text: ':hourglass: *Tool Approval Timed Out*' },
             },
+            plainSection(escapeSlack(shortToolName(data.toolName))),
           ],
         });
       } catch {

@@ -11,7 +11,7 @@ import { AgentRequestApprovalShowcase } from './AgentRequestApprovalShowcase';
 import { AgentRaiseCardShowcase } from './AgentRaiseCardShowcase';
 import { AgentAccountCardShowcase } from './AgentAccountCardShowcase';
 import { ConfigPatchCardShowcase } from './ConfigPatchCardShowcase';
-import { INSTALL_SUMMARY, UPDATE_SUMMARY } from './marketplace-summary-samples';
+import { UPDATE_SUMMARY } from './marketplace-summary-samples';
 
 /**
  * The content width of the header marker's popover: 30rem panel less its 16px
@@ -445,6 +445,8 @@ export function ApprovalCardShowcase() {
             // shortened by the server and wrap rather than widen the card.
             sample({
               approvalId: '01JZ0000000000000000000062',
+              // The glance leaves things out, so the whole request loads behind it.
+              requestText: 'stored',
               capabilityId: 'connectors.execute_destructive',
               capabilityTitle: 'Take a high-risk action in a connected app',
               requestedBy: 'DorkBot',
@@ -472,28 +474,6 @@ export function ApprovalCardShowcase() {
                   { label: 'Send updates', value: 'No' },
                 ],
                 moreDetails: 2,
-                // Everything the glance shortened or left out, whole, behind
-                // "Show everything".
-                everything: [
-                  { label: 'Event ID', value: 'k3j2h1g0f9e8d7c6b5a4', depth: 0 },
-                  { label: 'Calendar ID', value: 'primary', depth: 0 },
-                  {
-                    label: 'Summary',
-                    value:
-                      'Quarterly planning with the whole team, the board observers, and the two new hires who start on Monday morning.\nBring the Q3 numbers.',
-                    depth: 0,
-                  },
-                  { label: 'Attendees', value: '12 items', depth: 0 },
-                  ...Array.from({ length: 12 }, (_, i) => [
-                    { label: String(i + 1), value: '2 fields', depth: 1 },
-                    { label: 'Email', value: `person${i + 1}@acme.com`, depth: 2 },
-                    { label: 'Optional', value: i % 3 === 0 ? 'Yes' : 'No', depth: 2 },
-                  ]).flat(),
-                  { label: 'Access token', value: '(hidden)', depth: 0 },
-                  { label: 'Send updates', value: 'No', depth: 0 },
-                  { label: 'Color ID', value: '5', depth: 0 },
-                  { label: 'Reminders', value: 'None', depth: 0 },
-                ],
               },
             }),
           ]}

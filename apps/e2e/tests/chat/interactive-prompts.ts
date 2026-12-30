@@ -43,6 +43,7 @@
 import { expect } from '@playwright/test';
 import { test } from '../../fixtures/base';
 import type { APIRequestContext, Page } from '@playwright/test';
+import { pressAnswer } from '../../fixtures/press-answer';
 import { ChatPage } from '../../pages/ChatPage.js';
 
 /**
@@ -167,7 +168,7 @@ export function registerInteractivePromptTests(deps: InteractivePromptsDeps): vo
       // The card renders, naming the thing it is asking about.
       const card = page.getByTestId('tool-approval');
       await expect(card).toBeVisible({ timeout: SERVER_ROUND_TRIP_MS });
-      await expect(card).toContainText('Edit notes/release.md');
+      await expect(card).toContainText('notes/release.md');
 
       // The turn is genuinely parked: neither branch has been streamed. Without
       // this, a scenario that ran straight through would make the click below
@@ -283,7 +284,8 @@ export function registerInteractivePromptTests(deps: InteractivePromptsDeps): vo
       const bar = page.getByText('3 tools are waiting on you');
       await expect(bar).toBeVisible({ timeout: SERVER_ROUND_TRIP_MS });
 
-      await page.getByRole('button', { name: /^Allow all/ }).click();
+      // Pressed once the card has held still: a press as the list changes does nothing.
+      await pressAnswer(page.getByRole('button', { name: /^Allow all 3/ }));
 
       // Every one of the three was answered: the scenario counts them itself and
       // only reaches this sentence once all three have come back.
@@ -302,7 +304,7 @@ export function registerInteractivePromptTests(deps: InteractivePromptsDeps): vo
       await expect(page.getByText('3 tools are waiting on you')).toBeVisible({
         timeout: SERVER_ROUND_TRIP_MS,
       });
-      await page.getByRole('button', { name: /^Don’t allow any/ }).click();
+      await pressAnswer(page.getByRole('button', { name: /^Don’t allow any/ }));
 
       // `0 of 3` rather than merely "the bar went away": a Deny All that quietly
       // approved would clear the bar just as convincingly.
@@ -400,7 +402,7 @@ export function registerInteractivePromptTests(deps: InteractivePromptsDeps): vo
 
       const card = page.getByTestId('tool-approval');
       await expect(card).toBeVisible({ timeout: SERVER_ROUND_TRIP_MS });
-      await expect(card).toContainText('Edit notes/release.md');
+      await expect(card).toContainText('notes/release.md');
       await expect(transcript(page)).not.toContainText('APPROVED-BRANCH');
 
       await card.getByRole('button', { name: /^Allow(?!\s+all)/ }).click();

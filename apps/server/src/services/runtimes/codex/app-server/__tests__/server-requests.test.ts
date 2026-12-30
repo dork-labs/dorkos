@@ -82,9 +82,9 @@ describe('mapServerRequest (spec §10)', () => {
         type: 'approval_required',
         data: {
           toolName: 'Shell',
-          input: JSON.stringify({ command: 'curl example.com', cwd: '/p' }),
+          input: JSON.stringify({ command: 'curl example.com', cwd: '/p', site: 'example.com' }),
+          inputComplete: true,
           decisionReason: 'Fetch the page?',
-          description: 'Codex wants to reach example.com.',
           // Codex did not offer "for this session", so neither does the card.
           hasSuggestions: false,
         },
@@ -149,6 +149,7 @@ describe('mapServerRequest (spec §10)', () => {
           toolName: 'ApplyPatch',
           input: JSON.stringify({ changes }),
           alwaysAllowScope: 'session',
+          alwaysAllowAdds: ['more edits to these files'],
         },
       },
     });

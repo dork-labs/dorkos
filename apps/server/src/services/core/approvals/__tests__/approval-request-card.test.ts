@@ -18,6 +18,7 @@ const BASE = {
   inputHash: hashApprovalInput({ title: 'proj-lunar' }),
   summary: '"DorkBot" wants to run "Open a room"',
   requestedBy: 'DorkBot',
+  wholeRequest: { arguments: {} },
 };
 
 describe('the request card an approval projects', () => {

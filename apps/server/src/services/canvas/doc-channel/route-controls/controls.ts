@@ -288,6 +288,7 @@ export class DocRouteControls {
         ...binding,
         summary: `Allow document events on route ${prepared.route.id}.`,
         detail: JSON.stringify(prepared.bindingInput),
+        wholeRequest: { arguments: prepared.bindingInput },
         area: null,
       },
       decision.decidedByUserId

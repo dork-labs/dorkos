@@ -1,14 +1,15 @@
 /**
- * The two "Always Allow" facts an approval card carries, read off a raw stream
- * event for the session-stream member.
+ * The timer every ask carries and the "Always Allow" facts an approval card
+ * carries, read off a raw stream event for the session-stream member.
  *
  * @module services/session/asks/always-allow-fields
  */
+import { z } from 'zod';
 import { AlwaysAllowBreadthSchema, AlwaysAllowScopeSchema } from '@dorkos/shared/schemas';
 import type { AlwaysAllowBreadth, AlwaysAllowScope } from '@dorkos/shared/types';
 
 /**
- * The scope and breadth an approval event names, each only when it is a value
+ * The scope, breadth and changes an approval event names, each only when it is a value
  * the card knows.
  *
  * Validated rather than cast: the scope drives the sentence beside "Always
@@ -22,11 +23,38 @@ import type { AlwaysAllowBreadth, AlwaysAllowScope } from '@dorkos/shared/types'
 export function alwaysAllowFieldsOf(data: Record<string, unknown>): {
   alwaysAllowScope?: AlwaysAllowScope;
   alwaysAllowBreadth?: AlwaysAllowBreadth;
+  alwaysAllowAdds?: string[];
 } {
   const scope = AlwaysAllowScopeSchema.safeParse(data.alwaysAllowScope);
   const breadth = AlwaysAllowBreadthSchema.safeParse(data.alwaysAllowBreadth);
+  const adds = z.array(z.string()).safeParse(data.alwaysAllowAdds);
   return {
     ...(scope.success ? { alwaysAllowScope: scope.data } : {}),
     ...(breadth.success ? { alwaysAllowBreadth: breadth.data } : {}),
+    ...(adds.success ? { alwaysAllowAdds: adds.data } : {}),
+  };
+}
+
+/**
+ * The countdown fields every interaction member carries, mapped once.
+ *
+ * All three kinds are drawn on the same cards and answered the same way, so the
+ * timer is read here rather than per-kind: `toQuestionEvent` used to drop the
+ * budget its runtime declared while `toApprovalEvent` kept it, which left a live
+ * question's card with a deadline it could only count from NOW — restarting the
+ * countdown on every remount instead of letting it decay (DOR-1442).
+ *
+ * `timeoutMs` is carried only when the runtime declared one: an invented budget
+ * would draw a deadline nothing enforces (DOR-810).
+ */
+export function toInteractionTimer(data: Record<string, unknown>): {
+  startedAt: number;
+  remainingMs: number;
+  timeoutMs?: number;
+} {
+  return {
+    startedAt: Number(data.startedAt ?? Date.now()),
+    remainingMs: Number(data.remainingMs ?? data.timeoutMs ?? 0),
+    ...(data.timeoutMs !== undefined ? { timeoutMs: Number(data.timeoutMs) } : {}),
   };
 }

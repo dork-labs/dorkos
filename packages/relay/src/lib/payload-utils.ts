@@ -146,6 +146,12 @@ export interface ApprovalData {
   toolCallId: string;
   toolName: string;
   input: string;
+  /** True when the runtime received the call's arguments. */
+  inputComplete?: boolean;
+  /** What the runtime passed on beside the request, such as the agent's own words. */
+  description?: string;
+  /** Why the runtime asked. */
+  decisionReason?: string;
   timeoutMs: number;
 }
 
@@ -165,71 +171,12 @@ export function extractApprovalData(payload: unknown): ApprovalData | null {
     toolCallId: data.toolCallId as string,
     toolName: data.toolName as string,
     input: (data.input as string) ?? '',
+    // Only a plain `true` counts: a missing or odd value never reads as complete.
+    ...(data.inputComplete === true ? { inputComplete: true } : {}),
+    ...(typeof data.description === 'string' ? { description: data.description } : {}),
+    ...(typeof data.decisionReason === 'string' ? { decisionReason: data.decisionReason } : {}),
     timeoutMs: (data.timeoutMs as number) ?? 600_000,
   };
-}
-
-/** Maximum characters of a Bash command shown in a tool description. */
-const COMMAND_PREVIEW_MAX_LENGTH = 60;
-
-/**
- * Extract the verb phrase and detail text for a tool action.
- *
- * Pulls context from common tool input patterns (e.g., file paths for Write,
- * commands for Bash). The detail is raw — callers wrap it in the code styling
- * appropriate for their output format.
- */
-function summarizeToolAction(toolName: string, input: string): { prefix: string; detail: string } {
-  try {
-    const parsed = JSON.parse(input) as Record<string, unknown>;
-    if (toolName === 'Write' && typeof parsed.path === 'string') {
-      return { prefix: 'wants to write to', detail: parsed.path };
-    }
-    if (toolName === 'Edit' && typeof parsed.file_path === 'string') {
-      return { prefix: 'wants to edit', detail: parsed.file_path };
-    }
-    if (toolName === 'Bash' && typeof parsed.command === 'string') {
-      const cmd = parsed.command;
-      const preview =
-        cmd.length > COMMAND_PREVIEW_MAX_LENGTH
-          ? `${cmd.slice(0, COMMAND_PREVIEW_MAX_LENGTH - 3)}...`
-          : cmd;
-      return { prefix: 'wants to run', detail: preview };
-    }
-  } catch {
-    // input is not JSON — fall through to default
-  }
-  return { prefix: 'wants to use tool', detail: toolName };
-}
-
-/**
- * Format a human-readable description of a tool action in Markdown.
- *
- * Extracts context from common tool input patterns (e.g., file paths for Write,
- * commands for Bash) to produce a concise summary.
- *
- * @param toolName - The tool name (e.g., 'Write', 'Bash', 'Edit')
- * @param input - The raw tool input string (often JSON)
- */
-export function formatToolDescription(toolName: string, input: string): string {
-  const { prefix, detail } = summarizeToolAction(toolName, input);
-  return `${prefix} \`${detail}\``;
-}
-
-/**
- * Format a tool action description as Telegram-safe HTML.
- *
- * HTML-escapes the extracted detail so adversarial tool input (backticks,
- * underscores, angle brackets) cannot break Telegram's HTML parser — a
- * malformed approval card would otherwise fail with a 400 and the tool call
- * would hang until timeout.
- *
- * @param toolName - The tool name (e.g., 'Write', 'Bash', 'Edit')
- * @param input - The raw tool input string (often JSON)
- */
-export function formatToolDescriptionHtml(toolName: string, input: string): string {
-  const { prefix, detail } = summarizeToolAction(toolName, input);
-  return `${prefix} <code>${escapeHtml(detail)}</code>`;
 }
 
 // === Envelope field extraction ===

@@ -4,6 +4,7 @@
  *
  * @module services/core/capabilities/approval-card/tier-decision
  */
+import type { RequestField } from '@dorkos/shared/approval-request';
 import type { ActionConsent, CapabilitySource, CapabilityTier } from '@dorkos/shared/capabilities';
 import type { PermissionAreaId, PermissionSource } from '@dorkos/shared/permissions';
 import type { TierDeniedPayload } from '@dorkos/shared/tools-port';
@@ -16,6 +17,13 @@ import type {
 } from '../../approvals/index.js';
 import type { ApprovalRequiredPayload } from '../approval-required-payload.js';
 import type { CallPermission } from '../permission-enforcement.js';
+
+/**
+ * What an action writes for its card's detail: the text, or, when it had to
+ * shorten one, the text shown and the whole of it. The whole is kept with the
+ * request text the person can read behind the card, never on the card.
+ */
+export type CardDetail = string | { readonly text: string; readonly whole: string };
 
 /**
  * The thing whose tier is being enforced, reduced to the FOUR fields this gate
@@ -90,7 +98,13 @@ export interface GatedAction {
    * The card's detail drawn from the input, used when no other detail exists.
    * See `CapabilityDefinition.approvalViewDetail`.
    */
-  approvalViewDetail?: (input: unknown) => string | undefined;
+  approvalViewDetail?: (input: unknown) => CardDetail | undefined;
+  /**
+   * Texts this one call's card shortens that are in no argument, whole: kept
+   * with the request text the person can read behind the card. Set by an
+   * escalator that writes the card's `change` (`tool-call-escalation.ts`).
+   */
+  approvalBesides?: readonly RequestField[];
   /**
    * The card's sentence after the asker's name, when the action writes its own.
    * See `CapabilityDefinition.approvalSentence`.

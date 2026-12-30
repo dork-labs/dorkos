@@ -111,6 +111,10 @@ export function runtimeApprovalConformance(
           },
         });
         expect(asked, 'the approvalTurn driver never opened a card').toBeDefined();
+        expect(
+          asked!.inputComplete,
+          "an approval whose call's arguments the runtime received says so with inputComplete"
+        ).toBe(true);
         const card = events.findIndex((event) => event.type === 'approval_required');
         expect(
           events

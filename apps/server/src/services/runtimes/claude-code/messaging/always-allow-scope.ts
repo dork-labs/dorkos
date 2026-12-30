@@ -75,6 +75,49 @@ export function alwaysAllowScopeOf(
   return widest;
 }
 
+/** One permission rule as Claude Code writes it: `Bash(npm test:*)`, or the bare tool. */
+function ruleText({ toolName, ruleContent }: { toolName: string; ruleContent?: string }): string {
+  return ruleContent ? `${toolName}(${ruleContent})` : toolName;
+}
+
+/** One update as the lines a card lists. */
+function updateLines(update: PermissionUpdate): string[] {
+  switch (update.type) {
+    case 'addRules':
+      return update.rules.map((rule) =>
+        update.behavior === 'allow' ? ruleText(rule) : `${update.behavior}: ${ruleText(rule)}`
+      );
+    case 'replaceRules':
+      return [
+        `replaces every ${update.behavior} rule with: ${update.rules.map(ruleText).join(', ')}`,
+      ];
+    case 'removeRules':
+      return update.rules.map((rule) => `removes ${update.behavior}: ${ruleText(rule)}`);
+    case 'setMode':
+      return [`mode: ${update.mode}`];
+    case 'addDirectories':
+      return update.directories.map((directory) => `folder: ${directory}`);
+    case 'removeDirectories':
+      return update.directories.map((directory) => `removes folder: ${directory}`);
+    default:
+      // A kind this SDK version did not have is listed as it came, never left out.
+      return [JSON.stringify(update)];
+  }
+}
+
+/**
+ * What an accepted "Always Allow" adds, for a card to list in full.
+ *
+ * @param suggestions - The SDK permission updates the card would forward.
+ * @returns One line per change, or `undefined` when there is no "Always Allow".
+ */
+export function alwaysAllowAddsOf(
+  suggestions: readonly PermissionUpdate[] | undefined
+): string[] | undefined {
+  if (suggestions === undefined || suggestions.length === 0) return undefined;
+  return suggestions.flatMap(updateLines);
+}
+
 /**
  * The destinations a card's suggestions would write to, for the log line that
  * raises it.

@@ -5,8 +5,7 @@
  * The list itself, `GET /api/approvals/pending`, is `approvals.list_pending` on
  * the capability mount (DOR-4978).
  *
- * - `GET /api/approvals/:id/full-detail`, the full list behind a pending Marketplace
- *   summary card, is `approvals.get_full_detail` on the capability mount (DOR-4978)
+ * - `GET /api/approvals/:id/full-detail`, the request text behind a pending card, is `approvals.get_full_detail` on the capability mount (DOR-4978)
  * - `POST /api/approvals/:id/decision` — `{ answer: 'once' | 'always' }` allows
  *   the requested action; `{ answer: 'deny', reason? }` refuses it
  * - `POST /api/approvals/:id/dismiss-suggestion` — "Not now" on the card's

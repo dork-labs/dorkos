@@ -185,6 +185,8 @@ export interface ToolCallState {
   approvalDescription?: string;
   /** File path that triggered the permission request */
   approvalBlockedPath?: string;
+  /** True when the runtime received the call's arguments. */
+  approvalInputComplete?: boolean;
   /** Why this permission request was triggered */
   approvalDecisionReason?: string;
   /** Server-derived display code for this exact approval request. */
@@ -203,6 +205,8 @@ export interface ToolCallState {
    * with `server` the card asks which (DOR-4101).
    */
   approvalAlwaysAllowBreadth?: AlwaysAllowBreadth;
+  /** What Always allow adds, one entry per change. */
+  approvalAlwaysAllowAdds?: string[];
   /** Hook executions attached to this tool call (pre-tool and post-tool hooks). */
   hooks?: HookState[];
   /** Timestamp (ms since epoch) when tool_call_start was received. */

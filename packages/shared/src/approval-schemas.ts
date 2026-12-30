@@ -18,9 +18,14 @@ import { nextCursorOutput } from './paging.js';
 import { MarketplaceFileChangesSchema } from './approval-file-changes.js';
 import { ApprovalAskLessSchema } from './approval-mark-offers.js';
 import { ApprovalMarkReasonSchema } from './approval-mark-reason.js';
+import {
+  APPROVAL_FULL_DETAIL_MAX_LENGTH,
+  ApprovalRequestTextSchema,
+} from './approval-request-text.js';
 export * from './approval-file-changes.js';
 export * from './approval-mark-offers.js';
 export * from './approval-mark-reason.js';
+export * from './approval-request-text.js';
 
 extendZodWithOpenApiOnce();
 
@@ -471,14 +476,6 @@ export type ApprovalOrigin = (typeof APPROVAL_ORIGINS)[number];
 export const APPROVAL_REQUEST_REASON_MAX_LENGTH = 500;
 
 /**
- * Longest full disclosure a Marketplace card keeps behind its "See everything
- * it runs" link (DOR-3070). Far past {@link APPROVAL_DETAIL_MAX_LENGTH} on
- * purpose: the summary card exists so a long list is shown whole somewhere
- * rather than refused. A list past even this is still refused, never cut.
- */
-export const APPROVAL_FULL_DETAIL_MAX_LENGTH = 200_000;
-
-/**
  * Most rows that run code or reach out, New or Broader, one Marketplace card
  * may ask about in chat (DOR-3070, spec v1.1 call 13). Past it, DorkOS does
  * not ask in chat and points a person to Marketplace instead.
@@ -591,17 +588,6 @@ export const MarketplaceApprovalSummarySchema = z
 
 /** What a Marketplace summary card shows. */
 export type MarketplaceApprovalSummary = z.infer<typeof MarketplaceApprovalSummarySchema>;
-
-/** Response body of `GET /api/approvals/:id/full-detail`. */
-export const ApprovalFullDetailResponseSchema = z
-  .object({
-    /** Everything the approval is about, written out whole, swept for secrets. */
-    text: z.string().max(APPROVAL_FULL_DETAIL_MAX_LENGTH),
-  })
-  .openapi('ApprovalFullDetailResponse');
-
-/** Response body of `GET /api/approvals/:id/full-detail`. */
-export type ApprovalFullDetailResponse = z.infer<typeof ApprovalFullDetailResponseSchema>;
 
 /**
  * An approval waiting on a person: what would run, why, and who asked. This is
@@ -753,6 +739,12 @@ export const PendingApprovalSchema = z
      * and cut short. The box holds only what changes.
      */
     detailNote: z.string().max(200).optional(),
+    /**
+     * Where the card's request text is. The text itself is read with
+     * `GET /api/approvals/:id/full-detail`. Absent, `too-long` or `missing`
+     * comes with {@link cannotAllow}.
+     */
+    requestText: ApprovalRequestTextSchema.optional(),
     /**
      * A Marketplace install or update whose full list is too long for
      * {@link detail} (DOR-3070): the card renders this instead of the detail,

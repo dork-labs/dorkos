@@ -7,7 +7,7 @@ import {
   APPROVAL_SUBJECT_LABEL_MAX_LENGTH,
   revealHiddenApprovalText,
 } from '@dorkos/shared/approval-schemas';
-import { redactConnectedAppArgument } from './connected-app-secrets.js';
+import { redactConnectedAppArgument } from '../../../lib/approvals/connected-app-secrets.js';
 import type { HoldRecord } from './hold-activity.js';
 
 /** The label's own words, around the three names. */

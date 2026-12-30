@@ -189,6 +189,7 @@ describe('an approval card names the agent it would remove', () => {
   // the seam that was broken.
   it('carries the arguments that are NOT the subject through to the card', () => {
     approvals.request({
+      wholeRequest: { arguments: {} },
       capabilityId: 'demo_two_field_destroy',
       inputHash: 'hash-of-two-field-input',
       summary: '"Prober" wants to run "Remove an agent" with agent: "Lab Scout", purge: yes',
@@ -208,6 +209,7 @@ describe('an approval card names the agent it would remove', () => {
     // raw makes the cockpit's own `PendingApprovalSchema.safeParse` reject the
     // row, and the person loses the whole card rather than the tail of a name.
     approvals.request({
+      wholeRequest: { arguments: {} },
       capabilityId: 'demo_long_label',
       inputHash: 'hash-long-label',
       summary: 'something',
@@ -223,6 +225,7 @@ describe('an approval card names the agent it would remove', () => {
     // subject block to swap it FOR, so a remainder alone would be a clause
     // nothing renders — and the summary it replaced would be gone.
     approvals.request({
+      wholeRequest: { arguments: {} },
       capabilityId: 'demo_no_subject',
       inputHash: 'hash-without-subject',
       summary: 'An unidentified caller wants to run "Something" with purge: yes',
