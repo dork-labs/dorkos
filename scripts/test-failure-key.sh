@@ -81,6 +81,29 @@ run 'browser-test / browser-shard (2/6)' "$tmp/fail-then-cancel.log"
 check 'a failing test, then the cancel: class test, keyed by the test' 'test|"beforeAll" hook timeout of Nms exceeded.' \
   "$(field class)|$(field error)"
 
+# Output that only looks like a cancel must not hide a real failure.
+printf '%s\n' '##[group]Run pnpm vitest' '##[endgroup]' 'The operation was canceled.' \
+  ' FAIL  src/a.test.ts > connects' 'Error: boom' '##[error]Process completed with exit code 1.' >"$tmp/printed-cancel.log"
+run 'test / test-shard (1/10)' "$tmp/printed-cancel.log"
+check 'a printed cancel line, then a failing test: class test' 'test|src/a.test.ts > connects' "$(field class)|$(field test)"
+
+printf '%s\n' '##[group]Run pnpm build' '##[endgroup]' 'The operation was canceled.' \
+  '##[error]Process completed with exit code 1.' >"$tmp/printed-cancel-exit.log"
+run 'test / build' "$tmp/printed-cancel-exit.log"
+check 'a printed cancel line, then a non-zero exit: class test' test "$(field class)"
+
+for e in 'Unable to download artifact(s): Artifact not found' \
+  'The job running on runner GitHub Actions 1000123 has exceeded the maximum execution time of 60 minutes.'; do
+  printf '%s\n' '##[group]Run pnpm build' '##[endgroup]' 'The operation was canceled.' "##[error]$e" >"$tmp/printed-cancel-error.log"
+  run 'test / build' "$tmp/printed-cancel-error.log"
+  check "a printed cancel line, then ##[error]${e:0:24}...: class test" test "$(field class)"
+done
+
+printf '%s\n' '##[group]Run pnpm build' '##[endgroup]' '##[error]The operation was canceled.' \
+  '##[error]The operation was canceled.' >"$tmp/two-cancels.log"
+run 'test / build' "$tmp/two-cancels.log"
+check 'the cancel line twice is still a cancel' cancelled "$(field class)"
+
 printf '%s\n' '##[group]Run pnpm test' '##[endgroup]' 'running...' \
   '##[error]The job running on runner GitHub Actions 1000123 has exceeded the maximum execution time of 60 minutes.' \
   '##[error]The operation was canceled.' >"$tmp/max-time.log"
