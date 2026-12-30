@@ -83,6 +83,7 @@ const ALLOWED_ON_NETWORK: Readonly<Record<string, readonly string[]>> = {
     'PUT /api/communities/:ref/rules/acceptance',
     'POST /api/communities/:ref/rooms/:roomId/entries',
     'POST /api/communities/:ref/rooms/:roomId/entries/:entryId/reports',
+    'POST /api/communities/:ref/members/:memberId/reports',
     'POST /api/communities/:ref/rooms/:roomId/attachments',
     'POST /api/communities/:ref/rooms/:roomId/deliveries/:idempotencyKey/attempts',
     'POST /api/communities/:ref/rooms/:roomId/halt',
