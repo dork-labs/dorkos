@@ -75,3 +75,32 @@ describe('a room page that cannot show', () => {
     expect(screen.getByText('Opening status.html…')).toBeInTheDocument();
   });
 });
+
+// Purpose: a page that sets no background stays readable in the dark theme.
+it('draws white behind a page once it has loaded, and not before', () => {
+  const resolved = {
+    src: 'about:blank',
+    sandbox: '',
+    previewOrigin: null,
+    bridgeEligibility: null,
+  };
+  render(
+    <BrowserBody
+      target={{ mode: 'room-page', url: ROOM_PAGE }}
+      resolved={resolved}
+      frameSource={resolved.src}
+      resolveError={null}
+      reloadNonce={0}
+      resourceErrorCount={0}
+      title="status.html"
+      onOpenExternally={vi.fn()}
+      onReload={vi.fn()}
+      iframeRef={createRef()}
+      onFrameLoad={vi.fn()}
+    />
+  );
+  const frame = screen.getByTitle('status.html');
+  expect(frame).not.toHaveClass('bg-white');
+  fireEvent.load(frame);
+  expect(frame).toHaveClass('bg-white');
+});

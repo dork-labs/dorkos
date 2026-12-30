@@ -151,7 +151,7 @@ const SECTION_SUMMARY_LABELS: Record<string, (value: string) => string> = {
  *
  * @param input - The card's state, flattened by its container.
  * @returns The segments to render, or an empty array when the runtime is not
- *   ready and the view should say "One sign-in away." instead.
+ *   ready and the view should say "Set it up to see its settings." instead.
  */
 export function buildRuntimeCardSummary(input: RuntimeCardSummaryInput): RuntimeSummarySegment[] {
   if (!input.ready) return [];

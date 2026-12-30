@@ -246,7 +246,10 @@ function PreviewFrame({
           setLoaded(true);
           onFrameLoad(event.currentTarget);
         }}
-        className="min-h-0 w-full flex-1 border-0"
+        // White, as every browser draws behind a page that sets no background.
+        // Without it, a plain page is black text on the dark app. Only once it
+        // has loaded, so opening one in the dark doesn't flash.
+        className={cn('min-h-0 w-full flex-1 border-0', loaded && 'bg-white')}
         title={title}
       />
     </div>

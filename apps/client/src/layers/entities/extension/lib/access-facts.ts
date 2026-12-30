@@ -6,7 +6,7 @@
  * @module entities/extension/lib/access-facts
  */
 import type { PendingExtensionApproval } from '@dorkos/shared/extension-approval-schemas';
-import { formatRelativeTime } from '@/layers/shared/lib';
+import { formatRelativeTimeInSentence } from '@/layers/shared/lib';
 import type { ExtensionPermissionView } from './permission-lines';
 
 /** How many changed files a change line names before it counts the rest. */
@@ -134,7 +134,7 @@ export function approvalChangeLine(
     files.length > 0
       ? files.slice(0, NAMED_CHANGED_FILES).join(', ') + (rest > 0 ? ` and ${rest} more files` : '')
       : null,
-    `Noticed ${formatRelativeTime(approval.since).toLowerCase()}`,
+    `Noticed ${formatRelativeTimeInSentence(approval.since)}`,
   ]
     .filter((part): part is string => part !== null)
     .join(' · ');

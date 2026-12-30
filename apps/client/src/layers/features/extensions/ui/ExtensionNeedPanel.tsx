@@ -16,7 +16,7 @@ import {
   isExtensionServerErrorCode,
 } from '@dorkos/shared/extension-server-status';
 import { Button } from '@/layers/shared/ui';
-import { cn, formatRelativeTime } from '@/layers/shared/lib';
+import { cn, formatRelativeTimeInSentence } from '@/layers/shared/lib';
 import {
   ACCESS_FACT_LINE_KEYS,
   APP_NEEDS_UPDATE_COPY,
@@ -130,7 +130,7 @@ export function ExtensionNeedPanel({
             ? ` and ${pending.changedFiles.length - 3} more files`
             : '')
         : null,
-      pending ? `Noticed ${formatRelativeTime(pending.since).toLowerCase()}` : null,
+      pending ? `Noticed ${formatRelativeTimeInSentence(pending.since)}` : null,
     ].filter((part): part is string => part !== null);
     return panel(
       pausedTitle(name, {

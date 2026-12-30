@@ -92,7 +92,7 @@ describe('runtime card showcases', () => {
     expect(screen.getAllByTestId('runtime-card-opencode').length).toBeGreaterThan(0);
     // The one sentence a card says instead of a summary it cannot honestly give.
     expect(screen.getAllByTestId('runtime-card-locked-opencode')[0]).toHaveTextContent(
-      'One sign-in away'
+      'Set it up to see its settings.'
     );
   });
 

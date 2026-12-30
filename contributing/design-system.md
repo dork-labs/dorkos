@@ -1309,7 +1309,7 @@ Floating and modal surfaces share `--z-overlay` and stack by portal order, so a 
 
 The highlight is the keyboard cursor and the focus indicator inside a menu, with no outline, no transition and no weight change. A checked row has a tick and no tint. A destructive row takes `text-dui-destructive-text`, because the fill colour measured under 4.5:1 on a highlight. Groups are split by 8px of space, keeping `role="separator"`; a group that needs a name gets a `Label`.
 
-**Focus and keyboard.** Menus and selects keep Radix's arrows and typeahead. A dialog or sheet opens on its first field, or else on the panel (`focusFirstFieldOrPanel`), never on ✕ or a destructive button. An alert dialog opens on Cancel, and has no ✕. A drawer leaves focus where it is unless `autoFocus` asks, so a keyboard doesn't spring up over it. A popover without `modal` doesn't trap Tab.
+**Focus and keyboard.** Menus and selects keep Radix's arrows and typeahead. A dialog or sheet opens on its first field in view, or else on the panel (`focusFirstFieldOrPanel`): a field below the fold would scroll it past its own start. It never opens on ✕ or a destructive button. An alert dialog opens on Cancel, and has no ✕. A drawer leaves focus where it is unless `autoFocus` asks, so a keyboard doesn't spring up over it. A popover without `modal` doesn't trap Tab.
 
 **Motion** (`ENTER_FAST`, `EXIT_FAST`, `MODAL_CLOCK`):
 

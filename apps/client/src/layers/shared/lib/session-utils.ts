@@ -75,3 +75,15 @@ export function formatRelativeTime(isoString: string): string {
   const dateStr = date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
   return `${dateStr}, ${timeStr}`;
 }
+
+/**
+ * {@link formatRelativeTime} for the middle of a sentence: "just now" and
+ * "yesterday, 6 pm", while day and month names keep their capital.
+ *
+ * @param isoString - The timestamp to describe, as an ISO 8601 string.
+ */
+export function formatRelativeTimeInSentence(isoString: string): string {
+  return formatRelativeTime(isoString).replace(/^(Just now|Yesterday)/, (word) =>
+    word.toLowerCase()
+  );
+}

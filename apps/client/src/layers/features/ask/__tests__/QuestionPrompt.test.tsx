@@ -337,16 +337,16 @@ describe('QuestionPrompt', () => {
     expect(submitButton.hasAttribute('disabled')).toBe(true);
   });
 
-  it('joins an option label to its description with a colon, not a middot (DOR-1261)', () => {
-    // The description is a gloss on the label, not a second peer fact — a
-    // middot (used elsewhere for two short facts of equal weight) reads wrong
-    // here. Checked via the shared <label> textContent since the label and
-    // description live in separate spans that getByText cannot join.
+  it('puts an option’s description on its own line under the label, with no joining mark', () => {
+    // The description is a gloss on the label, not a second peer fact, so no
+    // middot (DOR-1261). Under the label it needs no colon either, and a long
+    // one keeps the row's whole width on a phone.
     render(<QuestionPrompt {...baseProps} questions={[singleSelectQuestion]} />);
-    const optionLabel = screen.getByText('Reschedule the internal meeting');
-    expect(optionLabel.closest('label')?.textContent).toContain(
-      'Reschedule the internal meeting: External meetings are harder to move.'
-    );
+    const label = screen.getByText('Reschedule the internal meeting');
+    const description = screen.getByText('External meetings are harder to move.');
+    expect(description.closest('label')).toBe(label.closest('label'));
+    expect(label).toHaveClass('block');
+    expect(description).toHaveClass('block');
   });
 });
 
