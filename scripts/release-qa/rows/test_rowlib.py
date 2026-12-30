@@ -236,5 +236,44 @@ class Memory(unittest.TestCase):
         for procs in (None, [], [(4242, 0, 'node')]): self.assertEqual(rowlib.rss_detail(procs), 'no reading')
 
 
+# Resident kB 30 s after the memory row's reading, ten starts a side on one runner each, from Actions run
+# 52756353315 (Dec 30, 2026): the build, then dorkos 0.167.0 from npm in the same job.
+BEFORE_6509 = (   # dd2290b64e, just before the SQLite 13 upgrade
+    [535372, 533024, 531540, 529904, 516392, 530564, 526252, 524932, 530088, 521516],
+    [533820, 533772, 541096, 528720, 534260, 521672, 519996, 531276, 530344, 533868])
+P_WITHOUT_6509 = (   # the v0.168.0 release point with only that merge reverted
+    [532344, 533752, 529376, 530396, 530800, 530964, 528844, 523332, 533428, 528732],
+    [527412, 530596, 534472, 534856, 528056, 531544, 512376, 533168, 531020, 533676])
+WITH_6509 = (   # ba7d3d4e46, the upgrade itself
+    [616308, 633600, 635704, 613932, 633156, 634652, 633568, 628572, 632112, 625180],
+    [528968, 522132, 514604, 532120, 526540, 530432, 515576, 533868, 532552, 522200])
+P_0_168_0 = (   # d50284f1f3, the v0.168.0 release point, which holds it
+    [641208, 633816, 630736, 633664, 633876, 632732, 634428, 632908, 637584, 639440],
+    [528140, 529092, 534036, 529220, 532004, 527524, 531380, 526644, 528024, 534320])
+
+
+class SettledMemory(unittest.TestCase):
+    def test_the_measured_builds_without_the_upgrade_pass(self):
+        for news, olds in (BEFORE_6509, P_WITHOUT_6509):
+            ok, detail = rowlib.settled_verdict(news, olds, 10, '0.167.0', 30)
+            self.assertTrue(ok, detail)
+
+    def test_the_measured_builds_with_it_fail(self):
+        for news, olds in (WITH_6509, P_0_168_0):
+            ok, detail = rowlib.settled_verdict(news, olds, 10, '0.167.0', 30)
+            self.assertFalse(ok, detail)
+            self.assertIn('= 1.20x (bar 1.10x)', detail)
+
+    def test_the_bar_is_1_10x_and_inclusive(self):
+        self.assertTrue(rowlib.settled_verdict([1100] * 3, [1000] * 3, 3, '0.1.0', 30)[0])
+        self.assertFalse(rowlib.settled_verdict([1101] * 3, [1000] * 3, 3, '0.1.0', 30)[0])
+
+    def test_a_missing_reading_fails(self):
+        for news, olds, said in (([1000] * 3, [1000] * 2, 'candidate 3/3, 0.1.0 2/3'), ([], [], 'candidate 0/3, 0.1.0 0/3')):
+            ok, detail = rowlib.settled_verdict(news, olds, 3, '0.1.0', 30)
+            self.assertFalse(ok)
+            self.assertIn(said, detail)
+
+
 if __name__ == '__main__':
     unittest.main(verbosity=2)
