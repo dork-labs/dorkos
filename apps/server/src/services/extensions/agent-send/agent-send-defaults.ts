@@ -11,7 +11,12 @@ import type { MeshCore } from '@dorkos/mesh';
 import { logger } from '../../../lib/logger.js';
 import { runtimeRegistry } from '../../core/runtime-registry.js';
 import { agentPause } from '../../mesh/pause/agent-pause.js';
-import { adoptQueuedMessages, rearmChatQueues } from '../../session/message-dispatcher.js';
+import {
+  adoptQueuedMessages,
+  markLeftoversPaused,
+  rearmChatQueues,
+  type WaitReasonOf,
+} from '../../session/message-dispatcher.js';
 import {
   verifyChatAgent,
   type ChatAgentRefusal,
@@ -199,6 +204,7 @@ export function reserveKeptChat(
  *   place is the computer's own to read.
  * @param agentOverrides - Live Mesh and pause readers, with optional test seams.
  * @param rows - `orFromApps`: re-arm a mini app's rows too, not only other chats'.
+ *   `everyRow`: a person's too, but for words a pause held (`waitReasonOf`).
  * @internal Exported for testing.
  */
 export async function resumeChatQueue(
@@ -206,7 +212,7 @@ export async function resumeChatQueue(
   liveCwd: string | undefined,
   ask: LaunchAsk = launchFacts,
   agentOverrides: Partial<VerifyChatAgentDeps> = {},
-  rows: { orFromApps?: boolean } = {}
+  rows: { orFromApps?: boolean; everyRow?: boolean; waitReasonOf?: WaitReasonOf } = {}
 ): Promise<void> {
   const agentPath = (await runtimeRegistry.getSessionAgentPath(sessionId)) ?? undefined;
   const verification = chatAgentDeps(agentOverrides);
@@ -247,6 +253,9 @@ export async function resumeChatQueue(
       verification
     );
     if (refusal) {
+      if (rows.everyRow && refusal.reason !== 'agent-not-registered') {
+        markLeftoversPaused(sessionId);
+      }
       refuseChatAgent(sessionId, refusal);
       return;
     }
@@ -265,8 +274,9 @@ export async function resumeChatQueue(
     ...(cwd !== undefined ? { cwd } : {}),
     ...(forAgent !== undefined ? { forAgent } : {}),
     ...(additionalDirectories !== undefined ? { additionalDirectories } : {}),
-    onlyFromChats: true,
+    onlyFromChats: rows.everyRow !== true,
     ...(rows.orFromApps ? { orFromApps: true } : {}),
+    ...(rows.waitReasonOf ? { waitReasonOf: rows.waitReasonOf } : {}),
   });
   clearResumeRefusals(sessionId);
 }
@@ -280,16 +290,20 @@ export async function resumeChatQueue(
  * @param deps.meshCore - The live Mesh accessor, for which folders are agents' homes.
  * @param deps.cwdOf - A chat's live folder (the projector's, else its record).
  * @param deps.ask - The computer's `launchFacts` read, for a test.
+ * @param deps.waitReasonOf - What a row's turn waits for: a chat that was waiting for a
+ *   free agent program resumes with a person's words too.
  * @returns How many chats were resumed.
  */
 export function resumeStrandedChatQueues(deps: {
   meshCore: () => Pick<MeshCore, 'listWithPaths'> | undefined;
   cwdOf?: (sessionId: string) => Promise<string | undefined>;
   ask?: LaunchAsk;
+  waitReasonOf?: WaitReasonOf;
 }): Promise<number> {
   const cwdOf = deps.cwdOf ?? liveSessionCwd;
   return rearmChatQueues({
-    resume: async (id) =>
+    waitReasonOf: deps.waitReasonOf,
+    resume: async (id, everyRow) =>
       resumeChatQueue(
         id,
         await cwdOf(id),
@@ -301,7 +315,7 @@ export function resumeStrandedChatQueues(deps: {
               ?.listWithPaths()
               .map((agent) => agent.projectPath),
         },
-        { orFromApps: true }
+        { orFromApps: true, everyRow, waitReasonOf: deps.waitReasonOf }
       ),
   });
 }

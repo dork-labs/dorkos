@@ -21,6 +21,7 @@ import type {
 } from '@dorkos/shared/additional-context';
 import type { RuntimeCommandIntentId } from '@dorkos/shared/command-intents';
 import type { TurnOrigin } from '@dorkos/shared/turn-port';
+import type { WaitReason } from '@dorkos/shared/run-schemas';
 import type { SessionLaunchWarning } from '@dorkos/shared/schemas';
 import type { SessionStateProjector } from '../session-state-projector.js';
 import type { TriggerTurnOpts, TriggerTurnResult } from '../trigger-turn.js';
@@ -653,3 +654,6 @@ export interface StageDeliveryResult extends RuntimeDeliveryResult {
    */
   foldedBecause?: 'unsupported' | 'not-stageable';
 }
+
+/** What the turn of a queue row waits for, by the row's id, as its run says. */
+export type WaitReasonOf = (messageId: string) => WaitReason | null | undefined;

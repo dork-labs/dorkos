@@ -37,7 +37,8 @@ import {
   sweptWhileLaunching,
 } from './state.js';
 import { dropCompaction } from './agent-compaction.js';
-import { forgetSlotWait } from './slot-hold.js';
+import { forgetSlotWait, sentOverADayAgo } from './slot-hold.js';
+import type { WaitReasonOf } from './types.js';
 
 /**
  * How many session ids the orphan sweep hands to one `DELETE ... IN (...)`.
@@ -152,6 +153,11 @@ export function sweepOrphanedMessageQueues(opts?: {
  * composer. A mini app's rows are adopted only by a resume that asks for them
  * (`orFromApps`, DOR-5232).
  *
+ * A person's words that were waiting for a free agent program are the
+ * exception: they were only waiting their place in line, so every row of that
+ * chat is resumed, in the order they were sent. Words a pause held for the
+ * person's own Send stay where they are, and so do words sent over a day ago.
+ *
  * A chat the launch gate holds (spec `turns-survive-restarts` §7.5) is still
  * resumed: its rows are parked, and the adoption that parks them asks the gate
  * before it pumps, so nothing launches until the gate clears and wakes it.
@@ -161,11 +167,14 @@ export function sweepOrphanedMessageQueues(opts?: {
  * line names each chat it resumed by the first 8 characters of its id, so a
  * person reading the log can tell which ones ran (DOR-4329).
  *
- * @param opts.resume - Re-arms one chat's queue (resolves its runtime and adopts its rows)
+ * @param opts.resume - Re-arms one chat's queue (resolves its runtime and adopts its rows);
+ *   `everyRow` when a person's rows are resumed too
+ * @param opts.waitReasonOf - What the turn of a row waits for, as its run says
  * @returns How many chats were resumed
  */
 export async function rearmChatQueues(opts: {
-  resume: (sessionId: string) => void | Promise<void>;
+  resume: (sessionId: string, everyRow: boolean) => void | Promise<void>;
+  waitReasonOf?: WaitReasonOf;
 }): Promise<number> {
   const store = getMessageQueueStore();
   if (!store) return 0;
@@ -173,15 +182,18 @@ export async function rearmChatQueues(opts: {
   for (const sessionId of store.listSessionIds()) {
     const stranded = store
       .list(sessionId)
-      .some(
-        (row) =>
-          (isChatClientId(row.enqueuedBy) || isExtensionClientId(row.enqueuedBy)) &&
-          !pending.has(row.id) &&
-          !launching.has(row.id)
-      );
-    if (!stranded) continue;
+      .filter((row) => !pending.has(row.id) && !launching.has(row.id));
+    const nobodyWatches = (row: { enqueuedBy: string }): boolean =>
+      isChatClientId(row.enqueuedBy) || isExtensionClientId(row.enqueuedBy);
+    // Typed words go ahead of other chats' messages, so theirs is the row that waits.
+    // Only the first typed row asks for a program, so an old one there speaks for newer ones.
+    const typed = stranded.filter((row) => !nobodyWatches(row));
+    const everyRow =
+      typed.some((row) => opts.waitReasonOf?.(row.id) === 'machine_full') &&
+      typed.some((row) => !sentOverADayAgo(row) && opts.waitReasonOf?.(row.id) !== 'paused');
+    if (!everyRow && !stranded.some(nobodyWatches)) continue;
     try {
-      await opts.resume(sessionId);
+      await opts.resume(sessionId, everyRow);
       resumedChats.push(sessionId.slice(0, 8));
     } catch (err) {
       logger.warn('[MessageDispatcher] could not resume a chat’s queued messages', {

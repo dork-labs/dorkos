@@ -22,10 +22,17 @@ import { isChatClientId } from '@dorkos/shared/chat-client-id';
 import { emitLifecycle, launching, pending } from './state.js';
 import { parkDispatch, unwatchedSettle } from './park.js';
 import { schedulePump } from './pump.js';
+import { isPersonWindowClientId } from '../person-window-client-id.js';
 import { awaitsPersonSend } from './pause-hold.js';
 import { adoptRun } from './run-feed.js';
+import { sentOverADayAgo } from './slot-hold.js';
 import { launchGateHolds } from '../turn-port/launch-gate.js';
-import type { DispatchMessageOpts, DispatchPlan, MessageDispatchResult } from './types.js';
+import type {
+  DispatchMessageOpts,
+  DispatchPlan,
+  MessageDispatchResult,
+  WaitReasonOf,
+} from './types.js';
 
 /** Inputs for {@link adoptQueuedMessages}. */
 export interface AdoptQueuedMessagesOpts {
@@ -53,6 +60,12 @@ export interface AdoptQueuedMessagesOpts {
    * one waiting in an idle chat (DOR-5232).
    */
   orFromApps?: boolean;
+  /**
+   * What a row's turn waits for, for a resume nobody pressed Send for: a person's
+   * row a pause held before a restart, or one sent over a day ago, is left for
+   * their Send.
+   */
+  waitReasonOf?: WaitReasonOf;
 }
 
 /**
@@ -133,6 +146,10 @@ export function adoptQueuedMessages(opts: AdoptQueuedMessagesOpts): number {
     // no other dispatch may press it for them after a resume. Any other person
     // row (queued behind a busy turn, then a restart) is adopted and runs.
     if (awaitsPersonSend(row.id)) continue;
+    if (isPersonWindowClientId(row.enqueuedBy) && opts.waitReasonOf?.(row.id) === 'paused')
+      continue;
+    const typed = !isChatClientId(row.enqueuedBy) && !isExtensionClientId(row.enqueuedBy);
+    if (opts.waitReasonOf && typed && sentOverADayAgo(row)) continue;
     if (
       opts.onlyFromChats &&
       !isChatClientId(row.enqueuedBy) &&
