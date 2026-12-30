@@ -19,6 +19,7 @@ import {
   readFailed,
   readRefused,
   resultOfReceipt,
+  settleRead,
   type ManagedAttemptIds,
 } from './managed-execution-outcome.js';
 import type {
@@ -408,7 +409,8 @@ export class ManagedCloudConnectorProvider implements ConnectorProvider {
       }
       const refused = context.checkedQuery ? checkedQueryRefusal(error) : undefined;
       if (refused) return refused;
-      const result = await this.#withoutAnswer(command, request, error);
+      const lost = await this.#withoutAnswer(command, request, error);
+      const result = settleRead(command.operation, lost);
       const cloudError = error instanceof ManagedConnectorCloudError ? error : undefined;
       logger.warn('[ManagedCloud] Execution ended without an answer', {
         code: cloudError?.code,
@@ -420,9 +422,8 @@ export class ManagedCloudConnectorProvider implements ConnectorProvider {
       return result;
     }
     const result = await this.#resultOf(command, request, response);
-    // A read is never left unknown, but for one held for the owner's approval.
-    const unknown = result.status === 'outcome_unknown' && response.state !== 'held';
-    return unknown && isRepeatableRead(command.operation) ? readFailed() : result;
+    // One held for the owner's approval hasn't run, so it stays as it is.
+    return response.state === 'held' ? result : settleRead(command.operation, result);
   }
 
   /** What an answer from the service means for the agent. */
