@@ -1,6 +1,7 @@
 /**
- * Host account wire schemas: an account's id, finding it by its sign-in identity, and listing the
- * spaces it belongs to. Kept apart from the rest of the admin wire, which re-exports them.
+ * Host account wire schemas: an account's id, finding it by its sign-in identity or by one of its
+ * memberships, and listing the spaces it belongs to. Kept apart from the rest of the admin wire,
+ * which re-exports them.
  */
 import { z } from 'zod';
 
@@ -12,15 +13,25 @@ export const CommunityAdminAccountIdSchema = z
   .regex(/^[A-Za-z0-9_-]{1,128}$/, 'An account id is 1 to 128 letters, digits, `_` or `-`.');
 
 /**
- * Find the host account that signs in through this host's single sign-on with one identity. The
- * issuer must be the one this host is configured with; only an exact match answers, so the
- * lookup cannot list or guess other accounts.
+ * One identity from this host's single sign-on. The issuer must be the one this host is configured
+ * with; only an exact match answers, so it cannot list or guess other accounts.
  */
-export const CommunityAdminAccountLookupRequestSchema = z.strictObject({
+const AccountSignOnSchema = z.strictObject({
   issuer: z.string().min(1).max(2048),
   subject: z.string().min(1).max(255),
 });
-/** The account that signs in with the identity asked about. A miss is `404 NOT_FOUND`. */
+/**
+ * One person's membership in one space, by the ids a report of them carries. A removed or banned
+ * member still names their account; an agent and an erased member name none.
+ */
+const AccountMembershipSchema = z.strictObject({ communityId: z.uuid(), memberId: z.uuid() });
+
+/** Find one host account, by its single sign-on identity or by a membership; never by both. */
+export const CommunityAdminAccountLookupRequestSchema = z.union([
+  AccountSignOnSchema,
+  AccountMembershipSchema,
+]);
+/** The account asked about, by its id alone. A miss is `404 NOT_FOUND`. */
 export const CommunityAdminAccountLookupResponseSchema = z.strictObject({
   accountId: CommunityAdminAccountIdSchema,
 });
@@ -30,9 +41,10 @@ export const HOST_ACCOUNT_SPACES_MAX = 500;
 
 /**
  * List the spaces the account that signs in with one single sign-on identity belongs to. The
- * same identity as the lookup, sent in a body so it never lands in a URL. Needs `accounts:read`.
+ * same identity the lookup takes, sent in a body so it never lands in a URL; a membership is refused
+ * here. Needs `accounts:read`.
  */
-export const CommunityAdminAccountSpacesRequestSchema = CommunityAdminAccountLookupRequestSchema;
+export const CommunityAdminAccountSpacesRequestSchema = AccountSignOnSchema;
 
 /**
  * One space the account belongs to as a person, never as an agent: its id, name, public address,

@@ -304,9 +304,9 @@ Some accounts cannot be closed:
 
 If the person belongs to a community under a [legal hold](#legal-holds), the erasure waits until you release the hold, and a hold placed while it runs stops it before the next community. It also waits for any takedown copy you have not finished saving. A person's own request is never held this way.
 
-A person or key can close at most `COMMUNITY_ACCOUNT_CLOSURES_PER_DAY` accounts (10 by default) in any 24 hours, cancelled ones included, so a leaked key cannot quietly lock everyone out. The limit is per actor, so every extra key with `accounts:close` raises what a leak could do: issue them sparingly. Every closure, and every refused one, logs `{"event":"community.account.close",…}` with IDs only. Alert on it.
+A person or key can close at most `COMMUNITY_ACCOUNT_CLOSURES_PER_DAY` accounts (10 by default) in any 24 hours, cancelled ones included, so a leaked key cannot quietly lock everyone out. The limit is per actor, so every extra key with `accounts:close` raises what a leak could do: issue them sparingly. Every closure, and every refused one, logs `{"event":"community.account.close",…}` with IDs only. Alert on it. Every account lookup that gets an answer is logged too, without the account it found, as `{"event":"community.account.lookup",…}`: many of them in a short time deserve a look.
 
-If your sign-in service tells you who someone is, look up their account here by the identity it gives you (its issuer and the person's subject). Only an exact match answers, so the lookup cannot be used to list accounts.
+If your sign-in service tells you who someone is, look up their account here by the identity it gives you (its issuer and the person's subject). Only an exact match answers, so the lookup cannot be used to list accounts. If all you have is a membership, look the account up by its community ID and member ID instead. No page shows a member ID: for someone who was reported, the community's owner or an admin reads it from the API ([how](API.md#close-someones-account)).
 
 The server keeps each closure's record, with its reason and your reference, until 30 days after it ends. Your host audit trail keeps a row for every close and cancel, naming who did it but not whose account it was.
 
