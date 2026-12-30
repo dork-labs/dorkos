@@ -151,9 +151,10 @@ export const SPACE_COMPUTER_EVENT_CODES = [
   // An agent placed there had no runner lease with no move under way, `count` times since `at` (W18).
   'no-runner-lease',
   // The computer stopped `count` chats since `at` because an agent's runner lease ran out
-  // there, or because the computer had slept, as it reported (W18).
+  // there, or because the computer had slept or could not read its clock, as it reported (W18).
   'lease-lapsed',
   'lease-slept',
+  'lease-clock-unreadable',
 ] as const;
 
 /** The events that fold into one with a count. */
@@ -162,6 +163,7 @@ const COUNTED_EVENT_CODES: readonly string[] = [
   'no-runner-lease',
   'lease-lapsed',
   'lease-slept',
+  'lease-clock-unreadable',
 ];
 
 /** Most events one record keeps; the oldest go first. */

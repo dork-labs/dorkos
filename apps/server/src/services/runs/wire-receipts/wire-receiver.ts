@@ -20,7 +20,8 @@
  *   and kept as a `dropped` receipt (option 1: a refused report is dropped).
  * - **Too old, or from the future.** A report whose id is older than the
  *   receipts are kept is dropped without a receipt, so one sent again after its
- *   receipt was swept is never written twice (architect's S1). One more than
+ *   receipt was swept is never written twice (architect's S1). How many were is
+ *   told, at most once a minute ({@link WireReceiverDeps.tooOld}). One more than
  *   {@link WIRE_REPORT_SKEW_MS} ahead of the home's clock is refused without a
  *   receipt and never answered as taken ({@link WireReportAheadError}), so the
  *   computer keeps it and sends it again (W17, D18). A run of them is told once
@@ -51,6 +52,7 @@ import {
 } from '../remote-runs/remote-facts.js';
 import { isOwnedBy, remoteRunOwner } from './remote-owner.js';
 import type { RunStore } from '../run-store.js';
+import { countOldReports } from './old-reports.js';
 import { MarkNotKeptError } from '../turn-levels/run-marks.js';
 
 /** How long a receipt is kept: 7 days after its run settles, or after it was made. */
@@ -126,6 +128,8 @@ export interface WireReceiverDeps {
   facts: RemoteFacts;
   /** Told the first time in a run of them that a computer's report was ahead of the home's clock. */
   ahead?: (hostId: string) => void;
+  /** Told how many of a computer's reports were dropped as too old, at most once a minute. */
+  tooOld?: (hostId: string, count: number) => void;
   /** The turn usage ledger, for `usage` facts. */
   usage: TurnUsageStore;
   /** The clock (ms); the wall clock when not given. */
@@ -206,6 +210,7 @@ export function createWireReceiver(deps: WireReceiverDeps): WireReceiver {
   const { db, store, writers, facts, usage } = deps;
   const now = deps.now ?? Date.now;
   const drops = new Map<string, number>();
+  const noteOld = countOldReports((hostId, count) => deps.tooOld?.(hostId, count));
   /** Until when a computer's reports ahead of the home's clock are one run of them, already told. */
   const aheadUntil = new Map<string, number>();
 
@@ -300,8 +305,10 @@ export function createWireReceiver(deps: WireReceiverDeps): WireReceiver {
       } catch {
         return dropped(caller, op, 'an id that is not a ULID');
       }
-      if (made < now() - WIRE_RECEIPT_KEEP_MS)
+      if (made < now() - WIRE_RECEIPT_KEEP_MS) {
+        noteOld(caller.hostId);
         return dropped(caller, op, 'a report older than its receipt');
+      }
       // An id from the future would outlive its receipt's sweep and read as fresh again, so it
       // is not taken now; nor is it answered as taken, or the computer would let it go (D18).
       if (made > now() + WIRE_REPORT_SKEW_MS) {

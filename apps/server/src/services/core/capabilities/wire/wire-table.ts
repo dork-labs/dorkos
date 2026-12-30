@@ -22,6 +22,7 @@
  * | 7 | on the hold list, not hub-owned | as local | always a card |
  * | 8 | the six account reads (`HUB_ACCOUNT_READS`) | as local | refused |
  * | 8b | any other `cloud.*` action (an account write) | refused | refused |
+ * | 8c | has an input rule that holds this call | rows 9 and 10 | always a card |
  * | 9 | any other `destructive` action | always a card | always a card |
  * | 10 | anything else | as local | as local |
  *
@@ -35,6 +36,15 @@
  * the home, at the run's level and marks: the hold list then asks only when
  * the run carries an outsider mark, as it does locally. "Always a card" means
  * the gate's own card, raised whatever the marks, never a new kind of card.
+ *
+ * **Row 8c runs the action's own input rule** (`registerMarkedHoldByInput`): the
+ * one that decides, from a call's arguments, whether it reaches outside the team.
+ * On a computer someone else linked it decides every call, whatever the run's
+ * marks; a call it does not hold goes on to rows 9 and 10. On a computer the
+ * owner linked, the gate asks the same rule for a marked run, as for a local
+ * turn. The rule runs once per call ({@link wireCallOf}), before the card's words
+ * are built, so the card and the send follow one answer. A rule that throws
+ * holds the call, and so does one with no call to read.
  *
  * **Row 1's rule is the computer record's own** (`services/space-computers/
  * record-writes.ts`), the one its census holds too. Startup hands it in once
@@ -56,6 +66,7 @@ import {
   type SealableAction,
 } from '@dorkos/shared/hub-owned-actions';
 import { HELD_IN_A_MARKED_TURN } from '../marked-turn-holds.js';
+import { hasMarkedHoldByInput, markedHoldByInput } from '../pre-gate-refusals.js';
 
 /**
  * Bucket 1: run at the agent's level, as on a Mac. A schedule, a page, the
@@ -320,6 +331,31 @@ export interface WireCallingComputer {
   readonly ownerLinked: boolean;
 }
 
+/** One call, as row 8c reads it. Made by {@link wireCallOf}. */
+export interface WireCall {
+  /** Whether the action's own input rule holds this call. */
+  readonly heldByInput: (id: string) => boolean;
+}
+
+/**
+ * One call for the table to read: its arguments and verified caller. Each input rule runs at most
+ * once, at the first ask, and every later ask gets the same answer.
+ *
+ * @param facts - The parsed input, and the chat and agent the home verified.
+ */
+export function wireCallOf(facts: Parameters<typeof markedHoldByInput>[1]): WireCall {
+  const answers = new Map<string, boolean>();
+  return {
+    heldByInput: (id) => {
+      const known = answers.get(id);
+      if (known !== undefined) return known;
+      const held = markedHoldByInput(id, facts) !== undefined;
+      answers.set(id, held);
+      return held;
+    },
+  };
+}
+
 /** Where an agent runs, and the computers themselves, are a person's to change. */
 const PLACEMENT_MESSAGE = 'Where an agent runs is a person’s decision. Ask them on the home.';
 
@@ -375,8 +411,14 @@ function recordWriteRefusal(action: SealableAction): WireRule | undefined {
  *
  * @param action - The action the call reaches, as the gate sees it.
  * @param computer - The calling computer, from the home's record.
+ * @param call - The call itself, for row 8c. Left out where only a refusal is asked about (a tools
+ *   list, the first refusal): an action with an input rule is then held, and no rule runs.
  */
-export function wireRuleOf(action: SealableAction, computer: WireCallingComputer): WireRule {
+export function wireRuleOf(
+  action: SealableAction,
+  computer: WireCallingComputer,
+  call?: WireCall
+): WireRule {
   const { id } = action;
   const hubOwned = HUB_OWNED_ACTIONS.get(id);
   const held = HELD_IN_A_MARKED_TURN.has(id);
@@ -395,6 +437,9 @@ export function wireRuleOf(action: SealableAction, computer: WireCallingComputer
   if (held) return computer.ownerLinked ? local : { kind: 'always-card' };
   if (HUB_ACCOUNT_READS.has(id)) return computer.ownerLinked ? local : notOwners;
   if (id.startsWith('cloud.')) return { kind: 'refused', message: ACCOUNT_MESSAGE };
+  if (!computer.ownerLinked && hasMarkedHoldByInput(id) && (call?.heldByInput(id) ?? true)) {
+    return { kind: 'always-card' };
+  }
   if (action.tier === 'destructive') return { kind: 'always-card' };
   return local;
 }

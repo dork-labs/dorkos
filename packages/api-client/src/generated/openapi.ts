@@ -20973,7 +20973,7 @@ export interface components {
             /** @description Notable events, newest first, at most 50. Only for a person caller. */
             events?: {
                 /** @enum {string} */
-                code: "linked" | "relinked" | "unlinked" | "renamed" | "repaired" | "duplicate" | "home-key-lost" | "home-refused" | "clock-ahead" | "no-runner-lease" | "lease-lapsed" | "lease-slept";
+                code: "linked" | "relinked" | "unlinked" | "renamed" | "repaired" | "duplicate" | "home-key-lost" | "home-refused" | "clock-ahead" | "no-runner-lease" | "lease-lapsed" | "lease-slept" | "lease-clock-unreadable";
                 /** Format: date-time */
                 at: string;
                 count?: number;

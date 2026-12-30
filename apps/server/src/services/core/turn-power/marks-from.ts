@@ -16,6 +16,7 @@ import { sourceKey } from './live-outsider-turns.js';
 import { recordTurnMarked, rowSessionOf } from './mark-record/mark-record.js';
 import { sourceBlocksWriteTo } from './mark-record/source-blocks.js';
 import { roomTurnReadOutsideWords } from './outside-words.js';
+import { callIsMarked } from './running-turn-marks.js';
 import { isOwnRoomSource } from './mark-record/own-room-words.js';
 import { turnReadOutsideWords } from './outsider-turn.js';
 import { lastTurnLevelOf } from './turn-levels.js';
@@ -60,6 +61,8 @@ export function markNotFrom(
   trustFor?: string
 ): SameSourceDecline | undefined {
   if (lastTurnLevelOf(sessionId) === undefined) return 'no-level';
+  // A call decided as marked names no source for its mark (`running-turn-marks.ts`).
+  if (callIsMarked(sessionId)) return 'start-not-clean';
   const start = turnStart(sessionId);
   // A marked start counts only when a carried hold with recorded sources alone explains it.
   const carried = start === 'marked' && acceptCarried ? chatStartSources(sessionId) : undefined;
@@ -146,6 +149,7 @@ function markNotFromRoom(
   agentPath: string | undefined
 ): string | undefined {
   if (lastTurnLevelOf(sessionId) === undefined) return 'no-level';
+  if (callIsMarked(sessionId)) return 'marked-call';
   if (letThroughRead(sessionId, agentPath)) return 'switch-let-read-through';
   const sources = chatEverSources(sessionId);
   if (sources === undefined) return 'unrecorded';

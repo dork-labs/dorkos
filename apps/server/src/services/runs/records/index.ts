@@ -13,7 +13,7 @@
  *   the one notice a launch raises), and its actor is the run row's agent or
  *   runtime (and the run is the named chat's, if it names one). Another
  *   computer's outside-words mark is also taken once its run is over, and then
- *   only raises run marks (W17);
+ *   only raises run marks (W17), and so is a tool call that boot made in it (W20);
  * - when it is background work from another computer: the run is live and that
  *   very boot's, its actor is the run's, and the run has registered fewer items
  *   than a background copy can name (W17);
@@ -238,6 +238,15 @@ function raisesOutside(record: ComputerRecordOf<CheckedKind>): boolean {
   );
 }
 
+/**
+ * Whether another computer may still report this on a run of its boot's that is over: words from
+ * outside, or a tool call, which waited there while the home was away and is a row, never a change
+ * to the run.
+ */
+function comesLate(record: ComputerRecordOf<CheckedKind>, from: RecordFrom): boolean {
+  return from.kind === 'computer' && (record.kind === 'tool_use' || raisesOutside(record));
+}
+
 /** Whether a run is over, its turn having begun. */
 const isOver = (run: TurnRun): boolean => run.status === 'ended' || run.status === 'settled';
 
@@ -372,10 +381,10 @@ export function createRecordWriters(deps: RecordWriterDeps): RecordWriters {
       const mine = run && (ownsRun(run, from) || (onlySaysSo(record, from) && endedHere(run)));
       if (!run || !mine) return 'no such run on this computer';
       const live = run.status === 'started' || run.status === 'running';
-      const lateMark = from.kind === 'computer' && isOver(run) && raisesOutside(record);
+      const late = isOver(run) && comesLate(record, from);
       if (
         !live &&
-        !lateMark &&
+        !late &&
         !(run.status === 'starting' && reportsAtLaunch(record)) &&
         !outlivesTheStream(record)
       ) {

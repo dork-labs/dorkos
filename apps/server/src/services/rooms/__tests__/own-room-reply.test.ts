@@ -45,6 +45,11 @@ import { setOwnRoomReplyCheck } from '../limits/own-room-reply.js';
 import { noteRoomOwnWords, recordTurnLevels } from '../../core/turn-power/turn-levels.js';
 import { noteRoomTurnWords, setOutsideWordsDb } from '../../core/turn-power/outside-words.js';
 import { CLAUDE_CODE_CAPABILITIES } from '../../runtimes/claude-code/runtime-constants.js';
+import { mintWireComputerProof } from '../../core/capabilities/wire/wire-proof.js';
+import { handComputerRecordRule } from '../../core/capabilities/wire/wire-table.js';
+import { runAsMarkedCall } from '../../core/turn-power/running-turn-marks.js';
+import { writesComputerRecord } from '../../space-computers/index.js';
+import { primaryOf } from '../../session/resolution/session-key-registry.js';
 import { roomsDomain } from '../room-capabilities.js';
 import { resetFreshnessForTests } from '../messages/room-freshness.js';
 import { LocalRoomAttachmentStore } from '../attachments/local-room-attachment-store.js';
@@ -57,6 +62,8 @@ import { initBoundary } from '../../../lib/boundary.js';
 
 // What startup registers: unregistered, the protected-path policy refuses every path (DOR-4928).
 registerClaudeCodeFacts();
+// As startup does: the record's own rule for the wire table's first row.
+handComputerRecordRule(writesComputerRecord);
 import {
   agentLookupFor,
   createRoomHarness,
@@ -73,6 +80,14 @@ const BO: AgentIdentity = {
   displayName: 'Bo',
   createdAt: new Date().toISOString(),
 };
+
+/** A linked computer's proof, by whether the space's owner linked it. */
+const computer = (ownerLinked: boolean) =>
+  mintWireComputerProof({
+    hostId: 'dork:host:01KJXYKJYW4N8QGQ5W4GB6YH01',
+    bootId: '01KJXYKJYW4N8QGQ5W4GB6YB01',
+    ownerLinked,
+  });
 
 /** A fresh seat chat per test: the ever-read sets outlive one test. */
 let seats = 0;
@@ -211,6 +226,39 @@ describe("a community room turn's reply into its own room (fewer asks §8.2.1)",
         markSource: expect.objectContaining({ kind: 'room', effect: 'own-room-reply' }),
       }),
     ]);
+  });
+
+  describe('from a linked computer', () => {
+    const postFrom = (ownerLinked: boolean) =>
+      registry.invoke(
+        'rooms.post',
+        { roomId: room.id, text: 'Here is what I saw.', confirm: true },
+        {
+          identity: BO,
+          sessionId: seat,
+          retryChannel: 'mcp-argument',
+          wireComputer: computer(ownerLinked),
+        }
+      );
+
+    it('asks when someone else linked it: its call is decided as a marked turn’s', async () => {
+      await communityTurn(room.id, true);
+      // As the tools server runs it (`wire-tools-server.ts`).
+      const reply = runAsMarkedCall({ sessionId: seat, agentPath: '/agents/bo', primaryOf }, () =>
+        postFrom(false)
+      );
+      await expect(reply).rejects.toMatchObject({
+        decision: { payload: { status: 'approval_required', capabilityId: 'rooms.post' } },
+      });
+      expect(postsIn(room)).toHaveLength(0);
+      expect(ownRoomRows()).toEqual([]);
+    });
+
+    it('posts the reply when the owner linked it', async () => {
+      await communityTurn(room.id, true);
+      await expect(postFrom(true)).resolves.toMatchObject({ posted: true });
+      expect(postsIn(room)).toHaveLength(1);
+    });
   });
 
   it('asks before a post into another room, even with the same members', async () => {

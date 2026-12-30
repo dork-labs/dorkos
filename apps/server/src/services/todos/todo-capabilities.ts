@@ -442,11 +442,11 @@ export const todosDomain: CapabilityDomain = {
         }));
         // The row it hands back may be one a stranger wrote (DOR-4666).
         if (result.ok) markIfOutside(todoDeps, context, [result.todo.id]);
-        // A move, drop or keep through this tool is told the same way (DOR-3034).
+        // A move, drop or keep is told the same way (DOR-3034), inside the call, so its marks go too.
         const after = result.ok ? todoDeps.promiseOf?.(id) : undefined;
         const change = after ? changeToTell(before, after) : null;
         if (after && change && call.actor.kind === 'agent' && todoDeps.tellRecipient) {
-          void todoDeps.tellRecipient({
+          await todoDeps.tellRecipient({
             todoPromise: after,
             change,
             reason: input.note || null,

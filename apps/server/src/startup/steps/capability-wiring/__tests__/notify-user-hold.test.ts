@@ -319,6 +319,38 @@ describe("the chat a marked turn's note was checked against", () => {
     expect(second).toHaveBeenCalledTimes(1);
   });
 
+  it('hands the words on as marked only when the turn is marked', async () => {
+    const delivered = vi.fn(async (_input: { expectTarget?: unknown; marked?: boolean }) => ({
+      ok: false as const,
+      reason: 'NO_BINDING' as const,
+      availableChannels: [],
+    }));
+    const sendChecked = async (marked: boolean) => {
+      expect(check('group')).toBe('messages');
+      setNotifyTurnMarks({ marked: () => marked, refused: () => {} });
+      const toolDeps = {
+        ...all('group'),
+        relayCore: { publish: vi.fn() },
+        meshCore: { get: () => undefined },
+        relayReach: {
+          deliverOverRelay: delivered,
+          noteBeatBypass: () => {},
+          notifyAgentNote: () => {},
+        },
+      } as unknown as AgentToolDeps;
+      const identity = {
+        subject: 'relay.agent.juno',
+        agentId: 'agent-juno',
+        sessionId: () => 'chat-juno',
+      };
+      await createRelayNotifyUserHandler(toolDeps, identity)(note);
+      return delivered.mock.lastCall![0];
+    };
+    const expectTarget = { bindingId: chats.group.id, chatId: '-900' };
+    expect(await sendChecked(true)).toMatchObject({ expectTarget, marked: true });
+    expect(await sendChecked(false)).toMatchObject({ expectTarget, marked: false });
+  });
+
   it('refuses every send when nothing wired how to read a chat’s mark', async () => {
     vi.resetModules();
     const fresh = await import('../../../../services/relay/agent-tools/relay-message-tools.js');

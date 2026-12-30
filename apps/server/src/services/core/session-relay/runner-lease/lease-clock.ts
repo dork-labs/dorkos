@@ -42,6 +42,9 @@ export interface LeaseClockSources {
   wall: () => number;
 }
 
+/** What a lease clock saw: a time it did not count, or a reading that failed. */
+type LeaseClockGap = 'slept' | 'clock-unreadable';
+
 /** The clock leases are counted on. */
 export interface LeaseClock {
   /** Now, in ms, on a clock that counts a suspend. */
@@ -52,10 +55,11 @@ export interface LeaseClock {
    * Be told when the machine is seen to have stopped for a time this clock did
    * not count, or when a clock that counts a suspend cannot be read.
    *
-   * @param listener - Called with the time of the reading that saw it, on {@link LeaseClock.now}.
+   * @param listener - Called with the time of the reading that saw it, on {@link LeaseClock.now},
+   *   and which of the two it was.
    * @returns Stop listening.
    */
-  onSuspend(listener: (at: number) => void): () => void;
+  onSuspend(listener: (at: number, why: LeaseClockGap) => void): () => void;
 }
 
 /** Linux's boot-time clock: seconds since boot, suspend included, read from `/proc/uptime`. */
@@ -85,28 +89,28 @@ export function leaseClock(
   sources: LeaseClockSources = LIVE_LEASE_CLOCK_SOURCES,
   watch = true
 ): LeaseClock {
-  const listeners = new Set<(at: number) => void>();
+  const listeners = new Set<(at: number, why: LeaseClockGap) => void>();
   const countsSuspend = sources.boot() !== null;
   const source = countsSuspend ? sources.boot : sources.steady;
   let last = source() ?? 0;
   let lastWall = sources.wall();
   let readable = true;
-  const tell = (at: number): void => {
-    for (const listener of [...listeners]) listener(at);
+  const tell = (at: number, why: LeaseClockGap): void => {
+    for (const listener of [...listeners]) listener(at, why);
   };
   const read = (): number => {
     const at = source();
     readable = at !== null;
     // A boot clock that cannot be read could hide a sleep: end every lease.
     if (at === null) {
-      tell(last);
+      tell(last, 'clock-unreadable');
       return last;
     }
     const wall = sources.wall();
     const slept = wall - lastWall - (at - last) > SUSPEND_SLACK_MS;
     last = at;
     lastWall = wall;
-    if (slept) tell(at);
+    if (slept) tell(at, 'slept');
     return at;
   };
   if (watch) {

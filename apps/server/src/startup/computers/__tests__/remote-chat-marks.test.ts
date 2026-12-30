@@ -10,6 +10,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ulid } from 'ulidx';
 import { createTestDb } from '@dorkos/test-utils/db';
 import { eq, sessionBirthAllocations, sessionMetadata, turnRuns, type Db } from '@dorkos/db';
+import { WRITTEN_MAX } from '@dorkos/shared/merged-holds';
 import type { TurnStartRequest } from '@dorkos/shared/turn-port';
 import { refuseChatRows } from './chat-rows-refused.fixture.js';
 import '../../../__tests__/setup/reaches-a-turn.js';
@@ -299,6 +300,22 @@ describe('a chat on another computer, after the home restarts', () => {
     await home.ranHere();
     expect(home.carryOn()).toEqual({ continues: true });
   });
+
+  it('keeps that limit once too many chats ran there to note each one', async () => {
+    // Purpose (Security): fails if a chat whose note was dropped runs on under no limit.
+    const home = await boot(createTestDb());
+    await home.ranHere();
+    home.runs({ ...MESSAGE, permissionCeiling: home.teammateLimit });
+    for (let n = 0; n < WRITTEN_MAX; n++) {
+      home.record.raiseChatRow(`chat-other-${n}`, { teammate: TEAMMATE });
+    }
+    expect(home.record.teammatesRaisedElsewhere(CHAT)).toBe('unknown');
+    expect(home.carryOn()).toMatchObject({ permissionCeiling: home.teammateLimit });
+    // A free turn here clears the chat's row, so nothing holds it any more.
+    await home.ranHere();
+    expect(home.carryOn()).toEqual({ continues: true });
+    // Fills the whole cap, a write per chat: seconds, on a busy machine.
+  }, 30_000);
 
   it('leaves a run out of contact live while its chat cannot keep the mark', async () => {
     const db = createTestDb();

@@ -11,7 +11,7 @@
  *   arrives after that end grants nothing.
  * - **The lapse ends the agent here at once.** When a lease's end passes (a
  *   timer, and a check on every use), or the machine is seen to have slept, or
- *   the home or the pin changes ({@link RunnerLeases.clear}), each listener of
+ *   its clock cannot be read, or the home or the pin changes ({@link RunnerLeases.clear}), each listener of
  *   {@link RunnerLeases.onLapse} is told in the same tick: the computer drops
  *   every copy of that agent and ends its runs.
  * - **Given up on a remove** ({@link RunnerLeases.release}) only when this
@@ -27,6 +27,7 @@ import {
   RUNNER_LEASE_MAX_AGENTS,
   RUNNER_LEASE_MAX_LIFE_MS,
   type ComputerStatusLeases,
+  type RunnerLeaseEndReason,
   type RunnerLeaseGrant,
 } from '@dorkos/shared/wire/status';
 import { leaseClock, type LeaseClock } from './lease-clock.js';
@@ -41,8 +42,8 @@ const LEASE_FEATURES = [RUNNER_LEASE_FEATURE] as const;
  */
 const LAPSE_CHECK_MS = 1_000;
 
-/** Why a lease ended here. */
-export type LeaseEnd = 'lapsed' | 'slept' | 'released' | 'cleared';
+/** Why a lease ended here: this computer's own reasons, which its home is told, or the home's. */
+export type LeaseEnd = RunnerLeaseEndReason | 'released' | 'cleared';
 
 /** What the leases read. */
 export interface RunnerLeasesDeps {
@@ -63,7 +64,7 @@ export class RunnerLeases {
   private cancelTimer: (() => void) | null = null;
   /** When each agent's lease was last given up; kept as long as a grant can last. */
   private readonly releasedAt = new Map<string, number>();
-  /** When a sleep was last seen: a status sent before it grants nothing. */
+  /** When a sleep, or an unreadable clock, was last seen: a status sent before it grants nothing. */
   private sleptAt = Number.NEGATIVE_INFINITY;
   /** The home last read; `undefined` before the first read. */
   private home: string | null | undefined = undefined;
@@ -82,9 +83,9 @@ export class RunnerLeases {
         (timer as { unref?: () => void }).unref?.();
         return () => clearTimeout(timer);
       });
-    this.clock.onSuspend((at) => {
+    this.clock.onSuspend((at, why) => {
       this.sleptAt = at;
-      this.endAll('slept');
+      this.endAll(why);
     });
   }
 

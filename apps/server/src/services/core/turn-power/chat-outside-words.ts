@@ -49,6 +49,7 @@ import { UNKNOWN_READ_SOURCE } from './mark-record/mark-source.js';
 import { primaryOf } from '../../session/resolution/session-key-registry.js';
 import { outsideWordsDbReady, readRoomTurnWords } from './outside-words.js';
 import { marksOf } from './turn-levels.js';
+import { callIsMarked } from './running-turn-marks.js';
 
 // What a mark cost, on the record (spec `fewer-asks` §5.3): a gate that reads the mark here
 // writes its refusal through this, and memory its pending edits' rows (§8.3).
@@ -285,16 +286,15 @@ export function sendingChatHolds(
 /**
  * The sources a held message from this chat carries (spec `fewer-asks` §8.2, condition 1): every
  * source the chat ever read (`live-outsider-turns.ts`), or `undefined` when its set was not
- * recorded: no set (a restart, forgotten), an empty one, a stranger on its bridge, or an
- * outside-words note its latest start does not explain (`carried-sources.ts`). Read from the
- * sending chat alone, like {@link sendingChatHolds}.
+ * recorded: no set (a restart, forgotten), an empty one, a marked call, a stranger on its bridge, or
+ * a note its latest start does not explain. Read from the sending chat alone.
  *
  * @param sessionId - The sending chat, from the verified caller.
  */
 export function sendingChatSources(sessionId: string): readonly ReadMarkSource[] | undefined {
   const first = primaryOf(sessionId);
   const sources = everSourcesOf(first);
-  if (sources === undefined || sources.length === 0) return undefined;
+  if (sources === undefined || sources.length === 0 || callIsMarked(first)) return undefined;
   if (chatLaunchedByBinding(sessionId) && chatHeldStrangerWords(sessionId)) return undefined;
   if (readRoomTurnWords(sessionId) !== false && startSourcesOf(first) === undefined) {
     return undefined;

@@ -30,8 +30,10 @@
 import type {
   AgentRuntime,
   MessageOpts,
+  TeammateOrigin,
   TurnPermissionCeiling,
 } from '@dorkos/shared/agent-runtime';
+import { mergeTeammateOrigins } from '@dorkos/shared/permission-semantics';
 import type { StreamEvent } from '@dorkos/shared/types';
 import { chatKeys, chatLaunchedByBinding, lastTurnHeld, turnHoldOf } from './continuation-hold.js';
 import {
@@ -131,12 +133,20 @@ function teammateLimitOf(sessionId: string): TurnPermissionCeiling | undefined {
   // older record under the first id, and only the turn that ran last says whose chain it is.
   // With none in this process (a restart), or a turn on another computer since, the chat's row
   // says what that turn carried (DOR-5752).
-  const latest = teammatesRaisedElsewhere(sessionId)
-    ? undefined
-    : latestTurnLevelAmong(chatKeys(sessionId));
+  const elsewhere = teammatesRaisedElsewhere(sessionId);
+  const latest = elsewhere === true ? undefined : latestTurnLevelAmong(chatKeys(sessionId));
+  if (latest !== undefined && elsewhere === false) return teammateCeiling(latest.teammate);
   // A row that cannot be read holds the turn to the runtime's default, which marks it too.
-  const teammate = latest !== undefined ? latest.teammate : storedTeammatesOf(sessionId);
-  if (teammate === TEAMMATES_UNREADABLE) return 'runtime-default';
+  const stored = storedTeammatesOf(sessionId);
+  if (stored === TEAMMATES_UNREADABLE) return 'runtime-default';
+  // When this process cannot tell whether a turn ran elsewhere since, both limits hold.
+  return teammateCeiling(mergeTeammateOrigins(stored, latest?.teammate));
+}
+
+/** The ceiling that carries these teammates' limits; none for no teammate. */
+function teammateCeiling(
+  teammate: readonly TeammateOrigin[] | undefined
+): TurnPermissionCeiling | undefined {
   return teammate !== undefined ? ceilingCarrying({ teammate }) : undefined;
 }
 

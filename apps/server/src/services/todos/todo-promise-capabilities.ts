@@ -396,10 +396,11 @@ export const todoPromisesDomain: CapabilityDomain = {
         if (result.ok) {
           markTurnIfOutside(context, [result.todoPromise.id], todoPromiseDeps.carriesOutsideWords);
         }
-        // The agent's own move or drop is told to whoever the promise was made to (DOR-3034).
+        // The agent's own move or drop is told to whoever the promise was made to (DOR-3034), inside
+        // the call, so its marks go too.
         const change = result.ok ? changeToTell(before, result.todoPromise) : null;
         if (result.ok && change && actor.kind === 'agent' && todoPromiseDeps.tellRecipient) {
-          void todoPromiseDeps.tellRecipient({
+          await todoPromiseDeps.tellRecipient({
             todoPromise: result.todoPromise,
             change,
             reason: input.note || null,

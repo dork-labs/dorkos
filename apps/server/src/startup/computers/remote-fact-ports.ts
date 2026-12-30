@@ -208,6 +208,29 @@ export function recordReportsAhead(hostRef: string): void {
 }
 
 /**
+ * One audit row for a computer's reports the home did not keep, since they were made longer ago
+ * than it can tell a repeat from a new one: how many, never what they held.
+ *
+ * @param hostRef - The computer's record, as a `dork:host:` reference.
+ * @param count - How many.
+ */
+export function recordReportsTooOld(hostRef: string, count: number): void {
+  const system = auditTrail()?.accounts.system();
+  const { record, visibility } = readersOf(hostRef);
+  recordAudit({
+    ...(system ? { actor: system } : {}),
+    source: { surface: 'relay' },
+    action: 'hub.relay.reports.too_old',
+    operation: 'create',
+    outcome: 'refused',
+    summary: 'A computer sent reports more than 7 days old, so they were not kept',
+    target: { type: 'computer', id: hostRef, ...(record ? { name: record.name } : {}) },
+    reason: count === 1 ? '1 report was not kept' : `${count} reports were not kept`,
+    ...(record?.linkedBy ? visibility : { visibility: 'admins' as const }),
+  });
+}
+
+/**
  * The ports, over the machine store.
  *
  * @param db - The machine store.

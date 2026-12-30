@@ -177,8 +177,11 @@ export const ComputerStatusRefusalsSchema = z.strictObject({
 /** See {@link ComputerStatusRefusalsSchema}. */
 export type ComputerStatusRefusals = z.infer<typeof ComputerStatusRefusalsSchema>;
 
-/** Why a computer ended a lease by itself: its time ran out, or the computer had slept. */
-export const RunnerLeaseEndReasonSchema = z.enum(['lapsed', 'slept']);
+/**
+ * Why a computer ended a lease by itself: its time ran out, the computer had slept, or its clock
+ * could not be read.
+ */
+export const RunnerLeaseEndReasonSchema = z.enum(['lapsed', 'slept', 'clock-unreadable']);
 
 /** See {@link RunnerLeaseEndReasonSchema}. */
 export type RunnerLeaseEndReason = z.infer<typeof RunnerLeaseEndReasonSchema>;

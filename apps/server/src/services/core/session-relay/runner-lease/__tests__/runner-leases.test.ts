@@ -159,7 +159,7 @@ describe('RunnerLeases', () => {
     m.leases.apply([{ agentId: AGENT, lifeMs: LIFE }], m.leases.now());
     m.t.unreadable = true;
     expect(m.leases.holds(AGENT)).toBe(false);
-    expect(m.ended).toEqual([[AGENT, 'slept']]);
+    expect(m.ended).toEqual([[AGENT, 'clock-unreadable']]);
   });
 
   it('grants nothing, and calls nothing new, while the boot-time clock cannot be read (C3)', () => {

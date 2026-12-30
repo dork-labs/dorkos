@@ -18,6 +18,7 @@ import { rowCarriesOutsideWords } from '../todo-authority.js';
 import type { AgentRuntime } from '@dorkos/shared/agent-runtime';
 import type { StreamEvent } from '@dorkos/shared/types';
 import { recordTurnLevels } from '../../core/turn-power/turn-levels.js';
+import { callIsMarked, runAsMarkedCall } from '../../core/turn-power/running-turn-marks.js';
 import { resetLiveOutsiderTurns } from '../../core/turn-power/live-outsider-turns.js';
 import { CLAUDE_CODE_CAPABILITIES } from '../../runtimes/claude-code/runtime-constants.js';
 
@@ -284,6 +285,30 @@ describe('to-dos domain', () => {
         ['dropped', null, undefined],
       ]);
       expect(tellRecipient.mock.calls[0]![0].agentPath).toBe('/agents/ana');
+    });
+
+    it('tells it inside the call, so a marked call’s notice is read as marked', async () => {
+      const read: boolean[] = [];
+      // The real one reads the chat's title before its marks.
+      const tellRecipient = async ({ sessionId }: { sessionId?: string }) => {
+        await new Promise((resolve) => setImmediate(resolve));
+        read.push(callIsMarked(sessionId));
+      };
+      const told = {
+        ...deps,
+        todoPromiseDeps: { ...deps.todoPromiseDeps!, tellRecipient },
+      } as CapabilityDeps;
+      await runAsMarkedCall(
+        { sessionId: 'chat-1', agentPath: '/agents/ana', primaryOf: (chat) => chat },
+        () =>
+          call(
+            told,
+            'todo_promises.update',
+            { id, state: 'dropped', note: 'Blocked on Acme' },
+            { identity: ana, sessionId: 'chat-1' }
+          )
+      );
+      expect(read).toEqual([true]);
     });
 
     it('tells the recipient when the agent keeps it, with what it delivered', async () => {
