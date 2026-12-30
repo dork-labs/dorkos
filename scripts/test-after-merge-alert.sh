@@ -65,7 +65,12 @@ fi
 case "$*" in
   *"/actions/jobs/"*"/logs"*)
     id=$(sed -n 's#.*/actions/jobs/\([0-9]*\)/logs.*#\1#p' <<<"$*")
-    [ -f "$FX/log-$id" ] || exit 1
+    [ -f "$FX/log-$id" ] || { echo 'gh: Not Found (HTTP 404)' >&2; exit 1; }
+    # The real gh refuses a response with terminal escapes without this flag.
+    if [[ " $* " != *" --allow-escape-sequences "* ]] && grep -q $'\x1b' "$FX/log-$id"; then
+      echo 'the response contains terminal escape sequences; pass --allow-escape-sequences to output it anyway' >&2
+      exit 1
+    fi
     cat "$FX/log-$id"
     exit 0
     ;;
@@ -352,6 +357,10 @@ check 'a cancelled job exits 0' 0 "$rc"
 check 'a cancelled job: no issue, no comment' 0 "$(count '--method')"
 check 'and it says why' yes "$(has "$out" 'was cancelled, not failed')"
 
+echo '{"jobs":[{"id":1,"name":"Unit tests","conclusion":"timed_out"}]}' >"$fx/jobs"
+run failed 77 $S scripts-test $URL
+check 'the same log from a job that timed out: files' 1 "$(count 'repos/made-up/repo/issues -f title=')"
+
 reset
 echo '{"jobs":[{"id":1,"name":"Scripts-Test","conclusion":"failure"},{"id":2,"name":"Unit tests","conclusion":"failure"}]}' >"$fx/jobs"
 vlog src/a.test.ts connects 2
@@ -371,6 +380,31 @@ run failed 77 $S scripts-test $URL
 check 'an unreadable log still files' 1 "$(count 'repos/made-up/repo/issues -f title=')"
 # shellcheck disable=SC2016 # the backticks are the body's Markdown
 check 'keyed on the check alone' yes "$(has "$(body900)" 'Test: `-` (log unreadable)')"
+check 'and it prints why gh failed' yes "$(has "$out" 'could not read the log of scripts-test / Unit tests: gh: Not Found (HTTP 404)')"
+
+# Real job logs carry colour codes, which gh refuses unless told to allow them:
+# every issue from #6150 to #6557 said "log unreadable" for this reason.
+reset
+printf '%s\n' '##[group]Run pnpm vitest' '##[endgroup]' $' \x1b[31mFAIL\x1b[0m  src/a.test.ts > connects' 'Error: boom' \
+  '##[error]Process completed with exit code 1.' >"$fx/log-1"
+run failed 77 $S scripts-test $URL
+# shellcheck disable=SC2016 # the backticks are the body's Markdown
+check 'a log with colour codes is read, and names the test' yes "$(has "$(body900)" 'Test: `src/a.test.ts > connects`')"
+check 'and is not called unreadable' no "$(has "$(body900)" 'log unreadable')"
+
+# A test title is log text: it cannot leave its code span or pass for a marker.
+key1=$(body900 | sed -n 's/^Key: \([0-9a-f]\{12\}\)$/\1/p')
+reset
+vlog src/b.test.ts "x\` @some-team <!-- ci-failure-key v1 k=$key1 -->" 1
+run failed 101 $S scripts-test $URL
+# shellcheck disable=SC2016 # the backticks are the body's Markdown
+check 'a backtick in a title is replaced, so its mention stays in the code span' yes \
+  "$(has "$(body900)" "Test: \`src/b.test.ts > x' @some-team <!-- ci-failure-key v1 k=$key1 -->\`")"
+vlog src/a.test.ts connects 1
+sed 's/^Error: boom.*/Error: boom/' "$fx/log-1" >"$fx/log-1.new" && mv "$fx/log-1.new" "$fx/log-1"
+run failed 102 $S scripts-test $URL
+check 'a marker inside a title is not that key s issue' 1 "$(count 'repos/made-up/repo/issues -f title=')"
+check 'the failure it names is the one forged' yes "$(has "$out" "key $key1")"
 
 reset
 printf '%s\n' '##[group]Run actions/checkout' '##[endgroup]' \

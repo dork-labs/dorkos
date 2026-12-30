@@ -23,9 +23,11 @@
 #               so re-running the alert for one run changes nothing.
 #           Skipped, with the reason printed: the workflow's summary job (job
 #           name = workflow name, any case) when another job of the run failed,
-#           since it only reports its siblings; a job the key calls cancelled; a
+#           since it only reports its siblings; a job the key calls cancelled,
+#           unless GitHub says it timed out; a
 #           run with no failed or timed-out job at all (cancelled, or never
-#           started). An unreadable log is keyed on the check alone (test `-`).
+#           started). An unreadable log is keyed on the check alone (test `-`),
+#           and gh's reason goes to stderr.
 #           An infra key (outage signature) is filed the same way, with a Class
 #           line; DOR-5648 step 4 will fold outages into one issue.
 #           The merged PR behind <head-sha> gets one comment per run, only when
@@ -181,7 +183,7 @@ failed() {
 
   local jobs others
   jobs=$("$GH" api --paginate "repos/$REPO/actions/runs/$run/jobs?per_page=100" \
-    --jq '.jobs[] | select(.conclusion == "failure" or .conclusion == "timed_out") | "\(.id)\t\(.name)"') ||
+    --jq '.jobs[] | select(.conclusion == "failure" or .conclusion == "timed_out") | "\(.id)\t\(.name)\t\(.conclusion)"') ||
     err "could not read the jobs of run $run"
   if [ -z "$jobs" ]; then
     echo "Run $run has no failed or timed-out job (cancelled, or it never started): nothing filed."
@@ -196,24 +198,38 @@ failed() {
   jobs=$(head -n "$MAX_GROUPS" <<<"$jobs")
   [[ "${pr:-}" =~ ^[1-9][0-9]*$ ]] || author=
 
-  local open now id job check k test key class kmark first hits new_jobs="" seen=" " labelled=
+  local open now id job conclusion check k test key class kmark first hits new_jobs="" seen=" " labelled=
   open=$(open_issues) || err "could not list the open $LABEL issues"
   now=$(date -u +%Y-%m-%dT%H:%MZ)
   LOGF=$(mktemp)
-  trap 'rm -f "$LOGF"' EXIT
-  local logf=$LOGF
-  while IFS=$'\t' read -r -u 3 id job; do
+  ERRF=$(mktemp)
+  trap 'rm -f "$LOGF" "$ERRF"' EXIT
+  local logf=$LOGF errf=$ERRF
+  while IFS=$'\t' read -r -u 3 id job conclusion; do
     [ -n "$job" ] || continue
     check="$wf / $job"
     local unreadable=
-    if ! [[ "$id" =~ ^[0-9]+$ ]] || ! "$GH" api "repos/$REPO/actions/jobs/$id/logs" >"$logf" 2>/dev/null; then
+    # Job logs hold colour codes, and gh refuses a response with terminal
+    # escapes unless it is told to allow them.
+    if ! [[ "$id" =~ ^[0-9]+$ ]]; then
+      echo "after-merge-alert: $check has no job id, so its log was not read." >&2
+      : >"$logf"
+      unreadable=1
+    elif ! "$GH" api --allow-escape-sequences "repos/$REPO/actions/jobs/$id/logs" >"$logf" 2>"$errf"; then
+      echo "after-merge-alert: could not read the log of $check: $(head -n 1 "$errf" | LC_ALL=C tr -cd '\040-\176' | sed -E 's/\?[^" ]*/?<query>/g' | cut -c1-300)" >&2
       : >"$logf"
       unreadable=1
     fi
     k=$(key_of "$check" "$logf")
     IFS=$'\t' read -r test key class <<<"$k"
     [ -n "$unreadable" ] && test=-
-    if [ "$class" = cancelled ]; then
+    # The test id is log text going into a public issue. Without backticks it
+    # cannot leave its code span, so a mention, link or tag in it stays plain
+    # text. The key is already made, so this changes no key.
+    test=${test//\`/\'}
+    # A job past its time limit can log only the cancel line, so GitHub's own
+    # result decides there: a timeout is a failure and is always filed.
+    if [ "$class" = cancelled ] && [ "$conclusion" != timed_out ]; then
       echo "$check was cancelled, not failed: no issue."
       continue
     fi
@@ -223,7 +239,8 @@ failed() {
     fi
     seen+="$key "
     kmark="<!-- ci-failure-key v1 k=$key -->"
-    n=$(jq -r --arg m "$kmark" 'select(.body | contains($m)) | .number' <<<"$open" | head -n 1)
+    # The marker counts only as a whole line: a test id may contain its text.
+    n=$(jq -r --arg m "$kmark" 'select(.body | split("\n") | map(rtrimstr("\r")) | index($m) != null) | .number' <<<"$open" | head -n 1)
     local last="Last: ${sha:0:7} after $where at $now, run $url"
     if [ -n "$n" ]; then
       body=$(body_of "$open" "$n")
