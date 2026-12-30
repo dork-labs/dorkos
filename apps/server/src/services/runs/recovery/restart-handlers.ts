@@ -13,7 +13,8 @@ import {
 import { lostWorkWakeHandler, type LostWorkWakeDeps } from './lost-work.js';
 
 /** What {@link restartHandlers} needs. */
-export type RestartHandlerDeps = ContinueAfterRestartDeps & Omit<LostWorkWakeDeps, 'runs'>;
+export type RestartHandlerDeps = ContinueAfterRestartDeps &
+  Omit<LostWorkWakeDeps, 'runs' | 'effects'>;
 
 /**
  * The worker's handlers for a continuation after a restart and the wake for
@@ -23,9 +24,16 @@ export type RestartHandlerDeps = ContinueAfterRestartDeps & Omit<LostWorkWakeDep
  *   lost-work wake and the release of its record.
  */
 export function restartHandlers(deps: RestartHandlerDeps): EffectHandlers {
-  const { runs, wakeLostWork, release, ...continuing } = deps;
+  const { wakeLostWork, release, remote, ...continuing } = deps;
+  const { runs, effects } = continuing;
   return {
-    continue_after_restart: continueAfterRestartHandler({ runs, ...continuing }),
-    lost_work_wake: lostWorkWakeHandler({ runs, wakeLostWork, release }),
+    continue_after_restart: continueAfterRestartHandler(continuing),
+    lost_work_wake: lostWorkWakeHandler({
+      runs,
+      effects,
+      wakeLostWork,
+      release,
+      ...(remote ? { remote } : {}),
+    }),
   };
 }

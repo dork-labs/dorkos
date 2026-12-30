@@ -32,8 +32,9 @@
  * wakes is a `lost_work_wake` effect, saved before the worker starts, whose
  * handler calls {@link wakeCutShortChat}. The wake's run carries the effect's
  * `start_key`, so a boot that dies mid-wake never wakes the chat twice, and a
- * record is removed only once its chat has been settled: woken, refused as busy
- * or found gone. A dispatch that throws is tried again.
+ * record is removed only once its chat has been settled: its turn began, it was
+ * busy or gone, or the person has the card for a chat that stays on the
+ * computer its agent left. A dispatch that throws is tried again.
  *
  * ## What it deliberately does NOT do
  *
@@ -72,7 +73,7 @@ interface CutShortWork {
   cwd: string;
 }
 
-/** How one wake ended. Every outcome but `failed` settles the record. */
+/** How one wake ended. `busy` and `gone` settle the record, `woken` once its turn began; `failed` keeps it. */
 export type WakeOutcome = 'woken' | 'busy' | 'gone' | 'failed';
 
 /**

@@ -64,7 +64,12 @@ import {
 import type { SpaceTurnPort } from '../turn-port.js';
 import { continueAfterRestartEffect, type ContinuationBound } from './continue-after-restart.js';
 import { decideRestart, pastAgeBound } from './decide-restart.js';
-import { lostWorkKey, lostWorkWakeEffect, type LostWorkRecord } from './lost-work.js';
+import {
+  lostWorkKey,
+  lostWorkSettled,
+  lostWorkWakeEffect,
+  type LostWorkRecord,
+} from './lost-work.js';
 import { RUNS } from '../../../config/constants.js';
 import { ROOM_TRIGGER_SOURCE } from '../room-hold.js';
 
@@ -501,12 +506,11 @@ export class RunRecovery {
       const continued =
         store.waitingContinuationOf(chatKey) !== undefined ||
         effects.hasOpen('continue_after_restart', chatKey);
-      // Woken already by a boot that died before it let the record go, or its
-      // wake ended for good: the record goes, nobody is woken twice.
-      const saved = effects.byKey(key);
-      const settled = saved !== undefined && saved.state !== 'pending' && saved.state !== 'leased';
-      if (continued || settled || store.findByStartKey(key)) this.releaseLostWork(key);
-      else effects.insert(lostWorkWakeEffect(record, now));
+      // Woken, or its card saved, by a boot that died before it let the record go:
+      // the record goes, nobody is woken twice. A wake that ran out with neither is owed again.
+      const settled = effects.byKey(key)?.state === 'done' || lostWorkSettled(store, key);
+      if (continued || settled) this.releaseLostWork(key);
+      else effects.insertAgain(lostWorkWakeEffect(record, now));
     }
     this.waiting = still;
   }

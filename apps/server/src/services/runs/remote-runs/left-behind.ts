@@ -20,7 +20,7 @@ import {
   type WakeSourceKind,
 } from '@dorkos/shared/turn-port';
 import { composerWordsOf } from '../effects/composer-words.js';
-import type { EffectStore } from '../effects/effect-store.js';
+import type { EffectStore, NewEffect } from '../effects/effect-store.js';
 import { StartPayloadSchema } from '../effects/start-payload.js';
 import {
   approvalLeftBehindNotice,
@@ -150,12 +150,28 @@ export function endLeftBehind(
       deps.answers.record({ approvalId, title, ended });
     } else if (answer !== 'own') {
       const what = wake ?? run.origin?.kind ?? 'turn';
-      const lastTurn = lastTurnOf(deps, run.sessionId);
-      const chat = { sessionId: run.sessionId, what, lastTurn, where };
-      deps.effects.insert(chatLeftBehindNotice(chat, deps.now()));
+      deps.effects.insert(
+        leftBehindCard(deps, { sessionId: run.sessionId, what, where }, deps.now())
+      );
     }
     return true;
   });
+}
+
+/**
+ * The person's one card for a turn that can't start because its chat stays on
+ * the computer its agent left: one for each kind of start and each such stay.
+ *
+ * @param deps - The run record.
+ * @param chat - The chat, as its runs are kept, what would have started its turn and where it stays.
+ * @param now - The clock, epoch ms.
+ */
+export function leftBehindCard(
+  deps: { readonly runs: Pick<RunStore, 'listForChat'> },
+  chat: { sessionId: string; what: string; where: StaysWhere },
+  now: number
+): NewEffect {
+  return chatLeftBehindNotice({ ...chat, lastTurn: lastTurnOf(deps, chat.sessionId) }, now);
 }
 
 /** The answer an approval's run carries. */
@@ -189,7 +205,10 @@ function keptByCaller(deps: Pick<LeftBehindDeps, 'effects'>, run: TurnRun): bool
  * The last run of a chat that began, which tells one stay from the next: a
  * chat its agent came back to, and left again after a turn, owes a new card.
  */
-function lastTurnOf(deps: Pick<LeftBehindDeps, 'runs'>, sessionId: string): string {
+function lastTurnOf(
+  deps: { readonly runs: Pick<RunStore, 'listForChat'> },
+  sessionId: string
+): string {
   const began = deps.runs.listForChat(sessionId).filter((run) => run.startedAt !== null);
   return began.at(-1)?.id ?? 'none';
 }
