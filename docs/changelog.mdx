@@ -5,6 +5,119 @@ description: All notable changes to DorkOS, following Keep a Changelog format an
 
 All notable changes to DorkOS are documented here. This project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.168.0] - 2026-12-30
+
+### Note for people upgrading
+
+- An API key needs **Full autonomy** to run a chat command such as `/compact`, press a button in a chat's widget, restart DorkOS, preview a package or change an agent's details. A key at any other level gets a `403`. To let a script do this, open Settings → Login & security → Programs and set its key to Full autonomy.
+- If you generate a client from DorkOS's API document, regenerate it and update the method names you call. The paths stay the same. Eight operation ids have new names (old → new):
+  - `sessions.createMessages` → `sessions.send_message`
+  - `sessions.updateQueue` → `sessions.update_queued_message`
+  - `sessions.deleteQueue` → `sessions.remove_queued_message`
+  - `sessions.createQueueSteer` → `sessions.send_queued_message`
+  - `sessions.createAnswers` → `sessions.answer_ask`
+  - `mesh.updateAgents` → `mesh.update_agent`
+  - `marketplace.previewPackages` → `marketplace.preview_package`
+  - `cloud.updateCreditsDefault` → `cloud.set_default_credits`
+- An API key needs **Full autonomy** to try a runtime's key or ask for an account review. A key at any other level gets a `403`. To let a script do this, open Settings → Login & security → Programs and set its key to Full autonomy.
+- If you filter the audit log for these actions, filter on `capability.invoked` and `capability.failed`.
+- If you generate a client from DorkOS's API document, regenerate it and update the method names you call. The paths stay the same. Five operation ids have new names (old → new):
+  - `connectors.updateConnectionsEventsSource` → `connectors.configure_event_source`
+  - `connectors.updateConnectionsWritesBack` → `connectors.set_writes_back`
+  - `connectors.cancel_hold` → `connectors.cancel_held_action`
+  - `connectors.updateProvidersCredential` → `connectors.save_provider_key`
+  - `connectors.createReviews` → `connectors.request_review`
+- To cancel a pending space connection through the API, use `DELETE /api/community-connections/{ref}/pairing`. It replaces `POST /api/community-connections/{ref}/cancel`.
+- To move a space up or down through the API, use `PATCH /api/community-connections/navigation/order`. It replaces `POST /api/community-connections/navigation/move`.
+- If you generate a client from DorkOS's API document, regenerate it and update the method names you call. Twelve operation ids have new names (old → new):
+  - `communityConnections.list` → `space-connections.list`
+  - `communityConnections.create` → `space-connections.connect`
+  - `communityConnections.get` → `space-connections.get`
+  - `communityConnections.poll` → `space-connections.poll`
+  - `communityConnections.cancel` → `space-connections.cancel_pairing`
+  - `communityConnections.getDisconnectImpact` → `space-connections.get_disconnect_impact`
+  - `communityConnections.delete` → `space-connections.disconnect`
+  - `communityConnections.getNavigation` → `space-connections.get_navigation`
+  - `communityConnections.moveNavigation` → `space-connections.move_in_navigation`
+  - `communityConnections.updateNavigationInstallation` → `space-connections.save_last_page`
+  - `communityConnections.updateNavigationDestination` → `space-connections.save_last_room`
+  - `communityConnections.getNavigationDestination` → `space-connections.get_last_room`
+- To accept a space's rules through the API, use `PUT /api/communities/{ref}/rules/acceptance`. It replaces `POST /api/communities/{ref}/rules/accept`.
+- To send an agent's waiting message in a space again through the API, use `POST /api/communities/{ref}/rooms/{roomId}/deliveries/{idempotencyKey}/attempts`. It replaces the same path ending in `/retry`.
+- If you generate a client from DorkOS's API document, regenerate it and update the method names you call. Eleven operation ids have new names (old → new):
+  - `communityConnections.getWakeAgentsFrom` → `spaces.get_wake_agents_from`
+  - `communityConnections.updateWakeAgentsFrom` → `spaces.set_wake_agents_from`
+  - `communityConnections.getAnswerIn` → `spaces.get_answer_in`
+  - `communityConnections.updateAnswerIn` → `spaces.set_answer_in`
+  - `communityConnections.getTeammateSpend` → `spaces.get_teammate_spend`
+  - `communityConnections.updateTeammateSpend` → `spaces.set_teammate_spend`
+  - `communityConnections.getAdminister` → `spaces.get_administer`
+  - `communityConnections.getSpaceSettings` → `spaces.get_settings`
+  - `communityConnections.getSpaceMe` → `spaces.get_membership`
+  - `communityConnections.getSpaceMembers` → `spaces.list_members`
+  - `communityConnections.getSpaceRules` → `spaces.get_rules`
+- **Files on this computer** is off for every key until you turn it on. A key at Full autonomy with All chats has files without it. If another key set to **All chats** needs to read files, add agents, or start chats outside your agents' folders, turn it on in **Settings → Login & security → Programs**. Your Inbox names the keys to look at.
+- A key set to **Its own chats** can't add folders as agents, even at Full autonomy. Add the folder yourself in DorkOS instead. A key set to **All chats** needs **Files on this computer** turned on, or Full autonomy, to do it.
+- On Linux, DorkOS now needs glibc 2.34 or newer (glibc is the system's core library). Ubuntu 22.04, Debian 12, Red Hat 9 and anything newer have it. Ubuntu 20.04, Debian 11, Red Hat 8, Rocky 8 and Alma 8 don't. There, DorkOS stops when it starts, leaves your data alone and says why. On Ubuntu 20.04 and Debian 11 you can go back with `npm install -g dorkos@0.167.0`. Docker and Alpine are not affected. (DOR-5786)
+
+### Added
+
+- API keys set to **All chats** have a switch, **Files on this computer**. With it on, a key can read files, list folders, add agents, and start chats in any folder DorkOS can open. With it off, a key reads chats and starts them only in your agents' folders. Full autonomy with All chats includes files.
+- A chat now says when a message waited too long and was not sent
+- Report a person in a space, not only a message. Use **Report** in the app's member list, or **Flag** on the space's web page. The space's owners and admins see the report and your name (DOR-3624, DOR-3636)
+- Owners and admins of a space get a **Flagged people** list in Manage. Each person has one card with every report, and you can mute, ban or dismiss from it (DOR-3624)
+
+### Changed
+
+- These go through the same door as DorkOS's other actions, at the same addresses:
+  - **In a chat:** sending a message, editing, removing or sending a waiting message, answering what the chat asks, running a command, pressing a widget's button, and listing the hooks you declined.
+  - **In settings:** moving a backup, finishing first run, restarting DorkOS, letting an agent use a browser profile, choosing DorkOS credits, linking this computer, previewing a package and changing an agent's details.
+- An API key can't change, remove or send a waiting message, answer a chat's question, move a backup, finish first run, let an agent use a browser profile, choose DorkOS credits as a default or link this computer to a hub. One that tries gets the code `person_only`.
+- A message with a mistake in it gets a `400` before DorkOS looks for the chat.
+- When an agent removes a message another chat sent, the sender sees that agent's name.
+- When an agent has to wait for your yes to change an agent's details, the answer is `202` with `status: "approval_required"`, and nothing changes until you approve. The approval card names the agent, uses the words on its profile, names who it would report to, and shows every character of each new value. Only you see those values. A change too long for one card gets a `400` that names its longest part.
+- An agent can't turn an agent's limits (`NOPE.md`) or memory (`MEMORY.md`) on or off by changing its details. For limits, it asks you with `update_agent_boundaries`.
+- An agent whose turn has read words from outside can't change what an agent is told, such as its persona, or waits for your yes, unless its chat is at **Full autonomy**.
+- When an agent changes another agent's details, the answer leaves out that agent's private fields.
+- These go through the same door as DorkOS's other actions, at the same addresses: saving and trying a runtime's key, saving a key for reaching apps, saving an app's signing secret, letting agents write back to an app without asking, cancelling a waiting action, and asking for an account review.
+- An API key at **Act** can cancel an action waiting in a connected app. At **Ask first** it has to wait for your yes: the answer is `202` with `status: "approval_required"`, and the cancel happens only once you approve and the key sends the call again. The action itself still runs when its 60 seconds are up, so both must happen before then. You can also press Cancel on its notification. The card names the action, its app and the agent that asked for it. At **Read only** it gets a `403`.
+- The audit log names each of these by its capability, as `capability.invoked`, or `capability.failed` when the action refuses once it runs. No row carries a key.
+- Connecting to a space, disconnecting, and the order your spaces show in go through the same door as DorkOS's other actions. Only you can use them: an agent or an API key is refused. Connecting asks you to confirm it's you.
+- Adding your agents to a space, direct messages there, and your own name, rules and reports go through the same door as DorkOS's other actions. Only you can use them: an agent or an API key is refused.
+- These go through the same door as DorkOS's other actions: reading a space's settings, members and rules, choosing who there can wake your agents and what teammates' turns may cost you, reading, joining and posting in its rooms, and stopping your agents there. Only you can use them: an agent or an API key is refused.
+- When an API key below Full autonomy starts work on an OpenCode agent, edits inside the chat's folder go ahead at Act, and an edit that leads anywhere else waits for a person
+- When DorkOS picks up work an API key started, such as after an approval ends or a restart, that turn keeps the key's limit
+- When an agent starts a new chat while it works for an API key, that chat runs within the key's level, and so does work it hands over with `agent_send`
+- When DorkOS sets **Who can wake your agents** to **Only me** for you, the channel says so, and you can change it in **Members**. If you already picked, your pick stays.
+- When every agent is busy and a message waits, DorkOS checks its sender's access before starting it. If the API key that sent it stopped working, or the agent's access was taken away, the message doesn't start and DorkOS records why.
+- When an API key's turn runs on another computer, DorkOS keeps that key's level on the chat, and uses it when it carries the chat on by itself. The next message from you or an agent starts free of it
+- The part of DorkOS that reads and writes its database moves to SQLite 3.54. It now installs ready to use on Mac, Windows and Linux. Your data stays as it is. (DOR-5786)
+- When an API key's work asks to start a new chat, Claude Code's approval card names the level the chat will run at
+- When an API key's turn waits in line on another computer, the chat keeps that key's level while your own turn runs, even if DorkOS restarts
+- With permissions set to Full, Activity now says when an OpenCode or Doe agent's shell command runs a package's automatic commands, or when DorkOS holds them back
+- When an API key without **Files on this computer** sends a click on an agent’s widget, it can name only one of your agents’ folders, as when it sends a message
+- A space's export now includes reports about people, and importing it brings them back. An export leaves out who sent a report about you, or about your message, and their note (DOR-3624)
+- When every Claude agent is busy, the waiting message now has a "Change limit" button that opens the setting
+- The two limits for agents running at once say more plainly what each one counts
+
+### Fixed
+
+- A marketplace that lists a very long git address no longer makes DorkOS stop responding while it reads the list.
+- The Permissions page no longer tells you that tool rules don’t apply to Codex and OpenCode agents.
+- A message you typed while every agent was busy starts by itself after DorkOS restarts, once an agent is free. If you sent it over a day ago, it waits for your next Send
+- Agents are no longer told that `git commit` and `git push` wait in the computer's line for heavy jobs. They start right away.
+- A plain web page on the canvas is readable in dark mode: it now sits on white, as it does in your browser.
+- A link to **Settings → Permissions** opens at the top of the page.
+- The access level you picked for a connected app stands out from the others.
+- Question options put each explanation on its own line, so they read well on a phone.
+- **Add a reason** is easier to tap on a phone.
+- A runtime you haven't set up no longer says it only needs a sign-in.
+- Extension notices write dates properly, like "Noticed Nov 15".
+- When an answer from a connected app gets lost on the way back, DorkOS now checks whether the action ran and tells your agent, so it doesn't run twice. If the agent was only reading, it's told it can try again
+- When DorkOS stops Codex to protect setup folders, the chat explains why and how to continue.
+- When a read that costs money gets no answer, the agent is told to ask you before running it again
+- `dorkos telemetry status` now says when an npm or Homebrew install is sharing. If you installed DorkOS with npm or Homebrew and never made a choice, it could say sharing was off when it was on. This started in 0.154.0. Until you make a choice, it also says the DorkOS app can differ from what it shows.
+
 ## [0.167.0] - 2026-12-29
 
 ### Note for people upgrading
@@ -532,13 +645,4 @@ All notable changes to DorkOS are documented here. This project follows [Semanti
 - An agent set to Full through your preset or the default can now edit its own skills and settings, as an agent set to Full by hand already could. You can also keep that level for one agent by picking it on its permissions page.
 - Agents still ask first after reading a scheduled run whose chat is older than DorkOS's record of its turns, and after reading a connected app's action list whose version text reads like a sentence.
 
-## [0.158.1] - 2026-12-21
-
-### Fixed
-
-- DorkOS starts even when a message from a connected app was left half-delivered long enough for that app's notification to be cleaned up. Before, that one leftover stopped DorkOS starting every time, until someone edited its data by hand. It's now settled as "outcome unknown" with a line in the log, and the rest of startup carries on.
-- Usage data joins your DorkOS account only once linking this computer finishes. A link you start and don't finish leaves it anonymous. (DOR-5745)
-- When telemetry is turned off for this computer (for example with `DO_NOT_TRACK`), Settings › Privacy & data says so in one line at the top, and every sharing switch shows off and locked. Your choices come back when it's turned back on. (DOR-5745)
-- In Settings › Privacy & data, "Link usage data to your account" now sits indented under feature-usage events, the switch it depends on. (DOR-5745)
-
-Older releases (v0.1.0 – v0.158.0) live in the [Changelog archive](/docs/changelog-archive).
+Older releases (v0.1.0 – v0.158.1) live in the [Changelog archive](/docs/changelog-archive).
