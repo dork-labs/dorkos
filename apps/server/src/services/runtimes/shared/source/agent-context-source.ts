@@ -19,8 +19,7 @@ import os from 'node:os';
 import type { AgentManifest } from '@dorkos/shared/mesh-schemas';
 import type { UserProfile } from '@dorkos/shared/config-schema';
 import type { MemorySnapshot } from '@dorkos/shared/memory-provider';
-import { readConventionFile } from '@dorkos/shared/convention-files-io';
-import { readHomeManifest, type AgentHome } from '@dorkos/shared/agent-facts';
+import { readHomeIdentityFile, readHomeManifest, type AgentHome } from '@dorkos/shared/agent-facts';
 import { configReader } from '../../../core/config-port.js';
 import { env } from '../../../../env.js';
 import { SERVER_VERSION } from '../../../../lib/version.js';
@@ -106,7 +105,7 @@ export interface AgentContextSource {
 /** What a real turn reads: the agent's files, the memory provider, and this host. */
 export const diskContextSource: AgentContextSource = {
   manifest: (home) => readHomeManifest(home),
-  conventionFile: (home, name) => readConventionFile(home, name),
+  conventionFile: (home, name) => readHomeIdentityFile(home, name),
   memorySnapshot: (agentId, home) => runtimeFacts().memorySnapshot(agentId, home),
   notesLine: (agentId, home) => runtimeFacts().memoryNotesLine(agentId, home),
   profile: () => configReader().getAll().profile,

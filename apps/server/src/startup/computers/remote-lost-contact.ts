@@ -16,7 +16,6 @@ import {
   type RemoteLeases,
 } from '../../services/runs/remote-runs/remote-lease.js';
 import { keepChatMarks } from './remote-chat-marks.js';
-import { countRemoteTurn } from './remote-turn-cost.js';
 
 /**
  * End every remote run whose lease on the home ran out with no contact.
@@ -30,7 +29,6 @@ export function endRemoteRunsOutOfContact(leases: RemoteLeases = remoteRunLeases
     const release = (runId: string) => computerFaces()?.releaseRun(runId);
     const markChat = (sessionId: string) => keepChatMarks(sessionId, { outsider: true });
     const ended = endLostContact({ runs: record.store, leases, release, markChat });
-    for (const runId of ended) countRemoteTurn(runId);
     if (ended.length > 0) logger.info('[SpaceComputers] lost contact with remote runs', { ended });
   } catch (error) {
     logger.warn('[SpaceComputers] could not end remote runs out of contact', {

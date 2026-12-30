@@ -62,6 +62,7 @@ function boot(epoch: string): void {
     agentOfChat: () => AGENT,
     queue,
     bindings,
+    refusalOf: () => null,
     bindRuntime: () => undefined,
     runtimeTypeOf: () => 'claude-code',
     homeOnComputer: () => {

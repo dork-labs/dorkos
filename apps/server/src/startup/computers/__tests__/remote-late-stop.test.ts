@@ -131,6 +131,7 @@ async function startUnanswered(): Promise<string> {
       computerOfHost: () => COMPUTER,
       agentOfChat: () => undefined,
       bindings,
+      refusalOf: () => null,
       bindRuntime: () => {},
       runtimeTypeOf: () => 'claude-code',
       homeOnComputer: () => '/computer/agents/agent-1',

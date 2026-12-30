@@ -82,14 +82,16 @@ function entryAtHome(home: string): PauseEntry | undefined {
 }
 
 /**
- * Whether this computer holds the agent at this home paused: what a rules
+ * Whether this computer holds the agent a rules object names paused: what the
  * object's `paused` is filled from (condition 7). Only the space's fill,
  * `pause` and `resume` change the answer.
  *
- * @param home - The agent's home folder, as a rules object names it.
+ * @param agent - The agent as a rules object names it: its home folder on a
+ *   Mac, its id in a copy the home signed for a linked computer.
  */
-export function isHomePausedHere(home: string | null | undefined): boolean {
-  return paused.size > 0 && typeof home === 'string' && entryAtHome(home) !== undefined;
+export function isAgentPausedHere(agent: string | null | undefined): boolean {
+  if (paused.size === 0 || typeof agent !== 'string') return false;
+  return paused.has(agent) || entryAtHome(agent) !== undefined;
 }
 
 /**
@@ -144,6 +146,16 @@ export function pausedAgentOfSessionHere(
 }
 
 /**
+ * Hold an agent paused here, and stop nothing: for a computer whose home names
+ * the runs to stop and hears how each one ended (`computer-dialer.ts`).
+ *
+ * @param entry - The pause the space decided.
+ */
+export function holdAgentHere(entry: PauseEntry): void {
+  paused.set(entry.agentId, { ...entry });
+}
+
+/**
  * Hold an agent paused here, and stop what this computer runs of it: the runs
  * the space named that it holds, and every turn of the agent's it is running.
  * The space wrote each run's stop request before it asked (§4.4); the answer
@@ -158,7 +170,7 @@ export async function pauseHere(
   runIds: readonly string[],
   deps: ComputerPauseDeps
 ): Promise<ComputerPauseAnswer> {
-  paused.set(entry.agentId, { ...entry });
+  holdAgentHere(entry);
   const [runs, chats] = await Promise.all([
     Promise.all(
       runIds

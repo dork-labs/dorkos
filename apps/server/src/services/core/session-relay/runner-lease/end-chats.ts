@@ -1,5 +1,5 @@
 /**
- * What the end of an agent's runner lease does to the agent's runs on this
+ * What the end of an agent's runner lease, or a pause, does to the agent's runs on this
  * computer (spec `space-computer-contract` §9, step W18; Security's C14): every
  * chat working under the agent's own folder is ended, on each runtime here,
  * at once. Nothing here throws, and the answer says whether anything is left,
@@ -7,30 +7,12 @@
  *
  * @module services/core/session-relay/runner-lease/end-chats
  */
-import { realpathSync } from 'node:fs';
 import path from 'node:path';
 import type { AgentRuntime } from '@dorkos/shared/agent-runtime';
-import type { LeaseEnd } from './runner-leases.js';
+import { realDirOf } from './real-dir.js';
 
-/** The longest a remove waits for the chats to end: under the home's 30 s for an answer. */
+/** The longest a remove or a pause waits for the chats to end: under the home's 30 s for an answer. */
 const END_CHATS_WAIT_MS = 20_000;
-
-/**
- * A folder's real path, also once it is deleted: the deepest part that still
- * exists is resolved and the rest is added back. `null` when a part that
- * exists cannot be resolved.
- */
-function realOrNull(folder: string): string | null {
-  const absolute = path.resolve(folder);
-  for (let at = absolute; ; at = path.dirname(at)) {
-    try {
-      return path.join(realpathSync(at), path.relative(at, absolute));
-    } catch (error) {
-      const gone = ['ENOENT', 'ENOTDIR'].includes((error as NodeJS.ErrnoException).code ?? '');
-      if (!gone || at === path.dirname(at)) return null;
-    }
-  }
-}
 
 /** Whether `at` is `root` or under it; both absolute. */
 function isUnder(at: string, root: string): boolean {
@@ -50,11 +32,11 @@ function placeAgainst(
   folder: string
 ): (cwd: string | undefined) => 'inside' | 'outside' | 'unknown' {
   const root = path.resolve(folder);
-  const realRoot = realOrNull(folder);
+  const realRoot = realDirOf(folder);
   return (cwd) => {
     if (cwd === undefined) return 'unknown';
     if (isUnder(path.resolve(cwd), root)) return 'inside';
-    const real = realOrNull(cwd);
+    const real = realDirOf(cwd);
     if (real === null || realRoot === null) return 'unknown';
     return isUnder(real, realRoot) ? 'inside' : 'outside';
   };
@@ -106,10 +88,10 @@ export async function endChatsUnder(
  * @param waitMs - How long an answer may take; past it, the answer is `false`.
  * @returns Ends one agent's chats. Never rejects.
  */
-export function chatEnder(
-  end: (agentId: string, why: LeaseEnd) => Promise<boolean>,
+export function chatEnder<Why = string>(
+  end: (agentId: string, why: Why) => Promise<boolean>,
   waitMs = END_CHATS_WAIT_MS
-): (agentId: string, why: LeaseEnd) => Promise<boolean> {
+): (agentId: string, why: Why) => Promise<boolean> {
   const underWay = new Map<string, Promise<boolean>>();
   return (agentId, why) => {
     const running = underWay.get(agentId);

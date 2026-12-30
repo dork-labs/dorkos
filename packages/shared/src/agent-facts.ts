@@ -39,6 +39,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { z } from 'zod';
 import type { CanvasChannelDocEventsContext } from './canvas-channel-schemas.js';
+import { readConventionFile } from './convention-files-io.js';
 import { readManifest } from './manifest.js';
 import type { MemorySnapshot } from './memory-provider.js';
 import { AgentsSyncPutSchema } from './session-relay-agent-computer.js';
@@ -146,15 +147,50 @@ export function turnAgentOf(
   return opts?.forAgent ?? opts?.roomTurn?.agentPath;
 }
 
+/** Who an agent is, read somewhere other than its own folder. */
+export interface HomeIdentityReader {
+  /** Its manifest, or `null` when it has none. */
+  manifest(home: AgentHome): ReturnType<typeof readManifest>;
+  /** One of its identity files' text, or `null` when it has none. */
+  file(home: AgentHome, name: 'SOUL.md' | 'NOPE.md'): Promise<string | null>;
+}
+
+let identityReader: HomeIdentityReader | undefined;
+
 /**
- * Read an agent's manifest from its home: the server's only door to
- * `.dork/agent.json` for identity. `@dorkos/shared/manifest` keeps its string
- * signature for the CLI and other packages.
+ * Read who an agent is through another reader, or from its own folder again.
+ * An agent computer hands one in: its agents' copies are kept by the computer,
+ * and a file in the agent's folder there says nothing about who it is.
+ *
+ * @param next - The reader, or `undefined` for the agent's own folder.
+ */
+export function setHomeIdentityReader(next: HomeIdentityReader | undefined): void {
+  identityReader = next;
+}
+
+/**
+ * Read an agent's manifest: the server's only door to `.dork/agent.json` for
+ * identity, unless {@link setHomeIdentityReader} named another.
+ * `@dorkos/shared/manifest` keeps its string signature for the CLI and other
+ * packages.
  *
  * @param home - A resolved home.
  */
 export function readHomeManifest(home: AgentHome): ReturnType<typeof readManifest> {
-  return readManifest(home);
+  return identityReader ? identityReader.manifest(home) : readManifest(home);
+}
+
+/**
+ * Read one of an agent's identity files, by the same door as {@link readHomeManifest}.
+ *
+ * @param home - A resolved home.
+ * @param name - The file.
+ */
+export function readHomeIdentityFile(
+  home: AgentHome,
+  name: 'SOUL.md' | 'NOPE.md'
+): Promise<string | null> {
+  return identityReader ? identityReader.file(home, name) : readConventionFile(home, name);
 }
 
 /**

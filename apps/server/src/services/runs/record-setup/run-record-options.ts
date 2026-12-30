@@ -12,7 +12,7 @@ import type { StartTurnDeps } from '../effects/handlers/start-turn.js';
 import type { RecoveryReads } from '../recovery/run-recovery.js';
 import type { RoomSlotSeat } from '../room-admission.js';
 import type { RunBootOptions } from '../run-types.js';
-import type { SpaceTurnPortDeps } from '../turn-port.js';
+import type { SpaceTurnPort, SpaceTurnPortDeps } from '../turn-port.js';
 
 /** What `createRunRecord` and `installRunRecord` need. */
 export interface RunRecordOptions extends RunBootOptions {
@@ -52,4 +52,6 @@ export interface RunRecordOptions extends RunBootOptions {
    * W15). Absent, every run stays on this Mac.
    */
   remote?: RemoteStartDeps;
+  /** Hears every run's committed changes, from the record's first moment (`SpaceTurnPort.watch`). */
+  heard?: Parameters<SpaceTurnPort['watch']>[0];
 }

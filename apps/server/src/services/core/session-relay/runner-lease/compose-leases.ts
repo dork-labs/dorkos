@@ -10,7 +10,7 @@ import type { AgentSyncServer } from '../agent-sync/agent-sync-server.js';
 import { homeKeyOf, type RelayPin } from '../pin-store.js';
 import type { ComputerRules } from '../rules-copy/computer-rules.js';
 import { chatEnder } from './end-chats.js';
-import { RunnerLeases, type RunnerLeasesDeps } from './runner-leases.js';
+import { RunnerLeases, type LeaseEnd, type RunnerLeasesDeps } from './runner-leases.js';
 
 /** What a lease's end reaches, each read when it is needed. */
 export interface LeaseHolders {
@@ -41,7 +41,7 @@ export function composeRunnerLeases(
   reads: RunnerLeasesDeps = {}
 ): RunnerLeases {
   const leases = new RunnerLeases(reads);
-  const endChats = chatEnder(async (agentId, why) => {
+  const endChats = chatEnder<LeaseEnd>(async (agentId, why) => {
     const asked = why === 'released' || why === 'cleared';
     const tellHome = asked ? undefined : leases.stopped.counter(why);
     const stopped = (chats: number): void => {

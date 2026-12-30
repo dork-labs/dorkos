@@ -14,8 +14,9 @@
  * on both clocks ({@link ComputerRules.validCopy}), in its turn, and says what
  * the object was built from. After its own turn a run decides nothing: a turn
  * the runtime then opens by itself needs a copy signed for its own id
- * ({@link HeldTurns.decidingRun}). A copy that changed refuses every read,
- * until S4 feeds the change to the running turn.
+ * ({@link HeldTurns.decidingRun}). A copy that only raised marks still decides,
+ * with those marks added; any other change refuses every read, and stops the
+ * turn (`live-rules.ts`).
  *
  * @module services/core/session-relay/wire-clients/rules-holder-feed
  */
@@ -25,9 +26,7 @@ import { TURN_RULES_LABEL, deepFreeze, type TurnRules } from '@dorkos/shared/tur
 import { RULES_COPY_MAX_LIFE_MS, type RulesCopyRules } from '@dorkos/shared/wire/rules';
 import type { ComputerRules } from '../rules-copy/computer-rules.js';
 import type { HeldTurns } from './held-turns.js';
-
-/** The most runs whose copies are remembered as built from, the oldest dropped first. */
-const BUILT_REMEMBERED = 1_024;
+import { onlyRaisesMarks, withMarksOf, type LiveRules } from './live-rules.js';
 
 /** The answer to a send no signed copy decides. */
 class NoRulesCopyError extends Error {
@@ -101,14 +100,15 @@ export function strictestOf(
  *
  * @param rules - The signed copies.
  * @param turns - The runs held here.
+ * @param live - The copy each running turn runs under.
  * @param chatKeyOf - The id a chat is kept under here.
  */
 export function rulesHolderFeed(
   rules: Pick<ComputerRules, 'validCopy' | 'decides'>,
   turns: Pick<HeldTurns, 'holds' | 'chatOf' | 'decidingRun'>,
+  live: Pick<LiveRules, 'built' | 'rulesOf'>,
   chatKeyOf: (sessionId: string) => string
 ): RulesHolderFeed {
-  const builtFrom = new Map<string, RulesCopyRules>();
   return {
     leaseMs: RULES_COPY_MAX_LIFE_MS,
     build(send) {
@@ -120,9 +120,7 @@ export function rulesHolderFeed(
       const { copy } = valid;
       if (!keepsBounds(send.permissionCeiling, copy.rules.level))
         throw new NoRulesCopyError('the send leaves out a bound the copy sets');
-      builtFrom.delete(send.runId);
-      builtFrom.set(send.runId, copy.rules);
-      if (builtFrom.size > BUILT_REMEMBERED) builtFrom.delete(builtFrom.keys().next().value!);
+      live.built(send.runId, send.sessionId, copy);
       return {
         ...structuredClone(copy.rules),
         label: TURN_RULES_LABEL,
@@ -139,14 +137,14 @@ export function rulesHolderFeed(
     },
     current(object) {
       const { runId, sessionId } = object;
-      const built = runId === undefined ? undefined : builtFrom.get(runId);
+      const built = runId === undefined ? undefined : live.rulesOf(runId);
       if (runId === undefined || !built) return undefined;
       const deciding = turns.decidingRun(runId, sessionId);
       if (deciding === undefined || !rules.decides(deciding)) return undefined;
       const valid = rules.validCopy(deciding);
-      if (!valid || !isDeepStrictEqual(valid.copy.rules, built)) return undefined;
+      if (!valid || !onlyRaisesMarks(built, valid.copy.rules)) return undefined;
       return deepFreeze({
-        ...structuredClone(object),
+        ...structuredClone(withMarksOf(object, valid.copy.rules)),
         notAfter: Math.min(object.notAfter, valid.notAfter),
       });
     },
