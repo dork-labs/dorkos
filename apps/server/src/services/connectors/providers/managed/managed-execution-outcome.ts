@@ -18,9 +18,9 @@ import {
 } from '@dorkos/shared/connector-schemas';
 
 /** How long a receipt is asked for in all, for an action that outlived its own time limit. */
-export const RECEIPT_WAIT_MS = 15_000;
+const RECEIPT_WAIT_MS = 15_000;
 /** The pause between two asks while the action still runs. */
-export const RECEIPT_ASK_EVERY_MS = 1_000;
+const RECEIPT_ASK_EVERY_MS = 1_000;
 
 /** The ids one attempt was sent under; a receipt must carry the same ones. */
 export interface ManagedAttemptIds {
