@@ -15,6 +15,8 @@
  * @module services/runs/run-view
  */
 import { LIVE_RUN_STATUSES, type ChatRun, type RunNotice } from '@dorkos/shared/run-schemas';
+import { ACCOUNT_WAIT_ENDED } from '@dorkos/shared/turn-account';
+import { wordsWaitInComposer } from '@dorkos/shared/turn-command-intent';
 import { logger } from '../../lib/logger.js';
 import { chatKeyOf, emitRunUpdate, waitingRowOrder } from '../session/turn-port/index.js';
 import type { EffectStore } from './effects/effect-store.js';
@@ -111,6 +113,21 @@ function remoteNoticeOf(run: TurnRun, finished: boolean): RunNotice | null | und
 }
 
 /**
+ * Whether a run was a message sent into its chat, cancelled because its time
+ * to start ran out: past its `not_after`, or past the longest wait for an
+ * account with room. Which starts are such messages is
+ * {@link wordsWaitInComposer}'s answer: the rest (a schedule, a beat, a
+ * room's turn, a carry-on) wait at their source, which tells its own way. A
+ * continuation recovery opened copies an origin but carries no message.
+ */
+function waitedTooLong(run: TurnRun): boolean {
+  if (run.openedBy !== 'caller' || !run.origin) return false;
+  if (!wordsWaitInComposer({ origin: run.origin })) return false;
+  const why = run.endingDetail.cancelledBecause;
+  return why === 'expired' || why === ACCOUNT_WAIT_ENDED;
+}
+
+/**
  * One run as every device reads it.
  *
  * @param run - The run.
@@ -146,7 +163,10 @@ function viewOf(run: TurnRun, place: number | null, notice: RunNotice | null): C
  * A chat's runs as every device reads them, oldest first: its live run, its
  * waiting runs and, while nothing is live, the run that ended last (so its
  * ending and line show until the next turn starts). An earlier original
- * remains visible while its computer still owes Stop confirmation. A waiting run's place is
+ * remains visible while its computer still owes Stop confirmation. A message
+ * that waited too long to start shows, with its line, while it is the chat's
+ * newest run and no listed run has a line it would hide; any other cancelled
+ * run is not listed. A waiting run's place is
  * derived now (§4.6): its queue row's order, else the order of its chat's
  * waiting starts, which are behind every row.
  *
@@ -155,7 +175,7 @@ function viewOf(run: TurnRun, place: number | null, notice: RunNotice | null): C
  * @param chatId - The chat, by any id it answers to.
  */
 export function chatRunsOf(runs: RunStore, effects: EffectStore, chatId: string): ChatRun[] {
-  const { open, lastEnded, continued } = runs.shownRunsOf(chatId);
+  const { open, lastEnded, continued, lastCancelled } = runs.shownRunsOf(chatId);
   const key = chatKeyOf(chatId);
   const rows = waitingRowOrder(chatId);
   const keyed = effects.openStartRunsOf(key);
@@ -187,6 +207,10 @@ export function chatRunsOf(runs: RunStore, effects: EffectStore, chatId: string)
   if (pending) shown.push(viewOf(pending, null, 'extension_stop_pending'));
   if (lastEnded && lastEnded.id !== pending?.id && !open.some((run) => LIVE.has(run.status))) {
     shown.push(viewOf(lastEnded, null, noticeOf(lastEnded, continued, runs.epoch)));
+  }
+  const lineShown = shown.some((run) => run.notice !== null);
+  if (lastCancelled && !lineShown && waitedTooLong(lastCancelled)) {
+    shown.push(viewOf(lastCancelled, null, 'waited_too_long'));
   }
   return shown.sort((a, b) => a.chatSeq - b.chatSeq);
 }

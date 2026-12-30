@@ -1127,6 +1127,8 @@ The list comes from `lost_background_json`: each entry is a kind and a label (a 
 | Effect or run expired                | Named by its kind, for example: This message waited too long and was not sent. |
 | Queued words held, then released     | No line: the queue's own chips show the wait                                   |
 
+**As built (DOR-5495).** A message whose time to start ran out (cancelled `expired`, or `account_out_expired`) stays in the chat's run list with the line `waited_too_long`, while it is the chat's newest run and no other listed run has a line. Only a message sent into the chat shows it (`wordsWaitInComposer` by its origin); a turn whose words stay at their source (a schedule, a beat, a room, a carry-on) shows none, since that source tells its own way. Every other cancelled run stays unlisted: a person's own words that never found a free agent come back as a draft, whose line says why.
+
 ### 7.5 The launch gate
 
 From T15, every path that can launch a turn asks one question first: **does this chat have a live run (`starting`, `started` or `running`), an undecided run, or a continuation not yet started?** If so, it waits. That is all the gate asks. As built, the live-run part is asked by the launch-begin check that every path reaches right after the gate (see "As built (T15)" below).

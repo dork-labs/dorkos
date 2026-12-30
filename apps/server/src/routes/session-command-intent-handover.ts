@@ -32,8 +32,11 @@ import { sessionLockedBody } from './session-route-replies.js';
 /** What the hand-over reads of the chat's runtime: who holds its lock. */
 type LockReads = Pick<AgentRuntime, 'getLockInfo' | 'getInternalSessionId'>;
 
-/** Why a run held for its window's own turn is taken back at the bound. */
-const NOT_STARTED_IN_TIME = 'expired';
+/**
+ * Why a run held for its window's own turn is taken back at the bound. Never
+ * `expired`: the person is told at once, so the chat shows no line later.
+ */
+const NOT_STARTED_IN_TIME = 'refused_busy';
 
 /** Why a run whose wait has its own refusal is taken back. */
 const REFUSED_AT_ONCE = 'refused';

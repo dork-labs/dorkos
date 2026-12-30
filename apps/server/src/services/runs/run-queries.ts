@@ -55,6 +55,57 @@ export function selectRunsForChat(db: Db, chatKey: string): TurnRun[] {
     .map(toRun);
 }
 
+/** What every device is shown of a chat (§4.6). */
+export interface ShownRuns {
+  /** Its waiting and live runs, oldest first. */
+  open: TurnRun[];
+  /** The run that ended last. */
+  lastEnded?: TurnRun;
+  /** Whether a later run continues that one. */
+  continued: boolean;
+  /** Its newest run, when that run was cancelled before it started. */
+  lastCancelled?: TurnRun;
+}
+
+/**
+ * What every device is shown of a chat, using exactly the given key.
+ *
+ * @param db - The database.
+ * @param chatKey - The chat's canonical key.
+ */
+export function selectShownRuns(db: Db, chatKey: string): ShownRuns {
+  const newest = (...where: SQL[]) =>
+    db
+      .select()
+      .from(turnRuns)
+      .where(and(eq(turnRuns.sessionId, chatKey), ...where))
+      .orderBy(desc(turnRuns.chatSeq))
+      .limit(1)
+      .get();
+  const open = db
+    .select()
+    .from(turnRuns)
+    .where(
+      and(
+        eq(turnRuns.sessionId, chatKey),
+        inArray(turnRuns.status, ['queued', ...LIVE_TURN_RUN_STATUSES])
+      )
+    )
+    .orderBy(turnRuns.chatSeq)
+    .all()
+    .map(toRun);
+  const last = newest();
+  const lastCancelled = last?.status === 'cancelled' ? { lastCancelled: toRun(last) } : {};
+  const ended = newest(inArray(turnRuns.status, ['ended', 'settled']));
+  if (!ended) return { open, continued: false, ...lastCancelled };
+  const next = db
+    .select({ id: turnRuns.id })
+    .from(turnRuns)
+    .where(eq(turnRuns.continuesRunId, ended.id))
+    .get();
+  return { open, lastEnded: toRun(ended), continued: next !== undefined, ...lastCancelled };
+}
+
 /** Every run that waits to start (`queued`), oldest first. */
 export function selectWaitingRuns(db: Db): TurnRun[] {
   return db

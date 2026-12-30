@@ -17,6 +17,7 @@ import { FakeAgentRuntime } from '@dorkos/test-utils';
 import type { SessionOpts } from '@dorkos/shared/agent-runtime';
 import type { CapabilityInvocationContext } from '../../core/capabilities/index.js';
 import type { ChatRun } from '@dorkos/shared/run-schemas';
+import type { TurnOrigin } from '@dorkos/shared/turn-port';
 import type { SessionEvent, SessionSnapshot } from '@dorkos/shared/session-stream';
 import type { StreamFrame } from '@dorkos/shared/stream-socket';
 import {
@@ -38,7 +39,7 @@ import {
 } from '../../session/queued-message-edits.js';
 import type { DurableStreamSink } from '../../core/streams/durable-stream-sink.js';
 import { deliverSessionStream } from '../../core/streams/screen/session-stream-delivery.js';
-import { installRunRecord, uninstallRunRecord } from '../index.js';
+import { getRunRecord, installRunRecord, uninstallRunRecord } from '../index.js';
 import { chatRunsPage } from '../run-capabilities.js';
 import { RUN_LEASE_MS, RunStore } from '../run-store.js';
 
@@ -269,6 +270,90 @@ describe('which ending gets the restart line', () => {
     expect(window.snapshot().status.lifecycle).toBe('idle');
     expect(window.snapshot().inProgressTurn).toBeNull();
     window.leave();
+  });
+});
+
+describe('a message whose time to start ran out', () => {
+  /** A message that waits, in this chat. */
+  const waiting = (notAfter?: number, origin: TurnOrigin = { kind: 'interactive' }) =>
+    runs.create({
+      chatKey: sessionId,
+      status: 'queued',
+      openedBy: 'caller',
+      origin,
+      ...(notAfter !== undefined ? { notAfter } : {}),
+    });
+  const starts = () => getRunRecord()!.starts;
+  const listed = () => chatRunsPage({ id: sessionId, limit: 50 }).runs;
+
+  it('shows its line once, on every window, until something newer is sent', async () => {
+    const window = await openWindow(runtimeOverProjector());
+    const late = waiting(clock + 60_000);
+    await settle();
+    clock += 61_000;
+
+    starts().expire(late.id);
+
+    const line = expect.objectContaining({
+      id: late.id,
+      status: 'cancelled',
+      notice: 'waited_too_long',
+    });
+    await vi.waitFor(() => expect(window.lastRunUpdate()).toEqual([line]));
+    // A window opened later reads the same one line.
+    const second = await openWindow(runtimeOverProjector());
+    expect(second.snapshot().runs).toEqual([line]);
+
+    const next = waiting();
+    expect(listed().map((run) => [run.id, run.notice])).toEqual([[next.id, null]]);
+    window.leave();
+    second.leave();
+  });
+
+  it('shows it beside the turn it waited behind, and after that turn ends', () => {
+    const live = runs.create({
+      chatKey: sessionId,
+      status: 'running',
+      openedBy: 'caller',
+      origin: null,
+    });
+    const late = waiting(clock + 60_000);
+    starts().expire(late.id);
+    const both = [
+      [live.id, null],
+      [late.id, 'waited_too_long'],
+    ];
+    expect(listed().map((run) => [run.id, run.notice])).toEqual(both);
+    runs.endTurn(live, 'completed');
+    expect(listed().map((run) => [run.id, run.notice])).toEqual(both);
+  });
+
+  it('never hides the line of the reply before it', () => {
+    const gone = new RunStore(db, { epoch: DEAD_EPOCH, now: () => clock - 2 * RUN_LEASE_MS });
+    const cut = gone.create({
+      chatKey: sessionId,
+      status: 'running',
+      openedBy: 'caller',
+      origin: null,
+    });
+    gone.endTurn(cut, 'process_died');
+    starts().expire(waiting(clock + 60_000).id);
+    expect(listed().map((run) => [run.id, run.notice])).toEqual([[cut.id, 'restart_stopped']]);
+  });
+
+  it('shows no line for a turn DorkOS started with its own words', () => {
+    starts().expire(waiting(clock + 60_000, { kind: 'resume' }).id);
+    expect(listed()).toEqual([]);
+  });
+
+  it.each([
+    ['account_out_expired', ['waited_too_long']],
+    // Its words come back as a draft, and the draft's own line says why.
+    ['computer_busy', []],
+    ['removed', []],
+  ])('cancelled as %s lists %j', (why, notices) => {
+    starts().cancel(waiting().id, why);
+    expect(listed().map((run) => run.notice)).toEqual(notices);
   });
 });
 

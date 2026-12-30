@@ -6720,7 +6720,7 @@ export interface paths {
          * List a chat’s runs
          * @description **Preview.** This operation may change in any release.
          *
-         *     A chat’s runs, from its run record: the live run, the runs waiting behind it with their place and why they wait, and, while nothing is live, the run that ended last, with how it ended and the line a person sees (`restart_stopped`: DorkOS restarted during that reply and nothing continues it). An earlier Stop may still await confirmation. Oldest first; page with `limit` and the returned `nextCursor`. Statuses only, never what was said.
+         *     A chat’s runs, from its run record: the live run, the runs waiting behind it with their place and why they wait, and, while nothing is live, the run that ended last, with how it ended and the line a person sees (`restart_stopped`: DorkOS restarted during that reply and nothing continues it). An earlier Stop may still await confirmation. A newest message that waited too long to start is listed as `cancelled`, with the line `waited_too_long`. Oldest first; page with `limit` and the returned `nextCursor`. Statuses only, never what was said.
          */
         get: operations["runs.chat_runs"];
         put?: never;
@@ -17819,7 +17819,7 @@ export interface components {
             endedAt: string | null;
         };
         /** @enum {string|null} */
-        RunNotice: "restart_stopped" | "restart_continued" | "restart_waited_on_you" | "restart_chain_cap" | "extension_stop_pending" | "lost_contact_unknown" | "computer_restarted" | "waiting_on_computer" | null;
+        RunNotice: "restart_stopped" | "restart_continued" | "restart_waited_on_you" | "restart_chain_cap" | "extension_stop_pending" | "lost_contact_unknown" | "computer_restarted" | "waiting_on_computer" | "waited_too_long" | null;
         ChatWakes: {
             watching: {
                 id: string;
