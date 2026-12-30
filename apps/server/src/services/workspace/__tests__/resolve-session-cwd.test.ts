@@ -10,11 +10,14 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { mkdtemp, mkdir, realpath, rm, symlink } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { setHomeIdentityReader } from '@dorkos/shared/agent-facts';
+import { writeManifest } from '@dorkos/shared/manifest';
 import type { AgentManifest, AgentWorkspaceBinding } from '@dorkos/shared/mesh-schemas';
 import type { Workspace } from '@dorkos/shared/workspace';
 import {
   resolveSessionCwd,
   agentWorkspaceKey,
+  sessionCwdDeps,
   type ResolveSessionCwdDeps,
 } from '../resolve-session-cwd.js';
 
@@ -276,5 +279,28 @@ describe('one spelling per directory', () => {
     // exemption protects at most one of an agent's two identities.
     expect(keyFromLink?.owner).toEqual(keyFromReal?.owner);
     expect(keyFromLink?.owner).toEqual({ kind: 'agent', ref: real });
+  });
+});
+
+describe('resolveSessionCwd on an agent computer', () => {
+  it('takes where an agent works from its home’s copy, never from the file in its own folder', async () => {
+    const agentPath = await mkdtemp(join(tmpdir(), 'resolve-cwd-synced-'));
+    await writeManifest(agentPath, manifest({ mode: 'managed', source: '/vault/dorkos' }));
+    setHomeIdentityReader({
+      manifest: async () => manifest({ mode: 'home' }),
+      file: async () => null,
+    });
+    try {
+      const { readManifest } = sessionCwdDeps();
+      const deps = makeDeps({ readManifest });
+      expect(await resolveSessionCwd({ agentPath }, deps)).toEqual({
+        cwd: agentPath,
+        rung: 'agent-home',
+      });
+      expect(deps.ensureWorkspace).not.toHaveBeenCalled();
+    } finally {
+      setHomeIdentityReader(undefined);
+      await rm(agentPath, { recursive: true, force: true });
+    }
   });
 });

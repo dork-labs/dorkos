@@ -175,9 +175,13 @@ export function setHomeIdentityReader(next: HomeIdentityReader | undefined): voi
  * packages.
  *
  * @param home - A resolved home.
+ * @param logger - Where a manifest that is there but invalid is said; the console by default.
  */
-export function readHomeManifest(home: AgentHome): ReturnType<typeof readManifest> {
-  return identityReader ? identityReader.manifest(home) : readManifest(home);
+export function readHomeManifest(
+  home: AgentHome,
+  logger?: Parameters<typeof readManifest>[1]
+): ReturnType<typeof readManifest> {
+  return identityReader ? identityReader.manifest(home) : readManifest(home, logger);
 }
 
 /**
