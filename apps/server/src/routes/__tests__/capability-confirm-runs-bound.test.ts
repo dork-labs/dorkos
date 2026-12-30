@@ -230,9 +230,10 @@ describe.each([
 
 describe('the registry’s half', () => {
   const input = { app: 'calendar', yes: true };
+  const deps = { logger: noopLogger };
   const call = (capability: Parameters<typeof requireConfirmation>[0], confirmed: unknown) => {
     const context = {} as CapabilityHandlerContext;
-    return { context, done: requireConfirmation(capability, input, confirmed, {}, context) };
+    return { context, done: requireConfirmation(capability, input, confirmed, deps, context) };
   };
 
   it('runs nothing on a confirmation that carries no bound', async () => {
