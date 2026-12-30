@@ -5,6 +5,7 @@ import {
   type GetServerPort,
   type ServerEventFrame,
 } from './event-stream';
+import { watchWaitingChats, type WaitingChat } from './waiting-chats';
 
 /**
  * How many of your agents are mid-run, right now — and which of them are
@@ -81,6 +82,8 @@ export interface AgentActivityOptions {
   getPort: GetServerPort;
   /** Called whenever either count changes, never with the same pair twice in a row. */
   onChange: (counts: AgentActivityCounts) => void;
+  /** Called with the chats waiting on you, by name, whenever that list may have changed. */
+  onWaitingChats?: (chats: WaitingChat[]) => void;
 }
 
 function countsNow(): AgentActivityCounts {
@@ -113,7 +116,7 @@ function countsNow(): AgentActivityCounts {
  * @returns A handle that stops the watch.
  */
 export function watchAgentActivity(options: AgentActivityOptions): AgentActivityWatch {
-  const { getPort, onChange } = options;
+  const { getPort, onChange, onWaitingChats } = options;
   let lastReported: AgentActivityCounts = { streaming: 0, blocked: 0 };
 
   const report = (): void => {
@@ -140,10 +143,12 @@ export function watchAgentActivity(options: AgentActivityOptions): AgentActivity
       onConnectionLost: clear,
     }
   );
+  const waiting = onWaitingChats && watchWaitingChats({ getPort, onChange: onWaitingChats });
 
   return {
     stop(): void {
       subscription.unsubscribe();
+      waiting?.stop();
       sessionLifecycles.clear();
     },
   };

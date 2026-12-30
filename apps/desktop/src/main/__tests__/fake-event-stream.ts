@@ -239,6 +239,11 @@ export class FakeEventSource {
     this.emitEvent('session_status', { type: 'session_status', sessionId, status: { lifecycle } });
   }
 
+  /** Tell every live subscriber the stream is up, as the first connection and every reconnect do. */
+  connect(): void {
+    for (const subscription of this.live) subscription.handlers.onConnected?.();
+  }
+
   /** Tell every live subscriber the connection is gone, as a server restart would. */
   dropConnection(): void {
     for (const subscription of this.live) subscription.handlers.onConnectionLost?.();

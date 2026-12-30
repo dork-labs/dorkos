@@ -656,11 +656,22 @@ let clipboardText = '';
 class MockNotificationImpl {
   static instances: MockNotificationImpl[] = [];
   static isSupported = vi.fn((): boolean => true);
+  /** What Notification Center still holds; a test pushes old notifications here. */
+  static history: MockNotificationImpl[] = [];
+  static getHistory = vi.fn(async () => MockNotificationImpl.history);
+  static remove = vi.fn<(id: string) => void>();
 
   private readonly bus = createEventBus();
 
   constructor(public readonly options: Record<string, unknown>) {
     MockNotificationImpl.instances.push(this);
+  }
+
+  get id(): unknown {
+    return this.options.id;
+  }
+  get groupId(): unknown {
+    return this.options.groupId;
   }
 
   show = vi.fn<() => void>();
@@ -707,6 +718,8 @@ export function resetElectronMock(): void {
   MockBrowserWindowImpl.instances.length = 0;
   MockTrayImpl.instances.length = 0;
   MockNotificationImpl.instances.length = 0;
+  MockNotificationImpl.history = [];
+  MockNotificationImpl.remove.mockClear();
   MockNotificationImpl.isSupported = vi.fn(() => true);
   appBus.clear();
   screenBus.clear();
