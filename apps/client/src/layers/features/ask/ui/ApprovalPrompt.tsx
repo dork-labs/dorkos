@@ -24,7 +24,7 @@ import {
   getMcpServerBadge,
   parseMcpToolName,
 } from '@/layers/shared/lib';
-import { Kbd, Button, CompactResultRow } from '@/layers/shared/ui';
+import { Kbd, Button, CompactResultRow, TOUCH_TARGET_MIN_H } from '@/layers/shared/ui';
 import { AskCard, WARN_AT_S, URGENT_AT_S } from './AskCard';
 import { AlwaysAllowChoice } from './AlwaysAllowChoice';
 import { DenyReasonField } from './DenyReasonField';
@@ -681,7 +681,8 @@ export function ApprovalPrompt({
               onClick={() => setReasonOpen(true)}
               disabled={responding}
               className={cn(
-                'text-muted-foreground hover:text-foreground text-2xs rounded underline',
+                TOUCH_TARGET_MIN_H,
+                'text-muted-foreground hover:text-foreground text-2xs rounded px-1 underline md:min-h-6',
                 'focus-visible:ring-ring underline-offset-2 focus-visible:ring-2',
                 'focus-visible:outline-none disabled:opacity-50'
               )}

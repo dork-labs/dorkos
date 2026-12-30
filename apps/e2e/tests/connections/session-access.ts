@@ -238,7 +238,7 @@ export function registerSessionAccessTests(harness: SessionAccessHarness): void 
           WHERE session_id = ? AND connection_id = ?`
         ).run(chat.sessionId, chat.connectionId);
         await reload();
-        await expect(row.getByText('Not available')).toBeVisible();
+        await expect(row).toHaveAttribute('data-reason', 'off_for_this_chat');
         await expect(row.getByText('Turned off for this chat.')).toBeVisible();
       } finally {
         removeChatOnlyAccess(db, chat);
@@ -258,7 +258,7 @@ export function registerSessionAccessTests(harness: SessionAccessHarness): void 
         insertChatOnlyAccess(db, chat);
         commandId = arrangePendingHostedUpdate(db, chat);
         const { row, reload } = await openChatAccess(page, chat);
-        await expect(row.getByText('Not available')).toBeVisible();
+        await expect(row).toHaveAttribute('data-reason', 'access_updating');
         await expect(row.getByText('Updating who can use it…')).toBeVisible();
         await expect(row.getByText(/available in this chat/)).toHaveCount(0);
 

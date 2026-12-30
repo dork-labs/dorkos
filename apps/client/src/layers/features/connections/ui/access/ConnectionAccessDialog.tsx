@@ -19,8 +19,12 @@ import {
   ResponsiveDialogFooter,
   ResponsiveDialogHeader,
   ResponsiveDialogTitle,
+  SegmentedControl,
+  SegmentedControlItem,
   Skeleton,
+  TOUCH_TARGET_MIN_H,
 } from '@/layers/shared/ui';
+import { cn } from '@/layers/shared/lib';
 import {
   changedGrantSelections,
   selectionsFromPreview,
@@ -31,6 +35,15 @@ import { olderVersionIds } from '../../lib/older-versions';
 import { useAccessReconciliation } from '../../model/use-access-reconciliation';
 import { LoadFailedState } from '../LoadFailedState';
 import { AccessOutcome } from './AccessOutcome';
+
+/** The quick levels, in order from least to most. */
+const LEVELS = [
+  ['none', 'No access'],
+  ['read', 'Read'],
+  ['read-write', 'Read + write'],
+] as const;
+
+type AccessLevelChoice = (typeof LEVELS)[number][0];
 
 interface ConnectionAccessDialogProps {
   /** Stable DorkOS connection whose action access is being reviewed. */
@@ -210,7 +223,7 @@ function ReconciliationEditor({
                     ? 'No access'
                     : 'Custom access';
             const advanced = advancedAgentId === agent.agentId;
-            const setLevel = (next: 'none' | 'read' | 'read-write') => {
+            const setLevel = (next: AccessLevelChoice) => {
               if (next === 'read-write' && !hasWriteLevel) return;
               setSelections({
                 ...selections,
@@ -238,41 +251,33 @@ function ReconciliationEditor({
                     Advanced
                   </Button>
                 </div>
-                <div
-                  className="mt-2 grid grid-cols-3 gap-1.5"
+                <SegmentedControl
+                  className="mt-2"
                   aria-label={`Quick access for ${agent.displayName}`}
+                  // Custom access: no segment is selected, because none describes it.
+                  value={LEVELS.find(([, label]) => label === level)?.[0] ?? ''}
+                  onValueChange={(next) => setLevel(next as AccessLevelChoice)}
                 >
-                  {(
-                    [
-                      ['none', 'No access'],
-                      ['read', 'Read'],
-                      ['read-write', 'Read + write'],
-                    ] as const
-                  ).map(([value, label]) => {
+                  {LEVELS.map(([value, label]) => {
                     const unavailable = value === 'read-write' && !hasWriteLevel;
                     return (
-                      <div key={value} className="min-w-0">
-                        <Button
-                          size="sm"
-                          variant="secondary"
-                          aria-pressed={level === label}
-                          disabled={unavailable}
-                          aria-disabled={unavailable || undefined}
-                          aria-describedby={unavailable ? descriptionId : undefined}
-                          onClick={() => setLevel(value)}
-                          className="w-full px-2 text-xs"
-                        >
-                          {label}
-                        </Button>
-                      </div>
+                      <SegmentedControlItem
+                        key={value}
+                        value={value}
+                        disabled={unavailable}
+                        aria-describedby={unavailable ? descriptionId : undefined}
+                        className={cn(TOUCH_TARGET_MIN_H, 'disabled:opacity-50 md:min-h-8')}
+                      >
+                        {label}
+                      </SegmentedControlItem>
                     );
                   })}
-                  {!hasWriteLevel && (
-                    <p id={descriptionId} className="text-muted-foreground col-span-3 text-xs">
-                      Not available for {appName} yet.
-                    </p>
-                  )}
-                </div>
+                </SegmentedControl>
+                {!hasWriteLevel && (
+                  <p id={descriptionId} className="text-muted-foreground mt-1.5 text-xs">
+                    Read + write isn’t available for {appName} yet.
+                  </p>
+                )}
                 {advanced && (
                   <ul className="mt-3 space-y-1.5" data-testid={`advanced-access-${agent.agentId}`}>
                     {preview.candidates.map((candidate) => {

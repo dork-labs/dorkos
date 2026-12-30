@@ -69,7 +69,7 @@ export function registerOwnerManagementTests(harness: OwnerManagementHarness): v
       const connections = new ConnectionsPage(page);
       const access = await connections.openAccess('Gmail', 'work');
       const agent = access.getByRole('group', { name: new RegExp(seeded.agentName) });
-      await agent.getByRole('button', { name: 'Read', exact: true }).click();
+      await agent.getByRole('radio', { name: 'Read', exact: true }).click();
       await access.getByRole('button', { name: 'Save access' }).click();
       await expect(access.getByTestId('connector-access-outcome')).toHaveText('Access updated');
 
@@ -145,7 +145,7 @@ export function registerOwnerManagementTests(harness: OwnerManagementHarness): v
       await expect(page).toHaveURL(/\/connections/);
       const removal = await connections.openAccess('Gmail', 'work');
       const removedAgent = removal.getByRole('group', { name: new RegExp(seeded.agentName) });
-      await removedAgent.getByRole('button', { name: 'No access', exact: true }).click();
+      await removedAgent.getByRole('radio', { name: 'No access', exact: true }).click();
       await removal.getByRole('button', { name: 'Save access' }).click();
       await expect(removal.getByTestId('connector-access-outcome')).toHaveText('Access updated');
       const afterRemoval = await previewConnection(request, harness.apiUrl, connectionId);

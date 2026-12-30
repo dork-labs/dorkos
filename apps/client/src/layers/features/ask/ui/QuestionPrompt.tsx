@@ -333,17 +333,20 @@ export function QuestionPrompt({
                   isFocused={isActive && focusedOptionIndex === oIdx}
                   control={<RadioGroupItem value={opt.label} id={optionId} disabled={submitting} />}
                 >
-                  <label htmlFor={optionId} className="flex flex-1 cursor-pointer items-center">
-                    <span className="text-sm font-medium">{opt.label}</span>
-                    {opt.description && (
-                      <span className="text-muted-foreground ml-1.5 text-xs">
-                        : {opt.description}
-                      </span>
-                    )}
+                  <label
+                    htmlFor={optionId}
+                    className="flex min-w-0 flex-1 cursor-pointer items-center gap-2"
+                  >
+                    <span className="min-w-0 flex-1 break-words">
+                      <span className="block text-sm font-medium">{opt.label}</span>
+                      {opt.description && (
+                        <span className="text-muted-foreground block text-xs">
+                          {opt.description}
+                        </span>
+                      )}
+                    </span>
                     {oIdx < 9 && (
-                      <Kbd className="text-2xs text-muted-foreground ml-auto shrink-0">
-                        {oIdx + 1}
-                      </Kbd>
+                      <Kbd className="text-2xs text-muted-foreground shrink-0">{oIdx + 1}</Kbd>
                     )}
                   </label>
                 </OptionRow>
@@ -372,17 +375,20 @@ export function QuestionPrompt({
                     />
                   }
                 >
-                  <label htmlFor={optionId} className="flex flex-1 cursor-pointer items-center">
-                    <span className="text-sm font-medium">{opt.label}</span>
-                    {opt.description && (
-                      <span className="text-muted-foreground ml-1.5 text-xs">
-                        : {opt.description}
-                      </span>
-                    )}
+                  <label
+                    htmlFor={optionId}
+                    className="flex min-w-0 flex-1 cursor-pointer items-center gap-2"
+                  >
+                    <span className="min-w-0 flex-1 break-words">
+                      <span className="block text-sm font-medium">{opt.label}</span>
+                      {opt.description && (
+                        <span className="text-muted-foreground block text-xs">
+                          {opt.description}
+                        </span>
+                      )}
+                    </span>
                     {oIdx < 9 && (
-                      <Kbd className="text-2xs text-muted-foreground ml-auto shrink-0">
-                        {oIdx + 1}
-                      </Kbd>
+                      <Kbd className="text-2xs text-muted-foreground shrink-0">{oIdx + 1}</Kbd>
                     )}
                   </label>
                 </OptionRow>

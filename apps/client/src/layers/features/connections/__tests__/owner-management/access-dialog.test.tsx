@@ -108,7 +108,7 @@ describe('ConnectionAccessDialog', () => {
 
     const bo = await screen.findByRole('group', { name: 'Access for Bo' });
     expect(within(bo).queryByText('Delete')).not.toBeInTheDocument();
-    await user.click(within(bo).getByRole('button', { name: 'Read + write' }));
+    await user.click(within(bo).getByRole('radio', { name: 'Read + write' }));
     await user.click(screen.getByRole('button', { name: 'Save access' }));
 
     await waitFor(() =>
@@ -158,7 +158,7 @@ describe('ConnectionAccessDialog', () => {
     );
 
     const bo = await screen.findByRole('group', { name: 'Access for Bo' });
-    await user.click(within(bo).getByRole('button', { name: 'Read' }));
+    await user.click(within(bo).getByRole('radio', { name: 'Read' }));
     await user.click(screen.getByRole('button', { name: 'Save access' }));
 
     expect(await screen.findByTestId('connector-access-outcome')).toHaveTextContent(
@@ -205,7 +205,7 @@ describe('ConnectionAccessDialog', () => {
     );
 
     const bo = await screen.findByRole('group', { name: 'Access for Bo' });
-    await user.click(within(bo).getByRole('button', { name: 'Read' }));
+    await user.click(within(bo).getByRole('radio', { name: 'Read' }));
     await user.click(screen.getByRole('button', { name: 'Save access' }));
     expect(await screen.findByText('Access update pending')).toBeInTheDocument();
 
@@ -232,7 +232,7 @@ describe('ConnectionAccessDialog', () => {
     );
 
     const bo = await screen.findByRole('group', { name: 'Access for Bo' });
-    await user.click(within(bo).getByRole('button', { name: 'Read' }));
+    await user.click(within(bo).getByRole('radio', { name: 'Read' }));
     await user.click(screen.getByRole('button', { name: 'Save access' }));
 
     expect(await screen.findByTestId('connector-access-outcome')).toHaveTextContent(
@@ -270,13 +270,13 @@ describe('ConnectionAccessDialog', () => {
     );
 
     let bo = await screen.findByRole('group', { name: 'Access for Bo' });
-    await user.click(within(bo).getByRole('button', { name: 'Read' }));
+    await user.click(within(bo).getByRole('radio', { name: 'Read' }));
     await user.click(screen.getByRole('button', { name: 'Save access' }));
     expect(await screen.findByText(/couldn’t confirm access was saved/i)).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Reload current access' }));
     bo = await screen.findByRole('group', { name: 'Access for Bo' });
-    await user.click(within(bo).getByRole('button', { name: 'Read' }));
+    await user.click(within(bo).getByRole('radio', { name: 'Read' }));
     await user.click(screen.getByRole('button', { name: 'Save access' }));
     expect(await screen.findByTestId('connector-access-outcome')).toHaveTextContent(
       'Access needs review'
@@ -295,7 +295,7 @@ describe('ConnectionAccessDialog', () => {
     );
 
     const bo = await screen.findByRole('group', { name: 'Access for Bo' });
-    await user.click(within(bo).getByRole('button', { name: 'Read' }));
+    await user.click(within(bo).getByRole('radio', { name: 'Read' }));
     await user.click(screen.getByRole('button', { name: 'Save access' }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent(/couldn’t confirm/i);

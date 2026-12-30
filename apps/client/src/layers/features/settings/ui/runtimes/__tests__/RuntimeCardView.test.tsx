@@ -301,7 +301,7 @@ describe('RuntimeCardView', () => {
     renderCard({ ready: false, summary: [], expanded: true });
 
     expect(screen.getByTestId('runtime-card-locked-claude-code')).toHaveTextContent(
-      'One sign-in away from its settings.'
+      'Set it up to see its settings.'
     );
     expect(screen.queryByTestId('runtime-card-summary-claude-code')).not.toBeInTheDocument();
     expect(screen.queryByTestId('runtime-model-select-claude-code')).not.toBeInTheDocument();

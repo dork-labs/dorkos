@@ -97,7 +97,7 @@ function CollapsibleFieldCard({
           The distinct `data-slot` still names this one. */}
       <FieldCard data-slot="collapsible-field-card" className={className}>
         <div className="flex items-center">
-          <CollapsibleTrigger className="flex flex-1 items-center px-4 py-3 text-sm font-medium">
+          <CollapsibleTrigger className="flex flex-1 items-center px-4 py-3 text-left text-sm font-medium">
             <span className="flex items-center gap-2">
               {trigger}
               {badge}

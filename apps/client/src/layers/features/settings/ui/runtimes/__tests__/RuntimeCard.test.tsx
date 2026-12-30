@@ -706,7 +706,7 @@ describe('RuntimeCard — connecting and reconnecting', () => {
     renderCard({}, { checkRequirements: vi.fn().mockResolvedValue(NOT_READY) });
 
     expect(await screen.findByTestId('runtime-card-locked-codex')).toHaveTextContent(
-      'One sign-in away'
+      'Set it up to see its settings.'
     );
     expect(await screen.findByTestId('runtime-card-connect-codex')).toBeInTheDocument();
     expect(screen.queryByTestId('runtime-card-summary-codex')).not.toBeInTheDocument();

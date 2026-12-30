@@ -161,25 +161,17 @@ describe('access for an app with no write actions', () => {
         <ConnectionAccessDialog connectionId="connection-1" open onOpenChange={vi.fn()} />
       );
       const scout = await screen.findByRole('group', { name: 'Access for Scout' });
-      const write = within(scout).getByRole('button', { name: 'Read + write' });
+      const write = within(scout).getByRole('radio', { name: 'Read + write' });
       expect(write).toBeDisabled();
-      expect(write).toHaveAttribute('aria-disabled', 'true');
-      expect(write).toHaveAccessibleDescription('Not available for Linear yet.');
-      expect(within(scout).getByText('Not available for Linear yet.')).toBeVisible();
-      expect(within(scout).getByText('Not available for Linear yet.')).toHaveClass('col-span-3');
-      expect(within(scout).getByRole('button', { name: 'Read' })).toHaveAttribute(
-        'aria-pressed',
-        'true'
-      );
+      expect(write).toHaveAccessibleDescription('Read + write isn’t available for Linear yet.');
+      expect(within(scout).getByText('Read + write isn’t available for Linear yet.')).toBeVisible();
+      expect(within(scout).getByRole('radio', { name: 'Read' })).toBeChecked();
       await user.click(write);
-      expect(within(scout).getByRole('button', { name: 'Read' })).toHaveAttribute(
-        'aria-pressed',
-        'true'
-      );
+      expect(within(scout).getByRole('radio', { name: 'Read' })).toBeChecked();
       expect(screen.getByRole('button', { name: 'Save access' })).toBeDisabled();
       expect(transport.applyConnectorReconciliation).not.toHaveBeenCalled();
-      await user.click(within(scout).getByRole('button', { name: 'No access' }));
-      await user.click(within(scout).getByRole('button', { name: 'Read' }));
+      await user.click(within(scout).getByRole('radio', { name: 'No access' }));
+      await user.click(within(scout).getByRole('radio', { name: 'Read' }));
       expect(screen.getByRole('button', { name: 'Save access' })).toBeDisabled();
       expect(transport.applyConnectorReconciliation).not.toHaveBeenCalled();
     }
@@ -196,11 +188,8 @@ describe('access for an app with no write actions', () => {
       <ConnectionAccessDialog connectionId="connection-1" open onOpenChange={vi.fn()} />
     );
     const scout = await screen.findByRole('group', { name: 'Access for Scout' });
-    await user.click(within(scout).getByRole('button', { name: 'Read' }));
-    expect(within(scout).getByRole('button', { name: 'Read' })).toHaveAttribute(
-      'aria-pressed',
-      'true'
-    );
+    await user.click(within(scout).getByRole('radio', { name: 'Read' }));
+    expect(within(scout).getByRole('radio', { name: 'Read' })).toBeChecked();
     const save = screen.getByRole('button', { name: 'Save access' });
     expect(save).toBeDisabled();
     await user.click(save);
@@ -222,8 +211,8 @@ describe('access for an app with no write actions', () => {
       );
       const confirm = await screen.findByRole('button', { name: 'Confirm access' });
       expect(confirm).toBeEnabled();
-      await user.click(screen.getByRole('button', { name: 'Read + write' }));
-      expect(screen.getByRole('button', { name: 'Read' })).toHaveAttribute('aria-pressed', 'true');
+      await user.click(screen.getByRole('radio', { name: 'Read + write' }));
+      expect(screen.getByRole('radio', { name: 'Read' })).toBeChecked();
       expect(screen.getByRole('button', { name: 'Confirm access' })).toBeEnabled();
       expect(screen.queryByRole('button', { name: 'Save access' })).not.toBeInTheDocument();
       await user.click(confirm);
@@ -249,7 +238,7 @@ describe('access for an app with no write actions', () => {
     );
     const atlas = await screen.findByRole('group', { name: 'Access for Atlas' });
     expect(screen.getByRole('button', { name: 'Save access' })).toBeDisabled();
-    await user.click(within(atlas).getByRole('button', { name: 'Read' }));
+    await user.click(within(atlas).getByRole('radio', { name: 'Read' }));
     await user.click(screen.getByRole('button', { name: 'Save access' }));
     await waitFor(() =>
       expect(transport.applyConnectorReconciliation).toHaveBeenCalledWith({
@@ -355,7 +344,7 @@ describe('access for an app with no write actions', () => {
       <ConnectionAccessDialog connectionId="connection-1" open onOpenChange={vi.fn()} />
     );
     const scout = await screen.findByRole('group', { name: 'Access for Scout' });
-    await user.click(within(scout).getByRole('button', { name: 'Read' }));
+    await user.click(within(scout).getByRole('radio', { name: 'Read' }));
     await user.click(screen.getByRole('button', { name: 'Save access' }));
     await waitFor(() =>
       expect(transport.applyConnectorReconciliation).toHaveBeenCalledWith({
@@ -374,16 +363,14 @@ describe('access for an app with no write actions', () => {
       <ConnectionAccessDialog connectionId="connection-1" open onOpenChange={vi.fn()} />
     );
     const scout = await screen.findByRole('group', { name: 'Access for Scout' });
-    expect(within(scout).getByRole('button', { name: 'Read' })).toHaveAttribute(
-      'aria-pressed',
-      'true'
-    );
-    const write = within(scout).getByRole('button', { name: 'Read + write' });
+    expect(within(scout).getByRole('radio', { name: 'Read' })).toBeChecked();
+    const write = within(scout).getByRole('radio', { name: 'Read + write' });
     expect(write).toBeEnabled();
-    expect(write).not.toHaveAttribute('aria-disabled');
-    expect(screen.queryByText('Not available for Linear yet.')).not.toBeInTheDocument();
+    expect(
+      screen.queryByText('Read + write isn’t available for Linear yet.')
+    ).not.toBeInTheDocument();
     await user.click(write);
-    expect(write).toHaveAttribute('aria-pressed', 'true');
+    expect(write).toBeChecked();
     await user.click(screen.getByRole('button', { name: 'Save access' }));
     await waitFor(() =>
       expect(transport.applyConnectorReconciliation).toHaveBeenCalledWith({

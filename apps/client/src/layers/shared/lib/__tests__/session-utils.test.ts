@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { formatRelativeTime } from '../session-utils';
+import { formatRelativeTime, formatRelativeTimeInSentence } from '../session-utils';
 
 // Pin "now" to 2026-02-07 15:00:00 UTC for deterministic tests
 const NOW = new Date('2026-02-07T15:00:00Z');
@@ -46,6 +46,13 @@ describe('formatRelativeTime', () => {
   it('reads a future timestamp as "Just now" rather than a negative age', () => {
     expect(formatRelativeTime('2026-02-07T18:00:00Z')).toBe('Just now');
     expect(formatRelativeTime('2026-02-09T18:00:00Z')).toBe('Just now');
+  });
+
+  it('lowers only the words a sentence lowers, never a day or month name', () => {
+    expect(formatRelativeTimeInSentence('2026-02-07T14:59:30Z')).toBe('just now');
+    expect(formatRelativeTimeInSentence('2026-02-06T20:00:00Z')).toMatch(/^yesterday, /);
+    expect(formatRelativeTimeInSentence('2026-02-03T10:00:00Z')).toMatch(/^Tue, /);
+    expect(formatRelativeTimeInSentence('2026-01-15T10:00:00Z')).toMatch(/^Jan 15, /);
   });
 });
 

@@ -40,7 +40,7 @@ import { TrustRow, type TrustRowProps } from './rows/TrustRow';
 export type { RuntimeCardReconnect } from './RuntimeCardHeader';
 
 /** What a card says instead of a summary when the runtime cannot be used yet. */
-const LOCKED_LINE = 'One sign-in away from its settings.';
+const LOCKED_LINE = 'Set it up to see its settings.';
 
 /** What a card says when the runtime new conversations start on cannot start one. */
 const BROKEN_DEFAULT_LINE = 'Your default isn’t connected, so new chats can’t start.';

@@ -59,6 +59,36 @@ describe('Dialog portable behavior', () => {
     expect(trigger).toHaveFocus();
   });
 
+  // Purpose: a field far down a long dialog must not scroll it open halfway.
+  it.each([
+    ['focuses the first field when it is in view', 100, 'field'],
+    ['focuses the panel when the first field is below the fold', 2000, 'panel'],
+  ] as const)('%s', async (_name, fieldTop, target) => {
+    const rect = vi
+      .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+      .mockImplementation(function (this: HTMLElement) {
+        return this.tagName === 'INPUT'
+          ? new DOMRect(0, fieldTop, 200, 32)
+          : new DOMRect(0, 0, 400, 600);
+      });
+    try {
+      render(
+        <Dialog open>
+          <DialogContent>
+            <DialogTitle>Details</DialogTitle>
+            <DialogDescription>Room details.</DialogDescription>
+            <input aria-label="Host" />
+          </DialogContent>
+        </Dialog>
+      );
+      const panel = await screen.findByRole('dialog');
+      const expected = target === 'field' ? screen.getByLabelText('Host') : panel;
+      await waitFor(() => expect(expected).toHaveFocus());
+    } finally {
+      rect.mockRestore();
+    }
+  });
+
   it('keeps the custom close control, phone card bounds, and package motion rules', async () => {
     render(
       <Dialog open>
