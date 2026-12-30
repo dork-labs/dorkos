@@ -196,6 +196,8 @@ export const AGENT_COMPUTER_MAX_HELD_CALLS = 8;
  *   receipt, or too far ahead of the home's clock, so the home cannot take it once.
  * - `call_answer_not_kept`: a repeat of a call that ran, whose answer was too large to keep, so
  *   what it answered is not known. The home runs nothing again for that id.
+ * - `call_answer_withheld`: the call ran, and the computer has yet to say it holds the rules its
+ *   answer brings. The one ending that can change: a repeat gets the answer once it has.
  */
 export const WIRE_TOOL_CALL_ENDINGS = {
   call_interrupted: 'DorkOS restarted while this call ran. Check before trying again.',

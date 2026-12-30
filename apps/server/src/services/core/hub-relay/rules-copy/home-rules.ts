@@ -238,17 +238,14 @@ export class HomeRules {
   }
 
   /**
-   * Wait until the computer took the last copy sent for a run.
+   * The last put of a run its computer has not said it took, and its answer once there is one.
+   * What it did take is on the view (`CopyView.confirmed`), never told from there being none here.
    *
    * @param runId - The run.
-   * @returns Whether it did; `false` when it said no, or could not be asked.
    */
-  async acknowledged(runId: string): Promise<boolean> {
-    for (let put = this.unacked.get(runId); put; put = this.unacked.get(runId)) {
-      const answer = await put.answer;
-      if (!answer?.ok && this.unacked.get(runId) === put) return false;
-    }
-    return true;
+  unanswered(runId: string): { rules: RulesCopy['rules']; answer?: Promise<unknown> } | undefined {
+    const put = this.unacked.get(runId);
+    return put && { rules: put.copy.rules, answer: put.answer };
   }
 
   private async sendNow(channel: RulesChannel, put: SentPut): Promise<RulesSendResult> {
@@ -276,6 +273,7 @@ export class HomeRules {
     );
     clearTimeout(timer);
     if (answer.ok) {
+      this.views.confirm(copy);
       if (this.unacked.get(copy.runId) === put) this.unacked.delete(copy.runId);
       return { ok: true, version: copy.version };
     }

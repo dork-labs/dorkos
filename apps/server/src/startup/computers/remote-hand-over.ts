@@ -51,6 +51,7 @@ import {
 import { resolveAgentHome } from '../../services/core/agent-identity/agent-home.js';
 import { toolsHeldInAMarkedTurn } from '../../services/core/capabilities/catalog/tool-visibility.js';
 import { buildTurnRules } from '../../services/core/turn-power/turn-rules/builder.js';
+import { outsideMarkedCall } from '../../services/core/turn-power/running-turn-marks.js';
 import { chatFactsOf, sessionAgentNow } from '../../services/core/agent-identity/session-agent.js';
 import { runtimeRegistry } from '../../services/core/runtime-registry.js';
 import { resolveAgentIdForPath } from '../../services/mesh/agent-path-lookup.js';
@@ -210,22 +211,27 @@ function composeRules(
   let home: HomeRules | null = null;
   const kept = new RemoteRunRules({
     build: (input) =>
-      buildTurnRules({
-        ...input,
-        chatIds: everyIdOf(input.sessionId),
-        heldTools: toolsHeldInAMarkedTurn(),
-        cleanStart: awaitsCleanStart(input.runId),
-      }),
+      // A pause or an edit made by a marked call signs copies too: that mark is the call's alone.
+      outsideMarkedCall(() =>
+        buildTurnRules({
+          ...input,
+          chatIds: everyIdOf(input.sessionId),
+          heldTools: toolsHeldInAMarkedTurn(),
+          cleanStart: awaitsCleanStart(input.runId),
+        })
+      ),
     rules: () => home!,
     channel: liveChannel,
-    levelOf: (_runId, inputs) => homeLevelOf(levels, inputs),
+    levelOf: (_runId, inputs) => outsideMarkedCall(() => homeLevelOf(levels, inputs)),
     toolsOf: async (inputs) => {
       const home = levels.agentPath(inputs.agentId);
-      return home ? turnToolList(resolveAgentHome(home), inputs.sessionId) : undefined;
+      if (!home) return undefined;
+      return outsideMarkedCall(() => turnToolList(resolveAgentHome(home), inputs.sessionId));
     },
     // A pause rides each live run's copy as `paused: true` (W19).
     paused: (agentId) => agentPause()?.isPaused(agentId) !== undefined,
     signing: (run) => marks.signed(run),
+    forgotten: (runId) => marks.letGo(runId),
   });
   const marks = new RemoteMarkFeed(kept, (runId) => home?.views.live(runId) != null);
   home = new HomeRules({

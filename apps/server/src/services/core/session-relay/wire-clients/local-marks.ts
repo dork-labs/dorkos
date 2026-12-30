@@ -8,9 +8,9 @@
  * - **Then held.** Every rules object the chat holds takes the mark at once,
  *   so the next check here sees it. No copy the home signs takes it away again.
  * - **Until its home has it, it holds the chat too.** A turn taken while such a
- *   record waits starts marked, whatever its copy says. The outbox is what says
- *   so, a restart of this computer included; a record whose chat is no longer
- *   known counts for every chat.
+ *   record waits, or taken already and not started, starts marked, whatever its
+ *   copy says. The outbox is what says so, a restart of this computer included; a
+ *   record whose chat is no longer known counts for every chat.
  *
  * @module services/core/session-relay/wire-clients/local-marks
  */
@@ -31,7 +31,7 @@ const READ_OUTSIDE: TurnRulesRaise = {
 /** What the marks are kept in and raised on. */
 export interface LocalMarksDeps {
   outbox: Pick<ComputerOutbox, 'marksOwed'>;
-  turns: Pick<HeldTurns, 'chatRanIn'>;
+  turns: Pick<HeldTurns, 'chatRanIn' | 'all'>;
   live: Pick<LiveRules, 'raiseChat'>;
   /** Tell what watches a chat that it is marked, whether or not it holds an object. */
   chatMarked(chat: string): void;
@@ -57,6 +57,8 @@ export class LocalMarks {
     const chat = record.runId === undefined ? undefined : this.deps.turns.chatRanIn(record.runId);
     if (chat === undefined) throw new Error('A mark names a run this computer does not know');
     this.deps.live.raiseChat(chat, READ_OUTSIDE);
+    // One taken and not built yet has no object to raise: it is built with the mark.
+    for (const run of this.deps.turns.all()) if (run.chat === chat) run.startsMarked = true;
     this.deps.chatMarked(chat);
   }
 

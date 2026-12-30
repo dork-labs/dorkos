@@ -94,7 +94,7 @@ export interface RemoteRunRulesDeps {
   /** The home's rules copies; read at call time, since they are built over these rules. */
   rules(): Pick<
     HomeRules,
-    'putRules' | 'dropRules' | 'dropAgent' | 'views' | 'letsGoOn' | 'acknowledged'
+    'putRules' | 'dropRules' | 'dropAgent' | 'views' | 'letsGoOn' | 'unanswered'
   >;
   /** The computer's live connection, or `null` while it is away. */
   channel(computerId: string): RulesChannel | null;
@@ -106,6 +106,8 @@ export interface RemoteRunRulesDeps {
   paused?(agentId: string): boolean;
   /** Told each time a run's rules are built for a copy to sign. */
   signing?(run: RulesCopyRun): void;
+  /** Told as a run's rules are forgotten: it is over, or back in line. */
+  forgotten?(runId: string): void;
 }
 
 /** One kept run: its inputs and the agent levels that hold it. */
@@ -121,7 +123,7 @@ interface Kept {
   readonly letThrough?: true;
   /** The rules of the last copy signed for it: no later one carries fewer marks. */
   readonly signed?: RulesCopy['rules'];
-  /** The rules of the last copy its computer was asked to confirm, its first one's included. */
+  /** The rules of the last copy sent to its computer to confirm, its first one's included. */
   readonly sent?: RulesCopy['rules'];
 }
 
@@ -196,16 +198,27 @@ export class RemoteRunRules {
 
   /**
    * Wait until the computer holds every mark a run carries now, so words that
-   * brought one may be handed over.
+   * brought one may be handed over. Only its own answer to a copy with those
+   * marks says so; one never sent, or replaced before it was answered, does not.
    *
    * @param runId - The run.
    * @returns Whether it does; `false` when it did not take them, or is away.
    */
   async marksArrived(runId: string): Promise<boolean> {
-    await this.marksRaised(runId);
-    const sent = this.kept.get(runId)?.sent;
-    if (sent === undefined || !sameRules(this.rulesOf({ runId }), sent)) return false;
-    return this.deps.rules().acknowledged(runId);
+    const now = this.rulesOf({ runId });
+    if (now === null) return false;
+    const rules = this.deps.rules();
+    const held = () => sameMarks(rules.views.live(runId)?.confirmed?.rules, now);
+    if (held()) return true;
+    const last = rules.unanswered(runId);
+    if (sameMarks(last?.rules, now)) await last?.answer;
+    else {
+      const view = rules.views.live(runId);
+      const channel = view && this.deps.channel(view.run.computerId);
+      if (!view || !channel) return false;
+      await this.put(channel, view.run, true);
+    }
+    return held();
   }
 
   /**
@@ -345,12 +358,15 @@ export class RemoteRunRules {
     return this.put(channel, run, true);
   }
 
-  /** Sign and send a run's copy, kept as what its computer was last asked to confirm. */
+  /** Sign and send a run's copy, kept as what its computer was last asked to confirm once it went. */
   private async put(channel: RulesChannel, run: RulesCopyRun, stricter: boolean): Promise<boolean> {
-    const putting = this.deps.rules().putRules(channel, run, undefined, { stricter });
-    // Signed by now: the put waits only for the computer's answer.
+    const rules = this.deps.rules();
+    const before = rules.views.live(run.runId)?.version;
+    const putting = rules.putRules(channel, run, undefined, { stricter });
+    // Signed and sent by now, or refused: the put waits only for the computer's answer.
+    const went = rules.views.live(run.runId)?.version !== before;
     const kept = this.kept.get(run.runId);
-    if (kept) this.kept.set(run.runId, { ...kept, sent: kept.signed });
+    if (kept && went) this.kept.set(run.runId, { ...kept, sent: kept.signed });
     return (await putting).ok;
   }
 
@@ -396,6 +412,7 @@ export class RemoteRunRules {
     for (const [runId, kept] of [...this.kept]) {
       if (isLive(runId)) continue;
       this.kept.delete(runId);
+      this.deps.forgotten?.(runId);
       const rules = this.deps.rules();
       const channel = this.deps.channel(kept.inputs.computerId);
       if (channel === null) {
@@ -438,6 +455,13 @@ export class RemoteRunRules {
 /** Whether two builds of a run's rules say the same. */
 function sameRules(a: RulesCopy['rules'] | null, b: RulesCopy['rules']): boolean {
   return JSON.stringify(a) === JSON.stringify(b);
+}
+
+/** Whether two builds of a run's rules carry the same marks; none carries nothing. */
+function sameMarks(a: RulesCopy['rules'] | undefined, b: RulesCopy['rules']): boolean {
+  const marks = (of: RulesCopy['rules']) =>
+    JSON.stringify([of.marks, of.outsideText, of.tools.held]);
+  return a !== undefined && marks(a) === marks(b);
 }
 
 /** The start's own bound, then the agent's level, or the strictest level while none was read. */

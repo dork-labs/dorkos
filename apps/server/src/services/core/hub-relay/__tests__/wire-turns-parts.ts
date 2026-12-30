@@ -155,6 +155,13 @@ export class FakeTurnComputer implements WireRulesComputer {
     return this.rules.hasValidCopy(runId);
   }
 
+  /** Hold nothing, as after a restart. */
+  forget(): void {
+    for (const runId of this.held) this.rules.drop(runId);
+    this.held.clear();
+    this.accepted.length = 0;
+  }
+
   started(): readonly TurnStartRun[] {
     return this.accepted;
   }

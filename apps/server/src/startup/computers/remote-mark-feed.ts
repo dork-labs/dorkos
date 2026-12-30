@@ -7,24 +7,34 @@
  *
  * A run is followed from its first copy until the home holds none for it. What
  * landed on its chat after an earlier turn let go is in that copy, and is kept
- * on the run before the chat's own note of it is dropped.
+ * on the run before the chat's own note of it is dropped. A run let go before
+ * its turn started gives the chat back what it took: the same run sent again,
+ * or the chat's next one, starts with it.
  *
  * @module startup/computers/remote-mark-feed
  */
 import { logger } from '../../lib/logger.js';
 import type { RemoteRunRules } from '../../services/core/hub-relay/rules-copy/remote-run-rules.js';
 import {
+  chatMarkRose,
   followRunningTurn,
   lateMarksOf,
   type LateMarks,
 } from '../../services/core/turn-power/running-turn-marks.js';
+import { mergeMarks } from '../../services/core/turn-power/turn-marks.js';
 import { getRunRecord } from '../../services/runs/index.js';
 import { addOutsiderMark } from '../../services/runs/turn-levels/run-marks.js';
 import { everyIdOf, primaryOf } from '../../services/session/resolution/session-key-registry.js';
 
+/** One followed run: its chat, and what landed on it since its first copy. */
+interface Followed {
+  readonly sessionId: string;
+  landed?: LateMarks;
+}
+
 /** The runs elsewhere that follow this home's mark stores. */
 export class RemoteMarkFeed {
-  private readonly following = new Set<string>();
+  private readonly following = new Map<string, Followed>();
 
   /**
    * Build the feed.
@@ -44,31 +54,51 @@ export class RemoteMarkFeed {
    */
   signed(run: { readonly runId: string; readonly sessionId: string }): void {
     if (this.following.has(run.runId)) return;
-    this.following.add(run.runId);
-    queueMicrotask(() => this.follow(run));
+    const followed: Followed = { sessionId: run.sessionId };
+    this.following.set(run.runId, followed);
+    queueMicrotask(() => this.follow(run.runId, followed));
   }
 
-  private follow({ runId, sessionId }: { runId: string; sessionId: string }): void {
-    // The signing was refused: the chat keeps what landed late for its next turn.
-    if (!this.isOut(runId)) {
-      this.following.delete(runId);
-      return;
-    }
-    const primary = primaryOf(sessionId);
-    this.take(runId, lateMarksOf(primary));
-    followRunningTurn(everyIdOf(sessionId), primary, (_ids, landed) => {
-      if (!this.isOut(runId)) {
-        this.following.delete(runId);
-        return false;
-      }
-      this.take(runId, landed);
+  /**
+   * Follow a run no longer. What landed on one whose turn never started goes back to its chat.
+   *
+   * @param runId - The run.
+   */
+  letGo(runId: string): void {
+    const landed = this.following.get(runId);
+    this.following.delete(runId);
+    if (!landed?.landed || getRunRecord()?.store.get(runId)?.startedAt != null) return;
+    chatMarkRose(landed.sessionId, landed.landed, mergeMarks);
+  }
+
+  private follow(runId: string, followed: Followed): void {
+    const holds = () => {
+      if (this.following.get(runId) !== followed) return false;
+      // Its signing was refused, or its copy is gone.
+      if (!this.isOut(runId)) this.letGo(runId);
+      return this.following.has(runId);
+    };
+    if (!holds()) return;
+    const primary = primaryOf(followed.sessionId);
+    this.take(runId, followed, lateMarksOf(primary));
+    followRunningTurn(everyIdOf(followed.sessionId), primary, (_ids, landed) => {
+      if (!holds()) return false;
+      this.take(runId, followed, landed);
       return true;
     });
   }
 
   /** Keep what landed on a run, then send it. Both wait out the write that raised it. */
-  private take(runId: string, landed: LateMarks | undefined): void {
-    if (landed) this.kept.addMarks(runId, landed.marks, landed.letThrough);
+  private take(runId: string, followed: Followed, landed: LateMarks | undefined): void {
+    if (landed) {
+      this.kept.addMarks(runId, landed.marks, landed.letThrough);
+      const had = followed.landed;
+      followed.landed = {
+        marks: mergeMarks(had?.marks ?? {}, landed.marks),
+        letThrough: had?.letThrough === true || landed.letThrough,
+        note: had?.note === true || landed.note === true,
+      };
+    }
     queueMicrotask(() => {
       void this.send(runId, landed?.marks.outsider === true).catch((error: unknown) => {
         logger.warn('[SpaceComputers] could not send a marked run its stricter rules', {

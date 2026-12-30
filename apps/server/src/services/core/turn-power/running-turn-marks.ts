@@ -113,7 +113,7 @@ export function marksRose(): void {
  * any {@link runAsMarkedCall}: a mark that is one call's alone never reaches a turn.
  */
 function raiseFollowed(chatId?: string, landed?: LateMarks): void {
-  scope.exit(() => raiseEach(chatId, landed));
+  outsideMarkedCall(() => raiseEach(chatId, landed));
 }
 
 function raiseEach(chatId: string | undefined, landed: LateMarks | undefined): void {
@@ -245,6 +245,16 @@ export async function runAsMarkedCall<T>(
   } finally {
     marked.live = false;
   }
+}
+
+/**
+ * Run something as if no {@link runAsMarkedCall} were going on: what it reads outlasts the call, so
+ * a mark that is the call's alone is not in it.
+ *
+ * @param read - What to run.
+ */
+export function outsideMarkedCall<T>(read: () => T): T {
+  return scope.exit(read);
 }
 
 /**

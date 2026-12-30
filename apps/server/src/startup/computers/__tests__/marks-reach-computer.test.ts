@@ -11,10 +11,15 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest
 import type { AgentRuntime } from '@dorkos/shared/agent-runtime';
 import type { RelayCall } from '@dorkos/shared/session-relay-agent-computer';
 import { runtimeRegistry } from '../../../services/core/runtime-registry.js';
+import { remoteRunRules } from '../../../services/core/hub-relay/rules-copy/remote-run-rules.js';
+import {
+  resetRunningTurnMarks,
+  runAsMarkedCall,
+} from '../../../services/core/turn-power/running-turn-marks.js';
 import { resetLiveOutsiderTurns } from '../../../services/core/turn-power/live-outsider-turns.js';
 import { noteSwitchRead } from '../../../services/core/turn-power/mark-record/switch-reads.js';
 import { noteRoomTurnWords } from '../../../services/core/turn-power/outside-words.js';
-import { markRunningTurnOutsider } from '../../../services/core/turn-power/turn-levels.js';
+import { markRunningTurnOutsider, marksOf } from '../../../services/core/turn-power/turn-levels.js';
 import { getRunRecord } from '../../../services/runs/index.js';
 import { runCarriesOutsiderMark } from '../../../services/runs/turn-levels/run-marks.js';
 import { CLAUDE_CODE_CAPABILITIES } from '../../../services/runtimes/claude-code/runtime-constants.js';
@@ -127,6 +132,26 @@ describe('a mark a tool on the home raises in a turn elsewhere', () => {
   });
 });
 
+describe('a mark that is one call’s alone', () => {
+  it('is in no copy that call has signed', async () => {
+    const { a, agentId } = await home.twoComputers();
+    const said = home.say(agentId, 'Tidy the workshop.');
+    await home.begin(a, said);
+    const before = heldBy(a, said.runId);
+    await home.answer(
+      runAsMarkedCall(
+        { sessionId: said.chat, agentPath: home.homeOf(agentId), primaryOf: (id) => id },
+        async () => {
+          expect(marksOf(said.chat, home.homeOf(agentId)).outsider).toBe(true);
+          expect(await remoteRunRules()!.pauseChanged(agentId, false)).toEqual([said.runId]);
+        }
+      )
+    );
+    await home.pass(65_000);
+    expect(heldBy(a, said.runId)).toEqual(before);
+  });
+});
+
 describe('a person’s own message after a turn that read outside words', () => {
   it('starts with no mark and keeps its rules as they were', async () => {
     const { a, agentId } = await home.twoComputers();
@@ -149,6 +174,36 @@ describe('a person’s own message after a turn that read outside words', () => 
     expect(atStart?.marks).toEqual({ outsider: false, teammate: [] });
     expect(atStart?.outsideText).toEqual({ note: false, letThrough: false, chatRead: false });
     expect(heldBy(a, next.runId)).toEqual(atStart);
+  });
+
+  it('still carries one that landed before it started, when it is sent again', async () => {
+    const { a, agentId } = await home.twoComputers();
+    const said = home.say(agentId, 'Now sweep.', undefined, TYPED);
+    await home.until(() => a.ran(said.runId), 60_000);
+    markRunningTurnOutsider(said.chat, home.homeOf(agentId));
+    noteSwitchRead(said.chat, undefined, 'off');
+    await home.pass(1_000);
+    a.restart();
+    // The new boot gets the agent once the lease its last one held is over.
+    expect(a.ran(said.runId)).toBe(false);
+    await home.until(() => a.ran(said.runId), 900_000);
+    const again = { marks: { outsider: true }, outsideText: { letThrough: true } };
+    expect(heldBy(a, said.runId)).toMatchObject(again);
+    await home.begin(a, said);
+    await home.pass(65_000);
+    expect(heldBy(a, said.runId)).toMatchObject(again);
+  });
+
+  it('is sent again with the mark on its row, when the home remembers no other', async () => {
+    const { a, agentId } = await home.twoComputers();
+    const said = home.say(agentId, 'Now sweep.', undefined, TYPED);
+    await home.until(() => a.ran(said.runId), 60_000);
+    markRunningTurnOutsider(said.chat, home.homeOf(agentId));
+    await home.pass(1_000);
+    a.restart();
+    resetRunningTurnMarks();
+    await home.until(() => a.ran(said.runId), 900_000);
+    expect(heldBy(a, said.runId)?.marks.outsider).toBe(true);
   });
 
   it('takes one that lands before it started, and keeps it', async () => {

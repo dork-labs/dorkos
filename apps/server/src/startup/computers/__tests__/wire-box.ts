@@ -63,7 +63,7 @@ export class Box {
   readonly channelId = `box-${ulid().toLowerCase()}`;
   readonly key: KeyObject = generateKeyPairSync('ed25519').privateKey;
   readonly secret = randomBytes(32).toString('base64url');
-  readonly bootId = ulid();
+  bootId = ulid();
   /** How far its wall clock is from the home's. */
   wallOffset = 0;
   /** Each lease that ended here. */
@@ -79,7 +79,7 @@ export class Box {
   readonly turns: BoxTurns;
   private readonly dialer: RelayDialer;
   private readonly over = new Set<string>();
-  private readonly bootKey = randomBytes(32).toString('base64url');
+  private bootKey = randomBytes(32).toString('base64url');
   private wire: Wire | null = null;
   /** Its boot-time clock: what it read at `at` on the home's, and how fast it runs since. */
   private boot = { read: 1_000, at: performance.now(), rate: 1 };
@@ -187,6 +187,14 @@ export class Box {
   /** Cut the link: both ends hear it, and no dial gets through until {@link Box.back}. */
   cut(): void {
     this.reachable = false;
+    this.wire?.drop();
+  }
+
+  /** It restarts: another boot, which holds none of the turns it took and owes nothing. */
+  restart(): void {
+    this.bootId = ulid();
+    this.bootKey = randomBytes(32).toString('base64url');
+    this.turns.forget();
     this.wire?.drop();
   }
 

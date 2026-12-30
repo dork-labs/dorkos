@@ -194,9 +194,19 @@ export function decideEarlierBoots(
       : deps.chatEnded?.(run)
         ? 'chat_ended'
         : null;
-    const stopped = over
-      ? stopLeftoverRun(deps.runs, run.id, run.ownerEpoch!, over, deps.markChat)
-      : 'none';
+    let stopped: LeftoverDecision;
+    try {
+      stopped = over
+        ? stopLeftoverRun(deps.runs, run.id, run.ownerEpoch!, over, deps.markChat)
+        : 'none';
+    } catch (error) {
+      // Its chat could not be marked, so nothing was ended: the next status tries again.
+      logger.warn('[runs] an earlier run could not be ended; the others are decided', {
+        runId: run.id,
+        error: (error as Error).name,
+      });
+      continue;
+    }
     if (stopped === 'none' && (status.owedMore || owed.has(run.id))) {
       if (!deps.awaiting?.has(run.id)) deps.onAwaiting?.(run.id, hostId);
       deps.awaiting?.add(run.id);

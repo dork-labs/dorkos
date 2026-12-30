@@ -28,6 +28,7 @@ import { getRunRecord } from '../../services/runs/index.js';
 import {
   runBoundsOf,
   runMarksOf,
+  unionMarks,
   type StoredMarks,
 } from '../../services/runs/remote-runs/run-bounds.js';
 import { MarkNotKeptError } from '../../services/runs/turn-levels/run-marks.js';
@@ -104,7 +105,8 @@ export function takeKeyLimitOf(runId: string, sessionId: string): void {
 }
 
 /**
- * A remote run's inputs with the outsider mark its chat keeps, for a start that
+ * A remote run's inputs with every mark its own row keeps, whatever starts it: one sent again
+ * carries what landed on it the last time. And the outsider mark its chat keeps, for a start that
  * is not clean, as a start here takes it (`held-chat-mark.ts`): one that carries
  * the chat on, a schedule's, another chat's message. A room's new turn works out its
  * own marks from the posts it answers, and a teammate's limit is a bound the
@@ -114,10 +116,18 @@ export function takeKeyLimitOf(runId: string, sessionId: string): void {
  * @param inputs - What its rules are built from.
  */
 export function withChatMark(request: TurnStartRequest, inputs: RemoteRunInputs): RemoteRunInputs {
-  if (request.origin.kind === 'room' && !request.continues) return inputs;
-  if (isCleanStart(request)) return inputs;
-  if (chatMarksKept(request.sessionId).outsider !== true) return inputs;
-  return { ...inputs, marks: { ...inputs.marks, outsider: true } };
+  const store = getRunRecord()?.store;
+  const row = store && runMarksOf(store.frozen, request.runId);
+  const own = row && hasMarks(row) ? withMarks(inputs, row) : inputs;
+  if (request.origin.kind === 'room' && !request.continues) return own;
+  if (isCleanStart(request)) return own;
+  if (chatMarksKept(request.sessionId).outsider !== true) return own;
+  return withMarks(own, { outsider: true });
+}
+
+/** A run's inputs with more marks. */
+function withMarks(inputs: RemoteRunInputs, marks: StoredMarks): RemoteRunInputs {
+  return { ...inputs, marks: unionMarks(inputs.marks ?? {}, marks) };
 }
 
 /**

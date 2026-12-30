@@ -50,8 +50,8 @@ export interface HeldTurn {
   readonly cwd?: string;
   /** The asks already answered, so none is answered twice. */
   readonly spentAsks: Set<string>;
-  /** It was taken while its home had yet to hear of a mark on its chat: it starts marked. */
-  readonly startsMarked?: true;
+  /** A mark was raised here on its chat that its own copy may not have: it starts marked. */
+  startsMarked?: true;
   /** The home answered its `started`: it knows the turn started. */
   startTold?: true;
   /** When its turn started, by this computer's clock. */
