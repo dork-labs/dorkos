@@ -12,6 +12,8 @@ import {
 } from './continue-after-restart.js';
 import { lostWorkWakeHandler, type LostWorkWakeDeps } from './lost-work.js';
 
+export { assertLostWorkMayStart } from './lost-work.js';
+
 /** What {@link restartHandlers} needs. */
 export type RestartHandlerDeps = ContinueAfterRestartDeps &
   Omit<LostWorkWakeDeps, 'runs' | 'effects'>;

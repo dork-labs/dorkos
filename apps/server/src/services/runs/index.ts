@@ -62,8 +62,7 @@ import { SpaceTurnPort } from './turn-port.js';
 import { chatRunsOf, RunAnnouncer } from './run-view.js';
 import { RunRecovery, type BootFacts } from './recovery/run-recovery.js';
 import { RESTART_SOURCE, restartWordSource } from './recovery/continue-after-restart.js';
-import { assertLostWorkMayStart } from './recovery/lost-work.js';
-import { restartHandlers } from './recovery/restart-handlers.js';
+import { assertLostWorkMayStart, restartHandlers } from './recovery/restart-handlers.js';
 import { RoomOutcomes } from './effects/handlers/room-outcome.js';
 import { ScheduleCap, type ScheduleCapSource } from './schedule-cap.js';
 import { WebChatCap } from './web-chat-cap.js';
@@ -376,7 +375,7 @@ export function createRunRecord(db: Db, opts: RunRecordOptions): RunRecord {
           : {}),
       }),
       ...restartHandlers({
-        runs: store,
+        ...dispatch,
         effects,
         ...(recoveryDeps?.ceilingOf ? { ceilingOf: recoveryDeps.ceilingOf } : {}),
         ...(recoveryDeps?.cwdOf ? { cwdOf: recoveryDeps.cwdOf } : {}),
@@ -384,7 +383,6 @@ export function createRunRecord(db: Db, opts: RunRecordOptions): RunRecord {
         handOn: (deadRunId, continuationRunId) => seat()?.handOn(deadRunId, continuationRunId),
         wakeLostWork: wakeChatForLostWork,
         release: (key) => recovery.releaseLostWork(key),
-        ...(opts.remote ? { remote: opts.remote } : {}),
       }),
       start_turn: startTurnHandler({
         ...dispatch,
