@@ -290,7 +290,7 @@ export class OpenCodeRuntime implements AgentRuntime {
   async forkSession(
     projectDir: string,
     sessionId: string,
-    opts?: { upToMessageId?: string; title?: string }
+    opts?: Parameters<AgentRuntime['forkSession']>[2]
   ): Promise<Session | null> {
     return this.mapper.forkSession(canonicalDirectory(projectDir), sessionId, opts);
   }

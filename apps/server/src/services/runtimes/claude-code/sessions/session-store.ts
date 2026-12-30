@@ -16,11 +16,7 @@ import { rebindOwnedSdkSession } from './identity/sdk-session-rebind.js';
  *
  * @module services/runtimes/claude-code/session-store
  */
-import {
-  forkSession as sdkForkSession,
-  type PermissionUpdate,
-  type Query,
-} from '@anthropic-ai/claude-agent-sdk';
+import type { PermissionUpdate, Query } from '@anthropic-ai/claude-agent-sdk';
 import type {
   PermissionMode,
   Session,
@@ -30,6 +26,7 @@ import type {
   SessionSettings,
 } from '@dorkos/shared/types';
 import type {
+  ForkSessionOpts,
   SessionOpts,
   MessageOpts,
   SessionSettingsPort,
@@ -61,6 +58,7 @@ import {
   type SessionRecordPolicy,
 } from './records/capacity.js';
 import { isRunningTurnAlive, isTurnPastLimit } from './records/running-turn.js';
+import { copyTranscript } from './transcripts/copy-transcript.js';
 
 /**
  * Build one of this store's stop receipts.
@@ -528,7 +526,7 @@ export class SessionStore {
     projectDir: string,
     sessionId: string,
     transcriptReader: TranscriptReader,
-    opts?: { upToMessageId?: string; title?: string }
+    opts?: ForkSessionOpts
   ): Promise<Session | null> {
     const internalId = this.getInternalSessionId(sessionId) ?? sessionId;
     try {
@@ -539,11 +537,7 @@ export class SessionStore {
       // conversation onto another client's account (spec D8).
       const accountRoot = await this.accountRootFor(sessionId, transcriptReader, projectDir);
       const result = await withClaudeConfigDir(accountRoot, () =>
-        sdkForkSession(internalId, {
-          dir: projectDir,
-          upToMessageId: opts?.upToMessageId,
-          title: opts?.title,
-        })
+        copyTranscript(internalId, projectDir, opts)
       );
       logger.info('[forkSession] session forked', {
         source: sessionId,

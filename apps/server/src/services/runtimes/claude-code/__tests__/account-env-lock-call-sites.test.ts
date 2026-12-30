@@ -14,6 +14,7 @@
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import {
+  deleteSession as sdkDeleteSession,
   renameSession as sdkRenameSession,
   forkSession as sdkForkSession,
 } from '@anthropic-ai/claude-agent-sdk';
@@ -42,6 +43,7 @@ const ACCOUNT_B = '/staged/claude2';
 vi.mock('@anthropic-ai/claude-agent-sdk', () => ({
   renameSession: vi.fn(),
   forkSession: vi.fn(),
+  deleteSession: vi.fn(),
   query: vi.fn(),
 }));
 vi.mock('../claude-config-dir.js', async (importOriginal) => ({
@@ -258,6 +260,26 @@ describe('D8 env-lock call sites', () => {
       expect(seenInsideCall).toBe(ACCOUNT_B);
       // …and the variable is put back afterwards.
       expect(process.env.CLAUDE_CONFIG_DIR).toBe('/staged/claude-inherited');
+    });
+
+    it('deletes a copy that could not be kept, in the same account', async () => {
+      let deletedIn: string | undefined;
+      vi.mocked(sdkDeleteSession).mockImplementation(async () => {
+        deletedIn = process.env.CLAUDE_CONFIG_DIR;
+      });
+      const reader = fakeReader(ACCOUNT_B);
+      const onCopied = vi.fn(() => {
+        throw new Error('not kept');
+      });
+
+      await expect(
+        new SessionStore().forkSession('/work', 's1', reader, { onCopied })
+      ).resolves.toBeNull();
+
+      expect(onCopied).toHaveBeenCalledWith('forked-session-id');
+      expect(sdkDeleteSession).toHaveBeenCalledWith('forked-session-id', { dir: '/work' });
+      expect(deletedIn).toBe(ACCOUNT_B);
+      expect(reader.getSession).not.toHaveBeenCalled();
     });
 
     it('still restores the variable when the fork fails', async () => {

@@ -26,11 +26,13 @@ import type { RuntimeCommandIntentId } from './command-intents.js';
 import type { InterruptReceipt } from './types.js';
 import type { ChatProcessOwner, ProcessCapacity } from './running-chats.js';
 import type { DispatchHoldHandshake, TurnSlotAnswer, TurnSlotAsk } from './dispatch-hold.js';
+import type { ForkSessionOpts } from './fork-session.js';
 import type { SessionFolders } from './session-folders.js';
 import type { PackageCommandAttachment, PackageCommandRetryInput } from './schemas.js';
 
 export type { DispatchHoldHandshake, TurnSlotAnswer, TurnSlotAsk } from './dispatch-hold.js';
 export type { LaunchFolders } from './session-folders.js';
+export type { ForkSessionOpts } from './fork-session.js';
 
 /**
  * The message-delivery vocabulary of the runtime contract, re-exported here so
@@ -1624,13 +1626,13 @@ export interface AgentRuntime extends SessionFolders, ChatProcessOwner {
    *
    * @param projectDir - Project directory for transcript lookup
    * @param sessionId - Session to fork
-   * @param opts - Optional fork parameters (upToMessageId, title)
+   * @param opts - Optional fork parameters, and what to do the moment the copy exists
    * @returns The new forked session, or null if the source session was not found
    */
   forkSession(
     projectDir: string,
     sessionId: string,
-    opts?: { upToMessageId?: string; title?: string }
+    opts?: ForkSessionOpts
   ): Promise<Session | null>;
 
   /**
