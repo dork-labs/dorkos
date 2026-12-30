@@ -234,9 +234,8 @@ function applyLateReceipts(messages: HistoryMessage[], late: Map<string, Approva
 
 /**
  * Map an accumulated `error` event to an {@link ErrorPart}. Keep the existing
- * `[code]` diagnostic prefix. Only the Git-folder refusal also carries its
- * structured code so completed history retains its actionable heading without
- * changing other historical error-card behavior.
+ * `[code]` diagnostic prefix. Preserve the two Codex codes that
+ * select a specific chat heading when the person reopens a conversation.
  */
 function toErrorPart(error: ErrorSessionEvent): ErrorPart {
   const modelError = describeKnownModelError(error.message);
@@ -254,7 +253,9 @@ function toErrorPart(error: ErrorSessionEvent): ErrorPart {
   return {
     type: 'error',
     message: modelError?.message ?? error.message,
-    ...(error.code === 'codex_git_metadata_unavailable' ? { code: error.code } : {}),
+    ...(error.code === 'codex_git_metadata_unavailable' || error.code === 'codex_held_turn_stopped'
+      ? { code: error.code }
+      : {}),
     ...(modelError?.category !== undefined
       ? { category: modelError.category }
       : error.category !== undefined

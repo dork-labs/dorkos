@@ -190,18 +190,17 @@ describe('ErrorMessageBlock', () => {
     expect(screen.getByText('Stack trace here')).toBeInTheDocument();
   });
 
-  it('names the next step for the exact Git refusal and preserves its message and details', () => {
-    const message = 'Codex can’t work inside a Git folder. Choose the project folder instead.';
-    const details = 'Synthetic Git metadata refusal details';
-    render(
-      <ErrorMessageBlock
-        code="codex_git_metadata_unavailable"
-        message={message}
-        details={details}
-      />
-    );
-
-    expect(screen.getByText('Choose another folder')).toBeInTheDocument();
+  it.each([
+    ['codex_git_metadata_unavailable', 'Choose another folder'],
+    ['codex_held_turn_stopped', 'DorkOS stopped this turn'],
+  ])('keeps the heading, message and details for %s', (code, heading) => {
+    const message = 'Review the request before sending again.';
+    const details = 'Synthetic details';
+    const props = { code, message, details, runtimeLabel: 'Codex' };
+    render(<ErrorMessageBlock {...props} category="execution_error" />);
+    expect(screen.getByText(heading)).toBeInTheDocument();
+    expect(screen.queryByText(details)).not.toBeInTheDocument();
+    expect(screen.queryByText('Codex didn’t answer this turn')).not.toBeInTheDocument();
     expect(screen.getByText(message)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Details' }));
     expect(screen.getByText(details)).toBeInTheDocument();

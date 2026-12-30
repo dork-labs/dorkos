@@ -11,6 +11,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { watchForEmptyTurn } from '@dorkos/shared/empty-stream-guard';
 import { auditEvents } from '@dorkos/db';
 import type { AgentRegistryPort, AgentRuntime, MessageOpts } from '@dorkos/shared/agent-runtime';
 import type { StreamEvent } from '@dorkos/shared/types';
@@ -302,7 +303,7 @@ describe('a held Codex turn and the held-only folders', () => {
       isOpen: () => open && !controller.signal.aborted,
       ended: AbortSignal.any([retired.signal, controller.signal]),
       retired: retired.signal,
-      notify: vi.fn(),
+      notify: vi.fn<(events: StreamEvent[]) => void>(),
       finish: () => retired.abort(),
     };
     return Object.assign(controller, { toolTurn, stopWork: vi.fn(async () => 'ended') });
@@ -312,12 +313,28 @@ describe('a held Codex turn and the held-only folders', () => {
     const controller = turnController();
     await launch('mid-1', undefined, controller);
     const db = setUpScopedAuditTrail();
+    controller.toolTurn.notify.mockImplementation(() => {
+      expect(controller.toolTurn.isOpen()).toBe(true);
+    });
     markRunningTurnOutsider('other-chat');
     expect(controller.signal.aborted).toBe(false);
     markRunningTurnOutsider('mid-1');
     expect(controller.signal.aborted).toBe(true);
-    expect(controller.toolTurn.notify).toHaveBeenCalledWith([
-      { type: 'system_status', data: { message: HELD_TURN_STOPPED_NOTICE } },
+    // A helper can be the first thing the turn did. A transient status alone
+    // would leave the person with the unrelated “agent did not respond” error.
+    const watch = watchForEmptyTurn();
+    const events = controller.toolTurn.notify.mock.calls.flatMap(([batch]) => batch);
+    for (const event of events) watch.observe(event);
+    expect(watch.isEmpty()).toBe(false);
+    expect(events).toEqual([
+      {
+        type: 'error',
+        data: {
+          message: HELD_TURN_STOPPED_NOTICE,
+          code: 'codex_held_turn_stopped',
+          category: 'execution_error',
+        },
+      },
     ]);
     // What it left running is stopped once its stream has ended, when it is tracked.
     expect(controller.stopWork).not.toHaveBeenCalled();

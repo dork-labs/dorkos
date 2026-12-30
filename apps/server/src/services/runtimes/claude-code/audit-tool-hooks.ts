@@ -144,12 +144,11 @@ export function heldEscalationNotice(heldBy: FolderHold): string {
 
 /**
  * What the person is told in the chat when DorkOS stops a turn because it was marked as one that
- * read outside words while it ran (the only hold that lands mid-turn): why, and that sending again
- * goes on with those folders read-only.
+ * read outside words while it ran (the only hold that lands mid-turn): the reason and a next step. A new
+ * turn checks its own restrictions when it launches.
  */
 export const HELD_TURN_STOPPED_NOTICE =
-  'DorkOS stopped this turn: it read words from someone other than you. Send your message ' +
-  'again to go on. Folders whose code runs without asking are read-only from here.';
+  'Outside text may affect setup folders. Review your request before sending again.';
 
 /**
  * Records what DorkOS did to a held turn as a whole (DOR-5023): the folders it made read-only
