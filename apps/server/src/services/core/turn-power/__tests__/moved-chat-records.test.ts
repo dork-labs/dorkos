@@ -17,7 +17,7 @@ import {
 } from '../continuation-hold.js';
 import { noteOwnersCleanSend } from '../held-chat-mark.js';
 import { noteReadMark, resetLiveOutsiderTurns } from '../live-outsider-turns.js';
-import { carryMovedChatMarks } from '../seat-marks.js';
+import { carryAccountMoveMarks, carryMovedChatMarks } from '../seat-marks.js';
 import { recordTurnLevels } from '../turn-levels.js';
 
 let db: Db;
@@ -51,6 +51,13 @@ function chat(sessionId: string, launchOrigin: 'relay-binding' | 'interactive'):
 
 /** Each way a chat moves, by what it carries. */
 const MOVES = {
+  account: (from: string, to: string) => {
+    // As `carryOverSession` does: the row in its own transaction, then the marks.
+    db.insert(sessionMetadata)
+      .values({ sessionId: to, createdAt: new Date().toISOString(), ...movedChatRecord(from) })
+      .run();
+    carryAccountMoveMarks(from, to);
+  },
   runtime: (from: string, to: string) =>
     db.transaction((tx) => carryMovedChatMarks(tx, from, to), { behavior: 'immediate' }),
 } as const;
@@ -139,7 +146,7 @@ describe('what a fresh chat keeps of who wrote in the one it continues', () => {
     chat('first', 'relay-binding');
     noteBridgedSender('first', STRANGER_TURN);
     MOVES.runtime('first', 'second');
-    MOVES.runtime('second', 'third');
+    MOVES.account('second', 'third');
     carryBridgedSender('third', 'renamed');
     expect(senderOf('renamed')).toBe('carried');
 

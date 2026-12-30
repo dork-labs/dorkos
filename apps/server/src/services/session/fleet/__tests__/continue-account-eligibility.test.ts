@@ -68,6 +68,7 @@ import {
   roomTurnReadOutsideWords,
   setOutsideWordsDb,
 } from '../../../core/turn-power/outside-words.js';
+import { setContinuationHoldDb } from '../../../core/turn-power/continuation-hold.js';
 // Hands the computer a room seat's required launch, as each boot does.
 import '../../../rooms/reseat/required-launch-store.js';
 
@@ -407,6 +408,25 @@ describe('carryOverSession (defence in depth)', () => {
     ).rejects.toThrow('Port unavailable');
     expect(handOver).not.toHaveBeenCalled();
     expect(rows()).toEqual(before);
+  });
+
+  it('makes no chat when the old chat’s records cannot be read, and says to try again', async () => {
+    await limitedSession('src-1');
+    const before = db.select().from(sessionMetadata).all();
+    const unreadable = createTestDb();
+    unreadable.$client.exec('ALTER TABLE session_metadata RENAME TO session_metadata_gone');
+    setContinuationHoldDb(unreadable);
+    try {
+      await expect(continueSession('src-1', { account: 'spare' }, deps)).rejects.toMatchObject({
+        status: 409,
+        code: 'RECORDS_UNREADABLE',
+        message: expect.stringContaining('Try again.'),
+      });
+    } finally {
+      setContinuationHoldDb(undefined);
+    }
+    expect(dispatchSessionMessage).not.toHaveBeenCalled();
+    expect(db.select().from(sessionMetadata).all()).toEqual(before);
   });
 
   it('reports a changed limit episode as a conflict and never dispatches', async () => {

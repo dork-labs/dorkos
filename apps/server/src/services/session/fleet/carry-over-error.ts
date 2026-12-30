@@ -5,6 +5,7 @@
  *
  * @module services/session/fleet/carry-over-error
  */
+import { logger } from '../../../lib/logger.js';
 
 /** Why a carry-over could not start, with the status a route answers. */
 export class CarryOverError extends Error {
@@ -23,4 +24,23 @@ export class CarryOverError extends Error {
     super(message);
     this.name = 'CarryOverError';
   }
+}
+
+/**
+ * The refusal for a chat whose own records cannot be read or saved for the chat that would continue
+ * it: nothing moves, and the old chat stays as it was.
+ *
+ * @param sessionId - The chat that was to be continued.
+ * @param cause - What went wrong, for the log.
+ */
+export function recordsUnreadable(sessionId: string, cause: unknown): CarryOverError {
+  logger.warn('[carry-over] could not carry a chat’s records; the chat stays', {
+    sessionId,
+    err: cause instanceof Error ? cause.message : String(cause),
+  });
+  return new CarryOverError(
+    409,
+    'RECORDS_UNREADABLE',
+    'DorkOS couldn’t read this chat’s records. Try again.'
+  );
 }

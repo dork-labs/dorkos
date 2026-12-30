@@ -50,6 +50,7 @@ import {
   mergedTeammates,
   remember,
   senderCounts,
+  type MovedChatRecord,
 } from '@dorkos/shared/merged-holds';
 
 let db: Db | undefined;
@@ -332,12 +333,6 @@ function chatRows(handle: Db, sessionId: string) {
     .where(inArray(sessionMetadata.sessionId, chatKeys(sessionId)))
     .all();
 }
-
-/** What a chat that continues another starts with on its row; empty when nothing is to be kept. */
-export type MovedChatRecord = Pick<
-  typeof sessionMetadata.$inferInsert,
-  'lastTurnHeld' | 'lastTurnLimit' | 'lastTurnTeammates' | 'bridgedSender'
->;
 
 /**
  * What a chat that continues another, with its summary in front of it, keeps of the old chat's

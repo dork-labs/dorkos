@@ -12,6 +12,7 @@ import {
   type DbTransaction,
   type SessionLimitRow,
 } from '@dorkos/db';
+import type { MovedChatRecord } from '@dorkos/shared/merged-holds';
 import type { SessionSettings } from '@dorkos/shared/types';
 import { readDraftSource, updatePersonDraftSettings } from './person-draft-settings.js';
 import { pickSettings } from './session-metadata-columns.js';
@@ -48,8 +49,11 @@ export interface LimitMoveBirth {
   kind: 'limit-move-birth';
   sessionId: string;
   source: Pick<SessionLimitRow, 'sessionId' | 'since' | 'accountId' | 'plan' | 'claimedBy'>;
-  /** Whether the new chat starts held, as the chat it continues was. */
-  held: boolean;
+  /**
+   * What the new chat keeps of the old one's records, read in the transaction that writes its row.
+   * Throws when they cannot be read, and then no row is kept.
+   */
+  records(): MovedChatRecord;
   /** Inherit any starter on this same local database connection. */
   reserveStarter(discardPending: () => boolean): undefined;
 }
@@ -58,7 +62,7 @@ function writeSettingsRow(
   tx: DbTransaction,
   sessionId: string,
   patch: ReturnType<typeof pickSettings>,
-  birth: { readonly modelLaunchState?: 'pending-v1'; readonly lastTurnHeld?: true },
+  birth: { readonly modelLaunchState?: 'pending-v1' } & MovedChatRecord,
   conflict: 'update' | 'reject' = 'update'
 ) {
   if (reservedChats(tx, [sessionId]).has(sessionId) || readDraftSource(tx, sessionId))
@@ -152,8 +156,7 @@ function writeLimitMoveSettings(
       tx,
       sessionId,
       patch,
-      // With no limit of its own: the new chat reads the old one's words.
-      { modelLaunchState: 'pending-v1', ...(birth.held ? { lastTurnHeld: true } : {}) },
+      { modelLaunchState: 'pending-v1', ...birth.records() },
       'reject'
     );
     if (result.changes !== 1) throw new SessionBirthWriteError('write');

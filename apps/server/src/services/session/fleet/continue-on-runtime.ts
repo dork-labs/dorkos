@@ -27,14 +27,13 @@ import type {
   RuntimeMoveTarget,
   RuntimeMoveUnavailable,
 } from '@dorkos/shared/chat-links';
-import { logger } from '../../../lib/logger.js';
 import { validateBoundaryOrDorkHome } from '../../../lib/boundary.js';
 import type { ChatLinkRow, DbTransaction } from '@dorkos/db';
 import type { SessionSettings } from '@dorkos/shared/schemas';
 import type { RuntimeRegistry } from '../../core/runtime-registry.js';
 import { resolveSessionCwdOrNull } from '../resolution/resolve-read-cwd.js';
 import { sessionExists } from '../launch/session-exists.js';
-import { CarryOverError } from './carry-over-error.js';
+import { CarryOverError, recordsUnreadable } from './carry-over-error.js';
 import { carriedSettings, crossRuntimePermissionMode } from './carry-over-power.js';
 import {
   gatherCarryOverSummary,
@@ -325,15 +324,7 @@ async function forkChat(
       try {
         space.carryMarks(tx, sessionId, newId);
       } catch (err) {
-        logger.warn('[continue-on-runtime] could not carry a chat’s records; the chat stays', {
-          sessionId,
-          err: err instanceof Error ? err.message : String(err),
-        });
-        throw new CarryOverError(
-          409,
-          'RECORDS_UNREADABLE',
-          'DorkOS couldn’t read this chat’s records. Try again.'
-        );
+        throw recordsUnreadable(sessionId, err);
       }
     }
   );

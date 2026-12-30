@@ -95,6 +95,14 @@ interface RowHolds {
   bridgedSender: BridgedSender | null;
 }
 
+/** What a chat that continues another starts with on its row; empty when nothing is to be kept. */
+export interface MovedChatRecord {
+  lastTurnHeld?: true;
+  lastTurnLimit?: string;
+  lastTurnTeammates?: string;
+  bridgedSender?: BridgedSender;
+}
+
 /** A held turn that started with no limit, as `last_turn_limit` keeps it. */
 const NO_LIMIT = 'none';
 
