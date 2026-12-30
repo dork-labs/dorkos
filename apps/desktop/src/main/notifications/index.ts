@@ -15,7 +15,7 @@ import {
   replyEligibility,
   standingCopy,
 } from './copy';
-import { approveTool, denyTool, submitReplyAnswer, type AnswerOutcome } from './answer';
+import { denyTool, submitReplyAnswer, type AnswerOutcome } from './answer';
 import {
   electronNotificationHost,
   type NativeNotificationHandle,
@@ -35,8 +35,9 @@ import {
  *   Ask stream (DOR-1356). An Ask is Attention: nothing is broadcast on the
  *   `notification` channel while it stands (see `notification-service.ts`'s
  *   module doc), so this is the ONLY live signal for a Blocking Ask, and the
- *   one place actions (Allow/Deny/Reply) apply — they answer a specific
- *   interaction, which only this event names.
+ *   one place actions (Deny/Reply) apply — they answer a specific
+ *   interaction, which only this event names. Allowing happens in the chat,
+ *   beside the request, which a click on the banner opens (ADR 261230-021508).
  * - `standing_pending` / `standing_resolved` — every OTHER Attention condition
  *   (DOR-1570). An Ask was not the only thing that stores nothing while it
  *   stands: a schedule an agent proposes and an approval it needs for
@@ -177,7 +178,7 @@ export function watchNotifications(options: NotificationsOptions): Notifications
     };
 
     if (ask.interaction.type === 'approval') {
-      spec.actions = [{ label: 'Allow' }, { label: 'Deny' }];
+      spec.actions = [{ label: 'Deny' }];
       spec.onAction = (index) => void handleApprovalAction(ask, index);
     } else {
       const reply = replyEligibility(ask.interaction);
@@ -325,13 +326,10 @@ export function watchNotifications(options: NotificationsOptions): Notifications
   }
 
   async function handleApprovalAction(ask: InteractionPendingEvent, index: number): Promise<void> {
-    // Index 0 is `Allow`, index 1 is `Deny` — the same order `spec.actions`
-    // above listed them in; Electron's own callback names an action only by
-    // that index.
-    const outcome =
-      index === 0
-        ? await approveTool(options.getPort, ask.sessionId, ask.interaction.id)
-        : await denyTool(options.getPort, ask.sessionId, ask.interaction.id);
+    // Index 0 is `Deny`, the only button `spec.actions` above lists; Electron's
+    // own callback names an action only by that index.
+    if (index !== 0) return;
+    const outcome = await denyTool(options.getPort, ask.sessionId, ask.interaction.id);
     handleAnswerOutcome(ask, outcome);
   }
 

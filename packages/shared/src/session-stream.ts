@@ -490,6 +490,7 @@ export const SessionEventSchema = z
       id: z.string(),
       toolName: z.string(),
       input: z.string(),
+      inputComplete: z.boolean().optional(),
       requestCode: z.string().optional(),
       title: z.string().optional(),
       displayName: z.string().optional(),
@@ -499,6 +500,7 @@ export const SessionEventSchema = z
       hasSuggestions: z.boolean(),
       alwaysAllowScope: AlwaysAllowScopeSchema.optional(),
       alwaysAllowBreadth: AlwaysAllowBreadthSchema.optional(),
+      alwaysAllowAdds: z.array(z.string()).optional(),
     }),
     // A structured question awaiting the operator (PendingInteractionDTO `question` shape).
     z.object({

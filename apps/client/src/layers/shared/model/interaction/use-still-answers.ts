@@ -12,12 +12,12 @@
  * only has to have come to rest ({@link SCROLL_STILL_FOR_MS}), so a tap can't land on whatever
  * glides past. The chat scrolling itself counts in full.
  *
- * @module features/approvals/model/use-still-answers
+ * @module shared/model/interaction/use-still-answers
  */
 import { useEffect, useState } from 'react';
 
 /** How long the answers must have been still before a tap or click on them counts. */
-const STILL_FOR_MS = 400;
+export const STILL_FOR_MS = 400;
 
 /** The same, when it was the person's own scroll that moved them. */
 const SCROLL_STILL_FOR_MS = 100;

@@ -209,6 +209,8 @@ export interface OpenCodePermissionState {
   readonly pendingPermissionSessions: Map<string, string>;
   /** Latest native tool input, keyed by session and call id, including children. */
   readonly nativeToolInputs?: Map<string, Record<string, unknown>>;
+  /** The calls whose input has been seen in full, by the same key. */
+  readonly startedToolCalls?: Set<string>;
   /**
    * Permission id → the tool call it gates, when the ask names one: how a heavy `bash` call's
    * slot finds its call's end (`messaging/load-gate-hold.ts`, DOR-4209).
@@ -268,7 +270,9 @@ export function mapPermissionAsked(
   const filepath = metadata['filepath'];
   const tool = parsed.data.tool;
   if (tool) state.permissionCallIds?.set(id, tool.callID);
-  const nativeInput = tool ? state.nativeToolInputs?.get(`${sessionID}:${tool.callID}`) : undefined;
+  const call = tool ? `${sessionID}:${tool.callID}` : undefined;
+  const nativeInput = call ? state.nativeToolInputs?.get(call) : undefined;
+  const inputComplete = call !== undefined && state.startedToolCalls?.has(call) === true;
   const searchRoot =
     nativeInput && ['grep', 'glob'].includes(permission)
       ? typeof nativeInput.path === 'string'
@@ -279,8 +283,18 @@ export function mapPermissionAsked(
   // the call's own input has been seen in full, which is when it carries the command: a pending
   // call's input is empty, and an ask can come before the rest (DOR-5469, Security F1).
   const workdir =
-    permission === 'bash' && nativeInput && typeof nativeInput.command === 'string'
-      ? { dorkosWorkdir: typeof nativeInput.workdir === 'string' ? nativeInput.workdir : null }
+    permission === 'bash' && inputComplete && typeof nativeInput?.command === 'string'
+      ? {
+          command: nativeInput.command,
+          dorkosWorkdir: typeof nativeInput.workdir === 'string' ? nativeInput.workdir : null,
+        }
+      : {};
+  // An ask for a server's tool carries no details of its own: its pattern is `*`, any call of the
+  // tool. The call's arguments are the request, so the card carries them, or nothing at all.
+  const bare = Object.keys(metadata).length === 0 && patterns.every((pattern) => pattern === '*');
+  const args =
+    bare && inputComplete && nativeInput && Object.keys(nativeInput).length > 0
+      ? { arguments: nativeInput }
       : {};
   return [
     {
@@ -288,13 +302,16 @@ export function mapPermissionAsked(
       data: {
         toolCallId: id,
         toolName: permission,
-        ...(title !== undefined ? { title } : {}),
+        // Also as the reason, which every card shows below the request.
+        ...(title !== undefined ? { title, decisionReason: title } : {}),
         input: JSON.stringify({
-          ...(patterns.length > 0 ? { patterns } : {}),
+          ...(patterns.length > 0 && !bare ? { patterns } : {}),
           ...metadata,
+          ...args,
           dorkosSearchRoot: searchRoot,
           ...workdir,
         }),
+        ...(inputComplete ? { inputComplete: true } : {}),
         timeoutMs: PENDING_APPROVAL_TIMING.attended.countdownMs,
         startedAt: Date.now(),
         ...(typeof filepath === 'string' ? { blockedPath: filepath } : {}),

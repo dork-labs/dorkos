@@ -51,6 +51,7 @@ import {
   type ApprovalServiceActionDetail,
   type ApprovalServiceActionLine,
 } from '@dorkos/shared/approval-schemas';
+import type { RequestField } from '@dorkos/shared/approval-request';
 import { actionNameFromSlug, serviceNameFromToolkit } from '@dorkos/shared/connector-schemas';
 import { REDACTED_SUMMARY_VALUE } from '../../../core/approvals/index.js';
 import { BUILT_IN_APPS } from '../../resources/built-in-apps.js';
@@ -60,7 +61,7 @@ import {
   isIdArgumentName,
   isSecretArgumentName,
   redactConnectedAppArgument,
-} from '../connected-app-secrets.js';
+} from '../../../../lib/approvals/connected-app-secrets.js';
 
 /** The stored facts one connected-app action is described from. */
 export interface ServiceActionFacts {
@@ -76,6 +77,15 @@ export interface ServiceActionFacts {
   readonly inputSchema: unknown;
   /** The arguments the call would send, already checked against that schema. */
   readonly arguments: Readonly<Record<string, unknown>>;
+}
+
+/**
+ * A described action, with the whole of any name its card shortens.
+ * `wholeNames` never leaves the server: storing the action drops it, and it goes
+ * with the request text the person can read behind the card.
+ */
+export interface ServiceActionOnCard extends ApprovalServiceAction {
+  wholeNames?: readonly RequestField[];
 }
 
 /** How many items of a plain list the glance names before counting the rest. */
@@ -327,7 +337,7 @@ class EverythingList {
  * @returns The app, account and action, the glance, and — when the glance
  *   leaves anything out — every argument in full.
  */
-export function describeServiceAction(facts: ServiceActionFacts): ApprovalServiceAction {
+export function describeServiceAction(facts: ServiceActionFacts): ServiceActionOnCard {
   const order = argumentOrder(facts);
   // Recipients get a line each above the glance, so none folds into "and N more" (DOR-4592).
   const recipients = recipientLines(order, facts.arguments, detailLabel);
@@ -351,12 +361,18 @@ export function describeServiceAction(facts: ServiceActionFacts): ApprovalServic
     everything.cut === 0 &&
     everything.lines.length === shown.length &&
     everything.lines.every((line, i) => line.depth === 0 && line.value === shown[i]!.value);
-  const name = (value: string) => plainText(value, APPROVAL_SERVICE_NAME_MAX_LENGTH);
+  const wholeNames: RequestField[] = [];
+  const name = (label: string, value: string) => {
+    const shown = plainText(value, APPROVAL_SERVICE_NAME_MAX_LENGTH);
+    if (shown !== redactConnectedAppArgument(value, false))
+      wholeNames.push({ name: `Full ${label} name`, value });
+    return shown;
+  };
   return {
     serviceId: clamp(facts.toolkit, APPROVAL_SERVICE_NAME_MAX_LENGTH),
-    serviceName: name(serviceName(facts.toolkit)),
-    accountLabel: name(accountLabel(facts)),
-    actionName: name(actionNameFromSlug(facts.operationSlug, facts.toolkit)),
+    serviceName: name('app', serviceName(facts.toolkit)),
+    accountLabel: name('account', accountLabel(facts)),
+    actionName: name('action', actionNameFromSlug(facts.operationSlug, facts.toolkit)),
     ...(recipients.lines.length > 0 ? { recipients: recipients.lines } : {}),
     ...(recipients.cut > 0 ? { recipientsCut: recipients.cut } : {}),
     ...(recipients.shortened > 0 ? { recipientsShortened: recipients.shortened } : {}),
@@ -364,5 +380,6 @@ export function describeServiceAction(facts: ServiceActionFacts): ApprovalServic
     ...(more > 0 ? { moreDetails: more } : {}),
     ...(glanceIsWhole ? {} : { everything: everything.lines }),
     ...(everything.cut > 0 ? { everythingCut: everything.cut } : {}),
+    ...(wholeNames.length > 0 ? { wholeNames } : {}),
   };
 }

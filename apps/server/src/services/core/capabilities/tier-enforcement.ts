@@ -120,7 +120,6 @@ import {
   recordMarkRefused,
   turnReadOutsideWords,
 } from '../turn-power/mark-record/card-reason.js';
-import { withOutsideWordsNote } from '../approvals/notes/outside-words.js';
 import { cardNotesOutsideWords, markGateOf } from './marked-turn-holds.js';
 import { BLOCKED_LIMIT_REASON, blockedLimitMessage } from './blocked-limit-message.js';
 import {
@@ -144,6 +143,7 @@ import {
   type BlockedRequestLimit,
   describeRemainingArguments,
   type SubjectBinding,
+  withOutsideWordsNote,
 } from '../approvals/index.js';
 import { noteConfigPatchCard } from '../approvals/model/front-door-cards.js';
 import { logger } from '../../../lib/logger.js';
@@ -158,11 +158,8 @@ import {
   REVOKED_ACCESS_MESSAGE,
 } from './approval-wording.js';
 import { heldPermission, type SpendAsk } from './spend-permission.js';
-import {
-  askerOf,
-  describeGatedAttempt,
-  detailFor,
-} from './approval-card/gated-attempt-sentence.js';
+import { askerOf, describeGatedAttempt } from './approval-card/gated-attempt-sentence.js';
+import { cardTextsOfCall } from './approval-card/whole-request-of-call.js';
 import { approvalBindingInput, gateViewOf, type GateView } from './declarations/gate-action.js';
 import { boundKeyOf, type BoundCaller } from './context/bound-caller.js';
 import type {
@@ -670,10 +667,12 @@ export function enforceCapabilityTier(request: TierEnforcementRequest): TierEnfo
     }
     let ticket: ApprovalTicket;
     try {
-      const detail = change ?? detailFor(action, input);
+      const onCard = { subject, serviceAction, change, sessionId: markTurn.sessionId };
+      const { detail, wholeRequest } = cardTextsOfCall(action, input, onCard);
       const remaining = subject ? describeRemainingArguments(action, input) : undefined;
       ticket = gate!.approvals.request({
         ...binding,
+        wholeRequest,
         summary: withOutsideWordsNote(
           describeGatedAttempt(action, input, who, subject, serviceAction, markTurn.sessionId),
           cardNotesOutsideWords(action.id) &&

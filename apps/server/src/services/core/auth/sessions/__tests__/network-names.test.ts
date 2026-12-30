@@ -47,6 +47,7 @@ describe('the network names', () => {
       summary: 's',
       detail: null,
       serviceAction: JSON.stringify({ ...ACTION, keptCardBecause: EARLIER }),
+      requestText: 'stored' as const,
     };
     expect(cannotAllowCard(waiting)).toBe(false);
     expect(cannotAllowCard({ ...waiting, serviceAction: '{"keptCardBecause":"elsewhere"}' })).toBe(

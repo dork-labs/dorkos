@@ -30,6 +30,7 @@ describe('the card is described by the registry, not by the requester', () => {
       agentAtPath: (path) => (path === '/w/ops' ? { id: 'agent-ops', registeredAt } : undefined),
     });
     placed.request({
+      wholeRequest: { arguments: {} },
       capabilityId: 'marketplace.install',
       inputHash: BINDING.inputHash,
       summary: 'Install "sentry-monitor"',
@@ -44,6 +45,7 @@ describe('the card is described by the registry, not by the requester', () => {
     registeredAt = '2999-01-01T00:00:00.000Z';
     expect(placed.listPending()[0]).not.toHaveProperty('requesterAgentId');
     placed.request({
+      wholeRequest: { arguments: {} },
       capabilityId: 'marketplace.install',
       inputHash: 'another-input',
       summary: 'Install "other"',
@@ -62,6 +64,7 @@ describe('the card is described by the registry, not by the requester', () => {
     });
 
     described.request({
+      wholeRequest: { arguments: {} },
       capabilityId: 'marketplace.install',
       inputHash: BINDING.inputHash,
       summary: 'Install "sentry-monitor"',
@@ -88,12 +91,14 @@ describe('the card is described by the registry, not by the requester', () => {
     });
 
     described.request({
+      wholeRequest: { arguments: {} },
       capabilityId: 'runtime.apply_repo_tools',
       inputHash: BINDING.inputHash,
       summary: 'A skill differs from the default branch.',
       title: 'Allow a changed skill in "wt"?',
     });
     described.request({
+      wholeRequest: { arguments: {} },
       capabilityId: 'marketplace.install',
       inputHash: 'other',
       summary: 'Install "sentry-monitor"',
@@ -115,6 +120,7 @@ describe('the card is described by the registry, not by the requester', () => {
       describeCapability: () => ({ title: 'Install a marketplace package', tier: 'act' }),
     });
     described.request({
+      wholeRequest: { arguments: {} },
       capabilityId: 'marketplace.install',
       inputHash: BINDING.inputHash,
       summary: 'Install "sentry-monitor"',
@@ -126,11 +132,13 @@ describe('the card is described by the registry, not by the requester', () => {
   it('never spends a tools-card yes on the hooks card, or the other way round', () => {
     const described = new ApprovalService(db, { describeCapability: () => undefined });
     const tools = described.request({
+      wholeRequest: { arguments: {} },
       capabilityId: 'runtime.apply_repo_tools',
       inputHash: 'same',
       summary: 'A skill changed.',
     });
     const hooks = described.request({
+      wholeRequest: { arguments: {} },
       capabilityId: 'runtime.apply_repo_hooks',
       inputHash: 'same',
       summary: 'A hook changed.',
@@ -155,6 +163,7 @@ describe('the card is described by the registry, not by the requester', () => {
     const described = new ApprovalService(db, { describeCapability: () => undefined });
 
     described.request({
+      wholeRequest: { arguments: {} },
       capabilityId: 'someone.invented_this',
       inputHash: BINDING.inputHash,
       summary: 'Do something unrecognized',
@@ -195,6 +204,7 @@ describe('an extension tool names its extension (DOR-2685)', () => {
   it('puts the running extension on the card, beside the tool title', () => {
     const service = described();
     service.request({
+      wholeRequest: { arguments: {} },
       capabilityId: 'ext_mail_app.delete_message',
       inputHash: BINDING.inputHash,
       summary: 'wants to run "Delete an email" from "Mail"',
@@ -211,6 +221,7 @@ describe('an extension tool names its extension (DOR-2685)', () => {
     // say "From Mail Pro" over a summary that says from "Mail".
     const service = described();
     service.request({
+      wholeRequest: { arguments: {} },
       capabilityId: 'ext_mail_app.delete_message',
       inputHash: BINDING.inputHash,
       summary: 'wants to run "Delete an email" from "Old Mail"',
@@ -222,11 +233,13 @@ describe('an extension tool names its extension (DOR-2685)', () => {
   it('leaves it off once the extension stops, and off every DorkOS action', () => {
     const service = described();
     const ext = service.request({
+      wholeRequest: { arguments: {} },
       capabilityId: 'ext_mail_app.delete_message',
       inputHash: BINDING.inputHash,
       summary: 'wants to run "Delete an email" from "Mail"',
     });
     const core = service.request({
+      wholeRequest: { arguments: {} },
       capabilityId: 'tasks.delete',
       inputHash: BINDING.inputHash,
       summary: 'Delete a task',

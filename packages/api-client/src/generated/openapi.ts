@@ -12187,8 +12187,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Read everything a pending Marketplace card is about
-         * @description The full list behind a Marketplace summary card: every reinstall or install and everything it would run, written out whole and swept for secrets, as the approval is bound to it. Only while the card is pending; 404 for any other approval.
+         * Read the request text behind a pending card
+         * @description The request text behind a pending card. Marketplace cards answer any caller. Other cards answer the person.
          */
         get: operations["approvals.get_full_detail"];
         put?: never;
@@ -15808,6 +15808,8 @@ export interface components {
             parked?: boolean;
             toolName: string;
             input: string;
+            /** @description True when the runtime received the call's arguments. */
+            inputComplete?: boolean;
             /** @description Server-derived display code for the exact request */
             requestCode?: string;
             title?: string;
@@ -15818,6 +15820,8 @@ export interface components {
             hasSuggestions: boolean;
             alwaysAllowScope?: components["schemas"]["AlwaysAllowScope"];
             alwaysAllowBreadth?: components["schemas"]["AlwaysAllowBreadth"];
+            /** @description What Always allow adds, one entry per change. */
+            alwaysAllowAdds?: string[];
         } | {
             /** @enum {string} */
             type: "question";
@@ -16493,6 +16497,10 @@ export interface components {
             approvalHasSuggestions?: boolean;
             approvalAlwaysAllowScope?: components["schemas"]["AlwaysAllowScope"] & unknown;
             approvalAlwaysAllowBreadth?: components["schemas"]["AlwaysAllowBreadth"] & unknown;
+            /** @description What Always allow adds, one entry per change. */
+            approvalAlwaysAllowAdds?: string[];
+            /** @description True when the runtime received the call's arguments. */
+            approvalInputComplete?: boolean;
             /**
              * @description How an approval was answered — drives the transcript receipt line
              * @enum {string}
@@ -16722,6 +16730,11 @@ export interface components {
             /** @enum {boolean} */
             detailWithheld?: true;
             detailNote?: string;
+            /**
+             * @description Where the card's request text is.
+             * @enum {string}
+             */
+            requestText?: "on-card" | "stored" | "too-long" | "missing";
             marketplaceSummary?: components["schemas"]["MarketplaceApprovalSummary"];
             subject?: components["schemas"]["ApprovalSubject"];
             /** @enum {string} */
@@ -17060,6 +17073,7 @@ export interface components {
             id: string;
             toolName: string;
             input: string;
+            inputComplete?: boolean;
             requestCode?: string;
             title?: string;
             displayName?: string;
@@ -17069,6 +17083,7 @@ export interface components {
             hasSuggestions: boolean;
             alwaysAllowScope?: components["schemas"]["AlwaysAllowScope"];
             alwaysAllowBreadth?: components["schemas"]["AlwaysAllowBreadth"];
+            alwaysAllowAdds?: string[];
         } | {
             seq: number;
             /** @enum {string} */
@@ -23160,7 +23175,17 @@ export interface components {
             displayName: string;
         };
         ApprovalFullDetailResponse: {
+            /** @enum {string} */
+            kind: "text";
             text: string;
+        } | {
+            /** @enum {string} */
+            kind: "fields";
+            fields: components["schemas"]["ApprovalRequestField"][];
+        };
+        ApprovalRequestField: {
+            name: string;
+            value: string;
         };
         PermissionsResponse: {
             preset: components["schemas"]["PermissionPreset"];
@@ -26955,6 +26980,7 @@ export interface operations {
                         id: string;
                         toolName: string;
                         input: string;
+                        inputComplete?: boolean;
                         requestCode?: string;
                         title?: string;
                         displayName?: string;
@@ -26964,6 +26990,7 @@ export interface operations {
                         hasSuggestions: boolean;
                         alwaysAllowScope?: components["schemas"]["AlwaysAllowScope"];
                         alwaysAllowBreadth?: components["schemas"]["AlwaysAllowBreadth"];
+                        alwaysAllowAdds?: string[];
                     } | {
                         seq: number;
                         /** @enum {string} */
@@ -97710,6 +97737,7 @@ export interface operations {
                         id: string;
                         toolName: string;
                         input: string;
+                        inputComplete?: boolean;
                         requestCode?: string;
                         title?: string;
                         displayName?: string;
@@ -97719,6 +97747,7 @@ export interface operations {
                         hasSuggestions: boolean;
                         alwaysAllowScope?: components["schemas"]["AlwaysAllowScope"];
                         alwaysAllowBreadth?: components["schemas"]["AlwaysAllowBreadth"];
+                        alwaysAllowAdds?: string[];
                     } | {
                         seq: number;
                         /** @enum {string} */
@@ -116868,7 +116897,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Read everything a pending Marketplace card is about result */
+            /** @description Read the request text behind a pending card result */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -116914,7 +116943,7 @@ export interface operations {
                 };
             };
             /**
-             * @description `not_found`: no pending card with a full list has that id.
+             * @description `not_found`: no pending card with a request text this caller may read has that id.
              *
              *     Says:
              *

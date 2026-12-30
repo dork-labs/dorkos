@@ -1,6 +1,6 @@
 import type { KeyboardEvent, ReactNode } from 'react';
 import { cn } from '@/layers/shared/lib';
-import { useStillAnswers } from '../model/use-still-answers';
+import { useStillAnswers } from '@/layers/shared/model';
 
 interface ApprovalAnswersProps {
   /** Whether the card may be answered yet (`useSettledCard`). Until then the answers keep their place, unseen. */

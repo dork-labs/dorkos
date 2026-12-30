@@ -178,12 +178,23 @@ export const approvals = sqliteTable(
     marketplaceSummary: text('marketplace_summary'),
 
     /**
-     * Everything a Marketplace card is about, written out whole and swept for
-     * secrets, or null (DOR-3070). Served by `GET /api/approvals/:id/full-detail`
-     * while the card is pending; the approval itself is bound to the
-     * disclosure this text describes, never to the summary.
+     * The request text behind the card, or null. Served by
+     * `GET /api/approvals/:id/full-detail` while the card is pending; the
+     * approval itself is bound to the request, never to the summary.
+     *
+     * On a Marketplace card (one with a `marketplaceSummary`) it is plain text,
+     * everything the card is about written out whole (DOR-3070). On any other
+     * card it is JSON, an ordered list of `{ name, value }` parts, where a value
+     * whose name says secret is hidden, and it is cleared once the card is answered or ends.
      */
     fullDetail: text('full_detail'),
+
+    /**
+     * Where the card's request text is. Null on a row written without one,
+     * which reads as a request that can't be shown whole. Kept after
+     * `fullDetail` is cleared, so a granted token can still be spent.
+     */
+    requestText: text('request_text', { enum: ['on-card', 'stored', 'too-long', 'missing'] }),
 
     /** Opaque label for who asked — an agent path, a display name, or null. */
     requestedBy: text('requested_by'),

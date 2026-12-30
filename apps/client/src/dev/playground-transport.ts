@@ -7,7 +7,11 @@ import {
   MOCK_CONTINUE_OPTIONS,
   MOCK_LIMIT_HISTORY,
 } from './showcases/account-mock-data';
-import { SAMPLE_FULL_DETAIL } from './showcases/marketplace-summary-samples';
+import {
+  SAMPLE_FULL_DETAIL,
+  SAMPLE_REQUEST_FIELDS,
+  SAMPLE_REQUEST_TEXT_ID,
+} from './showcases/marketplace-summary-samples';
 import { PLAYGROUND_NO_WORK, playgroundChatTree } from './showcases/work-graph-mock-data';
 
 /**
@@ -299,8 +303,14 @@ export function createPlaygroundTransport(): Transport {
       // page is the honest answer for a playground with no server: a quiet bell.
       // The community list also mounts in Messaging; no server means no connections.
       if (prop === 'listCommunityConnections') return async () => [];
-      // A Marketplace summary card's link opens a sheet that reads `text`.
-      if (prop === 'getApprovalFullDetail') return async () => ({ text: SAMPLE_FULL_DETAIL });
+      // A Marketplace summary card's link opens a sheet of text; the sample
+      // high-risk action draws its request in parts.
+      if (prop === 'getApprovalFullDetail') {
+        return async (approvalId: string) =>
+          approvalId === SAMPLE_REQUEST_TEXT_ID
+            ? { kind: 'fields', fields: SAMPLE_REQUEST_FIELDS }
+            : { kind: 'text', text: SAMPLE_FULL_DETAIL };
+      }
       // Re-seat: an agent that has answered, with one other account to move to.
       if (prop === 'getRoomReseatOptions') {
         return async () => ({

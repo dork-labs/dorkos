@@ -193,6 +193,11 @@ export function useAskReceipt(interactionId: string): AskReceipt | undefined {
   return useAskReceiptStore((state) => state.receipts[interactionId]);
 }
 
+/** Every receipt held, by prompt id. */
+export function useAskReceipts(): Readonly<Record<string, AskReceipt>> {
+  return useAskReceiptStore((state) => state.receipts);
+}
+
 /** Forget every receipt. Test seam; nothing in the app calls it. */
 export function clearAskReceipts(): void {
   for (const timer of settleTimers.values()) {

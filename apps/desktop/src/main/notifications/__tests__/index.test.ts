@@ -325,39 +325,39 @@ describe('watchNotifications — standing conditions', () => {
 });
 
 describe('watchNotifications — Asks', () => {
-  it('shows a Blocking banner for a pending approval, with Allow/Deny actions', () => {
+  it('shows a Blocking banner for a pending approval, with Deny as its only action', () => {
     start();
     sendAskPending({ interaction: approval() });
 
     expect(host.shown).toHaveLength(1);
     expect(host.shown[0]?.spec.title).toBe('A chat in myproj is waiting on your answer');
-    expect(host.shown[0]?.spec.actions).toEqual([{ label: 'Allow' }, { label: 'Deny' }]);
+    expect(host.shown[0]?.spec.actions).toEqual([{ label: 'Deny' }]);
   });
 
-  it('Allow POSTs the exact approve payload', () => {
+  it('opens the chat when a pending approval is clicked, and answers nothing', () => {
     start();
     sendAskPending({ sessionId: 'session-9', interaction: approval({ id: 'tool-9' }) });
 
-    host.shown[0]?.spec.onAction?.(0);
+    host.shown[0]?.spec.onClick?.();
 
-    // The request goes out synchronously inside the click, before the chain
-    // that reads its answer ever suspends.
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect(fetchMock).toHaveBeenCalledWith(
-      `http://localhost:${PORT}/api/sessions/session-9/answers`,
-      {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ kind: 'approve', toolCallId: 'tool-9' }),
-      }
-    );
+    expect(focusAndNavigate).toHaveBeenCalledWith('/session?session=session-9');
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('sends nothing for an action index with no button', () => {
+    start();
+    sendAskPending({ interaction: approval() });
+
+    host.shown[0]?.spec.onAction?.(1);
+
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it('Deny POSTs the exact deny payload', () => {
     start();
     sendAskPending({ sessionId: 'session-9', interaction: approval({ id: 'tool-9' }) });
 
-    host.shown[0]?.spec.onAction?.(1);
+    host.shown[0]?.spec.onAction?.(0);
 
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(fetchMock).toHaveBeenCalledWith(

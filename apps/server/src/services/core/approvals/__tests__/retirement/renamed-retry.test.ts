@@ -17,6 +17,7 @@ const binding = {
 };
 function ask() {
   return f.service.request({
+    wholeRequest: { arguments: {} },
     capabilityId: binding.capabilityId,
     inputHash: binding.inputHash,
     summary: 'Owned retired action',

@@ -29,6 +29,7 @@ import {
   clearAllApprovalTimeouts,
 } from './outbound.js';
 import type { ActiveStream, SlackOutboundState } from './outbound.js';
+import { isDenyOnlyAsk } from './approval.js';
 import { SlackPlatformClient } from './slack-platform-client.js';
 import { createSlackPresenceState, clearAllPresence, markAssistantThread } from './presence.js';
 import type { SlackPresenceState } from './presence.js';
@@ -586,6 +587,12 @@ export class SlackAdapter extends BaseRelayAdapter {
             'authorized. Whoever runs this DorkOS can add you under the connection’s ' +
             '“Approvers” setting.',
         });
+        return;
+      }
+
+      // An approve press counts only for a card that offered Approve.
+      if (approved && isDenyOnlyAsk(this.outboundState, sessionId, toolCallId)) {
+        this.logger.warn(`[Slack] ignored approve for a deny-only card: toolCallId=${toolCallId}`);
         return;
       }
 

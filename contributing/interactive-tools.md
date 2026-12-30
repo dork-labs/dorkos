@@ -437,7 +437,7 @@ if (tc.interactiveType === 'approval') {
 
 **5. User clicks Approve, Always Allow, or Deny**
 
-`ApprovalPrompt` shows the tool name, pretty-printed input JSON, SDK context fields (title, description, blocked path, decision reason), risk-level visual differentiation (high/medium/low Shield icon colors), and up to three buttons. On click:
+`ApprovalPrompt` names the tool, then draws the request in monospace (`ApprovalRequest`, `shared/ui`), the blocked path, any notes labelled with whose words they are, and up to three buttons. What it draws comes from `approvalRequestParts` in `@dorkos/shared/approval-request`, the one description every approval surface uses; transcripts and receipts keep `getToolLabel`. A runtime sets `inputComplete: true` on the approval when it received the call's arguments, and a card with no request to show offers no Allow. On click:
 
 ```typescript
 // Approve
@@ -456,7 +456,7 @@ await transport.denyTool(sessionId, toolCallId, reason);
 onDecided?.();
 ```
 
-When several tool approvals are pending at once, they collapse into one **burst card** (`AskStack`, `features/ask`) whose Allow all / Deny all answer the lot in a single call. It replaced `BatchApprovalBar` in DOR-1330; the transport methods are `batchApprove` and `batchDeny`:
+When several tool approvals are pending at once, they collapse into one **burst card** (`AskStack`, `features/ask`) that numbers every request above **Allow all**. It answers the ids it drew, and ignores a press in the 400 ms after that list changes. When a request on it can't be shown, it offers **Open chat** in place of Allow all. It replaced `BatchApprovalBar` in DOR-1330; the transport methods are `batchApprove` and `batchDeny`:
 
 ```typescript
 // Batch approve all pending

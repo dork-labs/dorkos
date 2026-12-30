@@ -210,8 +210,6 @@ export {
   extractAgentIdFromEnvelope,
   extractSessionIdFromEnvelope,
   extractApprovalData,
-  formatToolDescription,
-  formatToolDescriptionHtml,
   splitMessage,
   splitTelegramHtml,
   escapeHtml,

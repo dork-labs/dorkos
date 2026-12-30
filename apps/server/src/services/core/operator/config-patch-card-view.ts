@@ -9,11 +9,13 @@
  *
  * @module services/core/operator/config-patch-card-view
  */
+import type { CardDetail } from '../capabilities/approval-card/tier-decision.js';
 import { configManager } from '../config-manager.js';
 import {
   configPatchCardFits,
   describePatchDetail,
   describePatchSentence,
+  wholePatchDetail,
 } from './config-patch-card.js';
 
 /**
@@ -34,6 +36,13 @@ function patchOf(input: unknown): unknown {
   return (input as { patch?: unknown }).patch;
 }
 
+/** The detail, with its whole text when a value on it was shortened. */
+function patchDetail(patch: unknown, stored: unknown): CardDetail {
+  const text = describePatchDetail(patch, stored);
+  const whole = wholePatchDetail(patch, stored);
+  return text === whole ? text : { text, whole };
+}
+
 /**
  * The card fields `operator.config_patch` declares: its own sentence, and the
  * detail listing every setting old → new, riskiest first.
@@ -42,7 +51,7 @@ export const CONFIG_PATCH_CARD = {
   // The area rule wants fields declared; the sentence below replaces them.
   approvalDisplayFields: ['patch'],
   approvalSentence: (input: unknown) => describePatchSentence(patchOf(input)),
-  approvalViewDetail: (input: unknown) => describePatchDetail(patchOf(input), storedConfig()),
+  approvalViewDetail: (input: unknown) => patchDetail(patchOf(input), storedConfig()),
 } as const;
 
 /**

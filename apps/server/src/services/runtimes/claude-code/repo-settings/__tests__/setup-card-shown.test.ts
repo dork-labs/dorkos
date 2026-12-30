@@ -307,9 +307,10 @@ describe('the card as it is saved', () => {
     expect(approvals.listPending()[0]!.detail).toBe(`"DOCS_TOKEN": "${HIDDEN}"`);
   });
 
-  it('says when part of it is too long to show', () => {
+  it('keeps a long text whole beside the card', () => {
     const card = ask('+ plain line\n'.repeat(APPROVAL_DETAIL_STORED_MAX_LENGTH / 10));
-    expect(card.summary).toContain('Part of the change is too long to show here.');
+    expect(card.requestText).toBe('stored');
+    expect(card.summary).not.toContain('too long');
   });
 
   it('is one of the cards a backup shortens', () => {

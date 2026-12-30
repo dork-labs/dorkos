@@ -52,6 +52,7 @@ const input = () => ({
   ...hookProjectionBinding(full, true),
   summary: summariseHookProjection(full),
   detail: describeHookProjection(full),
+  wholeRequest: { arguments: {} },
   passive: true,
   packageRequest: {
     kind: 'hooks' as const,
@@ -241,7 +242,12 @@ describe('person-only individual hook reviews', () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     for (const second of [3, 2, 1]) {
       vi.setSystemTime(now - second * 1000);
-      service.request({ capabilityId: 'files.write', inputHash: `h${second}`, summary: 'Save' });
+      service.request({
+        wholeRequest: { arguments: {} },
+        capabilityId: 'files.write',
+        inputHash: `h${second}`,
+        summary: 'Save',
+      });
     }
     vi.useRealTimers();
     const server = app(false);
@@ -262,8 +268,12 @@ describe('person-only individual hook reviews', () => {
     vi.setSystemTime(Date.now() - 1000);
     const asked = [1, 2, 3, 4, 5, 6].map(
       (n) =>
-        service.request({ capabilityId: 'files.write', inputHash: `same-${n}`, summary: 'Save' })
-          .approvalId
+        service.request({
+          wholeRequest: { arguments: {} },
+          capabilityId: 'files.write',
+          inputHash: `same-${n}`,
+          summary: 'Save',
+        }).approvalId
     );
     vi.useRealTimers();
     const server = app(false);
@@ -288,6 +298,7 @@ describe('person-only individual hook reviews', () => {
 
   it('returns the separate incomplete outcome without changing the denied audit state', async () => {
     const ticket = service.request({
+      wholeRequest: { arguments: {} },
       capabilityId: 'harness.project_hooks',
       inputHash: 'legacy',
       summary: 'old cut card',

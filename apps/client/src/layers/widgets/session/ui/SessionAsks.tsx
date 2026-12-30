@@ -14,7 +14,7 @@ import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { Square } from 'lucide-react';
 import type { ToolCallState } from '@/layers/shared/model/chat-message-types';
 import { ApprovalPrompt, AskStack, QuestionPrompt, useAnswerAsk } from '@/layers/features/ask';
-import { cn, getToolLabel } from '@/layers/shared/lib';
+import { cn } from '@/layers/shared/lib';
 import { Button } from '@/layers/shared/ui';
 import type { InteractiveToolHandle } from '@/layers/features/chat';
 
@@ -122,11 +122,14 @@ export function SessionAsks({
           remainingMs: call.timeoutMs ?? 0,
           toolName: call.toolName,
           input: call.input ?? '',
+          inputComplete: call.approvalInputComplete,
           hasSuggestions: call.approvalHasSuggestions ?? false,
         },
       })),
     [pendingApprovals, sessionId]
   );
+  /** The prompts the burst card drew, by the ids it hands back. */
+  const drawn = (ids: readonly string[]) => burst.filter((ask) => ids.includes(ask.interaction.id));
 
   return (
     <>
@@ -136,10 +139,16 @@ export function SessionAsks({
           headline={`${pendingApprovals.length} tools are waiting on you`}
           items={pendingApprovals.map((call) => ({
             id: call.toolCallId,
-            line: getToolLabel(call.toolName, call.input ?? ''),
+            toolName: call.toolName,
+            input: call.input ?? '',
+            inputComplete: call.approvalInputComplete,
+            description: call.approvalDescription,
+            decisionReason: call.approvalDecisionReason,
+            blockedPath: call.approvalBlockedPath,
+            requestCode: call.approvalRequestCode,
           }))}
-          onAllowAll={() => void answerAll(burst, 'allow')}
-          onDenyAll={() => void answerAll(burst, 'deny')}
+          onAllowAll={(ids) => void answerAll(drawn(ids), 'allow')}
+          onDenyAll={(ids) => void answerAll(drawn(ids), 'deny')}
           isAnswering={isAnswering}
           error={error}
         />
@@ -166,7 +175,7 @@ export function SessionAsks({
               approvalStartedAt={activeInteraction.approvalStartedAt}
               approvalRemainingMs={activeInteraction.approvalRemainingMs}
               approvalParked={activeInteraction.approvalParked}
-              approvalTitle={activeInteraction.approvalTitle}
+              approvalInputComplete={activeInteraction.approvalInputComplete}
               approvalDisplayName={activeInteraction.approvalDisplayName}
               approvalDescription={activeInteraction.approvalDescription}
               approvalBlockedPath={activeInteraction.approvalBlockedPath}
@@ -174,6 +183,7 @@ export function SessionAsks({
               approvalHasSuggestions={activeInteraction.approvalHasSuggestions}
               approvalAlwaysAllowScope={activeInteraction.approvalAlwaysAllowScope}
               approvalAlwaysAllowBreadth={activeInteraction.approvalAlwaysAllowBreadth}
+              approvalAlwaysAllowAdds={activeInteraction.approvalAlwaysAllowAdds}
               approvalRequestCode={activeInteraction.approvalRequestCode}
               agentName={agentName}
               allowsDenyReason={allowsDenyReason}

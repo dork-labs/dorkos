@@ -302,8 +302,24 @@ describe('Marketplace summary approval card', () => {
     });
   });
 
+  describe('a long hex run in a package hook', () => {
+    const command = 'git show f3a9c1d47b8e5026aa11bb22cc33dd44';
+    const hooks = [{ event: 'Stop', matcher: null, command, source: null }];
+
+    it.each([
+      ['an install', () => install({ ...flowSizedPreview(), hooks: [{ event: 'Stop', command }] })],
+      ['an update', () => updateRequest([update({ disclosed: { ...bulkyUnchanged(), hooks } })])],
+    ])('is readable in the row and the full list for %s', async (_what, request) => {
+      await provider.requestInstallConfirmation(request());
+
+      expect(rows().find((row) => row.kind === 'hook')?.command).toBe(JSON.stringify(command));
+      expect(approvals.fullDetail(card().approvalId)).toContain(command);
+      expect(card().detail).not.toContain(command);
+    });
+  });
+
   describe('a summary that cannot be stored whole fails closed (Security, #3356)', () => {
-    /** One host the redactor leaves alone, far past a row's 4,000-character bound. */
+    /** One host far past a row's 4,000-character bound. */
     const longHost = Array.from({ length: 2000 }, (_, i) => `l${i % 10}`).join('.');
     const withLongHost = () => ({ ...flowSizedPreview(), externalHosts: [longHost] });
 
@@ -342,6 +358,7 @@ describe('Marketplace summary approval card', () => {
 
       expect(() =>
         approvals.request({
+          wholeRequest: { arguments: {} },
           capabilityId: 'marketplace.install',
           inputHash: 'sha256:any',
           summary: 'Install "sample"',
