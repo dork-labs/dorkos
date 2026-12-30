@@ -4,10 +4,14 @@ import { describeError, request } from '../api.js';
 import { describeReauthenticationError } from '../account-controls.js';
 import {
   categoryLabel,
+  copyEffect,
   defaultNotify,
   EVIDENCE_WORDING,
   hostTargetLabel,
+  noticeEffect,
+  notifyHint,
   TAKEDOWN_CATEGORIES,
+  toldPeople,
   type HostTakedown,
   type TakedownCategory,
 } from './takedowns.js';
@@ -17,7 +21,6 @@ type TargetKind = 'entry' | 'attachment' | 'icon';
 type Page = { takedowns: HostTakedown[]; nextAfter: string | null; evidenceStore: boolean };
 
 const PAGE_SIZE = 20;
-const DEFAULT_CATEGORY: TakedownCategory = 'illegal_content';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
 const TARGETS: { value: TargetKind; label: string; idLabel?: string }[] = [
   { value: 'entry', label: 'A message', idLabel: 'Message ID' },
@@ -41,9 +44,11 @@ export function HostTakedowns({ community }: { community: TakedownCommunity }) {
   const [page, setPage] = useState<Page | null>(null);
   const [kind, setKind] = useState<TargetKind>('entry');
   const [targetId, setTargetId] = useState('');
-  const [category, setCategory] = useState<TakedownCategory>(DEFAULT_CATEGORY);
+  const [category, setCategory] = useState<TakedownCategory | null>(null);
   const [reference, setReference] = useState('');
-  const [notify, setNotify] = useState(defaultNotify(DEFAULT_CATEGORY));
+  const [notify, setNotify] = useState(false);
+  // Unticked by hand for this case: changing the reason must not tick it again.
+  const [declined, setDeclined] = useState(false);
   const [password, setPassword] = useState('');
   const [releasing, setReleasing] = useState<HostTakedown | null>(null);
   const [releasePassword, setReleasePassword] = useState('');
@@ -102,7 +107,7 @@ export function HostTakedowns({ community }: { community: TakedownCommunity }) {
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
-    if (!ready) return;
+    if (!ready || !category) return;
     const body = {
       target:
         kind === 'entry'
@@ -137,8 +142,9 @@ export function HostTakedowns({ community }: { community: TakedownCommunity }) {
       attempt.current = null;
       setTargetId('');
       setReference('');
-      setCategory(DEFAULT_CATEGORY);
-      setNotify(defaultNotify(DEFAULT_CATEGORY));
+      setCategory(null);
+      setNotify(false);
+      setDeclined(false);
     }
   }
 
@@ -200,8 +206,7 @@ export function HostTakedowns({ community }: { community: TakedownCommunity }) {
             {!page.evidenceStore && (
               <Notice tone="info" className="small mb-3">
                 <strong>
-                  Takedowns won’t keep a copy for the authorities. Set an evidence store first if
-                  you need one.
+                  There is no evidence store, so some reasons keep no copy. Check the reason first.
                 </strong>
               </Notice>
             )}
@@ -246,24 +251,43 @@ export function HostTakedowns({ community }: { community: TakedownCommunity }) {
                   </span>
                 </div>
               )}
-              <div className="field">
-                <Label htmlFor={`${prefix}-category`}>Reason</Label>
-                <select
-                  id={`${prefix}-category`}
-                  value={category}
-                  onChange={(event) => {
-                    const next = event.target.value as TakedownCategory;
-                    setCategory(next);
-                    setNotify(defaultNotify(next));
-                  }}
-                >
-                  {TAKEDOWN_CATEGORIES.map((item) => (
-                    <option key={item.value} value={item.value}>
-                      {item.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
+              <fieldset className="field">
+                <legend className="text-sm font-medium">Reason</legend>
+                {TAKEDOWN_CATEGORIES.map((item) => {
+                  const id = `${prefix}-category-${item.value}`;
+                  return (
+                    <div key={item.value} className="relative flex items-start gap-3 py-1.5">
+                      <input
+                        id={id}
+                        type="radio"
+                        name={`${prefix}-category`}
+                        className="relative z-10 mt-1 size-4 shrink-0"
+                        checked={category === item.value}
+                        required
+                        aria-describedby={`${id}-effect`}
+                        onChange={() => {
+                          setCategory(item.value);
+                          setNotify(defaultNotify(item.value) && !declined);
+                        }}
+                      />
+                      <div className="min-w-0">
+                        <Label
+                          htmlFor={id}
+                          className="after:absolute after:inset-0 after:content-['']"
+                        >
+                          {item.label}
+                        </Label>
+                        <span id={`${id}-effect`} className="hint block">
+                          <span className="block">
+                            {copyEffect(item.value, page.evidenceStore)}
+                          </span>
+                          <span className="block">{noticeEffect(item.value, kind)}</span>
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })}
+              </fieldset>
               <div className="field">
                 <Label htmlFor={`${prefix}-reference`}>Your case number (optional)</Label>
                 <Input
@@ -276,7 +300,7 @@ export function HostTakedowns({ community }: { community: TakedownCommunity }) {
                   onChange={(event) => setReference(event.target.value)}
                 />
                 <span id={`${prefix}-reference-hint`} className="hint">
-                  Letters, numbers, and . _ : - only. The owner and the author see it.
+                  Letters, numbers, and . _ : - only. Everyone you tell sees it.
                 </span>
               </div>
               <div className="mb-4">
@@ -285,15 +309,22 @@ export function HostTakedowns({ community }: { community: TakedownCommunity }) {
                     type="checkbox"
                     className="size-4 shrink-0"
                     checked={notify}
+                    disabled={!category}
                     aria-describedby={`${prefix}-notify-hint`}
-                    onChange={(event) => setNotify(event.target.checked)}
+                    onChange={(event) => {
+                      setNotify(event.target.checked);
+                      setDeclined(!event.target.checked);
+                    }}
                   />
-                  Tell the owner and the author
+                  Tell the {toldPeople(kind)}
                 </Label>
                 <span id={`${prefix}-notify-hint`} className="small muted mt-1 block pl-7">
-                  {category === 'child_safety'
-                    ? 'Off for child safety: telling the uploader can warn someone under investigation.'
-                    : 'They see the reason and your case number, never who reported it.'}
+                  <span className="block">{notifyHint(category)}</span>
+                  {kind === 'entry' && (
+                    <span className="block">
+                      A removed message always shows that the server admin removed it.
+                    </span>
+                  )}
                 </span>
               </div>
               <div className="field">
@@ -307,28 +338,34 @@ export function HostTakedowns({ community }: { community: TakedownCommunity }) {
                   onChange={(event) => setPassword(event.target.value)}
                 />
               </div>
-              <Button type="submit" variant="destructive" disabled={busy || !ready || !password}>
+              <Button
+                type="submit"
+                variant="destructive"
+                disabled={busy || !ready || !category || !password}
+              >
                 Take down
               </Button>
             </form>
-            <h3 className="mt-8 mb-2 text-base">Takedowns</h3>
-            {page.takedowns.length === 0 ? (
-              <p className="small muted">Nothing has been taken down here.</p>
-            ) : (
-              <ul className="stack m-0 list-none p-0">
-                {page.takedowns.map((takedown) => (
-                  <TakedownRow
-                    key={takedown.id}
-                    takedown={takedown}
-                    evidenceStore={page.evidenceStore}
-                    legalHold={community.legalHold !== null}
-                    busy={busy}
-                    onRetry={() => void retry(takedown)}
-                    onRelease={() => setReleasing(takedown)}
-                  />
-                ))}
-              </ul>
-            )}
+            <div className="mt-8">
+              <h3 className="mb-2 text-base">Takedowns</h3>
+              {page.takedowns.length === 0 ? (
+                <p className="small muted">Nothing has been taken down here.</p>
+              ) : (
+                <ul className="stack m-0 list-none p-0">
+                  {page.takedowns.map((takedown) => (
+                    <TakedownRow
+                      key={takedown.id}
+                      takedown={takedown}
+                      evidenceStore={page.evidenceStore}
+                      legalHold={community.legalHold !== null}
+                      busy={busy}
+                      onRetry={() => void retry(takedown)}
+                      onRelease={() => setReleasing(takedown)}
+                    />
+                  ))}
+                </ul>
+              )}
+            </div>
             {page.nextAfter && (
               <Button
                 variant="secondary"
@@ -408,7 +445,7 @@ function TakedownRow({
         {categoryLabel(takedown.category)}
         {takedown.reference ? ` (${takedown.reference})` : ''} ·{' '}
         <time dateTime={takedown.createdAt}>{new Date(takedown.createdAt).toLocaleString()}</time> ·{' '}
-        {takedown.notify ? 'Owner and author told' : 'Owner and author not told'}
+        {takedown.notify ? 'Notice sent' : 'No notice sent'}
       </p>
       <p className="small mb-0">
         {EVIDENCE_WORDING[state]}
