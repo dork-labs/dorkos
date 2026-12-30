@@ -1,0 +1,33 @@
+{
+  "runtime": "opencode",
+  "runtimeVersion": "1.19.6",
+  "revision": "e8535a2d56685e8794a8f54211f71f20dcd465ac",
+  "source": "live-conformance",
+  "mode": "live",
+  "model": {
+    "name": "qwen2.5-coder:7b",
+    "runner": "Ollama",
+    "runnerVersion": "0.40.26",
+    "digest": "sha256:dae161e27b0e90dd1856c8bb3209201fd6736d8eb66298e75ed87571486f4364",
+    "configuredContextTokens": 32768
+  },
+  "cases": [
+    {
+      "id": "RT-STR-03",
+      "status": "passed"
+    },
+    {
+      "id": "RT-STR-04",
+      "status": "passed"
+    },
+    {
+      "id": "RT-CMP-03",
+      "status": "passed",
+      "scope": "The reply reported positive token and window counts with a configured window. This run did not test automatic discovery."
+    }
+  ],
+  "binary": {
+    "platform": "darwin-arm64",
+    "digest": "sha256:caf965f08f58574a79a9b5b579856d1cf443e8ed55d310e3529ddd5ae8cf5698"
+  }
+}

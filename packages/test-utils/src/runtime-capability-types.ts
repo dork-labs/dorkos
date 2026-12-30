@@ -32,7 +32,8 @@ export type EvidenceTier = 'U' | 'E' | 'L';
 
 /** The exact case behind a cell's proof claim. */
 export type MatrixEvidenceReference =
-  { tier: 'U' | 'E'; file: string; title: string } | { tier: 'L'; file: string; caseId: string };
+  | { tier: 'U' | 'E'; file: string; title: string }
+  | { tier: 'L'; file: string; runtimeVersion: string; caseId: string };
 
 /** One runtime's answer to one capability. */
 export interface MatrixCell {

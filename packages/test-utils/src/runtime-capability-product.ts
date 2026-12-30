@@ -40,6 +40,19 @@ function tested(tier: 'U' | 'E', file: string, ...titles: string[]): MatrixCell 
   };
 }
 
+/** The scripted tool waits for an answer and covers both outcomes. */
+export const SCRIPTED_TOOL_APPROVAL: MatrixCell = {
+  ...tested(
+    'U',
+    'apps/server/src/services/runtimes/test-mode/__tests__/interactive-scenarios.test.ts',
+    'blocks on the approval, then runs the tool when it is approved',
+    'refuses the tool when it is denied, and carries the reason'
+  ),
+  status: 'partial',
+  reason:
+    'The scripted scenario waits for approval and honors a refusal. The scenario chooses when to ask, so it does not test permission mode selection.',
+};
+
 const CODEX_RESTART = '[offline Linux ARM64 test](../../apps/e2e/codex-native/host-restart.ts)';
 
 /** The resumed Codex turn receives the earlier exchange after the server restarts. */

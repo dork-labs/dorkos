@@ -12,7 +12,7 @@ To add a capability, add a row to `packages/test-utils/src/runtime-capability-ma
 
 The census checks legacy `U` claims against runtime and conformance test titles. An explicit `U` or `E` reference names a test file and its exact test title. The census also checks the declared runtime flags, row IDs, and generated guide.
 
-An `L` reference names a passing case in a JSON receipt under `contributing/capabilities/runtime-evidence/`. Give the receipt a `runtime`, `runtimeVersion`, 40-character Git `revision`, `source` (`live-conformance`, `eval`, or `harness-smoke`), and `mode` set to `live`. Record each case’s `id` and `status` in `cases`. Review the scope of the run before citing it for a cell.
+An `L` reference names a passing case in a JSON receipt under `contributing/capabilities/runtime-evidence/`. Give the receipt a `runtime`, `runtimeVersion`, 40-character Git `revision`, `source` (`live-conformance`, `eval`, or `harness-smoke`), and `mode` set to `live`. Record each case’s `id` and `status` in `cases`. Use the row ID as the case ID. For a named case, add `capabilityId` with the row ID. Cite the tested `runtimeVersion` alongside the case ID in the matrix. A live result applies only to that version and the conditions recorded in the receipt.
 
 `test-mode` is the scripted fixture runtime the browser tests use, not a product runtime.
 
@@ -24,7 +24,7 @@ An `L` reference names a passing case in a JSON receipt under `contributing/capa
 | codex | 39 | 5 | 0 | 2 | 7 | 1 |
 | opencode | 36 | 3 | 0 | 3 | 9 | 3 |
 | doe | 40 | 0 | 0 | 2 | 11 | 1 |
-| test-mode | 28 | 0 | 10 | 0 | 0 | 16 |
+| test-mode | 27 | 2 | 9 | 0 | 0 | 16 |
 
 ## Sessions
 
@@ -53,7 +53,7 @@ An `L` reference names a passing case in a JSON receipt under `contributing/capa
 | --- | --- | --- | --- | --- | --- | --- |
 | RT-STR-01 | A well-formed turn stream | yes (U) | yes (U) | yes (U) | yes (U) | yes (U) |
 | RT-STR-02 | A failed turn says so | yes (U) | yes (U) | yes (U) | yes (U) | yes (U) |
-| RT-STR-03 | Never repeat the person’s message back | yes (U) | yes (U) | yes (U, L) | yes (U) | yes (U) |
+| RT-STR-03 | Never repeat the person’s message back | yes (U) | yes (U) | yes (U, L) | yes (U) | partial (U) |
 | RT-STR-04 | Read a conversation’s history | yes (U) | yes (U) | yes (U, L) | yes (U) | yes (U) |
 | RT-STR-05 | History DorkOS keeps | n/a | yes (U) | yes (U) | yes (U) | yes (U) |
 | RT-STR-06 | Honest live status | yes (U) | yes (U) | yes (U) | yes (U) | yes (U) |
@@ -63,9 +63,9 @@ An `L` reference names a passing case in a JSON receipt under `contributing/capa
 - **RT-STR-01** A turn yields only well-formed stream events and always ends with exactly one `done`.
 - **RT-STR-02** A turn that fails yields a typed `error` event before its `done`, never silence.
 - **RT-STR-03** The agent’s output never echoes the trigger or any context DorkOS wrapped around it.
-  - opencode. L [RT-STR-03](../../contributing/capabilities/runtime-evidence/opencode-1.19.3-ollama-2026-12-04.json)
+  - opencode. L [RT-STR-03 on 1.19.6](../../contributing/capabilities/runtime-evidence/opencode-1.19.6-ollama-2026-12-29.json)
 - **RT-STR-04** After a turn completes, the session’s history reads back as messages, never a throw.
-  - opencode. L [RT-STR-04](../../contributing/capabilities/runtime-evidence/opencode-1.19.3-ollama-2026-12-04.json)
+  - opencode. L [RT-STR-04 on 1.19.6](../../contributing/capabilities/runtime-evidence/opencode-1.19.6-ollama-2026-12-29.json)
 - **RT-STR-05** A runtime whose backend keeps no readable transcript has DorkOS record the turn, so it survives a server restart. _(flag `logBackedHistory`)_
 - **RT-STR-06** A session reports a running turn while it runs and idle the moment it ends, and a session that never ran reports idle.
 - **RT-STR-07** The durable event stream names the counter it numbers events with, so a reconnect replays from the right place.
@@ -75,9 +75,10 @@ An `L` reference names a passing case in a JSON receipt under `contributing/capa
 
 | ID | Capability | claude-code | codex | opencode | doe | test-mode |
 | --- | --- | --- | --- | --- | --- | --- |
-| RT-TOOL-01 | Ask before a tool runs | yes (U) | yes (U) | yes (U) | yes (U) | unverified |
+| RT-TOOL-01 | Ask before a tool runs | yes (U) | yes (U) | yes (U) | yes (U) | partial (U) |
 
-- **RT-TOOL-01** When the permission mode says so, a tool call stops on an approval card and runs only on yes. _(flag `supportsToolApproval`)_
+- **RT-TOOL-01** When the mode requires approval, the tool waits for a yes on the card. _(flag `supportsToolApproval`)_
+  - test-mode. U [blocks on the approval, then runs the tool when it is approved](../../apps/server/src/services/runtimes/test-mode/__tests__/interactive-scenarios.test.ts), U [refuses the tool when it is denied, and carries the reason](../../apps/server/src/services/runtimes/test-mode/__tests__/interactive-scenarios.test.ts)
 
 ## Questions
 
@@ -209,11 +210,12 @@ An `L` reference names a passing case in a JSON receipt under `contributing/capa
 | --- | --- | --- | --- | --- | --- | --- |
 | RT-CMP-01 | Compact the conversation | yes (U) | yes (U) | yes (U) | yes (U) | yes (U) |
 | RT-CMP-02 | The agent can ask for its own conversation to be compacted | yes (U) | yes (U) | yes (U) | yes (U) | yes (U) |
-| RT-CMP-03 | Report how full the conversation is | yes (U) | yes (U) | yes (U) | yes (U) | yes (U) |
+| RT-CMP-03 | Report how full the conversation is | yes (U) | yes (U) | yes (U, L) | yes (U) | yes (U) |
 
 - **RT-CMP-01** The person can ask for the conversation to be compacted, and progress is reported while it runs. _(flag `commandIntents.compact`)_
 - **RT-CMP-02** An agent asks for its own conversation to be summarized; it runs after the turn ends, and the chat says the agent asked. Its focus note is used where the runtime takes one (Claude Code). _(flag `commandIntents.compact`)_
 - **RT-CMP-03** After each reply the runtime reports the tokens in the context and the size of the window, so DorkOS can tell the agent when it passes 80%. A model whose window the runtime cannot learn reports no window rather than a guess.
+  - opencode. L [RT-CMP-03 on 1.19.6](../../contributing/capabilities/runtime-evidence/opencode-1.19.6-ollama-2026-12-29.json)
 
 ## Rooms
 
@@ -312,6 +314,8 @@ Every cell that is not `yes`, `no` or `n/a`, planned work first.
 | RT-SES-03 | codex | partial |  | In an [offline Linux ARM64 test](../../apps/e2e/codex-native/host-restart.ts), the resumed Codex turn receives the earlier messages after the DorkOS server restarts. Live models remain unverified. |
 | RT-SES-03 | opencode | partial |  | Offline checks cover an [OpenCode restart](../../apps/server/src/services/runtimes/opencode/__tests__/package-grants.binary.test.ts) and a [graceful DorkOS restart on Linux x64](../../apps/e2e/README.md#native-opencode-restart-test). Only the resumed chat sent its earlier exchange to the scripted model. Resume with a live model remains unverified. |
 | RT-SES-04 | codex | partial |  | In an [offline Linux ARM64 test](../../apps/e2e/codex-native/host-restart.ts), reopening the chat and sending another message preserves the DorkOS chat ID and Codex thread ID. Session listing remains unverified. |
+| RT-STR-03 | test-mode | partial |  | The scripted reply repeats the message by design. It still leaves out the context DorkOS added. |
+| RT-TOOL-01 | test-mode | partial |  | The scripted scenario waits for approval and honors a refusal. The scenario chooses when to ask, so it does not test permission mode selection. |
 | RT-MCP-02 | claude-code | partial |  | The SDK factory builds options for enabled stdio servers from the agent’s manifest. A tool call remains unverified. |
 | RT-MCP-02 | codex | partial |  | Managed HTTP server settings reach app-server. SSE servers are excluded. |
 | RT-MCP-02 | opencode | partial |  | Enabled stdio and HTTP servers register before the prompt. SSE is excluded. |
@@ -322,7 +326,6 @@ Every cell that is not `yes`, `no` or `n/a`, planned work first.
 | RT-SES-03 | test-mode | unverified |  | test-mode is a scripted fixture with no backend behind it. |
 | RT-SES-04 | test-mode | unverified |  | test-mode is a scripted fixture with no backend behind it. |
 | RT-SES-07 | test-mode | unverified |  | test-mode is a scripted fixture with no backend behind it. |
-| RT-TOOL-01 | test-mode | unverified |  | test-mode is a scripted fixture with no backend behind it. |
 | RT-PERM-04 | claude-code | unverified |  | Declared and offered; no test pins that a plan-mode turn changes nothing. |
 | RT-PLG-02 | test-mode | unverified |  | test-mode is a scripted fixture with no backend behind it. |
 | RT-PLG-03 | test-mode | unverified |  | test-mode is a scripted fixture with no backend behind it. |

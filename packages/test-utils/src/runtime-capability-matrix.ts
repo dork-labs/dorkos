@@ -43,9 +43,10 @@ import {
   OPENCODE_RESUME_EVIDENCE,
   OPENCODE_SESSION_ID_EVIDENCE,
   PRODUCT_RUNTIME_CAPABILITIES,
+  SCRIPTED_TOOL_APPROVAL,
 } from './runtime-capability-product.js';
 import { renderRuntimeCapabilityRows } from './runtime-capability-renderer.js';
-import { STREAMING_CAPABILITIES } from './runtime-capability-streaming.js';
+import { openCodeLive, STREAMING_CAPABILITIES } from './runtime-capability-streaming.js';
 
 export {
   HAS_CAPABILITY,
@@ -180,15 +181,14 @@ export const RUNTIME_CAPABILITIES: readonly RuntimeCapability[] = [
     id: 'RT-TOOL-01',
     group: 'TOOL',
     title: 'Ask before a tool runs',
-    expected:
-      'When the permission mode says so, a tool call stops on an approval card and runs only on yes.',
+    expected: 'When the mode requires approval, the tool waits for a yes on the card.',
     flag: flag('supportsToolApproval'),
     cells: {
       'claude-code': yes,
       codex: yes,
       opencode: yes,
       doe: yes,
-      'test-mode': { status: 'unverified', reason: TEST_FIXTURE },
+      'test-mode': SCRIPTED_TOOL_APPROVAL,
     },
   },
 
@@ -679,7 +679,7 @@ export const RUNTIME_CAPABILITIES: readonly RuntimeCapability[] = [
     // Codex's column is app-server; on exec the reading comes from the turn's
     // rollout file. OpenCode's window comes from its sidecar's model catalog,
     // since its usage event names none.
-    cells: all(yes),
+    cells: { ...all(yes), opencode: openCodeLive('RT-CMP-03') },
   },
   ...PRODUCT_RUNTIME_CAPABILITIES,
   ...GUARD_CAPABILITIES,
