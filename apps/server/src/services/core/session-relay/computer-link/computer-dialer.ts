@@ -55,6 +55,7 @@ import type { LeaseHolders } from '../runner-lease/compose-leases.js';
 import { wireComputerAsks } from '../wire-clients/asks-client.js';
 import { computerReport } from '../wire-clients/computer-report.js';
 import { HeldTurns } from '../wire-clients/held-turns.js';
+import { LiveRules, type LiveRulesDeps } from '../wire-clients/live-rules.js';
 import { rulesHolderFeed, type RulesHolderFeed } from '../wire-clients/rules-holder-feed.js';
 import { TurnTaker, type TurnTakerDeps } from '../wire-clients/turn-taker.js';
 import {
@@ -78,7 +79,7 @@ export interface ComputerDialerOptions {
   /** The runtime registry the reads find a chat's runtime in. */
   registry: ChatRuntimes;
   /** This computer's face, runtimes and chats, as the turn taker reads them. */
-  turns: TurnTakerDeps;
+  turns: TurnTakerDeps & { raiseRules: LiveRulesDeps['raise'] };
   /** Ends every chat under an agent's folder when its runner lease ends (W18). */
   endChatsUnder: LeaseHolders['endChatsUnder'];
   /** Opens the socket; the real WebSocket by default. */
@@ -163,11 +164,12 @@ export function composeComputerLink(options: ComputerDialerOptions): ComputerLin
   // Every copy an earlier boot left is gone before any copy is taken (§5.6).
   const disk = new RulesDisk(() => dorkHome);
   disk.clearAtBoot();
-  const rules = new ComputerRules({
+  const rules: ComputerRules = new ComputerRules({
     pin: () => readRelayPin(dorkHome),
     agents,
     leases: { holds: (agentId) => leases.holds(agentId) },
     disk,
+    landed: (runId) => live.check(runId),
     ...(options.steady ? { steady: options.steady } : {}),
     ...(options.wall ? { wall: options.wall } : {}),
   });
@@ -219,6 +221,14 @@ export function composeComputerLink(options: ComputerDialerOptions): ComputerLin
     turns,
     askStop: (runId) => dispatcher.askStop(runId),
   });
+  // Each running turn is held to its copy as the home changes, renews or ends it.
+  const live: LiveRules = new LiveRules({
+    rules,
+    turns,
+    raise: options.turns.raiseRules,
+    stop: (runId) => taker.stopRun(runId),
+  });
+  const unwatchRules = live.watch();
   // Whether the home answered this connection's first status. Before that the
   // two have agreed nothing, so an ask would be refused for good, not sent again.
   let answered = false;
@@ -272,13 +282,14 @@ export function composeComputerLink(options: ComputerDialerOptions): ComputerLin
       record: (record) => records.record(record),
     },
     dispatcher,
-    turnRules: rulesHolderFeed(rules, turns, chatKeyOf),
+    turnRules: rulesHolderFeed(rules, turns, live, chatKeyOf),
     turns,
     asks,
     report,
     keepUp: () => dialer.keepUp(),
     close: () => {
       closed = true;
+      unwatchRules();
       records.close();
       dialer.close();
       leases.clear();

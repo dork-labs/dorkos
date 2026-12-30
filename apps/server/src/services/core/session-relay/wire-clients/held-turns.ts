@@ -65,6 +65,8 @@ export interface HeldTurn {
   endedAs?: EndedFact;
   /** The receipt that ended it. */
   stopped?: InterruptReceipt;
+  /** A stop could not confirm that its processes ended: it may do nothing more here. */
+  unconfirmed?: true;
 }
 
 /** What the held runs read and write through. */

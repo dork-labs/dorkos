@@ -17,8 +17,9 @@ import type { StreamEvent } from '@dorkos/shared/types';
 import { env } from '../env.js';
 import { openComputerDb, startComputer, type ComputerEntry } from '../computer-entry.js';
 import { peekProjector } from '../services/session/session-state-projector.js';
+import { turnRulesOf } from '../services/session/turn-port/turn-rules/holder.js';
 import { turnFacts } from '../services/session/turn-port/facts.js';
-import { AGENT } from '../services/core/session-relay/rules-copy/__tests__/rules-fixture.js';
+import { AGENT, RULES } from '../services/core/session-relay/rules-copy/__tests__/rules-fixture.js';
 import { turnStartOf } from '../services/core/hub-relay/__tests__/wire-turns-parts.js';
 import { runtimeRegistry } from '../services/core/runtime-registry.js';
 import { createSpaceDouble } from '../startup/compose/__tests__/space-double.js';
@@ -165,6 +166,37 @@ describe('a turn the home starts on an agent computer', () => {
     await vi.waitFor(() => expect(kinds(runId)).toContain('delivered'), 10_000);
 
     expect(await home.control({ op: 'turn.stop', runId })).toMatchObject({ outcome: 'acked' });
+    await vi.waitFor(
+      () => expect(home.facts(runId).at(-1)).toMatchObject({ kind: 'ended', ending: 'stopped' }),
+      10_000
+    );
+  }, 30_000);
+
+  it('takes a mark the home raises mid-turn and goes on, and stops on any other change', async () => {
+    const runId = ulid();
+    runtime.interruptQuery.mockImplementation(async () => {
+      finish();
+      return { outcome: 'acked', runtime: 'test-mode' };
+    });
+    await home.putCopy(runId);
+    await home.start(runId, agentHome);
+    await vi.waitFor(() => expect(kinds(runId)).toContain('delivered'), 10_000);
+    const marked = {
+      ...RULES,
+      marks: { outsider: true, teammate: [] },
+      tools: { ...RULES.tools, held: ['rooms.post'] },
+    };
+    await home.putCopy(runId, { version: 2, rules: marked });
+    const { sessionId } = turnStartOf(runId).run;
+    expect(turnRulesOf(sessionId, runId)).toMatchObject({
+      marks: { outsider: true },
+      tools: { held: ['rooms.post'] },
+    });
+    expect(runtime.interruptQuery).not.toHaveBeenCalled();
+
+    await home.putCopy(runId, { version: 3, rules: { ...marked, unattended: true } });
+    // Acknowledged only once the turn had stopped.
+    expect(runtime.interruptQuery).toHaveBeenCalledTimes(1);
     await vi.waitFor(
       () => expect(home.facts(runId).at(-1)).toMatchObject({ kind: 'ended', ending: 'stopped' }),
       10_000
