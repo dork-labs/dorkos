@@ -157,6 +157,8 @@ describe('runTelemetryStatus', () => {
     expect(out).toContain('Install events');
     expect(out).toContain('config: true');
     expect(out).toContain('made a telemetry choice');
+    // An answer holds for every build, so there is nothing to differ.
+    expect(out).not.toContain('app can differ');
   });
 
   it('flags that a kill switch forces enabled channels off', () => {
@@ -168,11 +170,10 @@ describe('runTelemetryStatus', () => {
     expect(out).toContain('kill switch');
   });
 
-  it('prints exactly what it did before the ADR while the per-build default is off', () => {
+  it('prints what it did before the ADR while the per-build default is off, and that the app can differ', () => {
     const store = createMockStore({ userHasDecided: false, channelNotice: INFORMED });
     const off = makeDeps(store);
     runTelemetryStatus(off);
-    // origin/main's output for this store, before the per-build default existed.
     expect(off.lines).toEqual([
       'Telemetry status',
       '',
@@ -182,6 +183,7 @@ describe('runTelemetryStatus', () => {
       '  Feature usage     off (config: false)',
       '',
       'You have not chosen yet, so DorkOS will ask on first run.',
+      'This shows what the dorkos command does. The DorkOS app can differ: check Settings › Privacy & data there.',
       '',
       'Config file: /tmp/config.json',
     ]);

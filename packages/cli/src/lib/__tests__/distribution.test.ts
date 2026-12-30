@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 
-import { cliDistribution, stampCliLaunch } from '../distribution.js';
+import { channelDefaultOfKind, cliDistribution, stampCliLaunch } from '../distribution.js';
 
 describe('stampCliLaunch', () => {
   it('hands the server the entry, the version and the distribution', () => {
@@ -59,5 +59,20 @@ describe('cliDistribution', () => {
     expect(cliDistribution('/Users/kai/dorkos/packages/cli/dist/bin/cli.js', 'desktop')).toBe(
       'dev'
     );
+  });
+});
+
+describe('channelDefaultOfKind', () => {
+  // What the server answers inside the published npm bundle: it could not tell the kind.
+  const facts = { installKind: 'unknown', stamps: ['npm'], serverNeedsChoice: false };
+
+  it('reads a published npm build as sharing by default, though the server says unknown', () => {
+    expect(channelDefaultOfKind(facts, 'npm')).toBe('inform');
+    expect(channelDefaultOfKind(facts, 'homebrew')).toBe('inform');
+  });
+
+  it('stays off without the stamp, or from source', () => {
+    expect(channelDefaultOfKind({ ...facts, stamps: [] }, 'npm')).toBe('off');
+    expect(channelDefaultOfKind(facts, 'dev')).toBe('off');
   });
 });

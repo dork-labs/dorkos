@@ -41,7 +41,7 @@ import {
   type TelemetryDropRecord,
 } from '@dorkos/shared/telemetry-drop-record';
 import { TELEMETRY_CLI_CHOICE_FILENAME } from '@dorkos/shared/telemetry-product-events';
-import { cliDistribution } from '../../lib/distribution.js';
+import { channelDefaultOfKind, cliDistribution } from '../../lib/distribution.js';
 import type { ConfigStore } from '../../config-commands.js';
 
 /** A user-facing telemetry channel name (as typed after `--channel`). */
@@ -80,7 +80,7 @@ export interface TelemetryDeps {
   /**
    * This build's per-build default (ADR 261122-133041), `off` when left out.
    * While it is `off` (a source build, or `DORKOS_TELEMETRY_DEFAULT=off`) status prints
-   * exactly what it printed before the ADR.
+   * what it printed before the ADR, plus the line saying the app can differ.
    */
   channelDefault?: ChannelDefault;
   /**
@@ -238,6 +238,13 @@ export function runTelemetryStatus(deps: TelemetryDeps): number {
       ? 'You have made a telemetry choice, so the first-run prompt stays hidden.'
       : 'You have not chosen yet, so DorkOS will ask on first run.'
   );
+  // Until somebody answers, each build follows its own default, so this
+  // command's "off" says nothing about an app on the same settings.
+  if (!decided) {
+    io.log(
+      'This shows what the dorkos command does. The DorkOS app can differ: check Settings › Privacy & data there.'
+    );
+  }
 
   if (killed) {
     io.log('');
@@ -455,14 +462,11 @@ export async function runTelemetryDispatcher(
     // convention in cli.ts); read process.env directly at call time.
     // eslint-disable-next-line no-restricted-syntax -- call-time env resolution (CLI convention)
     const env = process.env;
-    // Which kind of DorkOS this is, as `dorkos start` would stamp it, set before
-    // the server modules read their env, so the per-build default is this build's.
-    env.DORKOS_DISTRIBUTION = cliDistribution(
-      fileURLToPath(import.meta.url),
-      env.DORKOS_DISTRIBUTION
-    );
+    // Which kind of DorkOS this is, as `dorkos start` would stamp it.
+    const kind = cliDistribution(fileURLToPath(import.meta.url), env.DORKOS_DISTRIBUTION);
+    env.DORKOS_DISTRIBUTION = kind;
     const { initConfigManager } = await import('../../../server/services/core/config-manager.js');
-    const { channelDefaultHere } =
+    const { channelDefaultFacts } =
       await import('../../../server/lib/distribution/channel-default.js');
     const store = initConfigManager(dorkHome) as unknown as ConfigStore;
     return runTelemetryCommand(
@@ -470,7 +474,7 @@ export async function runTelemetryDispatcher(
         store,
         env,
         io: consoleIo,
-        channelDefault: channelDefaultHere(),
+        channelDefault: channelDefaultOfKind(channelDefaultFacts(), kind),
         noteChoice: (turnedOn) => writeChoiceNote(dorkHome, turnedOn),
         drops: readDropRecord(dorkHome),
       },
