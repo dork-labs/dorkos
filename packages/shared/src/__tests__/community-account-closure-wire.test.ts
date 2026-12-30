@@ -4,6 +4,7 @@ import {
   CommunityAdminAccountClosureSchema,
   CommunityAdminAccountIdSchema,
   CommunityAdminAccountLookupRequestSchema,
+  CommunityAdminAccountSpacesRequestSchema,
   CommunityAdminHostApiKeyScopeSchema,
 } from '../community-admin-wire.js';
 import { CommunityWireErrorCodeSchema } from '../community-wire.js';
@@ -53,6 +54,23 @@ describe('the account closure contract', () => {
       CommunityAdminAccountLookupRequestSchema.safeParse({ issuer: 'i', subject: 'x'.repeat(256) })
         .success
     ).toBe(false);
+  });
+
+  it('looks an account up by one identity or one membership, and lists spaces by identity only', () => {
+    const signOn = { issuer: 'i', subject: 's' };
+    const membership = { communityId: ID, memberId: ID };
+    const accepts = (body: unknown) => [
+      CommunityAdminAccountLookupRequestSchema.safeParse(body).success,
+      CommunityAdminAccountSpacesRequestSchema.safeParse(body).success,
+    ];
+    expect(accepts(signOn)).toEqual([true, true]);
+    expect(accepts(membership)).toEqual([true, false]);
+    for (const body of [
+      { ...signOn, ...membership },
+      { memberId: ID },
+      { ...membership, memberId: 'x' },
+    ])
+      expect(accepts(body), JSON.stringify(body)).toEqual([false, false]);
   });
 
   it('parses a closure as the server sends it, and nothing more', () => {
