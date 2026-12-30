@@ -200,9 +200,15 @@ describe('reconstructHistoryFromEvents', () => {
     ]);
   });
 
-  it.each(['codex_git_metadata_unavailable', 'codex_git_metadata_unavailable_extra', undefined])(
-    'preserves only the Git-folder refusal code in completed error parts (%s)',
-    (code) => {
+  it.each([
+    ['codex_git_metadata_unavailable', true],
+    ['codex_held_turn_stopped', true],
+    ['codex_git_metadata_unavailable_extra', false],
+    ['codex_held_turn_stopped_extra', false],
+    [undefined, false],
+  ] as const)(
+    'keeps only codes with a specific Codex heading in completed error parts (%s)',
+    (code, retain) => {
       const messages = reconstructHistoryFromEvents(
         events(
           { seq: 1, type: 'turn_start', userMessage: 'hello' },
@@ -220,7 +226,7 @@ describe('reconstructHistoryFromEvents', () => {
         {
           type: 'error',
           message: 'Original message',
-          ...(code === 'codex_git_metadata_unavailable' ? { code } : {}),
+          ...(retain ? { code } : {}),
           details: code !== undefined ? `[${code}] Original details` : 'Original details',
         },
       ]);

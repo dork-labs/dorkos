@@ -11,7 +11,7 @@
  * folders made read-only.
  *
  * The profile is fixed for the turn, so a turn that launched unheld is stopped when it is marked
- * as one that read outside text while it runs, and the next turn launches held; Activity records
+ * as one that read outside text while it runs. Each new turn checks its own hold. Activity records
  * the stop. A file change Codex asks to approve is checked again, at the card and at the answer,
  * with the hold read live, and a path in one of these folders is never approved for the rest of
  * the session, since a later turn may be held. Each refusal is recorded in Activity with the hold
@@ -140,8 +140,7 @@ export async function codexHeldWrites(
 
 /**
  * Stop a turn that launched unheld when it is marked as one that read outside text while it
- * runs (Security, DOR-5023): its profile is fixed for the turn, so the next turn must launch with
- * the held one. Recorded in Activity with the hold. Watches until the turn is stopped, or the
+ * runs (Security, DOR-5023). Its profile is fixed until the turn ends. Recorded in Activity with the hold. Watches until the turn is stopped, or the
  * session's next turn launches.
  */
 function stopWhenHeld(
@@ -161,8 +160,18 @@ function stopWhenHeld(
     if (heldBy === undefined) return;
     stop();
     recordHeldTurn('codex', actor, { kind: 'stopped', heldBy });
-    const message = HELD_TURN_STOPPED_NOTICE;
-    controller.toolTurn?.notify([{ type: 'system_status', data: { message } }]);
+    // Keep the reason in the transcript. A transient status disappears on
+    // interruption and the empty-turn guard can then blame the model.
+    controller.toolTurn?.notify([
+      {
+        type: 'error',
+        data: {
+          message: HELD_TURN_STOPPED_NOTICE,
+          code: 'codex_held_turn_stopped',
+          category: 'execution_error',
+        },
+      },
+    ]);
     // Commands it left running keep the sandbox they started with. Once the turn's stream has
     // ended they are the chat's background work, so that is stopped too.
     const stopWork = (): void => void controller.stopWork?.().catch(() => undefined);
