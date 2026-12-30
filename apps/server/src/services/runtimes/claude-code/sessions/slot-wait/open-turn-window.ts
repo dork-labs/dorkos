@@ -49,11 +49,18 @@ export function* warmCeilingNotStarted(sessionId: string, details: string): Gene
   );
 }
 
-/** The `system_status` a turn yields while it waits for a slot. */
+/**
+ * The `system_status` a turn yields while it waits for a slot. Its `reason`
+ * tells the app a person can raise the limit (`maxWarmProcesses`).
+ */
 export function slotWaitEvent(): StreamEvent {
   return {
     type: 'system_status',
-    data: { message: SLOT_WAIT_MESSAGE, status: SLOT_WAIT_STATUS },
+    data: {
+      message: SLOT_WAIT_MESSAGE,
+      status: SLOT_WAIT_STATUS,
+      reason: 'claude_agents_full',
+    },
   };
 }
 

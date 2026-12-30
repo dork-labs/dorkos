@@ -56,10 +56,14 @@ describe('openWindowWaitingForSlot', () => {
     );
 
     const first = await gen.next();
-    // No `reason`: the warm-agent ceiling has no limit a person raises (DOR-3441).
+    // The `reason` lets the app offer to raise the limit (DOR-3441).
     expect(first.value).toEqual({
       type: 'system_status',
-      data: { message: SLOT_WAIT_MESSAGE, status: SLOT_WAIT_STATUS },
+      data: {
+        message: SLOT_WAIT_MESSAGE,
+        status: SLOT_WAIT_STATUS,
+        reason: 'claude_agents_full',
+      },
     });
 
     open(WINDOW);

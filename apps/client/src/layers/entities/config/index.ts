@@ -68,6 +68,7 @@ export { TelemetryPayloadBlock } from './ui/TelemetryPayloadBlock';
 export { TelemetryChannelSample } from './ui/TelemetryChannelSample';
 export { TelemetryPayloadToggle } from './ui/TelemetryPayloadToggle';
 export { AgentChatsAtOnceRow } from './ui/AgentChatsAtOnceRow';
+export { ChangeLimitButton } from './ui/ChangeLimitButton';
 export { ClaudeAgentsAtOnceRow } from './ui/ClaudeAgentsAtOnceRow';
 /**
  * The row's label and cap, for the Control Center's switch tests.

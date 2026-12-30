@@ -18,12 +18,11 @@
  *
  * @module entities/config/ui/AgentChatsAtOnceRow
  */
-import { useEffect, useRef } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { useAppStore } from '@/layers/shared/model';
 import { BoundedNumberInput, InfoTip, SettingRow } from '@/layers/shared/ui';
 import { configKeys } from '../api/query-keys';
 import { useConfig } from '../model/use-config';
+import { useRowFocusRequest } from '../model/limits/use-row-focus-request';
 import { useUpdateConfig } from '../model/use-update-config';
 
 /**
@@ -62,20 +61,7 @@ export function AgentChatsAtOnceRow({
   const queryClient = useQueryClient();
   const value = config?.capacity?.maxAgentChats;
   const shown = typeof value === 'number';
-  const focusRequested = useAppStore(
-    (s) => answersFocusRequest && s.controlCenterOpen && s.controlCenterFocus === 'agent-chats'
-  );
-  const clearFocus = useAppStore((s) => s.clearControlCenterFocus);
-  const rowRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!focusRequested || !shown) return;
-    const input = rowRef.current?.querySelector('input');
-    if (!input) return;
-    input.scrollIntoView?.({ block: 'center' });
-    input.focus();
-    clearFocus();
-  }, [focusRequested, shown, clearFocus]);
+  const rowRef = useRowFocusRequest('agent-chats', { answers: answersFocusRequest, shown });
 
   if (!shown) return null;
 
@@ -85,9 +71,9 @@ export function AgentChatsAtOnceRow({
         label={AGENT_CHATS_LABEL}
         description={
           <>
-            Spin-off chats and scheduled runs this computer runs together.{' '}
+            Chats your agents start, and scheduled runs. Not your own chats.{' '}
             <InfoTip label="About agent chats at once">
-              <p>Your own chats and room replies don’t count.</p>
+              <p>Room replies don’t count either.</p>
               <p>Past the limit, the next one waits for a free slot.</p>
               <p>{`Default: ${AGENT_CHATS_LIMIT.default}. More uses more memory.`}</p>
             </InfoTip>

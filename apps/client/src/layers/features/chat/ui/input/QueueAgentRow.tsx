@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
+import { ChangeLimitButton } from '@/layers/entities/config';
 import { Button } from '@/layers/shared/ui';
 import type { QueueItem } from '../../model/use-message-queue';
 import type { AgentQueueActions } from '../../model/messaging/use-agent-queue-actions';
@@ -148,6 +149,9 @@ export function QueueAgentRow({
         </div>
       ) : (
         <div className="ml-auto flex shrink-0 items-center gap-1">
+          {item.waiting?.limit !== undefined && (
+            <ChangeLimitButton row={item.waiting.limit} className="mr-1 text-xs" />
+          )}
           {/* Held for the agent's background work, as a person's row can be. */}
           {item.waiting?.switchHint !== undefined && onSwitchNow !== undefined && (
             <Button

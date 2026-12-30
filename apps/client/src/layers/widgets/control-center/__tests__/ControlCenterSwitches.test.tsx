@@ -256,19 +256,27 @@ describe('ControlCenterSwitches', () => {
     );
   });
 
-  it('focuses agent chats at once when a full computer’s wait asked for it, once', async () => {
-    useAppStore.getState().openControlCenterAt('agent-chats');
+  it.each([
+    ['agent-chats', AGENT_CHATS_LABEL],
+    ['claude-agents', 'Claude agents at once'],
+  ] as const)('focuses %s when a full computer’s wait asked for it, once', async (row, label) => {
+    useAppStore.getState().openControlCenterAt(row);
     const transport = createMockTransport({
       getConfig: vi.fn().mockResolvedValue(
         makeConfig({
-          capacity: { maxAgentChats: 8, loadAverage: null, freeDiskBytes: null },
+          capacity: {
+            maxAgentChats: 8,
+            loadAverage: null,
+            freeDiskBytes: null,
+            warmProcesses: { used: 3, size: 24, sizedBy: 'memory' },
+          },
         } as Partial<ServerConfig>)
       ),
       getMeshTopology: vi.fn().mockResolvedValue(CLOSED_MESH),
     });
     render(<ControlCenterSwitches />, { wrapper: harness(transport) });
 
-    const input = await screen.findByLabelText(AGENT_CHATS_LABEL);
+    const input = await screen.findByLabelText(label);
     await waitFor(() => expect(input).toHaveFocus());
     expect(useAppStore.getState().controlCenterFocus).toBeNull();
   });

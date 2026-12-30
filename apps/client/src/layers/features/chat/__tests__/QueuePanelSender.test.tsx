@@ -104,6 +104,12 @@ function renderPanel(queue: QueueItem[], notices: Record<string, string> = {}) {
 }
 
 describe('QueuePanel: who sent a queued message', () => {
+  it('offers the Claude agents limit on a row held by it', () => {
+    const waiting = { line: 'Every agent is busy.', limit: 'claude-agents' } as const;
+    renderPanel([{ ...fromChat('a', 'Please hold PR #12.', SECURITY), waiting }]);
+    expect(screen.getByRole('button', { name: 'Change limit' })).toBeInTheDocument();
+  });
+
   it('names an agent sender above its words and links its chat', () => {
     renderPanel([fromChat('a', 'Please hold PR #12.', SECURITY)]);
     const row = screen.getByRole('group', {

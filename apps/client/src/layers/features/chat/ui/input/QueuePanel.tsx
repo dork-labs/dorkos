@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { AppWindow, ArrowUp, CornerDownLeft, X } from 'lucide-react';
 import { cn, COLLAPSE_TRANSITION, COLLAPSE_VARIANTS, SPRING } from '@/layers/shared/lib';
+import { ChangeLimitButton } from '@/layers/entities/config';
 import { queuedWakeLine } from '@/layers/entities/session';
 import type { QueueItem } from '../../model/use-message-queue';
 import type { AgentQueueActions } from '../../model/messaging/use-agent-queue-actions';
@@ -287,6 +288,9 @@ export function QueuePanel({
                       </span>
                     )}
                   </button>
+                  {item.waiting?.limit !== undefined && (
+                    <ChangeLimitButton row={item.waiting.limit} className="text-xs" />
+                  )}
                   {/* Held for background work: the one way to run it anyway. A
                     text button, not an icon — it ends work, so it says so. */}
                   {item.waiting?.switchHint !== undefined && onSwitchNow !== undefined && (

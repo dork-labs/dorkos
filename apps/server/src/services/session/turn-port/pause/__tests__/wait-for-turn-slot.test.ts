@@ -68,7 +68,7 @@ describe('a turn that finds every agent program busy', () => {
     expect(turn.events).toEqual([
       expect.objectContaining({
         type: 'system_status',
-        data: expect.objectContaining({ status: SLOT_WAIT_STATUS }),
+        data: expect.objectContaining({ status: SLOT_WAIT_STATUS, reason: 'claude_agents_full' }),
       }),
     ]);
     expect(asks[0]!.turn).toMatchObject({ unattended: true });

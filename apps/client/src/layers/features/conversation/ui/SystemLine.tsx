@@ -2,17 +2,23 @@
  * The lane's informational line: a status the server sent about the turn.
  *
  * Moved out of `LaneContent` (past the line ceiling) when the full computer's
- * wait gained a way out (DOR-3441). When every slot under the agent-chat limit
- * is taken, the server marks the wait `reason: 'machine_full'`, and the line
- * offers that limit: the Control Center opens with "Agent chats at once" in
- * view and focused. The Claude agents limit sends the same words with no
- * reason, so the line offers nothing for it; its row is right below that one.
+ * wait gained a way out (DOR-3441). The server names the limit that holds the
+ * turn as the wait's `reason`, and the line offers that limit's row in the
+ * Control Center. A wait with no reason, or one this build does not know,
+ * offers nothing: no row would change it.
  *
  * @module features/conversation/ui/SystemLine
  */
 import { Info } from 'lucide-react';
-import { useAppStore } from '@/layers/shared/model';
+import { ChangeLimitButton } from '@/layers/entities/config';
+import type { ControlCenterRow } from '@/layers/shared/model';
 import { type LaneState } from '../model/lane-state';
+
+/** The limit each wait's reason names. */
+const LIMIT_OF_REASON = new Map<string | undefined, ControlCenterRow>([
+  ['machine_full', 'agent-chats'],
+  ['claude_agents_full', 'claude-agents'],
+]);
 
 /**
  * An informational runtime event: a hook that just ran, or a wait for a slot.
@@ -20,7 +26,7 @@ import { type LaneState } from '../model/lane-state';
  * @internal
  */
 export function SystemLine({ state }: { state: Extract<LaneState, { kind: 'turn-system' }> }) {
-  const openControlCenterAt = useAppStore((s) => s.openControlCenterAt);
+  const limit = LIMIT_OF_REASON.get(state.reason);
   return (
     <span data-testid="lane-system" className="flex min-w-0 items-center gap-2">
       <Info
@@ -28,15 +34,7 @@ export function SystemLine({ state }: { state: Extract<LaneState, { kind: 'turn-
         className="text-muted-foreground/60 size-(--size-icon-xs) shrink-0"
       />
       <span className="text-muted-foreground/70 truncate">{state.message}</span>
-      {state.reason === 'machine_full' && (
-        <button
-          type="button"
-          onClick={() => openControlCenterAt('agent-chats')}
-          className="focus-ring text-muted-foreground hover:text-foreground shrink-0 rounded underline underline-offset-2"
-        >
-          Change limit
-        </button>
-      )}
+      {limit !== undefined && <ChangeLimitButton row={limit} />}
     </span>
   );
 }
