@@ -73,9 +73,12 @@ async function readTrust(request: APIRequestContext): Promise<TrustView> {
  */
 async function reloadOnConfirmedConfig(basePage: BasePage): Promise<void> {
   const { page } = basePage;
-  // Read the body the moment the response lands: once the app navigates on
-  // (it can, right after load), Chromium drops the body and .json() throws
-  // "No resource with given identifier found" (main, Nov 25, run 45688259553).
+  // Leave the old page before listening. Closing the notice refetches the
+  // config, and a listener armed while that page is still open can catch its
+  // response: the wrong launch, and a body Chromium drops on the reload, so
+  // .json() throws "No resource with given identifier found" (main, Nov 25 run
+  // 45688259553 and Dec 26 run 51983463156).
+  await page.goto('about:blank');
   const confirmed = page
     .waitForResponse(
       (response) =>
