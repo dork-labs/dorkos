@@ -69,6 +69,7 @@ import { coreAgentToolsDomain } from '../../../services/core/operator/agent-tool
 import { chatCountKitTool } from '../../../services/session/running-chats/chat-count-kit-tool.js';
 import { createCoreToolReach } from '../../agent-tool-reach/core-tool-reach.js';
 import { isKitTool } from '../../steps/capability-wiring/kit-wiring.js';
+import { holdsEveryMark } from './marks-held.fixture.js';
 
 /** One live connection, as the kit sender reads it from its deps. */
 type KitCallChannel = NonNullable<ReturnType<KitSenderDeps['connection']>>;
@@ -172,6 +173,7 @@ const computer = (callId = ulid(Date.now()), bootId = BOOT) => ({
   hold: () => true,
 });
 
+holdsEveryMark();
 beforeEach(async () => {
   CHAT = randomUUID();
   db = createTestDb();
@@ -269,17 +271,17 @@ describe('a tools call from an agent computer', () => {
   it.each([
     { what: 'its marks have not arrived', keeps: true },
     { what: 'the home restarted and has signed the run no rules yet', keeps: false },
+    { what: 'the home keeps no rules at all', keeps: null },
   ])('keeps an answer back while $what, and gives it to a repeat once they have', async (at) => {
     let there = false;
-    installRemoteRunRules({
-      keeps: () => at.keeps || there,
-      marksArrived: async () => there,
-    } as unknown as RemoteRunRules);
+    const rules = { keeps: () => at.keeps || there, marksArrived: async () => there };
+    installRemoteRunRules(at.keeps === null ? null : (rules as unknown as RemoteRunRules));
     const same = computer();
     const ask = () =>
       server().serve(toolCall('probe_read', 'ledger'), new AbortController().signal, same);
     const early = [await ask(), await ask()];
     there = true;
+    installRemoteRunRules(rules as unknown as RemoteRunRules);
     const again = await ask();
     installRemoteRunRules(null);
     for (const one of early) {

@@ -11,7 +11,6 @@ import { createRecordWriters } from '../../records/index.js';
 import { remoteFactsOver } from '../../remote-runs/__tests__/remote-fact-fakes.js';
 import { createRunBackgroundWork } from '../../run-background-work.js';
 import { RunStore } from '../../run-store.js';
-import { MarkNotKeptError } from '../../turn-levels/run-marks.js';
 import { createTurnUsageStore } from '../../turn-usage/turn-usage-store.js';
 import { createWireReceiver, type WireReceiver, type WireReport } from '../wire-receiver.js';
 
@@ -43,7 +42,7 @@ describe('an outside mark the home did not write', () => {
       marks: {
         chatsOn: () => ['chat-a', 'chat-b'],
         keep: (sessionId) => {
-          if (broken) throw new MarkNotKeptError();
+          if (broken) throw new Error('made up');
           kept.push(sessionId);
         },
       },
@@ -65,10 +64,10 @@ describe('an outside mark the home did not write', () => {
     expect(kept).toEqual(chats);
   });
 
-  it('is not answered as taken while a chat cannot keep it, and is settled when sent again', () => {
+  it('is not answered as taken while the store fails, and is settled when sent again', () => {
     const report = put(madeUp);
     broken = true;
-    expect(() => receiver.receive(report, { hostId: HOST })).toThrow(MarkNotKeptError);
+    expect(() => receiver.receive(report, { hostId: HOST })).toThrow('made up');
     expect(receipts()).toEqual([]);
     broken = false;
     receiver.receive(report, { hostId: HOST });

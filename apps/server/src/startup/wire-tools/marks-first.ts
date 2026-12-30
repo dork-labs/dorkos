@@ -31,10 +31,9 @@ async function marksAreThere(
   agentPath: string
 ): Promise<boolean> {
   const kept = remoteRunRules();
-  if (!kept) return true;
   try {
     // After a restart the home keeps no rules for a run until its computer's next status.
-    if (!kept.keeps(run.id)) return !chatIsMarkedNow(run.sessionId, agentPath);
+    if (!kept?.keeps(run.id)) return !chatIsMarkedNow(run.sessionId, agentPath);
     return await kept.marksArrived(run.id);
   } catch (error) {
     logger.warn('[wire-tools] could not tell whether a computer holds a run’s marks', {

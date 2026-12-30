@@ -44,7 +44,7 @@ import type { RunStore, TurnRun } from '../run-store.js';
 import { isOwnedBy, isOwnedByHost, remoteRunOwner } from '../wire-receipts/remote-owner.js';
 import type { UnreadMarkPorts } from '../wire-receipts/unread-marks.js';
 import type { RemoteLeases } from './remote-lease.js';
-import { storedMarks, unionMarks, type StoredMarks } from './run-bounds.js';
+import { maybeSent, storedMarks, unionMarks, type StoredMarks } from './run-bounds.js';
 
 /** Most late facts one run keeps, beside its first late ending, which is always kept. */
 const MAX_LATE_FACTS = 8;
@@ -433,7 +433,7 @@ function chatMarks(
     (run) =>
       !startSeen(run) &&
       (seen === null || run.endedAt === null || run.endedAt >= seen.startedAt!) &&
-      maybeSent(store, run)
+      maybeSent(store.frozen, run)
   );
   const now = Date.parse(store.stamp());
   const recent = runs.filter(
@@ -458,16 +458,6 @@ function endedUnheard(run: TurnRun): boolean {
 /** Whether the home saw a run start: its start time is a fact's, not one written for lost contact. */
 function startSeen(run: TurnRun): boolean {
   return run.startedAt !== null && run.endingDetail.assumedHandedOver !== true;
-}
-
-/**
- * Whether a run may have been sent: it has an owner, or kept what a send
- * writes (its bounds, a signed rules copy) after it went back in line.
- */
-function maybeSent(store: RunStore, run: TurnRun): boolean {
-  if (run.ownerEpoch !== null) return true;
-  const columns = store.frozen.remoteOf(run.id);
-  return columns === undefined || columns.bounds !== null || columns.rulesVersion > 0;
 }
 
 /** A run's own marks, as it started and as it ended. */

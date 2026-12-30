@@ -11,7 +11,8 @@
  *
  * Each chat is marked on its own. One whose row cannot keep the mark keeps it on
  * its last run instead, so it holds back neither the others nor what the computer
- * sends next.
+ * sends next. A chat none of whose runs can have reached a computer read nothing
+ * there, and is passed over.
  *
  * It only ever adds, and only to that computer's own chats.
  *
@@ -46,7 +47,7 @@ function textOf(body: unknown, field: 'runId' | 'chatId'): string | undefined {
  * @param record - The record, as it came.
  * @param hostId - The computer it came on.
  * @returns Whether it was one, now settled.
- * @throws When a chat could keep the mark nowhere: the computer sends it again.
+ * @throws When the store itself fails: the computer sends it again.
  */
 export function settleUnreadMark(
   store: RunStore,
@@ -66,6 +67,7 @@ export function settleUnreadMark(
     : chatId !== undefined && all.includes(chatId)
       ? [chatId]
       : all;
+  let passedOver = 0;
   for (const chat of chats) {
     try {
       store.transaction(() => {
@@ -76,12 +78,14 @@ export function settleUnreadMark(
         ports.keep(chat);
       });
     } catch (error) {
-      if (!(error instanceof MarkNotKeptError) || !markLastRun(store, chat)) throw error;
+      if (!(error instanceof MarkNotKeptError)) throw error;
+      if (!markLastRun(store, chat)) passedOver += 1;
     }
   }
   logger.warn('[runs] an outside mark was not written, so what it may be about is marked', {
     hostId,
     chats: chats.length,
+    passedOver,
     named: run !== undefined || chats !== all,
   });
   return true;

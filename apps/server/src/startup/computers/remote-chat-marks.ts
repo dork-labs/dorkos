@@ -41,7 +41,7 @@ import { joinCeilings, keyLimitOf, storedLimitOf } from '@dorkos/shared/merged-h
 import type { TurnStartRequest } from '@dorkos/shared/turn-port';
 
 /**
- * The marks a chat's row keeps now, and the outside mark of its last run: that is where one the
+ * The marks a chat's row keeps now, and the outside mark of its last runs: that is where one the
  * row could not keep is (`markLastRun`), and any other is on both.
  *
  * @param sessionId - The chat, by any id it answers to.

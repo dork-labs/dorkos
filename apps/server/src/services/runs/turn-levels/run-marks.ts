@@ -11,6 +11,7 @@
  *
  * @module services/runs/turn-levels/run-marks
  */
+import { maybeSent } from '../remote-runs/run-bounds.js';
 import type { RunStore, TurnRun } from '../run-store.js';
 
 /** The run store's query facet that keeps a run's marks. */
@@ -72,35 +73,40 @@ export function addOutsiderMark(store: ChatRunMarks, runId: string): string[] {
 const isLive = (run: TurnRun): boolean =>
   run.status === 'starting' || run.status === 'started' || run.status === 'running';
 
-/** The last of a chat's runs that started, live or over. */
-const lastStarted = (store: ChatRunMarks, chatId: string): TurnRun | undefined =>
-  store.listForChat(chatId).findLast((run) => run.startedAt !== null);
+/**
+ * The runs that keep a mark their chat's row cannot: its last one that started, live or over, and
+ * every later one that may have reached its computer, though the home never saw it start.
+ */
+function lastRuns(store: ChatRunMarks, chatId: string): TurnRun[] {
+  const runs = store.listForChat(chatId);
+  const last = runs.map((run) => run.startedAt !== null).lastIndexOf(true);
+  return runs.filter((run, at) => at === last || (at > last && maybeSent(store.frozen, run)));
+}
 
 /**
- * Put the outsider mark on a chat's last run, and one under way, when the chat's own row cannot
+ * Put the outsider mark on a chat's last runs, and one under way, when the chat's own row cannot
  * keep it: the next start reads it there ({@link lastRunMarked}), also after a restart (W20).
  *
  * @param store - The run store.
  * @param chatId - The chat.
- * @returns Whether there was a run to keep it.
+ * @returns Whether there was a run to keep it: with none, nothing of the chat's reached a computer.
  */
 export function markLastRun(store: ChatRunMarks, chatId: string): boolean {
-  const last = lastStarted(store, chatId);
-  if (!last) return false;
-  const live = store.listForChat(chatId).filter((run) => isLive(run) && run.id !== last.id);
-  for (const { id } of [last, ...live]) if (store.frozen.addOutsiderMark(id)) tell(id);
-  return true;
+  const live = store.listForChat(chatId).filter(isLive);
+  const ids = new Set([...lastRuns(store, chatId), ...live].map((run) => run.id));
+  for (const id of ids) if (store.frozen.addOutsiderMark(id)) tell(id);
+  return ids.size > 0;
 }
 
 /**
- * Whether the last run that started in a chat carries the outsider mark.
+ * Whether the last run that started in a chat, or a later one that may have reached its computer,
+ * carries the outsider mark.
  *
  * @param store - The run store.
  * @param chatId - The chat.
  */
 export function lastRunMarked(store: ChatRunMarks, chatId: string): boolean {
-  const last = lastStarted(store, chatId);
-  return last !== undefined && runCarriesOutsiderMark(store, last.id);
+  return lastRuns(store, chatId).some((run) => runCarriesOutsiderMark(store, run.id));
 }
 
 let keeper: ((runId: string) => void) | null = null;

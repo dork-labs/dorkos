@@ -99,6 +99,18 @@ describe('a chat on another computer, after the home restarts', () => {
     expect(after.wakes()).toEqual({});
   });
 
+  it('reads it on a turn cancelled after it was sent, with none seen to start', async () => {
+    const db = createTestDb();
+    const first = await boot(db);
+    first.ends(first.sends(CLEAN));
+    expect(first.keepsOnRun()).toBe(true);
+    const after = await boot(db);
+    expect(after.marksOf(after.runs(MESSAGE))).toEqual({ outsider: true });
+    expect(after.marksOf(after.runs(CLEAN))).toEqual({});
+    await Promise.resolve();
+    expect(after.wakes()).toEqual({});
+  });
+
   it('never lends a limit the chat’s earlier turn on this computer had', async () => {
     const db = createTestDb();
     const first = await boot(db);

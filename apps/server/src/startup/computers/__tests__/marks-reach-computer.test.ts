@@ -304,6 +304,38 @@ describe('an outside mark the home cannot read', () => {
     expect(runCarriesOutsiderMark(store, stuck.runId)).toBe(true);
   });
 
+  it('is taken though a chat whose row can never be saved has no run that started', async () => {
+    const { a, agentId } = await home.twoComputers();
+    const [unseen, unsent, good] = ['Sweep.', 'Dust.', 'Mop.'].map((w) => home.say(agentId, w));
+    await home.begin(a, good!);
+    await home.until(() => a.ran(unseen!.runId), 60_000);
+    const { store } = getRunRecord()!;
+    // As if it had never left the line.
+    home.db.$client
+      .prepare(
+        `UPDATE turn_runs SET status = 'queued', owner_epoch = NULL, permission_ceiling = NULL,
+         rules_version = 0 WHERE id = ?`
+      )
+      .run(unsent!.runId);
+    const writes = [
+      ['UPDATE', 'OLD'],
+      ['INSERT', 'NEW'],
+    ];
+    for (const [write, row] of writes)
+      home.db.$client.exec(`CREATE TRIGGER stuck_${write} BEFORE ${write} ON session_metadata
+        WHEN ${row}.session_id IN ('${unseen!.chat}', '${unsent!.chat}')
+        BEGIN SELECT RAISE(ABORT, 'made up'); END`);
+    try {
+      expect(await reports(a, {})).toMatchObject({ ok: true });
+    } finally {
+      for (const [write] of writes) home.db.$client.exec(`DROP TRIGGER stuck_${write}`);
+    }
+    expect(store.get(unseen!.runId)?.startedAt).toBeNull();
+    expect(chatMarksKept(good!.chat).outsider).toBe(true);
+    expect(runCarriesOutsiderMark(store, unseen!.runId)).toBe(true);
+    expect(runCarriesOutsiderMark(store, unsent!.runId)).toBe(false);
+  });
+
   it('marks every chat on that computer once, and no other’s, when it names none of its runs', async () => {
     const { a, agentId } = await home.twoComputers();
     const elsewhere = await home.twoComputers();
