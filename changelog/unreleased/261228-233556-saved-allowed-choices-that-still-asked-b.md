@@ -1,6 +1,7 @@
 ---
 covers:
   - 'feat(permissions): five more actions can be set to Allow'
+  - 'fix(permissions): list Shapes under Tools, the area applying one now follows'
 ---
 
 ### Added
