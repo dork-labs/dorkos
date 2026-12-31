@@ -83,8 +83,8 @@ function fitsWithin(bound: TurnPermissionLevel, running: TurnPermissionLevel): b
  * D13a), a steer joins only a running turn on this session within the whole ceiling, since a
  * running turn cannot be lowered to it, and a stage never, since it rides whichever turn runs
  * next. When the bound is an API key's, the running turn must be one such a key started too, so
- * a person's turn stays their own. A ceiling that only records, or bounds no power, joins as words without one do. Unknown
- * levels never join.
+ * a person's turn stays their own. A ceiling that only records, or bounds no power, joins as
+ * words without one do. Unknown levels never join.
  *
  * @param runtime - The session's runtime, for its declared modes.
  * @param sessionKey - The session's primary id, as its turns are recorded.
