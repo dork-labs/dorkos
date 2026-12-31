@@ -1,6 +1,7 @@
 /**
  * The record a settings command leaves: `dorkos config reset`, `dorkos init`,
- * and a `dorkos config` command refused in an agent's shell.
+ * `dorkos telemetry enable` and `disable`, and a command refused in an agent's
+ * shell.
  *
  * Each command leaves one Activity line and one audit row, linked and written
  * in one transaction. They are written straight to the tables rather than
@@ -49,10 +50,18 @@ const COMMAND_ACTIONS = {
   'dorkos config edit': 'config.edited',
   'dorkos init': 'config.initialized',
   'dorkos init --yes': 'config.initialized',
+  'dorkos telemetry enable': 'config.changed',
+  'dorkos telemetry disable': 'config.changed',
 } as const;
 
 /** A command that leaves a record. */
 export type SettingsCommand = keyof typeof COMMAND_ACTIONS;
+
+/** The commands that touch only the telemetry settings, so they never "keep" the rest. */
+const TELEMETRY_COMMANDS: ReadonlySet<SettingsCommand> = new Set([
+  'dorkos telemetry enable',
+  'dorkos telemetry disable',
+]);
 
 /** One line of printable text: no control or line-breaking characters. */
 const PlainText = z
@@ -153,7 +162,7 @@ export function buildSettingsRecord(
   const changed = differingNames(report.before, report.after);
   const moved = new Set(changed);
   const kept =
-    asked.length === 0 && report.outcome === 'ok'
+    asked.length === 0 && report.outcome === 'ok' && !TELEMETRY_COMMANDS.has(report.command)
       ? differingNames(USER_CONFIG_DEFAULTS, report.after).filter((name) => !moved.has(name))
       : [];
   return {

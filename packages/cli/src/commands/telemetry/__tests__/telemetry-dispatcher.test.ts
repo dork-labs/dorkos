@@ -17,6 +17,9 @@ const errors: string[] = [];
 beforeAll(() => {
   vi.stubEnv('DORKOS_TEST_RUNTIME', 'true');
   vi.stubEnv('DO_NOT_TRACK', '');
+  // A person's terminal, even when the suite itself runs inside an agent's shell.
+  vi.stubEnv('DORKOS_AGENT_TOKEN', '');
+  vi.stubEnv('DORKOS_SESSION_ID', '');
   vi.stubEnv('DORKOS_TELEMETRY_DISABLED', '');
   dorkHome = fs.mkdtempSync(path.join(os.tmpdir(), 'dor4414-dork-'));
   vi.spyOn(console, 'log').mockImplementation(() => undefined);
