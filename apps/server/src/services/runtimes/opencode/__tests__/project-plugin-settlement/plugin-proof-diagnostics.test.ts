@@ -1,7 +1,5 @@
 /** @vitest-environment node */
-import type { ChildProcess } from 'node:child_process';
-import { EventEmitter } from 'node:events';
-import { PassThrough } from 'node:stream';
+import { createByteLane } from '@dorkos/test-utils/run-custody';
 import { expect, it } from 'vitest';
 import { createPluginProofDiagnostics } from './plugin-proof-diagnostics.js';
 
@@ -55,80 +53,94 @@ it('records and propagates undefined rejection and synchronous throws without th
   expect(JSON.stringify(records())).not.toContain(error.message);
 });
 
-it('retains PID identity and at most 4096 bytes of whole sanitized lines, then releases its reader', () => {
+// Simulate native close arriving before the caller has read all stderr.
+async function observe(
+  diagnostics: ReturnType<typeof createPluginProofDiagnostics>,
+  pid: number,
+  chunks: (string | Buffer)[],
+  role: 'run' | 'serve' = 'serve',
+  failed = false
+) {
+  const { reader, writer } = createByteLane();
+  const child = diagnostics.native(
+    {
+      pid,
+      stderr: reader,
+      exit: Promise.resolve({ kind: 'exited' as const, code: 7, signal: null }),
+      close: Promise.resolve({ kind: 'native-closed' as const, integrity: 'verified' as const }),
+    },
+    role
+  );
+  for (const chunk of chunks) {
+    const frame = Buffer.from(chunk);
+    await writer.write(frame);
+    const item = await child.stderr.read();
+    expect(item.kind === 'bytes' && Buffer.from(item.frame)).toEqual(frame);
+  }
+  if (failed) writer.fail(new Error('Test lane closed early'));
+  else writer.end();
+  expect((await child.stderr.read()).kind).toBe(failed ? 'error' : 'eof');
+  // The reporting callback waits on the consumer's final read.
+  await child.close;
+}
+
+it('discards an incomplete stderr line when the stream fails', async () => {
   const { diagnostics, records } = consumer();
-  const stderr = new PassThrough();
-  const child = Object.assign(new EventEmitter(), { pid: 4321, stderr });
-  diagnostics.native(child as unknown as ChildProcess, 'serve');
-  expect(stderr.listenerCount('data')).toBe(1);
-  child.emit('spawn');
+  await observe(diagnostics, 4322, ['ready\nunfinished'], 'run', true);
+  expect(records()[1].stderrTail).toBe('ready\n');
+});
+
+it('retains PID identity and at most 4096 bytes of whole sanitized lines without consuming stderr', async () => {
+  const { diagnostics, records } = consumer();
   const oldLine = 'old:' + 'x'.repeat(3000) + '\n';
   const newLine = 'new:' + 'y'.repeat(3000) + '\n';
-  stderr.write(oldLine.slice(0, 10));
-  stderr.write(oldLine.slice(10) + newLine.slice(0, 15));
-  stderr.write(newLine.slice(15));
-  stderr.write('end');
-  child.emit('close', 7, null);
+  await observe(diagnostics, 4321, [
+    oldLine.slice(0, 10),
+    oldLine.slice(10) + newLine.slice(0, 15),
+    newLine.slice(15),
+    'end',
+  ]);
   expect(records().map((r) => [r.phase, r.nativeId, r.role, r.pid])).toEqual([
     ['start', 1, 'serve', 4321],
     ['close', 1, 'serve', 4321],
   ]);
   expect(records()[1]).toMatchObject({ code: 7, signal: null, stderrTail: newLine + 'end' });
   expect(Buffer.byteLength(records()[1].stderrTail)).toBeLessThanOrEqual(4096);
-  expect(stderr.listenerCount('data')).toBe(0);
-  stderr.destroy();
 });
 
-it.each([false, true])('omits the entire oversized apiKey line (split chunks: %s)', (split) => {
-  const { diagnostics, records } = consumer();
-  const stderr = new PassThrough();
-  const child = Object.assign(new EventEmitter(), { pid: 4330, stderr });
-  diagnostics.native(child as unknown as ChildProcess, 'serve');
-  child.emit('spawn');
-  const value = 'Z'.repeat(5000);
-  if (split) {
-    stderr.write('api');
-    stderr.write('Key=' + value.slice(0, 2000));
-    stderr.write(value.slice(2000));
-  } else stderr.write('apiKey=' + value);
-  child.emit('close', 0, null);
-  expect(records()).toHaveLength(2);
-  expect(records()[1].stderrTail).toBe('');
-  expect(JSON.stringify(records())).not.toContain('Z');
-  expect(stderr.listenerCount('data')).toBe(0);
-  stderr.destroy();
+it.each([false, true])(
+  'omits the entire oversized apiKey line (split chunks: %s)',
+  async (split) => {
+    const { diagnostics, records } = consumer();
+    const value = 'Z'.repeat(5000);
+    await observe(
+      diagnostics,
+      4330,
+      split ? ['api', 'Key=' + value.slice(0, 2000), value.slice(2000)] : ['apiKey=' + value]
+    );
+    expect(records()).toHaveLength(2);
+    expect(records()[1].stderrTail).toBe('');
+    expect(JSON.stringify(records())).not.toContain('Z');
+    await observe(diagnostics, 4333, ['apiKey=' + value + '\nbenign after oversized line\n']);
+    expect(records()).toHaveLength(4);
+    expect(records()[3].stderrTail).toBe('benign after oversized line\n');
+    expect(JSON.stringify(records())).not.toContain('Z');
+  }
+);
 
-  const later = new PassThrough();
-  const next = Object.assign(new EventEmitter(), { pid: 4333, stderr: later });
-  diagnostics.native(next as unknown as ChildProcess, 'serve');
-  next.emit('spawn');
-  later.write('apiKey=' + value + '\nbenign after oversized line\n');
-  next.emit('close', 0, null);
-  expect(records()).toHaveLength(4);
-  expect(records()[3].stderrTail).toBe('benign after oversized line\n');
-  expect(JSON.stringify(records())).not.toContain('Z');
-  expect(later.listenerCount('data')).toBe(0);
-  later.destroy();
-});
-
-it('joins split UTF-8, completes a valid final line, and omits an invalid final line', () => {
+it('joins split UTF-8, completes a valid final line, and omits an invalid final line', async () => {
   const { diagnostics, records } = consumer();
   const complete = 'café🙂\n';
   const partial = 'finé🙂';
   for (const invalid of [false, true]) {
-    const stderr = new PassThrough();
-    const child = Object.assign(new EventEmitter(), { pid: invalid ? 4332 : 4331, stderr });
-    diagnostics.native(child as unknown as ChildProcess, 'serve');
-    child.emit('spawn');
     const bytes = Buffer.from(complete);
-    stderr.write(bytes.subarray(0, 4));
-    stderr.write(bytes.subarray(4, 7));
-    stderr.write(bytes.subarray(7));
-    if (invalid) stderr.write(Buffer.from([0xc3]));
-    else stderr.write(partial);
-    child.emit('close', 0, null);
-    expect(stderr.listenerCount('data')).toBe(0);
-    stderr.destroy();
+    await observe(diagnostics, invalid ? 4332 : 4331, [
+      bytes.subarray(0, 4),
+      bytes.subarray(4, 7),
+      bytes.subarray(7),
+      ...(invalid ? [Buffer.from([0xc3])] : []),
+      partial,
+    ]);
   }
   const closed = records().filter((r) => r.phase === 'close');
   expect(closed.map((r) => [r.nativeId, r.pid, r.stderrTail])).toEqual([
@@ -139,12 +151,12 @@ it('joins split UTF-8, completes a valid final line, and omits an invalid final 
 
 it('omits credential-shaped stderr lines and a failed consumer cannot replace an outcome', async () => {
   const { diagnostics, records } = consumer();
-  const stderr = new PassThrough();
-  const child = Object.assign(new EventEmitter(), { pid: 4322, stderr });
-  diagnostics.native(child as unknown as ChildProcess, 'run');
-  child.emit('spawn');
-  stderr.write('loading project\napiKey=owned-secret\nHOME=/private/fixture\n');
-  child.emit('close', null, 'SIGTERM');
+  await observe(
+    diagnostics,
+    4322,
+    ['loading project\napiKey=owned-secret\nHOME=/private/fixture\n'],
+    'run'
+  );
   expect(records()[1].stderrTail).toBe(
     'loading project\n[credential-like stderr line omitted]\n[credential-like stderr line omitted]\n'
   );
@@ -155,5 +167,4 @@ it('omits credential-shaped stderr lines and a failed consumer cannot replace an
   await expect(
     broken.call('provider.list', () => Promise.reject(undefined))
   ).rejects.toBeUndefined();
-  stderr.destroy();
 });

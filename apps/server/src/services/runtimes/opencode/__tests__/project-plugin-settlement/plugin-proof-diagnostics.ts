@@ -1,4 +1,4 @@
-import type { ChildProcess } from 'node:child_process';
+import type { RunChild } from '@dorkos/test-utils/run-custody';
 import { performance } from 'node:perf_hooks';
 import { TextDecoder } from 'node:util';
 
@@ -40,10 +40,16 @@ export function createPluginProofDiagnostics(write: (line: string) => void) {
       }
     },
 
-    native(child: ChildProcess, role: 'run' | 'serve' | 'other'): void {
+    // The pin observer already confirmed the native PID. Tap the consumer's
+    // reads so diagnostics never claim a second reader or change backpressure.
+    native<T extends Pick<RunChild, 'pid' | 'stderr' | 'exit' | 'close'>>(
+      child: T,
+      role: 'run' | 'serve'
+    ): T {
       const nativeId = ++nextNativeId;
-      let started = performance.now();
-      let pid = child.pid ?? null;
+      const started = performance.now();
+      const pid = child.pid;
+      emit({ kind: 'native', phase: 'start', nativeId, role, pid });
       const decoder = new TextDecoder('utf-8', { fatal: true });
       const lines: { text: string; bytes: number }[] = [];
       let retainedBytes = 0;
@@ -73,8 +79,7 @@ export function createPluginProofDiagnostics(write: (line: string) => void) {
         pending = Buffer.alloc(0);
         oversized = false;
       };
-      const onData = (chunk: Buffer | string) => {
-        const bytes = typeof chunk === 'string' ? Buffer.from(chunk) : chunk;
+      const onData = (bytes: Uint8Array) => {
         let offset = 0;
         while (offset < bytes.length) {
           const newline = bytes.indexOf(10, offset);
@@ -93,28 +98,39 @@ export function createPluginProofDiagnostics(write: (line: string) => void) {
           offset = newline + 1;
         }
       };
-      stderr?.on('data', onData);
-      child.once('spawn', () => {
-        started = performance.now();
-        pid = child.pid ?? null;
-        emit({ kind: 'native', phase: 'start', nativeId, role, pid });
+      let ended: ((eof: boolean) => void) | undefined;
+      const drained = new Promise<boolean>((resolve) => {
+        if (!stderr) resolve(false);
+        else ended = resolve;
       });
-      child.once('close', (code, signal) => {
-        stderr?.off('data', onData);
-        // EOF completes a bounded final line; retain only whole sanitized lines.
-        finishLine(false);
-        emit({
-          kind: 'native',
-          phase: 'close',
-          nativeId,
-          role,
-          pid,
-          code,
-          signal,
-          elapsedMs: performance.now() - started,
-          stderrTail: lines.map((line) => line.text).join(''),
-        });
-      });
+      void Promise.all([child.exit, child.close, drained])
+        .then(([exit, close, eof]) => {
+          // EOF completes a bounded final line. Do not report lost transport as native close.
+          if (eof) finishLine(false);
+          emit({
+            kind: 'native',
+            phase: close.kind === 'native-closed' ? 'close' : 'unobserved',
+            nativeId,
+            role,
+            pid,
+            code: exit.kind === 'exited' ? exit.code : null,
+            signal: exit.kind === 'exited' ? exit.signal : null,
+            elapsedMs: performance.now() - started,
+            stderrTail: lines.map((line) => line.text).join(''),
+          });
+        })
+        .catch(() => undefined);
+      return {
+        ...child,
+        stderr: stderr && {
+          async read() {
+            const item = await stderr.read();
+            if (item.kind === 'bytes') onData(item.frame);
+            else ended?.(item.kind === 'eof');
+            return item;
+          },
+        },
+      };
     },
   };
 }
