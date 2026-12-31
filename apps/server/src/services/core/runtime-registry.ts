@@ -711,7 +711,7 @@ export class RuntimeRegistry {
   }
 
   /** Capture the named runtime's saved model before its launch decision. */
-  captureRuntimeModel(sessionId: string, runtime: 'opencode' | 'claude-code') {
+  captureRuntimeModel(sessionId: string, runtime: 'opencode' | 'claude-code' | 'doe') {
     return captureRuntimeModel(this.requireDb('captureRuntimeModel'), sessionId, runtime);
   }
 

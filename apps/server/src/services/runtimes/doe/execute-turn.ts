@@ -43,6 +43,7 @@ import { assertDoeTurnFits } from './window-fit.js';
 import { doeContextRecorder } from './turn-context-record.js';
 import { verifyProfile, withProfileCheck } from './named-profile.js';
 import { resolveDoeInference, freezeDoeInference, readProfiles } from './credentials.js';
+import { prepareDoeChoice } from './first-model-response.js';
 import { chooseDoeCreditsInference } from './auto-model.js';
 import type { DoeRuntimeOptions } from './doe-runtime.js';
 import type { DoeSessionStore } from './session-store.js';
@@ -145,6 +146,7 @@ export async function executeDoeTurn(
   let mapper: DoeTurnEvents | undefined;
   let reason = 'completed';
   try {
+    const snapshot = hostState.settingsPort?.captureRuntimeModel?.(id, 'doe');
     const revision = hostState.settingsRevision.get(id) ?? 0;
     let persisted = await hostState.settingsPort?.getSessionSettings(id);
     controller.signal.throwIfAborted();
@@ -166,19 +168,22 @@ export async function executeDoeTurn(
       verifyProfile(hostState.options.profiles ?? readProfiles, record, opts?.accountHint);
     verify();
     const agentPath = homeOf(runtimeFacts().home(cwd, turnAgentOf(opts)));
-    const firstChoice = !record.inference && !compact && !beat;
+    const firstChoice = !record.inference;
     const savedModel = persisted?.model ?? record.session.model;
-    let expectedModel = record.session.model;
+    const {
+      check: checkChoice,
+      remember,
+      forModel,
+    } = prepareDoeChoice(hostState, id, turn, {
+      snapshot,
+      local: record.session.model,
+      saved: savedModel,
+      fresh: firstChoice,
+      temporary: opts?.model !== undefined,
+      verify,
+    });
     let notice: StreamEvent | undefined;
-    // A settings PATCH writes Doe's row synchronously. Only a different model
-    // invalidates preparation; a mode change still applies on the next turn.
-    function checkChoice() {
-      controller.signal.throwIfAborted();
-      if (!firstChoice) return;
-      const current = hostState.sessions.get(id);
-      if (!isCurrent() || !current || current.session.model !== expectedModel)
-        throw new Error('Your model changed. Send your message again.');
-    }
+    let deferDiscovery = false;
     // The catalog id DorkOS froze, when it differs from what the chat named.
     let substituted: string | undefined;
     if (!record.inference) {
@@ -214,20 +219,13 @@ export async function executeDoeTurn(
         )(candidates);
         checkChoice();
         frozen = choice.inference;
-        if (choice.replaced) {
-          const event = substitutionNotice(choice.replaced, frozen.model);
-          if (firstChoice) notice = event;
-          else queue.push(event);
-        }
+        deferDiscovery = !!snapshot?.attempt && opts?.model === undefined;
+        if (choice.replaced) notice = substitutionNotice(choice.replaced, frozen.model);
         // The chat keeps the catalog's own id (a `[1m]` variant, an agent's or the
         // preferred model), so every later turn names a model credits list.
-        if (frozen.model !== requested) {
-          substituted = frozen.model;
-          if (!firstChoice) await hostState.runtime.updateSession(id, { model: frozen.model });
-        }
+        if (frozen.model !== requested) substituted = frozen.model;
       }
       record.inference = JSON.parse(JSON.stringify(frozen));
-      if (!firstChoice) hostState.sessions.setInference(id, record.inference!);
     }
     const config = DoeInferenceConfigSchema.parse(record.inference);
     turn.credits = config.source === CREDITS_PROVIDER_ID;
@@ -390,6 +388,19 @@ export async function executeDoeTurn(
           opts?.permissionCeiling,
           opts?.runId
         ),
+        beforeModelRequest: forModel(
+          modelChoice,
+          model.id,
+          deferDiscovery
+            ? {
+                inference: record.inference!,
+                replacement: substituted,
+                announce: () => {
+                  if (notice) queue.push(notice);
+                },
+              }
+            : undefined
+        ),
         onEvent: mapper.receive,
         extensions,
       },
@@ -427,17 +438,14 @@ export async function executeDoeTurn(
       );
     }
     if (firstChoice) {
-      // Keep the catalog open through host and resource preparation. A frozen
-      // inference record narrows the menu, even before the first model request.
+      if (!deferDiscovery && substituted) await remember(substituted);
       checkChoice();
-      if (substituted && opts?.model === undefined) {
-        expectedModel = substituted;
-        await hostState.runtime.updateSession(id, { model: substituted });
-        checkChoice();
+      if (!deferDiscovery) {
+        // In particular, a failed key lookup must never switch this chat's payer.
+        hostState.sessions.setInference(id, record.inference!);
+        if (notice) queue.push(notice);
       }
-      hostState.sessions.setInference(id, record.inference!);
-      hostState.sessions.message(id, content!, cwd, opts?.title);
-      if (notice) queue.push(notice);
+      if (!beat && !compact) hostState.sessions.message(id, content!, cwd, opts?.title);
     }
     if (beat)
       beat.settle(await turn.engine.runBeat({ ...beat.request, signal: controller.signal }));
