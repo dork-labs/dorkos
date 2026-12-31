@@ -1,4 +1,4 @@
-import { isCloudLinked } from '../../core/cloud/v1-client.js';
+import { captureCloudV1Context, isCloudLinked } from '../../core/cloud/v1-client.js';
 /** Explicit payer and lazy, endpoint-bound credential resolution for DorkOS. */
 import type { ModelDescriptor } from '@dorkos/doe';
 import type { InferenceModel, InferenceToken } from '@dork-labs/cloud-api';
@@ -33,6 +33,44 @@ export interface DoeInferenceDeps {
   providers?: () => Readonly<Record<string, string>>;
   credits?: (protocol: DoeInferenceConfig['protocol']) => Promise<CreditsLaunch>;
   creditsModels?: (protocol: DoeInferenceConfig['protocol']) => Promise<InferenceModel[]>;
+}
+
+/** Bind one turn to its link, allowing the same account to renew its inference token. */
+export function doeTurnCredits(
+  turn: { credits: boolean },
+  capture: () => (() => boolean) | null = () => captureCloudV1Context()?.isCurrent ?? null
+) {
+  // The payer may still be loading. Never acquire a later link on its behalf.
+  let current: (() => boolean) | null;
+  let refusal: CreditsUnavailableError | undefined;
+  try {
+    current = capture();
+  } catch {
+    // An unavailable Cloud must not prevent a local or named-key turn.
+    current = null;
+    refusal = new CreditsUnavailableError('unreachable', 'DorkOS');
+  }
+
+  function verify() {
+    if (!turn.credits) return;
+    if (refusal) throw refusal;
+    if (!current?.()) {
+      refusal = new CreditsUnavailableError(current ? 'stopped' : 'not-linked', 'DorkOS');
+      throw refusal;
+    }
+  }
+
+  return {
+    bind() {
+      turn.credits = true;
+      verify();
+    },
+    verify,
+    // The model engine returns only a redacted message for credential errors.
+    get refusal() {
+      return turn.credits ? refusal : undefined;
+    },
+  };
 }
 
 /** Honest metadata-only readiness. A configured key may still be expired or unavailable. */

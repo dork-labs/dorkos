@@ -21,7 +21,8 @@ import { resolveDoeInference } from '../credentials.js';
 async function setup(
   options: Parameters<typeof protocolFixture>[1] = {},
   beforeCredentials?: (settings: RuntimeRegistry) => Promise<void>,
-  profile?: string
+  profile?: string,
+  credits?: () => boolean
 ) {
   const wire = await protocolFixture('openai-completions', options);
   onTestFinished(wire.close);
@@ -46,9 +47,19 @@ async function setup(
   const runtime = makeRuntime({
     profiles: () => profiles,
     engineFactory: undefined,
-    inference: () => ({ ...inference, endpoint: wire.endpoint }),
+    captureCreditsLink: () => {
+      // Local and named-key turns must still work when Cloud setup is unavailable.
+      if (!credits) throw new Error('Offline fixture');
+      return credits;
+    },
+    inference: () => ({
+      ...inference,
+      source: credits ? 'dorkos-credits' : 'local',
+      endpoint: wire.endpoint,
+    }),
     resolveModel: async (config) => {
-      const model = await resolveDoeInference(config, {
+      // The runtime owns credits. The fixture serves the same model on loopback.
+      const model = await resolveDoeInference(credits ? { ...config, source: 'local' } : config, {
         providers: () => ({}),
         credentials: {
           resolve: async () => ({ ok: true, secret: 'offline-fixture-secret-12345' }),
@@ -159,6 +170,27 @@ it.each(['unchanged', 'removed', 'replaced'])(
     );
   }
 );
+
+it('retains usage without confirming a reply after the credits account changes', async () => {
+  let linked = true;
+  const { runtime, row, wire } = await setup(
+    { holdFirst: true },
+    undefined,
+    undefined,
+    () => linked
+  );
+  const running = drain(runtime, id);
+  try {
+    await vi.waitFor(() => expect(wire.requests()).toBe(1));
+    expect(row()?.modelLaunchState).toBe('attempted-v1');
+    linked = false;
+  } finally {
+    wire.release();
+    await running;
+  }
+  expect(runtime.sessions.models.usage(id)).toMatchObject([{ modelId: 'chosen', outputTokens: 3 }]);
+  expect(row()?.modelLaunchState).toBe('attempted-v1');
+});
 
 it.each(['settings changed', 'attempt write failed'])(
   'stops before the wire after final preparation (%s)',

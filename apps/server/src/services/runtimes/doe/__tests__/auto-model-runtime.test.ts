@@ -76,6 +76,35 @@ beforeEach(() => {
 });
 
 describe('a DorkOS chat with nothing configured', () => {
+  it.each(['relink', 'stop'])(
+    'stops before committing a pick during discovery (%s)',
+    async (action) => {
+      let current = true;
+      const resolveModel = vi.fn(async () => model);
+      const runtime = makeRuntime({
+        inference: () => null,
+        captureCreditsLink: () => () => current,
+        chooseCreditsInference: async () => {
+          if (action === 'stop') runtime.stopCreditsTurns();
+          else current = false;
+          return { inference: picked };
+        },
+        resolveModel,
+      });
+      const events = await drain(runtime, 'discover');
+      expect(resolveModel).not.toHaveBeenCalled();
+      expect(runtime.sessions.get('discover')?.inference).toBeUndefined();
+      expect(events.some((event) => event.type === 'model_substituted')).toBe(false);
+      if (action === 'relink')
+        expect(events).toContainEqual(
+          expect.objectContaining({
+            type: 'error',
+            data: expect.objectContaining({ code: 'credits_unavailable' }),
+          })
+        );
+    }
+  );
+
   it('asks the payer rule about this chat’s agent, then freezes what DorkOS picks', async () => {
     const resolveModel = vi.fn(async () => model);
     const chooseCreditsInference = vi.fn(async () => ({ inference: picked }));
