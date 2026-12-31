@@ -26,6 +26,7 @@ import { CircleAlert, RefreshCw } from 'lucide-react';
 import { useReducedMotion } from 'motion/react';
 import type { PermissionStop } from '@dorkos/shared/agent-runtime';
 import { cn } from '@/layers/shared/lib';
+import { TOUCH_HIT_AREA } from '@/layers/shared/ui';
 import { configKeys, useConfig, useUpdateConfig } from '@/layers/entities/config';
 import {
   getRuntimeDescriptor,
@@ -123,12 +124,15 @@ export function RuntimesTab() {
           disabled={requirementsQuery.isFetching}
           aria-label="Check runtimes again"
           title="Check again"
-          className="focus-ring text-muted-foreground hover:text-foreground shrink-0 rounded-sm p-1 transition-colors disabled:opacity-50"
+          className={cn(
+            TOUCH_HIT_AREA,
+            'focus-ring text-muted-foreground hover:text-foreground shrink-0 rounded-sm p-1 transition-colors disabled:opacity-50'
+          )}
           data-testid="runtimes-recheck"
         >
           <RefreshCw
             className={cn(
-              'size-3.5',
+              'size-(--size-icon-sm) md:size-3.5',
               requirementsQuery.isFetching && !reducedMotion && 'animate-spin'
             )}
           />

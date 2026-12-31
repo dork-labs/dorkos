@@ -25,6 +25,8 @@ const SECONDARY =
 // icon. `--dui-size-icon-sm` is 16px on desktop and 20px on a phone — the same
 // proportion at both. The `:not([class*='size-'])` guard is the opt-out: any
 // `size-*` class on the svg, token or literal, wins over this default.
+// `xs` and `icon-xs` draw 12px from `md` up and take the same 20px below it: the
+// small token's 15px is under the floor for a glyph a thumb aims at.
 const buttonVariants = cva(
   // **One focus ring for every variant: a solid outline, 2px out.** The gap is
   // transparent, so it works on any ground, where a `ring-offset` painted the page
@@ -70,11 +72,12 @@ const buttonVariants = cva(
         link: 'text-current underline decoration-current/35 underline-offset-3 hover:decoration-current aria-disabled:hover:decoration-current/35',
       },
       size: {
-        xs: "h-6 gap-1 rounded-md px-2 text-xs has-[>svg]:px-1.5 [&_svg:not([class*='size-'])]:size-(--dui-size-icon-xs)",
+        xs: "h-6 gap-1 rounded-md px-2 text-xs has-[>svg]:px-1.5 [&_svg:not([class*='size-'])]:size-(--dui-size-icon-sm) md:[&_svg:not([class*='size-'])]:size-(--dui-size-icon-xs)",
         sm: 'h-8 rounded-md gap-1.5 px-3 has-[>svg]:px-2.5',
         md: 'h-9 px-4 py-2 has-[>svg]:px-3',
         lg: 'h-10 rounded-md px-6 has-[>svg]:px-4',
-        'icon-xs': "size-6 rounded-md [&_svg:not([class*='size-'])]:size-(--dui-size-icon-xs)",
+        'icon-xs':
+          "size-6 rounded-md [&_svg:not([class*='size-'])]:size-(--dui-size-icon-sm) md:[&_svg:not([class*='size-'])]:size-(--dui-size-icon-xs)",
         'icon-sm': 'size-8',
         'icon-md': 'size-9',
         'icon-lg': 'size-10',

@@ -23,11 +23,12 @@ import { useFilterBar } from './FilterBarContext';
  *
  * No `md:after:hidden` — this trigger only renders in the `isMobile` branch
  * below, so there is no desktop pointer case to disable it for. Vertical
- * reach (`-inset-y-2`, 8px each side) lands exactly on 28+16=44px; horizontal
+ * reach (`-inset-y-2.25`, 9px each side, from inside the 1px border) lands
+ * exactly on 26+18=44px; horizontal
  * reach (`-inset-x-1`, 4px each side) stays inside half of the toolbar's
  * `gap-2` (8px), matching the other filter-bar pills.
  */
-const TOUCH_REACH = 'relative after:absolute after:-inset-x-1 after:-inset-y-2';
+const TOUCH_REACH = 'relative after:absolute after:-inset-x-1 after:-inset-y-2.25';
 
 interface FilterBarActiveFiltersProps {
   className?: string;
@@ -95,7 +96,7 @@ function FilterBarActiveFilters({ className }: FilterBarActiveFiltersProps) {
             className
           )}
         >
-          <FilterIcon className="size-3" />
+          <FilterIcon className="size-(--size-icon-sm)" />
           {activeCount}
         </SheetTrigger>
         <SheetContent side="bottom">

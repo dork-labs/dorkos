@@ -1,6 +1,7 @@
 import { ChevronDown } from 'lucide-react';
 
 import { cn } from '@/layers/shared/lib';
+import { TOUCH_HIT_AREA } from '@/layers/shared/ui';
 
 interface TelemetryPayloadToggleProps {
   /** Whether the payload region this toggle controls is expanded. */
@@ -47,6 +48,7 @@ export function TelemetryPayloadToggle({
       aria-controls={controls}
       aria-label={subject ? `See what’s sent: ${subject}` : undefined}
       className={cn(
+        TOUCH_HIT_AREA,
         'text-foreground focus-visible:ring-ring inline-flex min-h-6 items-center gap-1 rounded-sm text-xs font-medium underline underline-offset-2 outline-none hover:no-underline focus-visible:ring-2',
         className
       )}
@@ -54,7 +56,10 @@ export function TelemetryPayloadToggle({
       See what’s sent
       <ChevronDown
         aria-hidden
-        className={cn('size-3 transition-transform duration-200', open && 'rotate-180')}
+        className={cn(
+          'size-(--size-icon-sm) transition-transform duration-200 md:size-3',
+          open && 'rotate-180'
+        )}
       />
     </button>
   );

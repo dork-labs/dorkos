@@ -11,7 +11,7 @@
 import type { ReactNode } from 'react';
 import { Check, ChevronDown, CircleAlert } from 'lucide-react';
 import { cn } from '@/layers/shared/lib';
-import { Badge } from '@/layers/shared/ui';
+import { Badge, TOUCH_HIT_AREA } from '@/layers/shared/ui';
 import { getRuntimeDescriptor } from '@/layers/entities/runtime';
 
 /**
@@ -153,7 +153,8 @@ export function RuntimeCardHeader({
 
   return (
     <div className="flex flex-col gap-1.5 p-4">
-      <div className="flex items-start gap-3">
+      {/* The wider phone gap keeps the chevron's 44px area off the identity button's. */}
+      <div className="flex items-start gap-3 max-md:gap-4">
         {toggleable ? (
           <button
             type="button"
@@ -201,7 +202,10 @@ export function RuntimeCardHeader({
             <button
               type="button"
               onClick={reconnect?.onOpen}
-              className="focus-ring text-muted-foreground hover:text-foreground hidden rounded-sm text-xs whitespace-nowrap underline-offset-2 transition-colors hover:underline sm:inline-flex"
+              className={cn(
+                TOUCH_HIT_AREA,
+                'focus-ring text-muted-foreground hover:text-foreground hidden rounded-sm text-xs whitespace-nowrap underline-offset-2 transition-colors hover:underline sm:inline-flex'
+              )}
               data-testid={`runtime-${trigger.id}-${type}`}
             >
               {trigger.label}
@@ -214,7 +218,10 @@ export function RuntimeCardHeader({
             <button
               type="button"
               onClick={onMakeDefault}
-              className="focus-ring text-muted-foreground hover:text-foreground hidden rounded-sm text-xs whitespace-nowrap underline-offset-2 transition-colors hover:underline sm:inline-flex"
+              className={cn(
+                TOUCH_HIT_AREA,
+                'focus-ring text-muted-foreground hover:text-foreground hidden rounded-sm text-xs whitespace-nowrap underline-offset-2 transition-colors hover:underline sm:inline-flex'
+              )}
               data-testid={`runtime-make-default-${type}`}
             >
               Make default
@@ -242,11 +249,19 @@ export function RuntimeCardHeader({
               aria-label={`${expanded ? 'Hide' : 'Show'} ${descriptor.label} ${ready ? 'settings' : 'setup'}`}
               // -m-1 p-1 grows the 16px glyph to a 24px hit target without
               // moving anything — the identity button plays the same trick.
-              className="focus-ring text-muted-foreground hover:text-foreground -m-1 inline-flex rounded-sm p-1 transition-colors"
+              // On a phone TOUCH_HIT_AREA takes it to 44, and from `sm` to `md` the
+              // extra left margin keeps that off the word button beside it.
+              className={cn(
+                TOUCH_HIT_AREA,
+                'focus-ring text-muted-foreground hover:text-foreground -m-1 inline-flex rounded-sm p-1 transition-colors sm:max-md:ml-1'
+              )}
               data-testid={`runtime-card-chevron-${type}`}
             >
               <ChevronDown
-                className={cn('size-4 transition-transform', expanded && 'rotate-180')}
+                className={cn(
+                  'size-(--size-icon-sm) transition-transform',
+                  expanded && 'rotate-180'
+                )}
               />
             </button>
           )}

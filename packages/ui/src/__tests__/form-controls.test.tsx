@@ -146,7 +146,7 @@ describe('portable form controls', () => {
     expect(screen.getByRole('combobox')).toHaveClass(
       'h-10',
       'md:h-8',
-      'after:-inset-y-0.5',
+      'after:-inset-y-0.75',
       'md:after:hidden'
     );
   });

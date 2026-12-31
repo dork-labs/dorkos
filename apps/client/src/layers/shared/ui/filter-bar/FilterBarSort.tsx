@@ -64,7 +64,7 @@ function FilterBarSort({ options, defaultField, className }: FilterBarSortProps)
         onClick={toggleDirection}
         aria-label={`Sort ${sortDirection === 'asc' ? 'descending' : 'ascending'}`}
       >
-        <DirectionIcon className="size-3" />
+        <DirectionIcon className="size-(--size-icon-sm) md:size-3" />
       </Button>
     </div>
   );
