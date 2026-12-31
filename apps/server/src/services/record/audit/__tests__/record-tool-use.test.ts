@@ -182,6 +182,28 @@ describe('recordToolUse', () => {
     ]);
   });
 
+  it('keeps the parent call open when an OpenCode helper reuses its id', async () => {
+    const runtime = 'opencode';
+    await runTurn([start('same', 'bash', '{"command":"make"}')], { runtime });
+    const helper = {
+      runtime,
+      sessionId: 'session-1',
+      toolCallId: 'same',
+      helperId: 'ses_child',
+      name: 'read',
+      input: '{"filePath":"notes.md"}',
+      actor: auditTrail()!.accounts.agentAtHome(SCOUT.home),
+    };
+    recordRuntimeToolCall(helper, 'ok');
+    recordRuntimeToolCall(helper, 'failed');
+    await runTurn([result('same', 'bash', 'error')], { runtime });
+
+    expect(toolRows(db)).toMatchObject([
+      { targetId: 'notes.md', links: { causedBy: 'helper:ses_child' }, outcome: 'ok' },
+      { targetId: 'make', links: null, outcome: 'failed' },
+    ]);
+  });
+
   it('settles a later result under the agent that began the call', async () => {
     await runTurn([start('bg', 'Shell', '{"command":"npm run watch"}')], { runtime: 'codex' });
     await runTurn([result('bg', 'Shell', 'complete')], { runtime: 'codex', opts: {} });

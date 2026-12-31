@@ -689,8 +689,8 @@ export class OpenCodeRuntime implements AgentRuntime {
         ocSessionId,
         () => toolTurn.close(),
         () => pluginTurn.atEvent(directory),
+        { signal: controller.signal, activeTurns: this.activeTurns },
         () =>
-          !controller.signal.aborted &&
           this.activeTurns.get(sessionId) === turn &&
           this.mapper.getOpenCodeSessionId(sessionId) === ocSessionId &&
           this.provider.peekClient() === client &&
@@ -699,7 +699,7 @@ export class OpenCodeRuntime implements AgentRuntime {
       );
       const { queue, ctx } = tap;
       ({ subscription, request: commandRequest } = tap);
-      ctx.onHelperTool = this.options.helperTools?.(sessionId, opts);
+      ctx.onHelperTool = this.options.helperTools?.(sessionId, { cwd, forAgent: opts?.forAgent });
 
       turn.phase = 'running';
       const { watchSetup } = this.options;
