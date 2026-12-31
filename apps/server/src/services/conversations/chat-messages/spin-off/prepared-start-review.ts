@@ -19,10 +19,11 @@ export interface StartReview {
 }
 
 /** Only permission facts may change at release. */
-export type StartRecheck = { mode: string } & Pick<
-  PreparedHandover['start'],
-  'permissionCeiling' | 'carriedMarks'
->;
+export type StartRecheck = {
+  mode: string;
+  /** Synchronous last check for a restriction that can change during admission. */
+  stillCurrent?: () => boolean;
+} & Pick<PreparedHandover['start'], 'permissionCeiling' | 'carriedMarks'>;
 
 /** Re-run only the shared launch checks. No claims, approvals, writes or input. */
 export function checkPrepared(

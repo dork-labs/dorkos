@@ -145,12 +145,7 @@ const STILL_STARTING = 'DorkOS is still starting. Try again in a moment.';
 /** What an id no capability has answers. */
 export const UNKNOWN_CAPABILITY = 'No action has that id. List them with `dorkos capabilities`.';
 
-/**
- * The capabilities whose call stops when its client goes away, as their hand
- * routes did (`requestAbortSignal`): the live request's signal reaches the
- * handler as `context.signal`. A held call's commit gets none, as the hand
- * route's closure over the asking request never fired once that request ended.
- */
+/** These calls follow the incoming request. A held commit has no live asking client. */
 const FOLLOWS_CLIENT: ReadonlySet<string> = new Set([
   'connectors.answer_agent_request',
   // The owner's account doors (`services/connectors/owner-accounts/`, DOR-4978).
@@ -476,9 +471,14 @@ async function invokeAs(
   const answer = mintHttpAnswer(capability?.surfaces.http);
   const active =
     confirmed === undefined && FOLLOWS_CLIENT.has(id) ? requestAbortSignal(c) : undefined;
+  // A prepared start can lose its client after the entire body arrives.
+  const signal =
+    id === 'runtime-control.prepare' || id === 'runtime-control.release'
+      ? c.req.raw.signal
+      : active?.signal;
   try {
     const result = await registry.invoke(id, input, {
-      ...(active ? { signal: active.signal } : {}),
+      ...(signal ? { signal } : {}),
       ...(identity ? { identity } : {}),
       ...(agentIdentityPresented ? { agentIdentityPresented } : {}),
       ...(await callerAccountFacts(facts)),
