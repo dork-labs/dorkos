@@ -219,6 +219,13 @@ export interface DoeConfig {
   registry: ToolRegistry;
   approve?: ApprovalCallback;
   retry?: RetryPolicy;
+  /** Last synchronous check before dispatch. The callback observes only this request's
+   * successfully persisted, positive output usage. */
+  beforeModelRequest?: (request: {
+    scope: ContextScope;
+    purpose: ModelUsage['purpose'];
+    modelId: string;
+  }) => (() => void) | undefined;
   onEvent?: (event: DoeEvent) => void;
   profile?: { role?: string; manager?: string; goals?: readonly string[] };
   pathPolicy: PathPolicy;

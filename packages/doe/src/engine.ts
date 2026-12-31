@@ -2,6 +2,7 @@ import type {
   ApprovalCallback,
   ContextScope,
   DoeEvent,
+  DoeConfig,
   ModelDescriptor,
   ModelMessage,
   ModelUsage,
@@ -21,6 +22,7 @@ export interface EngineRequest {
   signal: AbortSignal;
   onEvent: (event: DoeEvent) => void;
   onMessage: (message: ModelMessage) => Promise<void>;
+  beforeModelRequest?: DoeConfig['beforeModelRequest'];
   purpose?: ModelUsage['purpose'];
   retry?: import('./contracts.js').RetryPolicy;
   onUsage: (usage: ModelUsage) => Promise<void>;

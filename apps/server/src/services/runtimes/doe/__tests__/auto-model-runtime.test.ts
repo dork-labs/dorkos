@@ -1,8 +1,14 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { createTestDb } from '@dorkos/test-utils/db';
 import { RuntimeRegistry } from '../../../core/runtime-registry.js';
+import {
+  locationBirth,
+  sessionId,
+  useBirthDb,
+} from '../../../core/runtime-seam/__tests__/birth-write.fixture.js';
 import { protocolFixture } from '../../../../../../../packages/doe/src/__tests__/protocol-fixture.js';
 import type { DoeInferenceConfig } from '@dorkos/shared/config-schema';
+import { doeProtocol } from '../models.js';
 import { makeRuntime, drain, collect, model, projectDir } from './runtime-fixture.js';
 // Hands the computer a room seat's required launch, as each boot does.
 import '../../../rooms/reseat/required-launch-store.js';
@@ -128,14 +134,62 @@ describe('a DorkOS chat with nothing configured', () => {
     expect(runtime.sessions.get('swap')?.session.model).toBe('picked');
   });
 
-  it.each(['choice', 'resolution'])(
+  it('saves a credits replacement before the real request and attributes only that model’s response', async () => {
+    const wire = await protocolFixture('openai-completions', { holdFirst: true });
+    const db = createTestDb();
+    const settings = new RuntimeRegistry();
+    settings.setDb(db);
+    useBirthDb(db);
+    const runtime = makeRuntime({
+      engineFactory: undefined,
+      inference: () => null,
+      chooseCreditsInference: async () => ({
+        inference: picked,
+        replaced: { from: 'gone', fromName: 'Gone', toName: 'Picked' },
+      }),
+      resolveModel: async (config) => ({ ...model, endpoint: wire.endpoint, id: config.model }),
+    });
+    runtime.setSessionSettings(settings);
+    try {
+      await settings.persistSessionRuntime(
+        sessionId,
+        'doe',
+        { kind: 'interactive' },
+        undefined,
+        locationBirth()
+      );
+      await settings.saveSessionSettings(sessionId, { model: 'gone' });
+      const saved = () =>
+        db.$client
+          .prepare('SELECT model, model_launch_state FROM session_metadata WHERE session_id = ?')
+          .get(sessionId);
+      const running = drain(runtime, sessionId);
+      try {
+        await vi.waitFor(() => expect(wire.bodies.map((body) => body.model)).toEqual(['picked']));
+        expect(runtime.sessions.get(sessionId)?.session.model).toBe('picked');
+        expect(runtime.sessions.get(sessionId)?.inference).toMatchObject({ model: 'picked' });
+        expect(saved()).toMatchObject({ model: 'picked', model_launch_state: 'attempted-v1' });
+      } finally {
+        wire.release();
+        await running;
+      }
+      const events = await running;
+      expect(events.filter((event) => event.type === 'model_substituted')).toHaveLength(1);
+      expect(saved()).toMatchObject({ model: 'picked', model_launch_state: 'established-v1' });
+    } finally {
+      await wire.close();
+      db.$client.close();
+    }
+  });
+
+  it.each(['choice', 'resolution', 'credentials', 'beat', 'compact', 'durable edit'])(
     'keeps a newer saved model during first %s and sends only the retry',
     async (stage) => {
       const wire = await protocolFixture('openai-completions');
       const db = createTestDb();
       const settings = new RuntimeRegistry();
       settings.setDb(db);
-      const id = 'first-choice';
+      const id = sessionId;
       const available = { value: 'newer', displayName: 'Newer', description: 'Also available' };
       auto.list.push(available);
       let reached!: () => void;
@@ -146,8 +200,9 @@ describe('a DorkOS chat with nothing configured', () => {
       const held = new Promise<void>((resolve) => {
         release = resolve;
       });
+      const pausedAt = stage === 'credentials' || stage === 'resolution' ? stage : 'choice';
       async function pause(at: string) {
-        if (stage === at) {
+        if (at === pausedAt) {
           reached();
           await held;
         }
@@ -158,20 +213,54 @@ describe('a DorkOS chat with nothing configured', () => {
         chooseCreditsInference: async ([requested]) => {
           await pause('choice');
           return requested === 'newer'
-            ? { inference: { ...picked, model: requested } }
+            ? {
+                inference: {
+                  ...picked,
+                  model: requested,
+                  protocol: 'openai-chat-completions' as const,
+                },
+              }
             : { inference: picked, replaced: { from: 'gone', fromName: 'Gone', toName: 'Picked' } };
         },
         resolveModel: async (config) => {
           await pause('resolution');
-          return { ...model, endpoint: wire.endpoint, id: config.model };
+          return {
+            ...model,
+            protocol: doeProtocol(config.protocol),
+            endpoint: wire.endpoint,
+            id: config.model,
+            credentials: async () => {
+              await pause('credentials');
+              return undefined;
+            },
+          };
         },
       });
       runtime.setSessionSettings(settings);
       runtime.ensureSession(id, { cwd: projectDir, permissionMode: 'default' });
       let first: ReturnType<typeof drain> | undefined;
+      let beatFailure: unknown;
       try {
+        useBirthDb(db);
+        await settings.persistSessionRuntime(
+          id,
+          'doe',
+          { kind: 'interactive' },
+          undefined,
+          locationBirth()
+        );
         await runtime.updateSession(id, { model: 'gone' });
-        first = drain(runtime, id);
+        if (stage === 'beat') {
+          first = runtime.runBeat(id, { id: 'early', prompt: 'Check progress' }).then(
+            () => [],
+            (error: unknown) => {
+              beatFailure = error;
+              return [];
+            }
+          );
+        } else if (stage === 'compact') {
+          first = collect(runtime.executeCommandIntent(id, 'compact'));
+        } else first = drain(runtime, id);
         await Promise.race([
           entered,
           first.then(() => {
@@ -179,27 +268,33 @@ describe('a DorkOS chat with nothing configured', () => {
           }),
         ]);
         // Both the picker and PATCH's session catalog must stay unfrozen.
+        expect((await settings.getSessionSettings(id))?.model).toBe('gone');
         expect(await runtime.autoCreditsModels(id)).toEqual(auto.list);
         expect(await runtime.getSupportedModels(id)).toContainEqual(available);
-        await runtime.updateSession(id, { model: 'newer' });
+        if (stage === 'durable edit') await settings.saveSessionSettings(id, { model: 'newer' });
+        else await runtime.updateSession(id, { model: 'newer' });
         release();
         const stale = await first;
         expect((await settings.getSessionSettings(id))?.model).toBe('newer');
-        expect(runtime.sessions.get(id)?.session.model).toBe('newer');
+        expect(runtime.sessions.get(id)?.session.model).toBe(
+          stage === 'durable edit' ? 'gone' : 'newer'
+        );
         expect(runtime.sessions.get(id)?.inference).toBeUndefined();
         expect(wire.requests()).toBe(0);
         expect(stale.some((event) => event.type === 'model_substituted')).toBe(false);
-        expect(stale).toContainEqual(
-          expect.objectContaining({
-            type: 'error',
-            data: expect.objectContaining({
-              message: 'Your model changed. Send your message again.',
-            }),
-          })
-        );
+        const message = 'Your model changed. Send your message again.';
+        if (stage === 'beat') expect(beatFailure).toEqual(new Error(message));
+        else
+          expect(stale).toContainEqual(
+            expect.objectContaining({ type: 'error', data: expect.objectContaining({ message }) })
+          );
         const retry = await drain(runtime, id);
         expect(retry.some((event) => event.type === 'error')).toBe(false);
         expect(wire.bodies.map((body) => body.model)).toEqual(['newer']);
+        expect(runtime.sessions.get(id)?.inference).toMatchObject({
+          model: 'newer',
+          protocol: 'openai-chat-completions',
+        });
       } finally {
         release();
         await first?.catch(() => {});

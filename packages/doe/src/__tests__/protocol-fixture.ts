@@ -10,6 +10,7 @@ export async function protocolFixture(
     textChunks?: string[];
     thinkingChunks?: string[];
     usage?: boolean;
+    completionTokens?: number[];
     status?: number;
     statuses?: number[];
     holdFirst?: boolean;
@@ -97,12 +98,13 @@ export async function protocolFixture(
         setTimeout(() => res.destroy(), 20);
         return;
       }
+      const tokens = options.completionTokens?.[requests - 1] ?? 3;
       chunk(
         {},
         tool ? 'tool_calls' : 'stop',
         options.usage === false
           ? undefined
-          : { prompt_tokens: 12, completion_tokens: 3, total_tokens: 15 }
+          : { prompt_tokens: 12, completion_tokens: tokens, total_tokens: 12 + tokens }
       );
       res.end('data: [DONE]\n\n');
     } else if (protocol === 'anthropic-messages') {

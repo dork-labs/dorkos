@@ -340,7 +340,7 @@ export interface ManagedMcpServerResolver {
 
 interface CapturedSessionModel {
   readonly model: string | null;
-  /** Recheck the captured Claude credits owner at SDK input without a write. */
+  /** Recheck the captured owner and choice at model handoff without a write. */
   isCurrent?(): boolean;
   replaceIfCurrent(model: string): boolean;
   /** Commit an owned attempt. Only its attributed reply can use the returned callback. */
@@ -359,7 +359,7 @@ export interface SessionSettingsPort {
   /** Capture a bound choice. OpenCode also supports replacement before binding. */
   captureRuntimeModel?(
     sessionId: string,
-    runtime: 'opencode' | 'claude-code'
+    runtime: 'opencode' | 'claude-code' | 'doe'
   ): CapturedSessionModel | undefined;
   /** Capture an existing Codex/unbound row for an owned model replacement and first response. */
   captureCodexModel?(sessionId: string): CapturedSessionModel | undefined;
