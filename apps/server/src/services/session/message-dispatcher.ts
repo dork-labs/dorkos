@@ -197,11 +197,7 @@ import {
   handBackProtected,
   launchDispatch,
 } from './message-dispatcher/launch.js';
-import {
-  carriedHoldMayJoin,
-  ceilingHoldsToDefault,
-  ceilingMayJoin,
-} from './message-dispatcher/held-to-default.js';
+import { ceilingHoldsToDefault, mustQueue } from './message-dispatcher/held-to-default.js';
 import { parkDispatch, unwatchedSettle } from './message-dispatcher/park.js';
 import { adoptMessagesForDispatch } from './message-dispatcher/adopt.js';
 import { hasHeldMessage, noteTurnBoundary, schedulePump } from './message-dispatcher/pump.js';
@@ -519,15 +515,7 @@ export async function dispatchMessage(opts: DispatchMessageOpts): Promise<Messag
   // carrying the reason it could not be delivered as asked.
   let degradedBecause: DispositionDowngradeReason | undefined;
   const heldToDefault = ceilingHoldsToDefault(opts.permissionCeiling);
-  if (
-    requested !== 'queue' &&
-    (opts.packageCommand !== undefined ||
-      !ceilingMayJoin(runtime, sessionKey, requested, opts.permissionCeiling) ||
-      (opts.carriedMarks?.outsider === true && !carriedHoldMayJoin(sessionKey, requested)))
-  ) {
-    // An installed command needs its own turn and cannot join or stage as words. Words held to
-    // the runtime's default or bounded at a level never join a looser turn (DOR-3037, DOR-5325),
-    // and words that carry a network hold as a mark never join an unmarked one (DOR-3561).
+  if (requested !== 'queue' && mustQueue(opts, sessionKey, requested)) {
     degradedBecause = requested === 'steer' ? 'not-steerable' : 'not-stageable';
   } else if (requested !== 'queue') {
     const rung = await deliverByDisposition(opts, requested, caps);

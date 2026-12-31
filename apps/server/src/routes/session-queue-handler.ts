@@ -20,6 +20,8 @@ import {
   listQueuedMessages,
 } from '../services/session/index.js';
 import { isQueuedMessageSteering } from '../services/session/message-dispatcher/state.js';
+import { asksForHelpers } from '../services/session/message-dispatcher/held-to-default.js';
+import { runtimeRegistry } from '../services/core/runtime-registry.js';
 import { chainAnswered } from './chat-work-answer.js';
 
 /** An id this queue does not have. */
@@ -59,6 +61,14 @@ export function queuedMessageControl(
     },
     update: (chatId, messageId, { content, move }, held) =>
       chainAnswered('PATCH', QUEUE_PATH, async () => {
+        // An edit replaces the words but cannot set the original start's
+        // limits. Refuse before either the edit or its accompanying move.
+        if (content !== undefined && asksForHelpers(content)) {
+          const owner = await runtimeRegistry.resolveSessionRuntime(chatId, { allowUnbound: true });
+          if (!owner.bound || owner.type === 'codex') {
+            return conflict('Send /codex-helpers as a new message to protect setup folders.');
+          }
+        }
         const message = editQueuedMessage(chatId, messageId, {
           ...(content !== undefined ? { content } : {}),
           ...(move !== undefined ? { move } : {}),

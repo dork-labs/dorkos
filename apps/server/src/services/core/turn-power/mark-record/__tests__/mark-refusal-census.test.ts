@@ -187,11 +187,10 @@ const NOT_GATES: Record<string, string> = {
     'whether a clean start on another computer ends the chat’s read mark',
   'startup/records/task-run-holds.ts':
     'whether a schedule run’s own turns ended marked; reads mark',
-  'services/session/message-dispatcher.ts':
-    'a marked steer waits for the turn to end instead of joining it; it is still delivered',
   'services/session/launch/dispatch-options.ts': 'merges the carried marks into dispatch',
   'services/session/launch/launch-session.ts': 'carries the marks into the launch',
-  'services/session/message-dispatcher/held-to-default.ts': 'whether a marked steer may join',
+  'services/session/message-dispatcher/held-to-default.ts':
+    'a marked steer waits for the turn to end instead of joining it; it is still delivered',
   'services/session/message-dispatcher/carried-limits.ts': 'stores the mark on the queue row',
   'services/session/message-dispatcher/launch.ts': 'carries the mark onto the launched turn',
   'services/session/message-dispatcher/owner-send.ts': 'a marked send is never the owner’s own',

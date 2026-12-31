@@ -32,6 +32,9 @@ import type {
   SendMessageControl,
 } from '../services/core/runtime-doors/chat-turns/send-message-capability.js';
 import type { SessionLocationStore } from '../services/core/runtime-seam/session-location-store.js';
+import { runtimeRegistry } from '../services/core/runtime-registry.js';
+import { asksForHelpers } from '../services/session/message-dispatcher/held-to-default.js';
+import { withKeptCeiling } from '../services/session/message-dispatcher/carried-limits.js';
 import { sessionExists } from '../services/session/launch/session-exists.js';
 import { registeredSpellingOf } from '../services/session/launch/verify-chat-agent.js';
 import { httpTurnOrigin } from '../services/session/origin/turn-origin.js';
@@ -209,7 +212,7 @@ async function sendMessage(
     sessionId,
     request,
     origin: httpTurnOrigin(!byPerson),
-    launch,
+    launch: await helperLaunch(sessionId, request, launch),
     clientId,
     // Who is asking, for a new workspace a workspaceKey names (DOR-2335).
     workspaceCaller: sender.workspaceCaller,
@@ -243,4 +246,39 @@ async function sendMessage(
   if (result.accepted) sender.messageSender.accepted({ accepted: result, sessionId, clientId });
 
   return sessionMessageReceipt({ ...result, canonicalId: result.canonicalId ?? sessionId });
+}
+
+/**
+ * Save the ceiling with the original start. Restart recovery may run before
+ * Codex has even reported the first helper. An existing binding wins over a
+ * launch hint, exactly as it does for the message itself.
+ *
+ * @param sessionId - The target chat.
+ * @param request - The prepared request after the caller and folder checks.
+ * @param launch - The caller's original limits.
+ * @internal Exported for testing.
+ */
+export async function helperLaunch(
+  sessionId: string,
+  request: MessageToSend['request'],
+  launch: MessageToSend['launch']
+): Promise<MessageToSend['launch']> {
+  if (
+    launch.launcher.kind !== 'person' ||
+    request.packageCommand?.kind === 'selected' ||
+    !asksForHelpers(request.content, request.disposition)
+  )
+    return launch;
+  const existing = await runtimeRegistry.resolveSessionRuntime(sessionId, {
+    allowUnbound: request.create === true,
+  });
+  // Two first sends can race. Until the binding is settled, a hint cannot
+  // rule out Codex winning. Save the limit on the explicit request now.
+  if (existing.bound && existing.type !== 'codex') return launch;
+  const ceiling = launch.permissionCeiling;
+  if (Array.isArray(ceiling) && !ceiling.length) throw new Error('Empty helper ceiling.');
+  return {
+    ...launch,
+    permissionCeiling: withKeptCeiling(ceiling, { asks: 'when-risky', reach: 'workspace' }),
+  };
 }

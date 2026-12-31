@@ -29,6 +29,7 @@ import {
   resolveCeilingLevel,
 } from '@dorkos/shared/permission-semantics';
 import { spaceTurns } from '@dorkos/shared/space-turn-port';
+import type { DispatchMessageOpts } from './types.js';
 
 /**
  * Whether a ceiling holds its turn to the runtime's default: it is, or lists,
@@ -91,7 +92,7 @@ function fitsWithin(bound: TurnPermissionLevel, running: TurnPermissionLevel): b
  * @param requested - The disposition asked for.
  * @param ceiling - The ceiling the words were sent with, if any.
  */
-export function ceilingMayJoin(
+function ceilingMayJoin(
   runtime: AgentRuntime,
   sessionKey: string,
   requested: Exclude<MessageDisposition, 'queue'>,
@@ -123,9 +124,57 @@ export function ceilingMayJoin(
  * @param sessionKey - The session's primary id, as its turns are recorded.
  * @param requested - The disposition asked for.
  */
-export function carriedHoldMayJoin(
+function carriedHoldMayJoin(
   sessionKey: string,
   requested: Exclude<MessageDisposition, 'queue'>
 ): boolean {
   return requested === 'steer' && spaceTurns().lastTurnLevel(sessionKey)?.outsider === true;
+}
+
+/**
+ * Only an explicit send or steer can ask for a protected helper turn. A file
+ * upload adds a list ahead of the original message. Keep both intact so the
+ * command is still there on retry and in drafts recovered from the queue.
+ *
+ * @param content - The person's message, including any upload list.
+ * @param disposition - Add context carries words and starts no turn.
+ */
+export function asksForHelpers(content: string, disposition?: MessageDisposition): boolean {
+  if (disposition === 'stage') return false;
+  const start = 'Please read the following uploaded file(s):\n';
+  const split = content.startsWith(start) ? content.indexOf('\n\n') : -1;
+  const message =
+    split > 0 &&
+    content
+      .slice(start.length, split)
+      .split('\n')
+      .every((line) => line.startsWith('- '))
+      ? content.slice(split + 2)
+      : content;
+  return /^\/codex-helpers\s+\S/u.test(message.trimStart());
+}
+
+/**
+ * Installed commands need their own turn. A protected helper request needs
+ * its own filesystem profile even when the running turn has the same level.
+ * Other messages still have to pass both the ceiling and carried-mark checks.
+ *
+ * @param opts - The message with its launch limits.
+ * @param sessionKey - The session's primary id.
+ * @param requested - The original disposition, preserved in the receipt.
+ */
+export function mustQueue(
+  opts: DispatchMessageOpts,
+  sessionKey: string,
+  requested: Exclude<MessageDisposition, 'queue'>
+): boolean {
+  return (
+    opts.packageCommand !== undefined ||
+    (opts.origin.kind === 'interactive' &&
+      opts.runtime.type === 'codex' &&
+      opts.permissionCeiling !== undefined &&
+      asksForHelpers(opts.content, requested)) ||
+    !ceilingMayJoin(opts.runtime, sessionKey, requested, opts.permissionCeiling) ||
+    (opts.carriedMarks?.outsider === true && !carriedHoldMayJoin(sessionKey, requested))
+  );
 }
