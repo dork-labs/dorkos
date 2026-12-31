@@ -124,8 +124,13 @@ export function createHeldTurnHook(
     // A held turn runs at Default or stricter, a mode that asks. A key's level decides on a skill.
     if (PASS_THROUGH_TOOLS.has(toolName) && !(byKey && toolName === 'Skill')) return {};
     const mustAsk = async () =>
-      (await folderAllows?.mustAsk(toolName, input)) ||
-      (byKey && (await ruleMightRun(session, { toolName, input, byHelper }, folders)));
+      (await folderAllows?.mustAsk(toolName, input, hookInput.cwd)) ||
+      (byKey &&
+        (await ruleMightRun(
+          session,
+          { toolName, input, byHelper, runsIn: hookInput.cwd },
+          folders
+        )));
     if (
       !held &&
       (acceptEditsRunsIt(session, toolName, input, folders.cwd) ||
