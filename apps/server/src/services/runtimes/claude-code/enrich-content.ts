@@ -10,6 +10,7 @@
  * @module services/runtimes/claude-code/enrich-content
  */
 import type { AdditionalContext } from '@dorkos/shared/additional-context';
+import type { DeliverIntoTurnOpts } from '@dorkos/shared/agent-runtime';
 import { defuseFileReferences, defuseUntrustedPrompt } from '@dorkos/shared/untrusted-text';
 import { renderContextEntry } from './messaging/context-builder.js';
 
@@ -43,16 +44,17 @@ export function enrichContent(
  * The person's `content` is never mutated: the render produces a separate
  * enriched string, the context blocks carry their own tags, and the adapter
  * strips those on render so injected context never shows as user-authored text
- * (ADR-0273). No context is the identity case — the pristine content, unchanged.
+ * (ADR-0273). No context adds nothing to the words.
  *
  * @param content - The user's text, pristine
- * @param additionalContext - The neutral context bag, or undefined
+ * @param opts - The delivery: its context bag, and whether its words go as typed
  */
 export function enrichDeliveredContent(
   content: string,
-  additionalContext?: AdditionalContext
+  opts: Pick<DeliverIntoTurnOpts, 'additionalContext' | 'asTyped'>
 ): string {
-  // Context defused as a turn's is; the words as written, since this path does
-  // not know who wrote them and a person's steer must keep its `@` (DOR-2955).
-  return enrichContent(content, additionalContext, false);
+  // Context defused as a turn's is; the words as typed when the server says so, which it does for
+  // a person's steer (DOR-2955), and otherwise as words only.
+  const words = opts.asTyped === true ? content : defuseFileReferences(content);
+  return enrichContent(words, opts.additionalContext, false);
 }

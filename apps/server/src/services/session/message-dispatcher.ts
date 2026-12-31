@@ -147,6 +147,7 @@ import type {
   MessageDisposition,
 } from '@dorkos/shared/schemas';
 import { COMMAND_INTENT_QUEUE_WAIT_MS } from '@dorkos/shared/command-intents';
+import { wordsGoAsTyped } from '@dorkos/shared/message-words';
 import { getMessageQueueStore, type QueuedMessageRecord } from './message-queue-store.js';
 import { queuedLimitsOf } from './message-dispatcher/carried-limits.js';
 import { putPersonFirst } from './message-dispatcher/join-chat-rows.js';
@@ -310,6 +311,8 @@ async function deliverByDisposition(
 ): Promise<LadderRung> {
   const { sessionId, clientId, content, projector, runtime, wordsFrom } = opts;
   const messageId = crypto.randomUUID();
+  const asTyped = wordsGoAsTyped(opts) || undefined;
+  const words = { sessionId, clientId, content, messageId, runtime, wordsFrom, asTyped };
   const canonicalId = runtime.getInternalSessionId(sessionId) ?? sessionId;
   const queueKey = queueKeyOf(sessionId);
   const landed = (outcome: MessageDeliveryOutcome): LadderRung => ({
@@ -328,7 +331,6 @@ async function deliverByDisposition(
     // message does (AC4). {@link deliverSteer} does not probe this, so the router
     // must.
     if (projector.hasPendingInteractions()) return { degrade: 'pending-interaction' };
-    const words = { sessionId, clientId, content, messageId, runtime, wordsFrom };
     const result = await withSteerOrigin(opts, messageId, () => deliverSteer(words));
     if (result.delivered) return landed({ messageId, requested, applied: 'steer' });
     // Declared the capability but could not deliver it — a declaration arriving
@@ -394,14 +396,7 @@ async function deliverByDisposition(
   // receipt would mean the adapter declared ahead of its mechanism BOTH times, so
   // it is logged and recorded as one. This is now the ONLY route to that log: a
   // fold the design intends never reaches it (DOR-1307).
-  const result = await deliverStage({
-    sessionId,
-    clientId,
-    content,
-    messageId,
-    runtime,
-    wordsFrom,
-  });
+  const result = await deliverStage(words);
   if (result.delivered) {
     if (result.foldedBecause !== undefined) {
       // deliverStage ALREADY folded — it held the text and emitted the
@@ -891,6 +886,7 @@ export async function deliverSteer(opts: DeliverSteerOpts): Promise<SteerDeliver
       mode: 'steer',
       messageId: opts.messageId,
       ...(opts.wordsFrom !== undefined ? { wordsFrom: opts.wordsFrom } : {}),
+      ...(opts.asTyped ? { asTyped: true } : {}),
       ...(opts.additionalContext !== undefined
         ? { additionalContext: opts.additionalContext }
         : {}),
@@ -964,6 +960,7 @@ export async function deliverStage(opts: DeliverStageOpts): Promise<StageDeliver
           mode: 'stage',
           messageId,
           ...(opts.wordsFrom !== undefined ? { wordsFrom: opts.wordsFrom } : {}),
+          ...(opts.asTyped ? { asTyped: true } : {}),
           ...(opts.additionalContext !== undefined
             ? { additionalContext: opts.additionalContext }
             : {}),

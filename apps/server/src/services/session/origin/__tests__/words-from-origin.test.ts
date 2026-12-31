@@ -5,7 +5,7 @@
  * (`runs/__tests__/watcher-wake-delivery.test.ts`); this pins which origins say so.
  */
 import { describe, expect, it } from 'vitest';
-import { wordsFromOrigin } from '../turn-origin.js';
+import { wordsFromOrigin, wordsFromSender, type TurnOrigin } from '../turn-origin.js';
 
 describe('wordsFromOrigin', () => {
   it.each([
@@ -27,5 +27,24 @@ describe('wordsFromOrigin', () => {
     ['a bridged chat, which its marks decide', 'relay-binding'],
   ] as const)('says nothing for %s', (_name, kind) => {
     expect(wordsFromOrigin(kind)).toBeUndefined();
+  });
+});
+
+describe('wordsFromSender', () => {
+  const send = (caller: 'person' | 'program' | 'agent' | 'peer') =>
+    ({ kind: 'direct-send', caller, wordsTrusted: false, marked: false }) as TurnOrigin;
+  const typed = { kind: 'interactive' } as TurnOrigin;
+  const app = { kind: 'extension-message' } as TurnOrigin;
+
+  it.each([
+    ['a key over the API', typed, 'program', 'program'],
+    ['a key’s send to an agent', send('program'), undefined, 'program'],
+    ['a caller with no key of its own', typed, 'unidentified', undefined],
+    ['a peer’s send', send('peer'), undefined, undefined],
+    ['an agent’s send', send('agent'), undefined, undefined],
+    ['a person', typed, 'person', undefined],
+    ['a mini app, whoever called', app, 'program', 'outside'],
+  ])('%s', (_who, origin, launcher, from) => {
+    expect(wordsFromSender(origin, launcher)).toBe(from);
   });
 });
