@@ -959,7 +959,7 @@ describe.skipIf(LIVE)('the model a Codex credits turn runs (DOR-2636)', () => {
 
   const useCredits = () =>
     arrangeCredits({ runsOn: 'credits', heldToken: CONFORMANCE_CREDITS_TOKEN });
-  creditsChoiceCases(projectDir, () => {
+  creditsChoiceCases(projectDir, codexRunsOnCredits, () => {
     __setCreditsCatalogForTests([served('gpt-pick', ['openaiResponses'], ['openaiResponses'])]);
     return useCredits();
   });

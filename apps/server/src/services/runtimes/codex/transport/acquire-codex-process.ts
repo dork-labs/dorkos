@@ -31,33 +31,33 @@ export async function acquireCodexProcess(
     if (!options.creditsRelay?.()) throw new CreditsUnavailableError('unreachable', 'Codex');
     ensureCreditsCodexHome();
   }
-  const spec = onCredits
-    ? {
-        binary: request.binary,
-        codexHome: creditsCodexHome(),
-        onCredits,
-        env:
-          options.environment?.credits() ??
-          codexCreditsAppServerEnv(childEnvironment('codex', 'turn')),
-      }
-    : personalSpec(request.binary, options);
+  const spec = launchSpec(request.binary, options, onCredits);
   noteCodexAccountLayout(spec.codexHome, accounts);
   return pool.acquire(spec);
 }
 
-function personalSpec(binary: string, options: AppServerTransportOptions) {
+function launchSpec(binary: string, options: AppServerTransportOptions, onCredits: boolean) {
+  if (onCredits)
+    return {
+      binary,
+      codexHome: creditsCodexHome(),
+      onCredits,
+      env:
+        options.environment?.credits() ??
+        codexCreditsAppServerEnv(childEnvironment('codex', 'turn')),
+    };
   const env = options.environment?.person() ?? childEnvironment('codex', 'turn');
   return { binary, codexHome: resolveCodexHome(env), env };
 }
 
 /** Compare with the same local launch selection without acquiring a second process. */
-export function personalProcessCurrent(
+export function launchProcessCurrent(
   process: CodexAppServerProcess,
   options: AppServerTransportOptions
 ): boolean {
   return (
     process.isOpen &&
     !process.stale &&
-    processKeyOf(personalSpec(process.spec.binary, options)) === process.key
+    processKeyOf(launchSpec(process.spec.binary, options, !!process.spec.onCredits)) === process.key
   );
 }

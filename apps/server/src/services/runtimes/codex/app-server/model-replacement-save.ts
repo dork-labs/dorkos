@@ -1,4 +1,5 @@
 import type { SessionSettingsPort } from '@dorkos/shared/agent-runtime';
+import type { StreamEvent } from '@dorkos/shared/types';
 import type { CodexSessionRegistry } from '../session-registry.js';
 import { CODEX_MODEL_CHANGED } from './launch-model.js';
 import type { CodexTurnRequest } from '../transport/codex-transport.js';
@@ -48,17 +49,24 @@ export function prepareModelReplacement(
 }
 
 /** Keep a credits suggestion tied to the saved choice through the catalog, notice and prompt. */
-export function prepareCreditsReplacement(
+export async function* prepareCreditsReplacement(
   registry: CodexSessionRegistry,
   port: SessionSettingsPort | undefined,
   sessionId: string,
   selected: string | undefined,
-  temporary: boolean
+  temporary: boolean,
+  linkCurrent: () => boolean,
+  payerCurrent: () => boolean,
+  decide: (remember: (model: string) => Promise<void>) => Promise<{
+    model: string | undefined;
+    swap?: { notice: StreamEvent | undefined; commit(): Promise<void> };
+  }>
 ) {
   const snapshot = temporary ? undefined : port?.captureCodexModel?.(sessionId);
   let durable = snapshot?.model;
   let expected = selected;
   function current() {
+    if (!linkCurrent()) return false;
     if (temporary) return true;
     const tracked = registry.get(sessionId);
     return (
@@ -69,17 +77,39 @@ export function prepareCreditsReplacement(
     );
   }
 
+  const { model, swap } = await decide(async (replacement) => {
+    if (temporary) return;
+    if (snapshot) {
+      if (!snapshot.replaceIfCurrent(replacement)) throw new Error(CODEX_MODEL_CHANGED.message);
+      durable = replacement;
+    } else if (port?.captureCodexModel) return; // Never create or rebind someone else's row.
+    expected = replacement;
+    registry.register(sessionId, { model: replacement });
+    if (!snapshot) await port?.saveSessionSettings(sessionId, { model: replacement });
+  });
+  // Before turn/started a new thread still follows the default. After binding
+  // it follows the actual thread instead, even if the default later changes.
+  const beforeStart = () => payerCurrent() && current();
+  if (swap?.notice && beforeStart()) yield swap.notice;
+  if (!beforeStart()) {
+    yield { type: 'error', data: CODEX_MODEL_CHANGED } satisfies StreamEvent;
+    yield { type: 'done', data: { sessionId } } satisfies StreamEvent;
+    return;
+  }
+  if (swap) await swap.commit();
   return {
-    current,
-    async remember(replacement: string) {
-      if (temporary) return;
-      if (snapshot) {
-        if (!snapshot.replaceIfCurrent(replacement)) throw new Error(CODEX_MODEL_CHANGED.message);
-        durable = replacement;
-      } else if (port?.captureCodexModel) return; // Never create or rebind someone else's row.
-      expected = replacement;
-      registry.register(sessionId, { model: replacement });
-      if (!snapshot) await port?.saveSessionSettings(sessionId, { model: replacement });
+    model,
+    // A successful conditional replacement advances this same snapshot's predicate.
+    // Recapturing here could attribute an answer to a different chat generation.
+    tracking(owns?: (threadId?: string) => boolean) {
+      const attempt = snapshot?.attempt;
+      return {
+        creditsModelCurrent: beforeStart,
+        ...(attempt &&
+          owns && {
+            firstResponse: { attempt, owns: (threadId?: string) => current() && owns(threadId) },
+          }),
+      };
     },
   };
 }

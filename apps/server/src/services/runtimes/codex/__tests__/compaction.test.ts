@@ -18,19 +18,6 @@ vi.mock('../check-dependencies.js', async (importOriginal) => ({
 vi.mock('../enumerate-mcp-servers.js', () => ({
   enumerateCodexMcpServers: vi.fn(async () => null),
 }));
-/** The credits model decision, replaceable per test (real by default). */
-const creditsDecision = vi.hoisted(() => ({ override: undefined as undefined | (() => never) }));
-vi.mock('../../../core/cloud/credits-models.js', async (importOriginal) => {
-  const real = await importOriginal<typeof import('../../../core/cloud/credits-models.js')>();
-  return {
-    ...real,
-    decideCreditsLaunchModel: (...args: Parameters<typeof real.decideCreditsLaunchModel>) =>
-      creditsDecision.override
-        ? creditsDecision.override()
-        : real.decideCreditsLaunchModel(...args),
-  };
-});
-
 import {
   disposeProjector,
   getOrCreateProjector,
@@ -40,7 +27,6 @@ import { resetMessageDispatcher } from '../../../session/message-dispatcher.js';
 import { AgentCompactionService } from '../../../session/agent-compaction/agent-compaction-service.js';
 import { CodexRuntime } from '../codex-runtime.js';
 import type { CodexTransport } from '../transport/codex-transport.js';
-import { CreditsUnavailableError } from '../../../core/cloud/credits-protocols.js';
 import { CodexThreadMap } from '../thread-map.js';
 import { CodexAppServerPool } from '../app-server/process-pool.js';
 import { AppServerCodexTransport } from '../transport/app-server-transport.js';
@@ -169,7 +155,7 @@ describe('a summary on app-server', () => {
   it('says there is nothing to summarize before asking who would pay, on a session with no thread', async () => {
     const { runtime } = appServerRuntime();
     const credits = vi.spyOn(
-      runtime as unknown as { creditsLaunchFor: () => Promise<unknown> },
+      runtime as unknown as { creditsLaunchFor: () => AsyncGenerator<unknown> },
       'creditsLaunchFor'
     );
     const events = await drain(
@@ -181,29 +167,7 @@ describe('a summary on app-server', () => {
     expect(credits).not.toHaveBeenCalled();
   });
 
-  it('refuses a credits summary the credits model list cannot run, before asking Codex', async () => {
-    const { runtime, home } = appServerRuntime();
-    await drain(runtime.sendMessage('s1', 'hello', { cwd: '/project' }));
-    vi.spyOn(
-      runtime as unknown as { creditsLaunchFor: () => Promise<unknown> },
-      'creditsLaunchFor'
-    ).mockResolvedValue({ token: 'not-a-secret' });
-    creditsDecision.override = () => {
-      throw new CreditsUnavailableError('no-models', 'Codex');
-    };
-    try {
-      const events = await drain(
-        runtime.executeCommandIntent('s1', 'compact', { cwd: '/project' })
-      );
-      expect(events.map((e) => e.type)).toEqual(['error', 'done']);
-      // Refused by the model decision itself, not by anything further on.
-      expect(events[0]).toMatchObject({ data: { reason: 'no-models' } });
-      expect(home.processes.flatMap((p) => p.requestsOf('thread/compact/start'))).toHaveLength(0);
-    } finally {
-      creditsDecision.override = undefined;
-    }
-  });
-
+  // The credits catalog refusal runs with the real launch decision in fixtures/credits-choice.cases.ts.
   it('says there is nothing to summarize on a session that never ran a turn', async () => {
     const { runtime, home } = appServerRuntime();
     runtime.ensureSession('s-new', { permissionMode: 'default', cwd: '/project' });

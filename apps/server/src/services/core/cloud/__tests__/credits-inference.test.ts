@@ -24,6 +24,7 @@ import {
   isCreditsKillSwitchOn,
 } from '../credits-availability.js';
 import {
+  captureCreditsLaunchLink,
   creditsRuntimeWired,
   creditsWiringReport,
   primeCreditsInferenceGated,
@@ -89,6 +90,17 @@ describe('a launch that chose credits', () => {
   });
   afterEach(() => {
     __setCreditsStateForTests({ token: null });
+  });
+
+  it('keeps a launch on the same link through refresh, never through relinking', () => {
+    let linked = true;
+    __setCreditsStateForTests({ token, now: live, isCurrent: () => linked });
+    const current = captureCreditsLaunchLink(token.tokenId);
+    expect(captureCreditsLaunchLink('unrelated')()).toBe(false);
+    __setCreditsStateForTests({ token: { ...token, tokenId: 'refresh' }, now: live });
+    expect(current()).toBe(true);
+    linked = false;
+    expect(current()).toBe(false);
   });
 
   it('gets the endpoint and token it was handed', async () => {

@@ -157,6 +157,12 @@ export function heldCreditsToken(): InferenceToken | null {
   return live();
 }
 
+/** Keep a launch tied to its original Cloud link across token refreshes. Never mints. */
+export function captureCreditsLaunchLink(tokenId: string): () => boolean {
+  const current = minted?.token.tokenId === tokenId ? minted.isCurrent : undefined;
+  return () => current !== undefined && current() && minted !== null && minted.isCurrent();
+}
+
 /**
  * The problem code the service refused the last mint under this link with
  * (`entitlement_required` when the account cannot use credits), else `null`.
