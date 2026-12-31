@@ -8,7 +8,7 @@
  */
 import type { EffortLevel, ModelOption } from '@dorkos/shared/types';
 import { EFFORT_LEVELS } from '@dorkos/shared/constants';
-import { effortLabel } from '@/layers/shared/lib';
+import { cn, effortLabel } from '@/layers/shared/lib';
 import {
   SegmentedControl,
   SegmentedControlItem,
@@ -18,6 +18,7 @@ import {
   SelectTrigger,
   SelectValue,
   SettingRow,
+  TOUCH_HIT_AREA,
 } from '@/layers/shared/ui';
 
 /**
@@ -132,7 +133,10 @@ export function EffortRow({
               type="button"
               onClick={() => onChange(null)}
               disabled={disabled}
-              className="focus-ring text-status-warning-fg self-start rounded-sm text-xs underline-offset-2 hover:underline disabled:pointer-events-none disabled:opacity-50"
+              className={cn(
+                TOUCH_HIT_AREA,
+                'focus-ring text-status-warning-fg self-start rounded-sm text-xs underline-offset-2 hover:underline disabled:pointer-events-none disabled:opacity-50'
+              )}
               data-testid={`runtime-effort-clear-${runtimeType}`}
             >
               {effortLabel(value)} is saved but unused. Clear it

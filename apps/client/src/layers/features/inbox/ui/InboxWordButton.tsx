@@ -37,11 +37,11 @@ export function InboxWordButton({
 }) {
   const hintId = useId();
   // On a phone a block button spans the whole row, from the icon's left edge
-  // (28px icon + 10px gap) to the ⓘ's right edge (10px gap + 26px ⓘ) when
+  // (28px icon + 10px gap) to the ⓘ's right edge (10px gap + 36px ⓘ) when
   // there is one, so its label never touches the button's edges.
   const blockClass = cn(
     'mt-2 h-11 w-full px-4 max-sm:-ml-[38px]',
-    reachesInfo ? 'max-sm:w-[calc(100%+74px)]' : 'max-sm:w-[calc(100%+38px)]'
+    reachesInfo ? 'max-sm:w-[calc(100%+84px)]' : 'max-sm:w-[calc(100%+38px)]'
   );
   return (
     <>
