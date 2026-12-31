@@ -22,8 +22,7 @@ import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync 
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { proveMainLoss, proveResults, smokeProcessEnv } from './harness-smoke-ownership.js';
-import { usesOwnedProbe } from '../harness-smoke/owned-probe.js';
+import * as ownership from './harness-smoke-ownership.js';
 import { HARNESS_SMOKE_OPT_IN_VAR, smokeHarnessFor } from '../harness-smoke/harnesses.js';
 
 const REPO_ROOT = fileURLToPath(new URL('../..', import.meta.url));
@@ -31,9 +30,9 @@ const REPO_ROOT = fileURLToPath(new URL('../..', import.meta.url));
 /** A key that reaches nothing: every test that uses one also passes `--binary`. */
 const FAKE_KEY = 'not-a-real-key-fake-binary-only';
 
-describe.runIf(usesOwnedProbe())('owned OpenCode smoke probes', () => {
-  it('joins both fixture processes when run.sh ends abruptly', proveMainLoss, 30_000);
-  it('keeps byte limits, input EOF, spawn failure and deadlines', proveResults, 60_000);
+describe.runIf(ownership.canProbe())('owned OpenCode smoke probes', () => {
+  it('joins both fixture processes when run.sh ends abruptly', ownership.proveMainLoss, 30_000);
+  it('keeps byte limits, input EOF, spawn failure and deadlines', ownership.proveResults, 60_000);
 });
 
 /** Write a shell wrapper that stands in for a harness binary under one scenario. */
@@ -70,7 +69,7 @@ function runSmokeE2e(
       {
         encoding: 'utf8',
         env: {
-          ...smokeProcessEnv(),
+          ...ownership.smokeProcessEnv(),
           [HARNESS_SMOKE_OPT_IN_VAR]: '1',
           [harness.keyVar]: FAKE_KEY,
         },
@@ -447,7 +446,7 @@ describe('end to end, against the fake harness', () => {
     const both = runSmokeE2e('claude', 'ok', ['--free', '--scenario', 'user-tier']);
     expect(both.report).toContain('the two user directories below are inside it');
     const one = runSmokeE2e('opencode', 'ok', ['--scenario', 'user-tier', '--max-usd', '0.10']);
-    if (process.platform === 'darwin' && !usesOwnedProbe()) {
+    if (process.platform === 'darwin' && !ownership.canProbe()) {
       expect(one.code).toBe(1);
       expect(one.report).toContain('The turn did not start. Prepare the macOS observer');
     } else expect(one.report).not.toContain('opencode-probe');

@@ -25,13 +25,6 @@ function descriptor() {
   };
 }
 
-/** Linux needs no helper. Darwin uses the existing explicitly prepared observer. */
-export function usesOwnedProbe() {
-  if (process.platform !== 'darwin') return process.platform === 'linux';
-  const { directory, manifestSha256 } = descriptor();
-  return directory !== undefined || manifestSha256 !== undefined;
-}
-
 async function selectObserver() {
   if (process.platform === 'linux') return {};
   const { directory, manifestSha256 } = descriptor();
