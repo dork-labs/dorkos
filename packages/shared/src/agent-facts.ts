@@ -181,7 +181,8 @@ export function readHomeManifest(
   home: AgentHome,
   logger?: Parameters<typeof readManifest>[1]
 ): ReturnType<typeof readManifest> {
-  return identityReader ? identityReader.manifest(home) : readManifest(home, logger);
+  if (identityReader) return identityReader.manifest(home);
+  return logger ? readManifest(home, logger) : readManifest(home);
 }
 
 /**
