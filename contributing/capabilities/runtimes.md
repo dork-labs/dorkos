@@ -239,7 +239,7 @@ An `L` reference names a passing case in a JSON receipt under `contributing/capa
   - claude-code. U [carries room context for Claude Code](../../apps/server/src/services/runtimes/shared/__tests__/room-context-runtime-neutrality.test.ts)
   - codex. U [carries room context for Codex](../../apps/server/src/services/runtimes/shared/__tests__/room-context-runtime-neutrality.test.ts)
   - opencode. U [carries room context for OpenCode](../../apps/server/src/services/runtimes/shared/__tests__/room-context-runtime-neutrality.test.ts)
-  - doe. U [carries neutral $kind context through its shared formatter](../../apps/server/src/services/runtimes/doe/__tests__/context.test.ts)
+  - doe. U [persists exactly one addressed Doe room reply from the ordinary dispatcher](../../apps/server/src/services/runtimes/doe/__tests__/registered-room-dispatch.test.ts)
   - test-mode. U [hands the scripted room turn the member’s message as room context](../../apps/server/src/services/runtimes/test-mode/__tests__/conformance.test.ts)
 - **RT-ROOM-02** A reply posted through the room capability appears once, and a quiet turn nobody asked for leaves the room unchanged.
   - claude-code. U [posts one addressed Claude Code room reply and keeps an unaddressed turn private](../../apps/server/src/services/runtimes/claude-code/__tests__/room-timeline.test.ts)

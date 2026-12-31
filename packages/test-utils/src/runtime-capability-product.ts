@@ -212,8 +212,8 @@ export const PRODUCT_RUNTIME_CAPABILITIES: readonly RuntimeCapability[] = [
       opencode: tested('U', ROOM_CONTEXT, 'carries room context for OpenCode'),
       doe: tested(
         'U',
-        'apps/server/src/services/runtimes/doe/__tests__/context.test.ts',
-        'carries neutral $kind context through its shared formatter'
+        DOE_ROOM_REPLIES,
+        'persists exactly one addressed Doe room reply from the ordinary dispatcher'
       ),
       'test-mode': {
         ...tested(
