@@ -110,6 +110,8 @@ const OTHER_GATES = ['services/connectors/access/turn-gate.ts'];
 const NOT_GATES: Record<string, string> = {
   'services/core/capabilities/approval-card/card-sentence.ts':
     'adds the outside-words note to a card’s sentence; nothing is refused',
+  'services/core/prompts/app-row-decision.ts':
+    'whether a saved Allowed counts; when it doesn’t, the permission gate decides and writes the row',
   'startup/runtimes/turn-rules-wiring.ts':
     'puts the marks in the turn’s rules object, for the gates that read it',
   'services/runtimes/claude-code/messaging/launch-resolver.ts':
