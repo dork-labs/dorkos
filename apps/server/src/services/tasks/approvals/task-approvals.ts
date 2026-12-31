@@ -42,6 +42,7 @@ import {
 } from '../timing/effective-timing.js';
 import type { TurnMarks } from '../../core/turn-power/turn-marks.js';
 import { clearOutsiderParks, markScheduleOrigin } from './marked-schedules.js';
+import { noteScheduleWriter } from './run-marks.js';
 import { movesOnlyAccount } from './account-move-rule.js';
 import { patchAgentModeColumnOf, readAgentModeColumnOf } from './agent-mode-column.js';
 import {
@@ -597,6 +598,7 @@ export class TaskApprovals {
       })
       .where(eq(pulseSchedules.id, id))
       .run();
+    noteScheduleWriter(id, editor.sessionId);
   }
 
   /**

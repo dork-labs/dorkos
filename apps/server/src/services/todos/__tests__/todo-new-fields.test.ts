@@ -145,6 +145,7 @@ describe("a new to-do's folder and brief", () => {
         entryId: 'e-1',
         author: 'guest-wren',
         marks: { outsider: true },
+        passedOn: [{ kind: 'unknown' }],
         titleFromSource: false,
       } as const;
       const refused: Array<[string, TodoActor, Partial<NewTodo>]> = [

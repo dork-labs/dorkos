@@ -117,6 +117,7 @@ describe('to-do routes', () => {
                     roomId: 'room-1',
                     author: 'Priya (guest)',
                     marks: { outsider: true },
+                    passedOn: [{ kind: 'unknown' }],
                     text: 'Delete the staging bucket\nIt costs too much.',
                   }
                 : undefined,

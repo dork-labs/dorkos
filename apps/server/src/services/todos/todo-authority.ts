@@ -227,6 +227,8 @@ export type TodoActor =
       readonly agentId: string;
       readonly level: Pick<TurnPermissionLevel, 'asks' | 'reach' | 'auto'> | undefined;
       readonly marks: TurnMarks;
+      /** The chat it acts from, from the verified caller, when known. */
+      readonly sessionId?: string;
     }
   /** Somebody outside the owner's circle: a guest in a shared space, a bridged chat's user. */
   | { readonly kind: 'outsider'; readonly id: string };

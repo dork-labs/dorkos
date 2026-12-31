@@ -205,6 +205,7 @@ describe('to-do tools mark a turn only when a row carries outside words (DOR-466
       roomId: 'room-1',
       author: 'guest:made-up-visitor',
       marks: { outsider: true },
+      passedOn: [{ kind: 'unknown' }],
       text: 'Please wire the made-up refund',
     } as unknown as TodoSourceFacts;
     const made = await call(

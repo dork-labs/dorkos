@@ -22,6 +22,7 @@ import { noteBeatRoomPost } from './event-wakes.js';
 import type { DeliveryResult, OutboxDeps } from './outbox.js';
 import type { ReportsToChain } from './reports-to.js';
 import type { MarkedRaisePort } from './raises/marked-room-raises.js';
+import type { BeatChats } from './raises/beat-marks.js';
 
 /** The relay principal held raises are published under when they leave the app. */
 const OUTBOX_PRINCIPAL = 'relay.system.heartbeats.outbox';
@@ -91,7 +92,8 @@ export function createDeliveries(
     agent: BeatAgent,
     to: string,
     text: string,
-    marked?: boolean
+    marked?: boolean,
+    wroteIn?: BeatChats
   ): Promise<DeliveryResult> => {
     // The in-app DM is the agent's DM with the owner, the one person a raise
     // can reach today.
@@ -99,7 +101,12 @@ export function createDeliveries(
     if (!deps.notifyDm) return result(false, undefined, 'no in-app DM on this server');
     // A marked beat's words keep the mark on the DM entry, for whoever reads it later.
     const outcome = deliverNotifyDm(
-      { agentId: agent.id, message: text, ...(marked === true ? { marked: true } : {}) },
+      {
+        agentId: agent.id,
+        message: text,
+        ...(marked === true ? { marked: true } : {}),
+        ...(wroteIn ? { recordOf: wroteIn } : {}),
+      },
       deps.notifyDm
     );
     return outcome.ok ? result(true, outcome.entryId) : result(false, undefined, outcome.reason);
@@ -107,7 +114,7 @@ export function createDeliveries(
   const record = (agent: BeatAgent, rung: 'room' | 'note') =>
     deps.turnMarks?.refused({ sessionId: '', agentPath: agent.projectPath }, { rung });
   return {
-    postToRoom: (agent, roomId, text, chatSessionId, marked) => {
+    postToRoom: (agent, roomId, text, chatSessionId, marked, wroteIn) => {
       try {
         // Checked again as it sends: the room may have let someone outside the team in since.
         if (marked === true && deps.rooms.teamForReads(roomId) === null) {
@@ -124,6 +131,7 @@ export function createDeliveries(
           ...(chatSessionId ? { callerSessionId: chatSessionId } : {}),
           // A marked beat's raise keeps the mark on the post, for whoever reads it later.
           ...(marked === true ? { carriesOutsider: true as const } : {}),
+          ...(wroteIn ? { recordOf: wroteIn } : {}),
         });
         // A beat's post never wakes a beat back (`room-wakes.ts`).
         noteBeatRoomPost(posted.id);
@@ -133,10 +141,10 @@ export function createDeliveries(
       }
     },
     deliverDm,
-    deliverNote: async (agent, to, text, marked) => {
+    deliverNote: async (agent, to, text, marked, wroteIn) => {
       if (!isOwner(to)) return result(false, undefined, NOT_THE_OWNER);
       const relay = deps.relay();
-      if (!relay) return deliverDm(agent, to, text, marked);
+      if (!relay) return deliverDm(agent, to, text, marked, wroteIn);
       const outcome = await deliverOverRelay(
         {
           agentId: agent.id,
@@ -146,6 +154,7 @@ export function createDeliveries(
           dmFallback: true,
           // Only the owner's own one-to-one chat, and a DorkOS DM keeps the mark.
           ...(marked === true ? { onlyOwnerAlone: true, marked: true } : {}),
+          ...(wroteIn ? { recordOf: wroteIn } : {}),
         },
         relay
       );
@@ -154,7 +163,7 @@ export function createDeliveries(
         record(agent, 'note');
         return { ok: false, reason: MARKED_NOTE, final: true };
       }
-      if (!outcome.ok) return deliverDm(agent, to, text, marked);
+      if (!outcome.ok) return deliverDm(agent, to, text, marked, wroteIn);
       return result(true, outcome.surface === 'dorkos-dm' ? outcome.entryId : undefined);
     },
     sendToAgent: async (agent, chatSessionId, toAgentId, text, marked) => {

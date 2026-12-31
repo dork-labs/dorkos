@@ -32,6 +32,7 @@ import { AttachmentRowStore, attachmentContentHash } from '../attachments/attach
 import { projectedAttachmentPath } from '../attachments/attachment-paths.js';
 import { resetPostChainOrigins, setPostSourcesStore } from '../limits/chain-origin.js';
 import { createPostSourcesStore } from '../limits/post-sources-store.js';
+import { writerEverOutsideOf } from '../limits/writer-sources.js';
 import { resetFreshnessForTests } from '../messages/room-freshness.js';
 import { roomsDomain } from '../room-capabilities.js';
 import type { RoomTurnRequest } from '../room-turn-port.js';
@@ -175,6 +176,27 @@ describe('what a post keeps', () => {
     expect(storedOf(owners.id)?.ever).toBeNull();
   });
 
+  it('an unknown source too when the calling chat is not known, whoever else helped write it', () => {
+    const passedOn = (chat?: string) => (chat ? [{ kind: 'web' as const, host: chat }] : [UNKNOWN]);
+    const kept = (writers: Parameters<typeof writerEverOutsideOf>[0]) =>
+      JSON.parse(writerEverOutsideOf(writers, passedOn) ?? 'null');
+    const draft = { kind: 'web', host: 'draft' };
+    expect(kept({ carryWordsFrom: [undefined, 'draft'] })).toEqual([draft, UNKNOWN]);
+    expect(kept({ carryWordsFrom: [undefined] })).toEqual([UNKNOWN]);
+    expect(kept({ carryWordsFrom: ['caller', 'draft'] })).toEqual([
+      { kind: 'web', host: 'caller' },
+      draft,
+    ]);
+    // The chats DorkOS names itself stand for the calling chat, and one it lost is unknown.
+    expect(kept({ carryWordsFrom: [undefined, 'draft'], recordOf: ['beat', undefined] })).toEqual([
+      draft,
+      { kind: 'web', host: 'beat' },
+      UNKNOWN,
+    ]);
+    expect(kept({ recordOf: [] })).toBeNull();
+    expect(kept({})).toBeNull();
+  });
+
   it('never leaves the server on the post itself', async () => {
     const post = await posts([PAGE]);
     expect(harness.store.getEntryById(roomId, post.id)).not.toHaveProperty('writerEverOutside');
@@ -208,6 +230,14 @@ describe('a room turn is handed what its posts kept', () => {
     expect(request.everOutside).toEqual(
       expect.arrayContaining([PAGE, { kind: 'web', host: 'example.org' }])
     );
+  });
+
+  it('unknown for a post whose calling chat nobody knows', async () => {
+    harness.service.postFromTool(roomId, viewerOf(harness.service, bo), {
+      authorId: bo,
+      text: 'The seed order is in.',
+    });
+    expect((await ownerAsks()).everOutside).toEqual([UNKNOWN]);
   });
 
   it('for a post an aside is shown', async () => {

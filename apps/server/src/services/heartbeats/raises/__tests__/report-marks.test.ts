@@ -14,6 +14,11 @@ import { BeatOutbox } from '../../outbox.js';
 import { BeatRunner, type BeatAgent } from '../../beat-runner.js';
 import type { BeatLaunchRequest, BeatTurnLauncher } from '../../beat-launch.js';
 import { resetBeatTurns } from '../../beat-turns.js';
+import {
+  addEverOutside,
+  everOutsideOf,
+  setEverOutsideDb,
+} from '../../../core/turn-power/mark-record/ever-outside.js';
 
 /** Monday 08:00 in New York, an hour before the working day starts. */
 const MONDAY_8AM = Date.parse('2026-10-12T12:00:00Z');
@@ -31,6 +36,8 @@ let db: Db;
 let store: HeartbeatStore;
 let raises: RaiseStore;
 let sends: Array<{ to: string; marked: boolean | undefined }>;
+/** The chat each send went out from. */
+let sentFrom: string[];
 let launched: BeatLaunchRequest[];
 
 const clock = {
@@ -70,7 +77,8 @@ function runner(launcher: BeatTurnLauncher = noTurn): BeatRunner {
     postToRoom: () => ({ ok: true }),
     deliverDm: async () => ({ ok: true }),
     deliverNote: async () => ({ ok: true }),
-    sendToAgent: async (_agent, _chat, to, _text, marked) => {
+    sendToAgent: async (_agent, chat, to, _text, marked) => {
+      sentFrom.push(chat);
       sends.push({ to, marked });
       return { ok: true };
     },
@@ -149,12 +157,15 @@ async function reportBeat(launcher?: BeatTurnLauncher): Promise<void> {
 beforeEach(() => {
   vi.useFakeTimers({ now: MONDAY_8AM });
   db = createTestDb();
+  setEverOutsideDb(db);
   store = new HeartbeatStore(db);
   raises = new RaiseStore(db);
   sends = [];
+  sentFrom = [];
   launched = [];
 });
 afterEach(() => {
+  setEverOutsideDb(undefined);
   resetBeatTurns();
   vi.useRealTimers();
 });
@@ -176,6 +187,37 @@ describe('a quiet report beat passing on lines to another agent', () => {
     lineFrom(0);
     await reportBeat();
     expect(sends).toEqual([{ to: 'agent-otto', marked: false }]);
+  });
+});
+
+describe('where an earlier beat’s words came from', () => {
+  const PAGE = { kind: 'web', host: 'example.com' } as const;
+  beforeEach(() => addEverOutside('chat-yesterday', [PAGE]));
+
+  it('goes on the record of the chat that sends its line to another agent', async () => {
+    const stateOf = store.getState.bind(store);
+    vi.spyOn(store, 'getState').mockImplementation(
+      (id) => ({ ...stateOf(id), beatChatId: 'chat-today' }) as ReturnType<typeof stateOf>
+    );
+    lineFrom(0);
+    store.setBeatChat('b-line', 'chat-yesterday');
+    // Too old for the report to sum up, so the report beat stays quiet.
+    db.update(heartbeatBeats).set({ startedAt: '2026-09-01T00:00:00.000Z' }).run();
+    await reportBeat();
+    expect(sentFrom).toEqual(['chat-today']);
+    expect(everOutsideOf('chat-today')).toEqual([PAGE]);
+  });
+
+  it('goes on the record of the report beat’s chat, for a line and for a beat it sums up', async () => {
+    lineFrom(0, 'acct-owner');
+    store.setBeatChat('b-line', 'chat-yesterday');
+    summedUp(0);
+    addEverOutside('beat-chat-juno', [{ kind: 'web', host: 'example.org' }]);
+    await reportBeat(keptTurn);
+    expect(launched[0]?.startSources).toBeUndefined();
+    expect(everOutsideOf(launched[0]!.sessionId)).toEqual(
+      expect.arrayContaining([PAGE, { kind: 'web', host: 'example.org' }])
+    );
   });
 });
 
