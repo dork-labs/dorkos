@@ -92,10 +92,28 @@ export const SCRIPTED = {
   },
 } satisfies Record<string, MatrixCell>;
 
+/** A subsequent Claude Code turn delivers the helper's report once. */
+export const CLAUDE_WAKE_EVIDENCE: MatrixCell = {
+  ...tested(
+    'U',
+    'apps/server/src/services/runtimes/claude-code/sessions/__tests__/session-turn-windows/session-turn-windows.helpers.test.ts',
+    'opens no turn for the helper, and shows its report once, in the turn that delivers it'
+  ),
+  status: 'partial',
+  reason:
+    'Helpers, shells and session timers report back on a warm session. Async hooks and durable timers do not.',
+  ticket: 'DOR-2717',
+};
+
 const CODEX_RESTART = '[offline Linux ARM64 test](../../apps/e2e/codex-native/host-restart.ts)';
 
 /** The resumed Codex turn receives the earlier exchange after the server restarts. */
 export const CODEX_RESUME_EVIDENCE: MatrixCell = {
+  ...tested(
+    'U',
+    'apps/server/src/services/runtimes/codex/app-server/__tests__/app-server-transport.test.ts',
+    'resumes the old thread cold after a restart in the window before a fork binds'
+  ),
   status: 'partial',
   reason: `In an ${CODEX_RESTART}, the resumed Codex turn receives the earlier messages after the DorkOS server restarts. Live models remain unverified.`,
 };
@@ -107,12 +125,16 @@ export const CODEX_SESSION_ID_EVIDENCE: MatrixCell = {
     'apps/server/src/services/runtimes/codex/__tests__/codex-runtime.test.ts',
     'hydrateSessions restores the session list with title and preview after a simulated restart'
   ),
-  status: 'partial',
-  reason: `A simulated restart restores the original chat ID in the list. The ${CODEX_RESTART} also checks listing before the next send and the native thread ID after it. That run still needs verification on the current build.`,
+  reason: `After a server restart, the ${CODEX_RESTART} found the original chat ID in the list before the next send. The resumed turn kept both IDs. A fresh chat used a separate thread.`,
 };
 
 /** The OpenCode session restores native history from a reopened binding. */
 export const OPENCODE_RESUME_EVIDENCE: MatrixCell = {
+  ...tested(
+    'U',
+    'apps/server/src/services/runtimes/opencode/__tests__/session-mapper/session-mapper.ids.test.ts',
+    'serves history under the original id after a restart without a rebuild re-list'
+  ),
   status: 'partial',
   reason:
     'Offline checks cover an [OpenCode restart](../../apps/server/src/services/runtimes/opencode/__tests__/package-grants.binary.test.ts) and a [graceful DorkOS restart on Linux x64](../../apps/e2e/README.md#native-opencode-restart-test). Only the resumed chat sent its earlier exchange to the scripted model. Resume with a live model remains unverified.',

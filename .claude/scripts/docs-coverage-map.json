@@ -418,7 +418,7 @@
     },
     {
       "guide": "adding-a-runtime.md",
-      "description": "Runtime adapter authoring: AgentRuntime contract, conformance suite, SDK confinement, protected Codex launch",
+      "description": "Runtime adapter authoring: AgentRuntime contract, conformance suite, SDK confinement, protected Codex launch, turn and thread IDs",
       "patterns": [
         "agent-runtime",
         "apps/server/src/services/runtimes/",
