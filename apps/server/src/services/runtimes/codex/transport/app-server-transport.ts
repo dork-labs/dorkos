@@ -833,7 +833,7 @@ export class AppServerCodexTransport implements CodexTransport {
     sessionId: string,
     interactionId: string,
     answers: Record<string, string>
-  ): boolean {
+  ): 'answered' | 'denied' | false {
     return this.requests.answerQuestion(sessionId, interactionId, answers);
   }
 

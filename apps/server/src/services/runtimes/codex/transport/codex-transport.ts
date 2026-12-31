@@ -178,12 +178,12 @@ export interface CodexTransport {
     approved: boolean,
     alwaysAllow?: boolean
   ): boolean;
-  /** Answer a question card (canonical index-keyed answers). */
+  /** Report the accepted answer or dismissal, or false for a stale question. */
   answerQuestion?(
     sessionId: string,
     interactionId: string,
     answers: Record<string, string>
-  ): boolean;
+  ): 'answered' | 'denied' | false;
   /** Answer an elicitation card. */
   answerElicitation?(
     sessionId: string,

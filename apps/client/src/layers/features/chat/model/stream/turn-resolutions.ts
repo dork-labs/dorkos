@@ -4,6 +4,7 @@
  * @module features/chat/model/stream/turn-resolutions
  */
 import type { SessionEvent } from '@dorkos/shared/session-stream';
+import type { PendingInteractionDTO } from '@dorkos/shared/types';
 
 /**
  * Whether an event answers a prompt raised earlier in the turn. Each fold is a
@@ -12,12 +13,55 @@ import type { SessionEvent } from '@dorkos/shared/session-stream';
  *
  * @param event - Any event from the in-progress turn.
  */
-export function isPromptResolution(event: SessionEvent): boolean {
+function isPromptResolution(event: SessionEvent): boolean {
   return (
     event.type === 'interaction_resolved' ||
     event.type === 'capability_approval_resolved' ||
     event.type === 'mcp_signin_resolved'
   );
+}
+
+interface TurnSegment {
+  events: SessionEvent[];
+  pending: PendingInteractionDTO[];
+  entry?: Extract<SessionEvent, { type: 'turn_input' | 'context_staged' }>;
+}
+
+/**
+ * Keep a question in the bubble that opened it, even when a person stages
+ * a note while it waits. A second result in the tail would mint a bare tool.
+ * Other pending cards still belong to the open tail.
+ */
+export function splitTurn(events: SessionEvent[], pending: PendingInteractionDTO[]): TurnSegment[] {
+  let tail: TurnSegment = { events: [], pending: [] };
+  const segments = [tail];
+  const questions = new Map<string, TurnSegment>();
+  for (const event of events) {
+    if (event.type === 'turn_input' || event.type === 'context_staged') {
+      tail.entry = event;
+      tail = { events: [], pending: [] };
+      segments.push(tail);
+    } else if (isPromptResolution(event)) {
+      // An answer may land after its prompt's bubble has closed.
+      for (const segment of segments) segment.events.push(event);
+    } else if (
+      event.type === 'question_prompt' ||
+      ((event.type === 'tool_call' || event.type === 'tool_result') &&
+        event.toolName === 'AskUserQuestion')
+    ) {
+      const id = event.type === 'question_prompt' ? event.id : event.toolCallId;
+      const owner = questions.get(id) ?? tail;
+      questions.set(id, owner);
+      owner.events.push(event);
+    } else {
+      tail.events.push(event);
+    }
+  }
+  for (const dto of pending) {
+    const owner = dto.type === 'question' ? questions.get(dto.id) : undefined;
+    (owner ?? tail).pending.push(dto);
+  }
+  return segments;
 }
 
 /**

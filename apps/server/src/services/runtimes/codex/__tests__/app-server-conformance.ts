@@ -33,6 +33,7 @@ import { expect, onTestFinished, vi } from 'vitest';
 import {
   driveApprovalTurn,
   driveDispositionTurn,
+  driveReloadedHistory,
 } from '../../../session/__tests__/durable-turn-harness.js';
 import {
   approvalTurn,
@@ -137,6 +138,8 @@ export function makeAppServerRuntime(
       credits: () => ({ PATH: '/usr/bin', CODEX_HOME: CREDITS_HOME }),
     },
     stopAckMs: options.stopAckMs ?? 3_000,
+    // Exercise the real broker timer within the test deadline on the fake host.
+    interactionExpireMs: 1_000,
   });
   const db = createTestDb();
   const runtime = new CodexRuntime({
@@ -325,11 +328,29 @@ function appServerSubagentTurn() {
   return { runtime, taskId, description, parentReply: 'pong' };
 }
 
-/** Shared stream cases driven through app-server item notifications. */
-export const appServerStreamEventConformance = {
-  makeCompactingRuntime: makeAutoCompactingAppServerRuntime,
-  subagentTurn: appServerSubagentTurn,
-};
+/** Shared stream cases driven through app-server notifications and requests. */
+export function appServerStreamEventConformance(projectDir: string) {
+  return {
+    makeCompactingRuntime: makeAutoCompactingAppServerRuntime,
+    subagentTurn: appServerSubagentTurn,
+    async expiredQuestionHistory(runtime: AgentRuntime, sessionId: string, content: string) {
+      let reply: unknown;
+      wiringOf(runtime)
+        .host.home(PERSON_HOME)
+        .nextTurn(async (ctx) => {
+          reply = await ctx.serverRequest('item/tool/requestUserInput', {
+            itemId: 'ask-color',
+            isBlocking: true,
+            questions: [{ id: 'color', header: 'Color', question: 'Which color?' }],
+          });
+          ctx.complete('completed');
+        });
+      const history = await driveReloadedHistory(runtime, sessionId, content, projectDir);
+      expect(reply).toEqual({ answers: {} });
+      return history;
+    },
+  };
+}
 
 /**
  * `warmSession`: one completed turn, the thread left loaded in a live process.

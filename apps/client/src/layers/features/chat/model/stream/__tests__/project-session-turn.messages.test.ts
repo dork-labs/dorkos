@@ -40,6 +40,56 @@ describe('projectSessionMessages', () => {
     expect(messages[2].id).not.toBe('__in_progress_turn__');
   });
 
+  it('keeps one question before a staged note while it waits and after it expires', () => {
+    const turn: SessionEvent[] = [
+      {
+        seq: 1,
+        type: 'tool_call',
+        toolCallId: 'q',
+        toolName: 'AskUserQuestion',
+        status: 'running',
+      },
+      { seq: 2, type: 'context_staged', content: 'For later', messageId: 'later' },
+    ];
+    const pending: PendingInteractionDTO = {
+      type: 'question',
+      id: 'q',
+      startedAt: 1000,
+      remainingMs: 9000,
+      questions: [{ header: 'Color', question: 'Which?', options: [], multiSelect: false }],
+    };
+    const waiting = projectSessionMessages([], turn, [pending]);
+    expect(waiting).toHaveLength(2);
+    expect(waiting[0].parts).toMatchObject([{ interactiveType: 'question', status: 'pending' }]);
+    const settled = projectSessionMessages(
+      [],
+      [
+        ...turn,
+        {
+          seq: 3,
+          type: 'interaction_resolved',
+          id: 'q',
+          kind: 'question',
+          resolution: 'expired',
+          at: 10000,
+        },
+        {
+          seq: 4,
+          type: 'tool_result',
+          toolCallId: 'q',
+          toolName: 'AskUserQuestion',
+          status: 'error',
+        },
+        { seq: 5, type: 'text_delta', text: 'Continuing' },
+      ]
+    );
+    expect(settled[0].parts).toMatchObject([
+      { interactiveType: 'question', questionOutcome: 'expired', status: 'error' },
+    ]);
+    expect(settled[1]._stagedContext).toBe(true);
+    expect(settled[2].parts).toEqual([{ type: 'text', text: 'Continuing' }]);
+  });
+
   it('renders a staged message as a quiet note, splitting the turn but not as a bubble (task 4.6)', () => {
     // Purpose: staging added context for the NEXT turn without cutting into this
     // one, so it must render as a quiet transcript entry — flagged `_stagedContext`

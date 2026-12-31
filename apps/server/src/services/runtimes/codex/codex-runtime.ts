@@ -1216,10 +1216,9 @@ export class CodexRuntime implements AgentRuntime {
     answers: Record<string, string>,
     opts?: InteractionAnswerOptions
   ): boolean {
-    if (!this.transport.answerQuestion?.(sessionId, toolCallId, answers)) return false;
-    peekProjector(sessionId)?.resolveInteraction(toolCallId, 'answered', {
-      ...(opts?.answeredBy ? { answeredBy: opts.answeredBy } : {}),
-    });
+    const resolution = this.transport.answerQuestion?.(sessionId, toolCallId, answers);
+    if (!resolution) return false;
+    peekProjector(sessionId)?.resolveInteraction(toolCallId, resolution, opts);
     return true;
   }
 

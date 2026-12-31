@@ -80,7 +80,7 @@ describe('projectInProgressTurn — approval receipts', () => {
     expect(part.approvalStartedAt).toBe(1_000);
   });
 
-  it('does NOT mint a receipt for a timed-out question', () => {
+  it('shows a timed-out question after its pending card leaves the live turn', () => {
     // Purpose: the collision that refutes "an expired resolution means an
     // approval". `handleAskUserQuestion`'s timeout calls the same
     // `notifyInteractionCancelled(..., 'timeout')` the approval path does, and
@@ -95,7 +95,7 @@ describe('projectInProgressTurn — approval receipts', () => {
         type: 'tool_call',
         toolCallId: 'q-1',
         toolName: 'AskUserQuestion',
-        status: 'pending',
+        status: 'running',
       },
       {
         seq: 2,
@@ -106,9 +106,20 @@ describe('projectInProgressTurn — approval receipts', () => {
         at: 601_000,
         startedAt: 1_000,
       },
-    ]) as unknown as { interactiveType?: string; approvalOutcome?: string };
+      {
+        seq: 3,
+        type: 'tool_result',
+        toolCallId: 'q-1',
+        toolName: 'AskUserQuestion',
+        status: 'error',
+      },
+    ]);
     expect(part.approvalOutcome).toBeUndefined();
-    expect(part.interactiveType).not.toBe('approval');
+    expect(part).toMatchObject({
+      interactiveType: 'question',
+      questionOutcome: 'expired',
+      status: 'error',
+    });
   });
 
   it('records a denial as denied', () => {
