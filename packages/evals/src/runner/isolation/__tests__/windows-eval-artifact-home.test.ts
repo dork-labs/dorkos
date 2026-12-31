@@ -13,6 +13,30 @@ import { dirname, join } from 'node:path';
 import { expect, it } from 'vitest';
 import { ServerBootCleanupError } from '../../eval-server.js';
 import { withWindowsEvalArtifactHome } from '../windows-eval-artifact-home.js';
+import { ChildProcessLauncher, defaultChildLauncher } from '../child-process-launcher.js';
+
+it('selects the Windows owner only for OpenCode and refuses cancellation before setup', async () => {
+  const platform = Object.getOwnPropertyDescriptor(process, 'platform')!;
+  const arch = Object.getOwnPropertyDescriptor(process, 'arch')!;
+  const opts = { serverEntry: '/fixture/unused', nodeExecPath: '/fixture/unused' };
+  const stop = new AbortController();
+  stop.abort();
+  try {
+    Object.defineProperty(process, 'platform', { ...platform, value: 'win32' });
+    for (const value of ['x64', 'arm64']) {
+      Object.defineProperty(process, 'arch', { ...arch, value });
+      expect(defaultChildLauncher(false, stop.signal, opts)).toBeInstanceOf(ChildProcessLauncher);
+      const launcher = defaultChildLauncher(true, stop.signal, opts);
+      expect(launcher).not.toBeInstanceOf(ChildProcessLauncher);
+      await expect(
+        launcher.launch({ dorkHome: '/fixture/unused', host: '127.0.0.1', port: 1, env: {} })
+      ).rejects.toBe(stop.signal.reason);
+    }
+  } finally {
+    Object.defineProperty(process, 'arch', arch);
+    Object.defineProperty(process, 'platform', platform);
+  }
+});
 
 it('gives concurrent evals distinct homes and removes only after their own confirmed join', async () => {
   const root = await realpath(await mkdtemp(join(tmpdir(), 'eval-artifact-test-')));

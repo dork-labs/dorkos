@@ -31,8 +31,8 @@ async function bounded<T>(work: Promise<T>, signal: AbortSignal): Promise<T> {
 }
 
 /**
- * Private Windows eval adapter. The owning composition must validate its helper before launch.
- * Not selected by the ordinary launcher until workspace and emitted artifact ownership is proved.
+ * The Windows guardian places the eval server in a Job before its first instruction.
+ * The caller must verify the helper before launch.
  *
  * @internal Exported for testing.
  */
@@ -239,7 +239,7 @@ export async function launchOwnedWindowsServer(
   }
 }
 
-/** Use only the server-owned lazy artifact selector; ordinary launcher selection remains unchanged. */
+/** Resolve the Windows helper lazily from the server's verified build inputs. */
 export async function launchVerifiedWindowsEvalServer(
   request: Omit<Request, 'deadline'>,
   baseUrl: string,

@@ -1,4 +1,4 @@
-/** Cold checkout-owner witness. The actual eval entry and its ordinary EOF shutdown run unchanged. */
+/** Exercise ordinary EOF shutdown and, separately, loss of an eval runner with a busy server. */
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { once } from 'node:events';
@@ -38,7 +38,7 @@ async function checkedPair(home) {
   return { image: hash(artifact), receipt: hash(receipt) };
 }
 
-/** Run inside the inert HTTP child. Build its sibling owner, without starting a sidecar. */
+/** Build the server's sibling owner. The abrupt case also starts a pinned sidecar. */
 export async function prepareWindowsChild() {
   assert.equal(process.platform, 'win32');
   const { EVAL_SHUTDOWN_ARGUMENT } = await import('@dorkos/server/eval-shutdown');
@@ -51,8 +51,20 @@ export async function prepareWindowsChild() {
   const owner = await windowsHostOwnerResolver(env.DORK_HOME)();
   const prepareMs = elapsed(started);
   assert.equal(owner, join(cache(env.DORK_HOME), names.image));
-  registerProcessShutdown(async (stopped) => stopped());
-  return { token: env.FIXTURE_TOKEN, pid: process.pid, parent: process.ppid, prepareMs };
+  const peer =
+    env.FIXTURE_LOSS === 'runner'
+      ? await (await import('./eval-windows-peer.mjs')).startWindowsPeer()
+      : undefined;
+  // The busy fixture deliberately ignores stdin. Ordinary EOF shutdown could otherwise
+  // mask a broken Job. Its independent rescue is well outside the observer's budget.
+  if (!peer) registerProcessShutdown(async (stopped) => stopped());
+  return {
+    token: env.FIXTURE_TOKEN,
+    pid: process.pid,
+    parent: process.ppid,
+    prepareMs,
+    peer,
+  };
 }
 
 /** Check only physical layout files. A missing emitted .js must never resolve to source via tsx. */
@@ -102,13 +114,17 @@ export async function checkWindows(fixture, layout) {
   const [harness, launcher] = await layoutFiles(layout);
   await import('tsx');
   const { startChildProcessServer } = await import(harness);
-  const { windowsOwnedChildLauncher } = await import(launcher);
+  const { defaultChildLauncher } = await import(launcher);
   const { EVAL_SHUTDOWN_CONFIRMED } = await import('@dorkos/server/eval-shutdown');
-  const owned = windowsOwnedChildLauncher(undefined, {
+  const owned = defaultChildLauncher(true, undefined, {
     serverEntry: fixture,
     execArgv: ['--import', 'tsx'],
     managedShutdown: true,
   });
+  const abrupt = env.FIXTURE_LOSS === 'runner';
+  const binary = abrupt
+    ? await (await import('./eval-windows-peer.mjs')).windowsPeer()
+    : join(home, 'unused');
   const token = randomUUID();
   let launched;
   let privateHome;
@@ -119,7 +135,7 @@ export async function checkWindows(fixture, layout) {
     runtime: 'opencode',
     provider: 'fixture',
     model: 'fixture/example',
-    openCodeBinaryPath: join(home, 'unused'),
+    openCodeBinaryPath: binary,
     env: { FIXTURE_MODE: 'windows', FIXTURE_TOKEN: token, FIXTURE_OWNER: String(process.pid) },
     readyTimeoutMs: 10_000,
     launcher: {
@@ -180,6 +196,22 @@ export async function checkWindows(fixture, layout) {
     report.serverOwner = await checkedPair(data);
     report.childPid = child.pid;
     report.parentPid = child.parent;
+    if (abrupt) {
+      assert.ok(Number.isSafeInteger(child.peer) && child.peer > 0);
+      // The outer driver holds the original Windows handles before ending this runner.
+      // No disposal happens on that path. A failed observation still gets a normal stop.
+      process.send({
+        layout,
+        phase: 'armed',
+        peer: child.peer,
+        server: child.pid,
+        guardian: child.parent,
+        helper: join(cache(privateHome), names.image),
+        binary,
+      });
+      await once(process, 'disconnect', { signal: globalThis.AbortSignal.timeout(18_000) });
+      throw new Error('Windows observer disconnected before runner termination');
+    }
     phase('disposal');
   } finally {
     const stopped = ready.dispose();

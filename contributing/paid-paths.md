@@ -47,3 +47,9 @@ pnpm heavy node --input-type=module -e '
 ```
 
 Check the source, architecture and compiler in `darwin-observer.json` against your checkout and toolchain. For the intended check only, set `DORKOS_TEST_CUSTODY_DARWIN_OBSERVER_DIR` to the returned `directory` and `DORKOS_TEST_CUSTODY_DARWIN_OBSERVER_MANIFEST_SHA256` to the returned `manifestSha256`. Keep the values private. If validation fails, stop and inspect the build. Never take a replacement digest from a failed validation.
+
+## Preparing OpenCode child-process evals on Windows
+
+For x64 or ARM64 Node, use a reviewed checkout with Visual Studio 2022, the v143 x64/x86 and ARM64 tools, and Windows SDK 10.0.26100.0. The runner builds and verifies a Windows Job helper in a private folder for each OpenCode server. If setup fails, the launch stops. Keep the reported folder if cleanup cannot be confirmed.
+
+The helper does not authorize spending. The same model and account checks apply. This path covers the default child-process launcher. Docker, 32-bit Node and live conformance have separate launch paths.

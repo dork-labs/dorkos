@@ -254,12 +254,20 @@ export function darwinObserverSelection() {
   return { directory, manifestSha256 };
 }
 
-/** OpenCode evals on Linux and macOS always need a process owner. */
+/** Keep the OpenCode server and its descendants under the host's process owner. */
 export function defaultChildLauncher(
   openCode: boolean,
   signal?: AbortSignal,
   opts: ChildProcessLauncherOptions = {}
 ): IsolationLauncher {
+  // The checkout owner is built for the same two architectures as managed OpenCode.
+  // Never fall back to an unowned child when its build or handshake fails.
+  if (
+    openCode &&
+    process.platform === 'win32' &&
+    (process.arch === 'x64' || process.arch === 'arm64')
+  )
+    return windowsOwnedChildLauncher(signal, opts);
   const selection = openCode ? darwinObserverSelection() : undefined;
   if (openCode && process.platform === 'darwin' && !selection)
     throw new Error(
@@ -301,12 +309,8 @@ export function defaultChildLauncher(
   };
 }
 
-/**
- * Private opt-in composition for the Windows hosted source/emitted eval witness.
- *
- * @internal Exported for testing.
- */
-export function windowsOwnedChildLauncher(
+/** Build the Windows owner in a separate cache so the server can verify its own copy. */
+function windowsOwnedChildLauncher(
   signal?: AbortSignal,
   opts: ChildProcessLauncherOptions = {}
 ): IsolationLauncher {
