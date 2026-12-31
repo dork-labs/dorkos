@@ -67,7 +67,8 @@ function anasComputer() {
     computerOfHost: () => 'c1',
     agentOfChat,
     bindings,
-    bindRuntime: () => undefined,
+    agentOfStart: (_request: unknown, agentId: string) => ({ agentId, path: '/a', onChat: true }),
+    saveFirstStart: () => true,
     runtimeTypeOf: () => 'test-mode',
     homeOnComputer: () => '/computer/agents/ana',
     stateOf: () => ({

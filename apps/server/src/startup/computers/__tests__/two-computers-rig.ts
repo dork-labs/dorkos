@@ -109,6 +109,8 @@ export interface LinkedBox extends Box {
 export class TestHome {
   /** The tool calls that ran on the home. */
   readonly toolsRun: string[] = [];
+  /** The server's live references, as startup fills them in. */
+  readonly refs = {} as ServerRefs;
   private readonly boxes: LinkedBox[] = [];
   private readonly agents = new Map<string, string>();
 
@@ -148,7 +150,8 @@ export class TestHome {
       getByPath: (dir: string) => (idAt(dir) ? { id: idAt(dir) } : undefined),
       get: (id: string) => (this.agents.has(id) ? { id, runtime: 'claude-code' } : undefined),
     };
-    const refs = { meshCore: mesh } as unknown as ServerRefs;
+    const { refs } = this;
+    Object.assign(refs, { meshCore: mesh });
     setAgentPathLookup({ getByPath: mesh.getByPath } as never);
     wireAgentHomes(refs, db, folder);
     wireAgentFacts();

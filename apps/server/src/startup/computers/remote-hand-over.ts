@@ -101,6 +101,7 @@ import {
 } from '../space-computers.js';
 import { turnToolList } from '../runtimes/turn-tool-list.js';
 import { localExtensionSource } from './extension-starts.js';
+import { firstStarts } from './moved-chats/first-start.js';
 import { keepChatMarks, keepRunMarksOnChat, withChatMark } from './remote-chat-marks.js';
 import { noteRemoteStart } from './remote-clean-turn.js';
 import { agentRuntimeOf, homeLevelOf, type HomeLevelSources } from './remote-level.js';
@@ -427,7 +428,10 @@ function remoteHandOver(
     untoldAnswers: createUntoldAnswers(db, (line) => void recordAudit(line)),
     computerOfHost: (hostId) => computers.channelOf(hostId),
     agentOfChat,
-    bindRuntime: (sessionId, runtime) => bindings.bindRuntime(sessionId, runtime),
+    ...firstStarts(db, {
+      agents: () => refs.meshCore,
+      taskRunOf: (request) => taskOfStart(refs.taskStore, request)?.run,
+    }),
     // The agent's own runtime, when the computer's latest status says it runs it there.
     runtimeTypeOf: (computerId, agentId) => {
       const type = refs.meshCore?.get(agentId)?.runtime;

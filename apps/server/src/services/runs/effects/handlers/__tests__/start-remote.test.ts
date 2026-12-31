@@ -156,9 +156,9 @@ function depsWith(
       computerOfHost: (hostId: string) => (hostId === HOST ? 'c1' : 'c2'),
       agentOfChat: () => undefined,
       bindings,
-      bindRuntime: (sessionId: string, runtime: string) => {
-        if (!runtimes.has(sessionId)) runtimes.set(sessionId, runtime);
-      },
+      agentOfStart: () => ({ agentId: AGENT, path: '/a', onChat: true }),
+      saveFirstStart: ({ sessionId, runtime }: { sessionId: string; runtime: string }) =>
+        !!runtimes.set(sessionId, runtimes.get(sessionId) ?? runtime),
       runtimeTypeOf: () => 'claude-code',
       homeOnComputer: () => '/computer/agents/agent-1',
       stateOf: () => state,

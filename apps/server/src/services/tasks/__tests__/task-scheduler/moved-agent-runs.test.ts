@@ -11,8 +11,8 @@ import { strictestTrustModeId } from '@dorkos/shared/permission-semantics';
 import { FakeAgentRuntime } from '@dorkos/test-utils';
 import { runtimeRegistry } from '../../../core/runtime-registry.js';
 import { CanonicalConnectorRuntimeAuthorityResolver } from '../../../connectors/principal/runtime-authority-resolver.js';
-import { ChatComputerBindings } from '../../../runs/remote-runs/chat-bindings.js';
 import { registerClaudeCodeFacts } from '../../../../startup/register-claude-code-facts.js';
+import { firstStarts } from '../../../../startup/computers/moved-chats/first-start.js';
 import { runChatsElsewhere } from '../../../../startup/computers/moved-chats/run-chats-elsewhere.js';
 import { useRealComputerReads } from '../../../runs/__tests__/computer-reads.fixture.js';
 import { createRunRecord } from '../../../runs/index.js';
@@ -70,7 +70,12 @@ const freshElsewhere = () => ({
 });
 /** The chat's first turn started on a computer, as the hand-over records it. */
 const startedOn = (sessionId: string | null, type: string) =>
-  new ChatComputerBindings(db).bindRuntime(sessionId!, type);
+  firstStarts(db, { agents: () => undefined, taskRunOf: () => undefined }).saveFirstStart({
+    sessionId: sessionId!,
+    runtime: type,
+    origin: { kind: 'schedule' },
+    agent: { agentId: AGENT, path: home, onChat: true },
+  });
 const makeTask = (over: Partial<Parameters<typeof taskInput>[0]> = {}) =>
   store.createTask(
     taskInput({

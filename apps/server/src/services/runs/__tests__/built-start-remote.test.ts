@@ -85,7 +85,8 @@ function otherComputer() {
     // The run names no agent: its chat's agent is the one placed elsewhere.
     agentOfChat: () => AGENT.id,
     bindings: new ChatComputerBindings(db),
-    bindRuntime: () => undefined,
+    agentOfStart: (_request: unknown, agentId: string) => ({ agentId, path: '/a', onChat: true }),
+    saveFirstStart: () => true,
     runtimeTypeOf: () => inner.type,
     homeOnComputer: () => '/computer/agents/relay-scout',
     stateOf: () => ({
