@@ -2,22 +2,25 @@
 
 ## Words used on this page
 
-| Word            | Meaning                                                                                                                                                                                                 |
-| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Space side      | The part of the server that holds a space's data and decides what an agent may do.                                                                                                                      |
-| Computer side   | The part that runs turns: runtimes, workspaces, terminals, the agent's browser.                                                                                                                         |
-| The contract    | The one set of operations between the two sides: start, stream and stop a turn, answer an ask, call a DorkOS tool, sync an agent, report status.                                                        |
-| Entry           | A way to start the program with one side, or both, switched on.                                                                                                                                         |
-| Role            | Today's word for which kind of server this is (a person's computer, a hub, an agent computer). It becomes "which entries are on".                                                                       |
-| Headless DorkOS | The computer side run alone, with no screen and no space data: what an agent computer runs.                                                                                                             |
-| Turn port       | The one door every space-side caller uses to start and watch a turn (DOR-5157). Built.                                                                                                                  |
-| Run record      | A small record DorkOS keeps per turn: status, attempt, the runtime chat it maps to (DOR-5159). Built.                                                                                                   |
-| Outbox          | Follow-up work saved in the same write as the turn, then carried out by a worker (DOR-5160). Built.                                                                                                     |
-| Wake            | The one durable way to wake a chat or an agent when something happens; today it wakes a chat. Built for DorkOS's own events; not for outside ones (epic DOR-5154; spec `specs/one-wake-and-watchers/`). |
-| Playbook        | A setting of a space that says how its agents work together: words, rules (place, report, route) and defaults, held at the gate and the turn port (epic DOR-5156; spec `specs/playbooks/`). Not built.  |
-| Kernel          | One of four small groups of server code that features build on and that import no feature.                                                                                                              |
-| Hub             | The code's word for a person's own DorkOS in the cloud. The app says "Private".                                                                                                                         |
-| `lan` in code   | The network listener's route and ingress value (DOR-5598). It carries wired and Tailscale traffic too; copy says "network".                                                                             |
+| Word              | Meaning                                                                                                                                                                                                 |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Space side        | The part of the server that holds a space's data and decides what an agent may do.                                                                                                                      |
+| Computer side     | The part that runs turns: runtimes, workspaces, terminals, the agent's browser.                                                                                                                         |
+| The contract      | The one set of operations between the two sides: start, stream and stop a turn, answer an ask, call a DorkOS tool, sync an agent, report status.                                                        |
+| Entry             | A way to start the program with one side, or both, switched on.                                                                                                                                         |
+| Role              | Today's word for which kind of server this is (a person's computer, a hub, an agent computer). It becomes "which entries are on".                                                                       |
+| Headless DorkOS   | The computer side run alone, with no screen and no space data: what an agent computer runs.                                                                                                             |
+| Turn port         | The one door every space-side caller uses to start and watch a turn (DOR-5157). Built.                                                                                                                  |
+| Run record        | A small record DorkOS keeps per turn: status, attempt, the runtime chat it maps to (DOR-5159). Built.                                                                                                   |
+| Outbox            | Follow-up work saved in the same write as the turn, then carried out by a worker (DOR-5160). Built.                                                                                                     |
+| Wake              | The one durable way to wake a chat or an agent when something happens; today it wakes a chat. Built for DorkOS's own events; not for outside ones (epic DOR-5154; spec `specs/one-wake-and-watchers/`). |
+| Playbook          | A setting of a space that says how its agents work together: words, rules (place, report, route) and defaults, held at the gate and the turn port (epic DOR-5156; spec `specs/playbooks/`). Not built.  |
+| Kernel            | One of four small groups of server code that features build on and that import no feature.                                                                                                              |
+| Hub               | The code's word for a person's own DorkOS in the cloud. The app says "Private".                                                                                                                         |
+| DorkOS account    | The online account a person has with DorkOS. Planned: it says who a person is on every site DorkOS runs, and at a person's own computer too, once its owner turns that on.                              |
+| Approved device   | A phone or computer that a person's own computer let in once, at that computer. It keeps its own list. Not built in this form.                                                                          |
+| Spaces-only build | The app's own space screens as a small separate download, served by a space server. It holds no key to anyone's computer. Not built.                                                                    |
+| `lan` in code     | The network listener's route and ingress value (DOR-5598). It carries wired and Tailscale traffic too; copy says "network".                                                                             |
 
 ## How to read this
 
@@ -307,11 +310,11 @@ Then the wake (epic DOR-5154, spec `specs/one-wake-and-watchers/`; DOR-3563, "a 
 
 **Today.** React 19 with Feature-Sliced Design (`apps/client/src/layers`). The `Transport` port (`packages/shared/src/transport.ts`) declares about 520 methods on one object, built from 59 hand-written method factories in `apps/client/src/layers/shared/lib/transport/`. No generated client exists.
 
-**Target.** FSD stays. `Transport` is split by domain (`transport.rooms`, `transport.sessions`), so a feature's server needs show in its imports and test doubles shrink to one domain. `HttpTransport` becomes a thin layer over a client generated from the API document, slice by slice, with typed events from the one event union. The dev playground is marked and fenced, not moved. Feature packages under `packages/` wait until a feature has no sibling imports.
+**Target.** FSD stays. `Transport` is split by domain (`transport.rooms`, `transport.sessions`), so a feature's server needs show in its imports and test doubles shrink to one domain. `HttpTransport` becomes a thin layer over a client generated from the API document, slice by slice, with typed events from the one event union. The dev playground is marked and fenced, not moved. Feature packages under `packages/` wait until a feature has no sibling imports. The space screens exist once: a space server serves them as the **spaces-only build**, at the addresses its own pages use now, and those pages go. Only that build talks straight to a space server from a browser; the full app keeps reaching spaces through the person's own DorkOS.
 
-**How we get there.** The Transport split by codemod (shared and the ports, DOR-4930); the generated client (A4, DOR-4981) on top of the A1 and A7 work; the FSD lint gaps (a widgets block, barrel-only imports as a ratchet; prose into code, DOR-4936).
+**How we get there.** The Transport split by codemod (shared and the ports, DOR-4930); the generated client (A4, DOR-4981) on top of the A1 and A7 work; the FSD lint gaps (a widgets block, barrel-only imports as a ratchet; prose into code, DOR-4936). The spaces-only build follows step 7 of `specs/one-account-one-app/`: it needs the spaces slice of the Transport split (DOR-4932), and it ships only if a first visit is light enough when measured.
 
-**Decided by.** No ADR of its own; the generated client follows ADR `261123-170830`. Moving the space pages to `apps/space/src/web` is retired by ADR `261122-173853`.
+**Decided by.** ADR `261231-025238` (one app, and the spaces-only build). The rest has no ADR of its own; the generated client follows ADR `261123-170830`. Moving the space pages to `apps/space/src/web` is retired by ADR `261122-173853`.
 
 ## 10. The workspace
 
@@ -358,7 +361,7 @@ A new process is allowed only for a **different lifetime** or a **different trus
 
 ## 12. Build order
 
-One ordered list, by what each step needs and unlocks. No dates. Steps 1 to 19 are the product order in `meta/ROADMAP.md`; the engineering tracks that run around them follow. The architecture spine inside it (turn port, tool server, computer entry, own-process test, wire, wake, send) is the one in the [evidence report](../research/20261124_architecture-direction-review.md#build-order-no-dates).
+One ordered list, by what each step needs and unlocks. No dates. Steps 1 to 20 are the product order in `meta/ROADMAP.md`; the engineering tracks that run around them follow. Roadmap numbers never change, so step 20 is written under 13, where it runs. The architecture spine inside it (turn port, tool server, computer entry, own-process test, wire, wake, send) is the one in the [evidence report](../research/20261124_architecture-direction-review.md#build-order-no-dates).
 
 **Now (in flight).**
 
@@ -378,6 +381,7 @@ One ordered list, by what each step needs and unlocks. No dates. Steps 1 to 19 a
 11. **The Community Space opens**, in two steps, each when its checks pass: current members by invite, then everyone. Its own track, beside 5 to 10. Opening it to everyone ends the freeze on the space code.
 12. **Member checks replace the Mac's owner checks** (DOR-5150; spec `specs/member-checks/`). Half built: G1 to G8a and G10 are done; G8b, G9, G11 and G12 are left, and G13 waits for the Community Space to open. Needs nothing above. Unlocks 13, 15 and 16.
 13. **Your DorkOS on the web**: your devices, your private space in the cloud, one sidebar grouped by computer (DOR-2949, DOR-2950, DOR-2951, DOR-2961). Needs 8 and DorkOS Cloud's half, contracts first.
+    - **Step 20, one account, one app** (spec `specs/one-account-one-app/`). One DorkOS account says who a person is on both sides: in every space on the sites DorkOS runs, and at the person's own computer once its owner turns that on. Only the computer itself approves a device, and it keeps its own list; DorkOS Cloud may end a device's access, never add it. A space server serves the spaces-only build ([the client](#9-the-client)). The words in the app and approving devices at the Mac need nothing from 11 or 13. Doing everything for a space from the app can start now; the parts that change a space server (reports, mute and ban, invites with a role) wait for the freeze to end, and so do the words on the space pages. The account at the Mac, the space sign-in change and the spaces-only build need 11. Team spaces that belong to an organization run beside 15. Not built.
 14. **Cloud agent computers**: the headless computer side, started and stopped on demand. Needs 8.
 15. **Team spaces on DorkOS Cloud.** Needs 12 and 13.
 16. **One space model, two stores, one proof they agree** ([the space side](#3-the-space-side), steps 3 and 4). Needs 12. `work_links` gets its contract with the rest (DOR-5139).
@@ -417,6 +421,9 @@ If you see one of these stated as the plan, it is out of date.
 | Authorizing terminal effects from cleanup evidence (proposed, never adopted)                                                         | ADR `261124-150517` (supersedes `260929-140932`)                             |
 | A2A as a gateway that publishes to Relay                                                                                             | ADR `261124-150518` (supersedes archived `0175`)                             |
 | A second gate for hand-registered tools; holding how agents work together in one runtime's hooks or in a sentence of code            | ADR `261124-152801`                                                          |
+| "The space's page stays what it is": the space pages as a second app for good                                                        | ADR `261231-025238`                                                          |
+| A Spaces password as a lasting way in on the site DorkOS runs                                                                        | ADR `261231-025236`                                                          |
+| "Continue with DorkOS" at the Mac as rejected                                                                                        | ADR `261231-025237` (changes one line of `261015-125850`)                    |
 | The November 21 report's wave plan (Wave 0 to Wave 3) and its dates                                                                  | ADR `261124-150515`; the build order above replaces it                       |
 
 ## 14. Publish and share
