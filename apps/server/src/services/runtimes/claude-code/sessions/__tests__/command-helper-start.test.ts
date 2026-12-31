@@ -147,6 +147,10 @@ describe('a card a helper skill raises in a new chat', () => {
     await sent;
     await chat.emitAll([initMessage(), commandAnswer, resultMessage('m1')]);
     await vi.waitFor(() => expect(chat.windows.openWindow).toBeUndefined());
+    await Promise.all(chat.projected);
+    const events = chat.streamEvents[0]!;
+    expect(events).toContainEqual({ type: 'text_delta', data: { text: 'all done' } });
+    expect(events.filter((event) => event.type === 'error')).toEqual([]);
   });
 
   it('goes away when the turn is stopped before the program reports itself', async () => {

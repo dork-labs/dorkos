@@ -19,6 +19,7 @@ import {
   throwawayOptions,
   type FakeModel,
 } from '../../folder-settings/__tests__/real-claude.fixtures.js';
+import { parseTranscript } from './parse-transcript.js';
 import { SESSION_ID, warmSession } from './session-turn-windows/asks.fixtures.js';
 import { CWD } from './session-turn-windows/session-turn-windows.fixtures.js';
 
@@ -49,6 +50,16 @@ afterEach(async () => {
 
 /** Whether the command ran; its link points nowhere. */
 const linked = () => fs.readdirSync(folder).includes(PROBE);
+
+/** The chat as DorkOS reads it back from the file the program wrote. */
+function reloaded() {
+  const projects = path.join(root, 'account', 'projects');
+  const [file] = fs
+    .readdirSync(projects, { recursive: true, encoding: 'utf8' })
+    .filter((name) => name.endsWith('.jsonl') && !name.includes('subagents'));
+  const lines = fs.readFileSync(path.join(projects, file!), 'utf8').split('\n');
+  return parseTranscript(lines.filter(Boolean));
+}
 
 /** A warm chat on the real program, whose tool calls go through `hook` first. */
 function realChat(hook?: HookCallback) {
@@ -111,8 +122,10 @@ describe.skipIf(BINARY === null)('a helper skill, on the real Claude Code', () =
     expect(linked()).toBe(false);
     expect(run.chat.store.approveTool(SESSION_ID, card, true)).toBe(true);
 
-    await ended;
+    const events = await ended;
     expect(linked()).toBe(true);
+    expect(events.filter((event) => event.type === 'error')).toEqual([]);
+    expect(events).toContainEqual({ type: 'text_delta', data: { text: 'done' } });
     expect(run.launch).toHaveBeenCalledTimes(1);
     await run.chat.pump.teardown('stop');
   }, 90_000);
@@ -130,4 +143,30 @@ describe.skipIf(BINARY === null)('a helper skill, on the real Claude Code', () =
     await run.chat.pump.teardown('stop');
     expect(linked()).toBe(false);
   }, 90_000);
+
+  it('ends with its answer and no error, twice in one chat', async () => {
+    const run = realChat();
+    for (const id of ['m1', 'm2']) {
+      const events = await turn(run, '/made-up', id);
+      expect(events).toContainEqual({ type: 'text_delta', data: { text: 'done' } });
+      expect(events.filter((event) => event.type === 'error')).toEqual([]);
+    }
+    expect(run.launch).toHaveBeenCalledTimes(1);
+    await run.chat.pump.teardown('stop');
+    // Reopened later, the chat reads the same answer from the program's own file.
+    const answers = reloaded().filter((said) => said.messageType === 'local_command_output');
+    expect(answers.map((said) => said.content)).toEqual(['done', 'done']);
+  }, 90_000);
+
+  it.each(['/cost', '/context'])(
+    'shows the answer to %s, with no error',
+    async (command) => {
+      const run = realChat();
+      const events = await turn(run, command, 'm1');
+      expect(events.filter((event) => event.type === 'text_delta')).toHaveLength(1);
+      expect(events.filter((event) => event.type === 'error')).toEqual([]);
+      await run.chat.pump.teardown('stop');
+    },
+    90_000
+  );
 });

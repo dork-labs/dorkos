@@ -815,9 +815,9 @@ export function createTranscriptParser(context: AssistantErrorContext = {}): Tra
         : null;
     } else if (parsed.type === 'system' && parsed.subtype === 'local_command') {
       // Purely-local slash commands (/context, /usage, /rename, …) run
-      // client-side. The SDK never streams their output as an SDKMessage — it
-      // only writes a `local_command` system record to the transcript — so this
-      // durable path is the sole place to render them (DOR-126).
+      // client-side. Their output is a `local_command` system record in the
+      // transcript, so a reloaded chat renders it from here (DOR-126). A live
+      // turn gets the same words from `commandAnswerText`.
       const raw = typeof parsed.content === 'string' ? parsed.content : '';
 
       // Some local commands (e.g. /rename, /resume) record their invocation

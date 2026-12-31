@@ -61,6 +61,7 @@ import { recordPhantomCancellation } from '../../../telemetry/phantom-cancellati
 import { TURN_REOPENING_STREAM_EVENT_TYPES } from '../../../session/session-event-normalizer.js';
 import { describeAuthError, detectAuthError } from '@dorkos/shared/runtime-error-classification';
 import { CLAUDE_CODE_RUNTIME_TYPE } from '../sdk/sdk-error-mapping.js';
+import { endsAFinishedCommand } from '../sessions/frames/result-frames.js';
 import { isTurnActivity } from '../sessions/records/turn-activity.js';
 // Distinct from `isResumeFailure`: recovery drops the anchor and resumes
 // plainly, keeping history, rather than restarting as a brand-new session.
@@ -286,6 +287,7 @@ export async function* executeSdkQuery(
   let eventCount = 0;
   let contentEventCount = 0;
   let wasInteractive = false;
+  let commandFinished = false;
   // Anchor for the NEXT turn's resume: the last main-thread assistant uuid seen
   // this turn (undefined until one arrives). Committed to the session in the
   // `finally`, unless a recursion retry already set the authoritative value.
@@ -397,6 +399,7 @@ export async function* executeSdkQuery(
       // from its last activity, not from its start (DOR-2705).
       if (isTurnActivity(result.value)) session.lastActivity = Date.now();
       initGuard.observe(result.value);
+      if (endsAFinishedCommand(result.value)) commandFinished = true;
 
       // Track the last MAIN-THREAD assistant message uuid so the NEXT turn can
       // anchor its resume at it (see the `resumeSessionAt` note above). Subagent
@@ -582,7 +585,13 @@ export async function* executeSdkQuery(
           // silence a fault, which reaches the operator as the crash notice
           // "Claude Code stopped unexpectedly" for something they did on
           // purpose (DOR-1244).
-          if (contentEventCount === 0 && !emittedError && !wasInteractive && !wasStopped()) {
+          if (
+            contentEventCount === 0 &&
+            !emittedError &&
+            !wasInteractive &&
+            !commandFinished &&
+            !wasStopped()
+          ) {
             logger.warn('[sendMessage] stream completed with zero content events', {
               session: sessionId,
               eventCount,

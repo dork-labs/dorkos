@@ -11,6 +11,7 @@ import {
   buildTaskIdAssignedEvent,
   buildTaskRemovedEvent,
 } from '../build-task-event.js';
+import { commandAnswerText } from '../../sessions/frames/frame-kinds.js';
 import { recordToolResultImages } from '../../tool-result-images.js';
 import { rememberToolCommand } from '../turn-work-stop.js';
 import { logger } from '../../../../../lib/logger.js';
@@ -194,6 +195,9 @@ export async function* mapMessageEvent(
         },
       };
     }
+
+    const commandAnswer = commandAnswerText(message);
+    if (commandAnswer !== undefined) yield { type: 'text_delta', data: { text: commandAnswer } };
 
     const content = (message as Record<string, unknown>).message;
     const contentBlocks = (content as Record<string, unknown>)?.content;

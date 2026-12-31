@@ -76,6 +76,7 @@ import { detectPhantomCancellations } from '../messaging/phantom-cancellation.js
 import { mapSdkMessageWithMedia } from '../media-capture.js';
 import { isTurnActivity } from './records/turn-activity.js';
 import { isAskEvent } from './dispatch/asks-between-turns.js';
+import { endsAFinishedCommand } from './frames/result-frames.js';
 import type { TurnWindow } from './session-turn-windows.js';
 
 /** What one window needs to become a turn on the durable stream. */
@@ -126,6 +127,7 @@ export async function* streamTurnWindow(args: PumpTurnStreamArgs): AsyncGenerato
   let eventCount = 0;
   let contentEventCount = 0;
   let wasInteractive = false;
+  let commandFinished = false;
   /**
    * Whether a DorkOS Stop has been aimed at the query running this turn — the
    * pump's copy of the question `message-sender` asks on the resume path, asked
@@ -173,6 +175,7 @@ export async function* streamTurnWindow(args: PumpTurnStreamArgs): AsyncGenerato
       pending = null;
       if (winner.done) break;
       const message = winner.value;
+      if (endsAFinishedCommand(message)) commandFinished = true;
       // A turn that is still working is active, however long ago it started.
       // Record eviction spares a running turn only while this is under the
       // four-hour ceiling, so stamping it at the start alone ended every turn
@@ -262,6 +265,7 @@ export async function* streamTurnWindow(args: PumpTurnStreamArgs): AsyncGenerato
             contentEventCount === 0 &&
             !emittedError &&
             !wasInteractive &&
+            !commandFinished &&
             args.suppressEmptyTurnError !== true &&
             !wasStopped()
           ) {
