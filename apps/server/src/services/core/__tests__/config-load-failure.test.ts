@@ -223,14 +223,19 @@ describe('a genuinely damaged config is still replaced', () => {
 
   it('salvages nothing from a truncated file, and lands on the safe defaults anyway', () => {
     // An unparseable file has nothing to salvage; a fresh config is already on the
-    // protective side (carry-across is proved on the schema case below).
+    // protective side (carry-across is proved on the schema case below). It may
+    // have held a `false` nobody can read now, so every usage-data channel stays off.
     const dir = makeDir('load-syntax-salvage');
     fs.writeFileSync(path.join(dir, 'config.json'), '{ truncated');
 
     const manager = new ConfigManager(dir, FAST_RETRIES);
 
     expect(manager.get('telemetry').userHasDecided).toBe(false);
-    expect(manager.get('telemetry').install).toBe(false);
+    expect(manager.get('telemetry')).toMatchObject({
+      install: false,
+      heartbeat: false,
+      usage: false,
+    });
     expect(manager.get('auth').enabled).toBe(false);
   });
 

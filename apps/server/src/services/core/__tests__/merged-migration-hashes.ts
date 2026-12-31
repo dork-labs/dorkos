@@ -183,4 +183,5 @@ export const MERGED_MIGRATION_HASHES: Readonly<Record<string, string>> = {
   '0.160.0': '48532265be9f758c',
   '0.161.0': 'b722bc0d80c3a0ce',
   '0.162.0': '140e0e46347190ad',
+  '0.169.0': '4d94fc6881fa49fb',
 };

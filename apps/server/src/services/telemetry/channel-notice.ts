@@ -18,23 +18,32 @@
  *   is `false`.
  * - Once a showing needed the choice, `informed` stays `false`, so a server
  *   already sending pauses until a button is pressed.
+ * - The first informing showing also stores `true` for each channel with no
+ *   value (`valuesStored`). No later one touches the channels, so a `false`
+ *   somebody writes stays. A record from a version that stored no values
+ *   counts as never shown.
+ * - Nothing is recorded while the file turns all three channels off.
  *
  * @module services/telemetry/channel-notice
  */
 import {
+  channelDefaultForInstall,
+  channelValuesToStore,
   isTelemetryDisabledByEnv,
-  readChannelNotice,
   regionNeedsChoice,
+  standingChannelNotice,
   type ChannelDefault,
   type ChannelNotice,
   type RegionSignals,
   type TelemetryEnv,
+  type Tier1Channel,
+  type Tier1ConsentConfig,
 } from '@dorkos/shared/telemetry-consent';
 
 /** What {@link channelNoticeAfterCard} decides from. */
 export interface CardShownFacts {
   /** The stored telemetry block. */
-  readonly stored: { userHasDecided?: unknown; channelNotice?: unknown } | undefined;
+  readonly stored: Tier1ConsentConfig | undefined;
   /** This build's per-build default. */
   readonly channelDefault: ChannelDefault;
   /** The viewing browser's locale and time zone. */
@@ -45,20 +54,35 @@ export interface CardShownFacts {
   readonly version: string;
 }
 
+/** What a card render leaves in the stored telemetry block. */
+export interface CardShownWrite {
+  /** The record to store. */
+  readonly channelNotice: ChannelNotice;
+  /** The channel values to store with it; empty unless this is the first informing showing. */
+  readonly values: Partial<Record<Tier1Channel, true>>;
+}
+
 /**
- * The record a card render leaves, or `null` to write nothing. Pure.
+ * What a card render writes, or `null` to write nothing. Pure.
  *
  * @param facts - The stored block, the build's default, the browser's signals,
  *   the env and the version.
  */
-export function channelNoticeAfterCard(facts: CardShownFacts): ChannelNotice | null {
-  if (facts.channelDefault === 'off' || isTelemetryDisabledByEnv(facts.env)) return null;
-  if (facts.stored?.userHasDecided === true) return null;
-  const informedHere = facts.channelDefault === 'inform' && !regionNeedsChoice(facts.browser);
-  const before = readChannelNotice(facts.stored?.channelNotice);
+export function channelNoticeAfterCard(facts: CardShownFacts): CardShownWrite | null {
+  if (facts.stored?.userHasDecided === true || isTelemetryDisabledByEnv(facts.env)) return null;
+  const channelDefault = channelDefaultForInstall(facts.stored, facts.channelDefault);
+  if (channelDefault === 'off') return null;
+  const informedHere = channelDefault === 'inform' && !regionNeedsChoice(facts.browser);
+  const before = standingChannelNotice(facts.stored?.channelNotice);
+  const informed = before ? before.informed && informedHere : informedHere;
+  const stored = before?.valuesStored === true;
   return {
-    version: facts.version,
-    informed: before ? before.informed && informedHere : informedHere,
-    cardShown: true,
+    channelNotice: {
+      version: facts.version,
+      informed,
+      cardShown: true,
+      ...((stored || informed) && { valuesStored: true }),
+    },
+    values: informed && !stored ? channelValuesToStore(facts.stored) : {},
   };
 }

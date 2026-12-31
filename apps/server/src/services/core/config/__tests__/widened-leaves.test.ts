@@ -19,6 +19,7 @@ import fs from 'fs';
 import path from 'path';
 import os from 'os';
 import { UserConfigSchema, USER_CONFIG_DEFAULTS } from '@dorkos/shared/config-schema';
+import { TIER1_CHANNELS } from '@dorkos/shared/telemetry-consent';
 import { logger } from '../../../../lib/logger.js';
 import { ConfigManager, WIDENED_LEAF_POLICY } from '../../config-manager.js';
 import {
@@ -399,6 +400,9 @@ describe('the leaves the schema hands to Zod', () => {
     // side and the Zod side describing the same set.
     const fresh = USER_CONFIG_DEFAULTS as unknown as Record<string, unknown>;
     expect(WIDENED_LEAF_POLICY.paths.size).toBeGreaterThan(50);
+    // An anonymous telemetry channel has no default, and an unreadable one must
+    // not count as missing: the first-run notice stores `true` where nothing is.
+    const offWhenUnreadable = TIER1_CHANNELS.map((channel) => `telemetry.${channel}`);
     for (const leaf of WIDENED_LEAF_POLICY.paths) {
       const [section, ...rest] = leaf.split('.');
       const { value, skewed } = repairWidenedLeaves(
@@ -412,7 +416,8 @@ describe('the leaves the schema hands to Zod', () => {
         skewed.map((entry) => entry.path),
         leaf
       ).toEqual([leaf]);
-      expect(readPath(value, rest), leaf).toStrictEqual(readPath(fresh[section!], rest));
+      const fallback = offWhenUnreadable.includes(leaf) ? false : readPath(fresh[section!], rest);
+      expect(readPath(value, rest), leaf).toStrictEqual(fallback);
     }
   });
 });

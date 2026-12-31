@@ -28,6 +28,15 @@ export {
   type RegionSignals,
 } from './telemetry-region.js';
 
+import {
+  TIER1_CHANNELS,
+  channelDefaultStandsIn,
+  type Tier1Channel,
+  type Tier1ConsentConfig,
+} from './telemetry-notice.js';
+
+export * from './telemetry-notice.js';
+
 /**
  * Environment variables that force every outbound telemetry channel off,
  * regardless of config. `DO_NOT_TRACK` is the cross-tool universal convention;
@@ -148,28 +157,6 @@ export function hasTier1SendGate(config: Tier1GateConfig | undefined | null): bo
   return config.userHasDecided === true || config.lastPromptedVersion !== null;
 }
 
-/** The three anonymous, first-party channels a person answers once for (ADR 260727-181825). */
-export const TIER1_CHANNELS = ['install', 'heartbeat', 'usage'] as const;
-
-/** One of {@link TIER1_CHANNELS}. */
-export type Tier1Channel = (typeof TIER1_CHANNELS)[number];
-
-/**
- * The stored telemetry shape these helpers read. Loose on purpose: it is read
- * straight from a settings file a person may have written by hand, so nothing
- * in it is trusted to be the type the schema says.
- */
-export interface Tier1ConsentConfig {
-  userHasDecided?: unknown;
-  install?: unknown;
-  heartbeat?: unknown;
-  usage?: unknown;
-  /** The per-build default's shown marker, read by {@link readChannelNotice}. */
-  channelNotice?: unknown;
-  /** The account link's stored answer, read by {@link resolveAccountLinkConsent}. */
-  linkAnalyticsToAccount?: unknown;
-}
-
 /**
  * Whether one Tier 1 channel may send, read from the person's answer and never
  * from a migration having run (DOR-4400).
@@ -182,9 +169,10 @@ export interface Tier1ConsentConfig {
  *
  * The one exception is the per-build default (ADR 261122-133041): for an
  * install that never answered, {@link channelDefaultStandsIn} may stand in for
- * the answer. After any answer the stored flags alone decide, and a channel
- * with no stored value stays off. Without a `channelDefault`, or with `off`,
- * this is exactly the answer-only rule above.
+ * the answer. Even then the channel sends only while it is stored as exactly
+ * `true`, which the notice wrote: a `false` in the file, however it got there,
+ * stops it. A channel with no stored value is off, answered or not. Without a
+ * `channelDefault`, or with `off`, this is exactly the answer-only rule above.
  *
  * @param config - The stored telemetry block (`config.telemetry`), if any.
  * @param channel - Which channel is asking.
@@ -199,9 +187,9 @@ export function resolveTier1ChannelConsent(
   channelDefault?: ChannelDefault | null
 ): boolean {
   if (config == null) return false;
-  if (config.userHasDecided !== true) {
-    // Never answered: only the per-build default, once shown, stands in.
-    return channelDefaultStandsIn(config, channelDefault) && !isTelemetryDisabledByEnv(env);
+  // Never answered: only the per-build default, once shown, stands in.
+  if (config.userHasDecided !== true && !channelDefaultStandsIn(config, channelDefault)) {
+    return false;
   }
   return resolveTelemetryConsent(config[channel] === true, env);
 }
@@ -212,8 +200,9 @@ export function resolveTier1ChannelConsent(
  * whatever the file says, so a switch never shows "on" for a channel that
  * sends nothing (DOR-4400). Every other field is passed through unchanged.
  *
- * The per-build default, where it stands in, shows the three channels on,
- * because they are: env kill switches are not folded in here, as before.
+ * Where the per-build default stands in, each channel shows its stored value,
+ * because that is what is sent. A channel with no stored value reads off. Env
+ * kill switches are not folded in here.
  *
  * @param config - The stored telemetry block.
  * @param channelDefault - This build's {@link resolveChannelDefault}; leave out to read the answer alone.
@@ -222,10 +211,10 @@ export function resolveTier1ChannelConsent(
 export function effectiveTier1Telemetry<T extends Tier1ConsentConfig>(
   config: T,
   channelDefault?: ChannelDefault | null
-): T {
-  if (config.userHasDecided === true) return config;
-  const on = channelDefaultStandsIn(config, channelDefault);
-  return { ...config, install: on, heartbeat: on, usage: on };
+): T & Record<Tier1Channel, boolean> {
+  const inForce = config.userHasDecided === true || channelDefaultStandsIn(config, channelDefault);
+  const on = (channel: Tier1Channel) => inForce && config[channel] === true;
+  return { ...config, install: on('install'), heartbeat: on('heartbeat'), usage: on('usage') };
 }
 
 /** The telemetry switches whose value in force can differ from the stored one. */
@@ -389,57 +378,6 @@ export function resolveChannelDefault(
     : undefined;
   if (needed === undefined || !facts.stamps.includes(needed)) return 'off';
   return facts.serverNeedsChoice ? 'choice' : 'inform';
-}
-
-/**
- * The record that the notice or card for the per-build default was shown
- * (`telemetry.channelNotice`). Only the server writes it, and no config door
- * can (`config-write-policy.ts` plus the refusal in `config-write.ts`).
- */
-export interface ChannelNotice {
-  /** The DorkOS version that showed it. */
-  readonly version: string;
-  /**
-   * Whether it was the informing notice, shown outside the gated regions. Only
-   * `true` stands in for an answer. Once a showing needed the choice it stays
-   * `false`, so a browser in a gated region pauses sending until a button.
-   */
-  readonly informed: boolean;
-  /** Whether the first-run card has rendered in a person's own app window. */
-  readonly cardShown: boolean;
-}
-
-/**
- * Read a stored {@link ChannelNotice}, or `null` for anything else. Strict: the
- * file may have been edited by hand, and a malformed record must never stand
- * in for an answer.
- *
- * @param raw - The stored `telemetry.channelNotice`.
- */
-export function readChannelNotice(raw: unknown): ChannelNotice | null {
-  if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return null;
-  const record = raw as Record<string, unknown>;
-  if (typeof record.version !== 'string' || record.version === '') return null;
-  if (typeof record.informed !== 'boolean' || typeof record.cardShown !== 'boolean') return null;
-  return { version: record.version, informed: record.informed, cardShown: record.cardShown };
-}
-
-/**
- * Whether the per-build default stands in for an answer this install never
- * gave: never answered (`userHasDecided !== true`), an `inform` build, and the
- * informing notice or card recorded. Every Tier 1 channel and the account link
- * read it through the helpers below; nothing else should call it.
- *
- * @param config - The stored telemetry block.
- * @param channelDefault - This build's {@link resolveChannelDefault}; absent means `off`.
- */
-export function channelDefaultStandsIn(
-  config: Tier1ConsentConfig | undefined | null,
-  channelDefault: ChannelDefault | undefined | null
-): boolean {
-  if (config == null || config.userHasDecided === true) return false;
-  if (channelDefault !== 'inform') return false;
-  return readChannelNotice(config.channelNotice)?.informed === true;
 }
 
 /**

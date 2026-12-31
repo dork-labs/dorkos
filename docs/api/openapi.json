@@ -27681,6 +27681,12 @@
                   },
                   "cardShown": {
                     "type": "boolean"
+                  },
+                  "valuesStored": {
+                    "type": "boolean",
+                    "enum": [
+                      true
+                    ]
                   }
                 },
                 "required": [
@@ -27689,6 +27695,30 @@
                   "cardShown"
                 ],
                 "description": "The server-written record that the per-build notice or card was shown, or null"
+              },
+              "sharingCard": {
+                "type": "object",
+                "properties": {
+                  "repeated": {
+                    "type": "boolean"
+                  },
+                  "keptOff": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "install",
+                        "heartbeat",
+                        "usage"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "repeated",
+                  "keptOff"
+                ],
+                "description": "What the informing first-run card must add: `repeated` when an older version already ran here, so an earlier `false` in the file no longer counts, and `keptOff`, the channels the file turns off"
               }
             },
             "required": [

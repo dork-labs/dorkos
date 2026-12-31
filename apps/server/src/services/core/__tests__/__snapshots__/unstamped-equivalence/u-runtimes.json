@@ -286,10 +286,7 @@
       "list": []
     },
     "errorReporting": false,
-    "heartbeat": false,
-    "install": false,
     "lastPromptedVersion": null,
-    "usage": false,
     "userHasDecided": false
   },
   "tours": {
