@@ -50,6 +50,18 @@ export function PermissionDeniedChip({
   agentId,
 }: PermissionDeniedChipProps) {
   const detail = reason || message;
+  // Nothing broke: a program's work met its key's level, so this is a quiet line, not a warning.
+  if (reasonType === 'key_level') {
+    return (
+      <p
+        data-testid="permission-denied-chip"
+        data-reason-type={reasonType}
+        className="text-muted-foreground my-2 text-xs text-pretty"
+      >
+        {detail}
+      </p>
+    );
+  }
   const isClassifier = reasonType === 'classifier';
   const isBackgroundHelper = reasonType === 'asyncAgent';
   // Named when the runtime said who; "a background helper" only when it did not

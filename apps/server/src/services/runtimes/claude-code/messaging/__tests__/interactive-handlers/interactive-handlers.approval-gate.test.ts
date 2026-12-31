@@ -2,6 +2,7 @@
  * interactive-handlers: approval gate. Shared setup lives in `./interactive-handlers.fixtures.ts`.
  */
 import { describe, it, expect, vi } from 'vitest';
+import { KEY_LEVEL_ASK_REASON } from '../../../tool-gate/key-level/rules-in-force.js';
 import { createCanUseTool, type ToolApprovalContext } from '../../interactive-handlers.js';
 import type { PermissionUpdate } from '@anthropic-ai/claude-agent-sdk';
 import { makeSession, makeContext, noopLog } from './interactive-handlers.fixtures.js';
@@ -157,30 +158,40 @@ describe('createCanUseTool — approval gate', () => {
       },
     ] as PermissionUpdate[];
     const MARKED = { asks: 'always', reach: 'edit', outsider: true } as const;
-    const raised = async (held: false | 'stranger' | 'marked') => {
+    const KEY = { asks: 'when-risky', reach: 'edit', byKey: true } as const;
+    const raised = async (held: false | 'stranger' | 'marked' | 'key' | 'key work') => {
       const session = {
         ...makeSession('default'),
         ...(held === 'stranger' ? { turnPermissionCeiling: 'runtime-default' as const } : {}),
         ...(held === 'marked' ? { turnPermissionCeiling: MARKED } : {}),
+        ...(held === 'key' ? { turnPermissionCeiling: KEY } : {}),
+        ...(held === 'key work' ? { backgroundPermissionCeiling: KEY } : {}),
       };
       void createCanUseTool(session, noopLog)(
         NON_SAFE_TOOL,
         { command: 'python3 -c 1' },
-        { ...makeContext('tool-held'), suggestions }
+        { ...makeContext('tool-held'), suggestions, decisionReason: KEY_LEVEL_ASK_REASON }
       );
       await vi.waitFor(() => expect(session.eventQueue).toHaveLength(1));
       return [session.eventQueue[0], session.pendingInteractions.get('tool-held')] as const;
     };
-    for (const held of ['stranger', 'marked'] as const) {
+    for (const held of ['stranger', 'marked', 'key', 'key work'] as const) {
       const [heldEvent, heldPending] = await raised(held);
       expect(heldEvent).toMatchObject({
         type: 'approval_required',
         data: { hasSuggestions: false },
       });
       expect(heldPending?.type === 'approval' && heldPending.suggestions).toEqual([]);
+      // Work a limited key started says so, live and when the chat is opened again.
+      const says = held.startsWith('key') ? true : undefined;
+      const shown = heldPending?.type === 'approval' ? heldPending.snapshot : undefined;
+      expect((heldEvent!.data as { startedByProgram?: true }).startedByProgram).toBe(says);
+      expect(shown).toMatchObject({ decisionReason: undefined });
+      expect(shown?.startedByProgram).toBe(says);
     }
     const [freeEvent] = await raised(false);
     expect(freeEvent).toMatchObject({ data: { hasSuggestions: true } });
+    expect(freeEvent!.data).not.toHaveProperty('startedByProgram');
   });
 
   // DOR-3390: a turn that carries an outsider's words on runs at its own level, and below Full

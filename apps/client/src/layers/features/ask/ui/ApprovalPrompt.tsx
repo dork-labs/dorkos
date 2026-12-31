@@ -39,6 +39,7 @@ import {
 import { AskCard, WARN_AT_S, URGENT_AT_S } from './AskCard';
 import { AlwaysAllowAdds, AlwaysAllowChoice } from './AlwaysAllowChoice';
 import { DenyReasonField } from './DenyReasonField';
+import { StartedByProgramLine } from './StartedByProgramLine';
 import { ASK_PARKED_LABEL, formatCountdown } from '../lib/format-time-left';
 import { alwaysAllowScopeLabel } from '../lib/always-allow-scope-label';
 import { WRAPPING_ACTION_CLASS } from '../lib/wrapping-action';
@@ -119,6 +120,8 @@ interface ApprovalPromptProps {
   approvalAlwaysAllowBreadth?: AlwaysAllowBreadth;
   /** What Always allow adds, one entry per change. */
   approvalAlwaysAllowAdds?: string[];
+  /** Whether a program's key started this work: the card says so. */
+  approvalStartedByProgram?: boolean;
   /** Display-only code from the server, matching the confirmation sheet. */
   approvalRequestCode?: string;
   /**
@@ -174,6 +177,7 @@ export function ApprovalPrompt({
   approvalAlwaysAllowScope,
   approvalAlwaysAllowBreadth,
   approvalAlwaysAllowAdds,
+  approvalStartedByProgram,
   approvalRequestCode,
   allowsDenyReason = true,
   agentName,
@@ -543,6 +547,7 @@ export function ApprovalPrompt({
           )}
           <ApprovalRequestPath request={request} path={approvalBlockedPath} />
           <ApprovalRequestNotes notes={notes} />
+          {approvalStartedByProgram && <StartedByProgramLine />}
         </div>
 
         {/* The draining bar and the words beside it. The bar is decoration and

@@ -230,8 +230,13 @@ export function locate(target: string): { at: string; known: boolean } {
   }
 }
 
-/** Whether `target`, symlinks followed, is known to be one of `roots` or inside one. */
-function inside(target: string, roots: readonly string[]): boolean {
+/**
+ * Whether `target`, symlinks followed, is known to be one of `roots` or inside one.
+ *
+ * @param target - An absolute path.
+ * @param roots - The folders.
+ */
+export function inside(target: string, roots: readonly string[]): boolean {
   const { at, known } = locate(target);
   if (!known) return false;
   return roots.some((root) => {

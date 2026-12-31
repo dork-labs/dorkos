@@ -10,7 +10,7 @@ import type { AlwaysAllowBreadth, AlwaysAllowScope } from '@dorkos/shared/types'
 
 /**
  * The scope, breadth and changes an approval event names, each only when it is a value
- * the card knows.
+ * the card knows, and whether a program's key started the work.
  *
  * Validated rather than cast: the scope drives the sentence beside "Always
  * Allow" and the breadth decides whether the card offers a whole MCP server
@@ -24,6 +24,7 @@ export function alwaysAllowFieldsOf(data: Record<string, unknown>): {
   alwaysAllowScope?: AlwaysAllowScope;
   alwaysAllowBreadth?: AlwaysAllowBreadth;
   alwaysAllowAdds?: string[];
+  startedByProgram?: boolean;
 } {
   const scope = AlwaysAllowScopeSchema.safeParse(data.alwaysAllowScope);
   const breadth = AlwaysAllowBreadthSchema.safeParse(data.alwaysAllowBreadth);
@@ -32,6 +33,7 @@ export function alwaysAllowFieldsOf(data: Record<string, unknown>): {
     ...(scope.success ? { alwaysAllowScope: scope.data } : {}),
     ...(breadth.success ? { alwaysAllowBreadth: breadth.data } : {}),
     ...(adds.success ? { alwaysAllowAdds: adds.data } : {}),
+    ...(data.startedByProgram === true ? { startedByProgram: true } : {}),
   };
 }
 

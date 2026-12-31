@@ -94,6 +94,8 @@ import type { MessageSenderOpts, ResolvedLaunch } from './message-sender-shared.
 import { neverAsks, turnPermissionMode } from '../turn-permission.js';
 import { auditToolHookMatchers, createFileRefusalRecorder } from '../audit-tool-hooks.js';
 import { heldTurnMatcher } from '../tool-gate/held-turn-hook.js';
+import { withOwnCard } from '../tool-gate/key-level/own-card.js';
+import { skillCommandMatcher } from '../tool-gate/key-level/skill-commands.js';
 import { watchLaunchFolderAllows } from '../tool-gate/folder-file-allows.js';
 import { protectedFileMatcher } from '../tool-gate/protected-file-hook.js';
 import { heldFolderMatchers } from '../tool-gate/dev-link-hook.js';
@@ -732,7 +734,11 @@ export async function resolveLaunch(args: {
       }),
       // A held turn (DOR-3204): the folder's allow rules become cards, its deny
       // rules still refuse. Below Full, so does a rule nobody approved (DOR-5237).
-      heldTurnMatcher(session, resolveIdentity, logger, heldReadFolders, folderAllows, sessionId),
+      withOwnCard(
+        session,
+        heldTurnMatcher(session, resolveIdentity, logger, heldReadFolders, folderAllows, sessionId),
+        sdkOptions.canUseTool
+      ),
       // Never ask (DOR-3042): the CLI calls no `canUseTool` under `dontAsk`, so
       // DorkOS's own safe tools are let through here, with the gate's own
       // per-call decision. Answers nothing in any other mode. Every guard here fails closed.
@@ -775,6 +781,10 @@ export async function resolveLaunch(args: {
     // A helper agent's tool calls never reach the stream the audit record
     // reads, so these record them (spec `audit-trail` PR3). Observe-only.
     PostToolUseFailure: [...auditHooks.PostToolUseFailure, NOTE_WRITES_AFTER, loadGate.afterCall],
+    // A command inside a skill's text, held to a key's level (`tool-gate/key-level/`).
+    PreSkillShellCommand: [
+      skillCommandMatcher(session, heldReadFolders, sessionId, { sessionId, ...auditTurn.turn }),
+    ],
     // Pending session timers, and the agent's own folder at turn end (`stop-hook.ts`); also any
     // heavy-job slot a refused call never gave back (`load-gate-hook.ts`).
     Stop: [{ hooks: [createStopHook(session, ownFolder.atTurnEnd)] }, loadGate.sweep],

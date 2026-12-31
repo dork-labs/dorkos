@@ -92,6 +92,23 @@ describe('the request on the card', () => {
     expect(card()).toHaveTextContent('Bash(echo:*)');
   });
 
+  it('says when a program started the work, below any other reason', () => {
+    const line = 'A program started this work, so your answer covers only this request.';
+    const { rerender } = render(<ApprovalPrompt {...shell} approvalHasSuggestions={false} />);
+    expect(screen.queryByText(line)).toBeNull();
+    rerender(
+      <ApprovalPrompt
+        {...shell}
+        approvalHasSuggestions={false}
+        approvalDecisionReason="It read a web page."
+        approvalStartedByProgram
+      />
+    );
+    const other = screen.getByText(/It read a web page/);
+    const said = screen.getByText(line);
+    expect(other.compareDocumentPosition(said)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  });
+
   it('labels the agent\u2019s note', () => {
     render(<ApprovalPrompt {...shell} />);
     expect(screen.getByText(/Print some words/).closest('p')).toHaveTextContent(

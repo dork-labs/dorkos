@@ -3871,6 +3871,10 @@
                   "type": "string"
                 },
                 "description": "What Always allow adds, one entry per change."
+              },
+              "startedByProgram": {
+                "type": "boolean",
+                "description": "True when a program's key started this work, so each answer covers one call."
               }
             },
             "required": [
@@ -6240,6 +6244,10 @@
             },
             "description": "What Always allow adds, one entry per change."
           },
+          "approvalStartedByProgram": {
+            "type": "boolean",
+            "description": "True when a program's key started this work, so each answer covers one call."
+          },
           "approvalInputComplete": {
             "type": "boolean",
             "description": "True when the runtime received the call's arguments."
@@ -8539,6 +8547,9 @@
                 "items": {
                   "type": "string"
                 }
+              },
+              "startedByProgram": {
+                "type": "boolean"
               }
             },
             "required": [
@@ -34904,6 +34915,9 @@
                           "items": {
                             "type": "string"
                           }
+                        },
+                        "startedByProgram": {
+                          "type": "boolean"
                         }
                       },
                       "required": [
@@ -167689,6 +167703,9 @@
                           "items": {
                             "type": "string"
                           }
+                        },
+                        "startedByProgram": {
+                          "type": "boolean"
                         }
                       },
                       "required": [
