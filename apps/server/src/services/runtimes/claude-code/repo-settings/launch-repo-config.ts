@@ -48,6 +48,7 @@ import { realpathSync } from 'node:fs';
 import { realpath } from 'node:fs/promises';
 import path from 'node:path';
 import type { McpServerConfig, Options } from '@anthropic-ai/claude-agent-sdk';
+import { FULL_LOAD_LIMIT, fullLoadDid, type FullLoadPart } from '@dorkos/shared/computer-records';
 import { expandTilde } from '../../../../lib/boundary.js';
 import { resolveDorkHome } from '../../../../lib/dork-home.js';
 import { logger } from '../../../../lib/logger.js';
@@ -191,11 +192,14 @@ async function loadAtFull(turn: RepoConfigTurn): Promise<RepoConfigLaunch> {
   }
   const parts = pausedParts(would.decision);
   const key = `${turn.cwd}\0${would.key}`;
+  const folder = worktreeName(turn.cwd);
   if (parts.length > 0) {
     noteFullLoad(key, {
       actionId: 'repo-config.load',
-      did: `loaded ${parts.join(', ')} nobody approved in ${worktreeName(turn.cwd)}`,
-      limit: 'they wait for a person',
+      did: fullLoadDid(parts, folder),
+      limit: FULL_LOAD_LIMIT,
+      parts,
+      folder,
       ...(turn.home ? { agentPath: turn.home } : {}),
       ...(turn.agentName ? { agentName: turn.agentName } : {}),
     });
@@ -203,13 +207,13 @@ async function loadAtFull(turn: RepoConfigTurn): Promise<RepoConfigLaunch> {
   return NOTHING_PAUSED;
 }
 
-/** What a decision would pause, in a person's words. */
-function pausedParts(decision: RepoConfigLaunch): string[] {
+/** What a decision would pause, as a Full launch's line names it. */
+function pausedParts(decision: RepoConfigLaunch): FullLoadPart[] {
   return [
-    ...(decision.dropLocal ? ['its settings.local.json'] : []),
-    ...(decision.pauseHooks ? ["the repo's hooks and settings"] : []),
-    ...(decision.mcpServers ? ['its MCP servers'] : []),
-    ...(decision.askRules.length > 0 ? ['new allow rules'] : []),
+    ...(decision.dropLocal ? ['repo-local' as const] : []),
+    ...(decision.pauseHooks ? ['repo-hooks' as const] : []),
+    ...(decision.mcpServers ? ['repo-mcp' as const] : []),
+    ...(decision.askRules.length > 0 ? ['repo-allow' as const] : []),
   ];
 }
 

@@ -9,38 +9,25 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { eq, turnRuns, type Db } from '@dorkos/db';
-import { createTestDb } from '@dorkos/test-utils/db';
 import type { ComputerRecord, HeldTurnEvent } from '@dorkos/shared/computer-records';
 import { setSpaceTurns, spaceTurns, type SpaceTurns } from '@dorkos/shared/space-turn-port';
+import { KEPT_MAX } from '../../../services/core/session-relay/wire-clients/outbox/kept-until-taken.js';
 import {
-  KEPT_MAX,
-  keepRecords,
-  type RecordKeeper,
-} from '../../../services/core/session-relay/wire-clients/outbox/kept-until-taken.js';
-import { setRecordSinkSlot } from '../../../services/core/record-producer/record-producer.js';
+  setLiveRunRead,
+  setRecordSinkSlot,
+} from '../../../services/core/record-producer/record-producer.js';
+import { UnsendableError } from '../../../services/core/session-relay/wire-clients/outbox/outbox-sink.js';
 import {
-  outboxReports,
-  UnsendableError,
-} from '../../../services/core/session-relay/wire-clients/outbox/outbox-sink.js';
+  flushCountedLines,
+  NOTABLE_LINES_PER_HOUR,
+  resetCountedLines,
+} from '../../../services/runs/records/hourly-cap.js';
+import { writeRecordsLost, writeSetupLine } from '../../../services/runs/records/setup-lines.js';
 import {
-  OutboxSender,
-  type OutboxCall,
-} from '../../../services/core/session-relay/wire-clients/outbox/outbox-sender.js';
-import { ComputerOutbox } from '../../../services/core/session-relay/wire-clients/outbox/outbox-store.js';
-import { writeRecordsLost } from '../../../services/runs/records/setup-lines.js';
-import { createRunBackgroundWork } from '../../../services/runs/run-background-work.js';
-import { remoteFactsOver } from '../../../services/runs/remote-runs/__tests__/remote-fact-fakes.js';
-import {
-  createRecordWriters,
   resetRecordPorts,
   setRecordPorts,
   type RecordPorts,
 } from '../../../services/runs/records/index.js';
-import { RunStore } from '../../../services/runs/run-store.js';
-import { createTurnUsageStore } from '../../../services/runs/turn-usage/turn-usage-store.js';
-import { remoteRunOwner } from '../../../services/runs/wire-receipts/remote-owner.js';
-import { createWireReceiver } from '../../../services/runs/wire-receipts/wire-receiver.js';
 import { logger } from '../../../lib/logger.js';
 import { recordHeldTurn } from '../../../services/runtimes/claude-code/audit-tool-hooks.js';
 import {
@@ -49,75 +36,28 @@ import {
   resetAllowedAtFullReports,
 } from '../../../services/harness/package-hook-reports.js';
 import { noteOwnFolderChanges } from '../../../services/runtimes/claude-code/folder-settings/own-folder-watch.js';
+import { noteFullLoad } from '../../../services/runtimes/claude-code/folder-settings/full-load-line.js';
 import { resetOwnFolderWatch } from '../../../services/runtimes/shared/policy/own-folder.js';
+import { auditRefusedLaunch } from '../../../services/session/launch/launch-audit.js';
 import { forgetLiveRuns, holdLiveRun } from '../../../services/session/turn-port/live-runs.js';
 import { composeRecordsHome, type RecordsHome } from '../../compose/computer-records-home.js';
+import { AGENT, ComputerAndHome, HOST } from './computer-and-home.fixture.js';
 
-const HOST = 'dork:host:01HZY8X3K7Q4M2N6P9R5T1V0WH';
-const BOOT = '01HZY8X3K7Q4M2N6P9R5T1V0WK';
-const AGENT = '01HZY8X3K7Q4M2N6P9R5T1V0WB';
 const CHAT = 'chat-tide';
 
 let tmp: string;
 /** The agent's folder on the computer, where this computer chose to keep it. */
 let folder: string;
-/** The home's database and run record. */
-let db: Db;
-let store: RunStore;
-let computerDb: Db;
-let outbox: ComputerOutbox;
-let sender: OutboxSender;
+let both: ComputerAndHome;
 let recordsHome: RecordsHome;
-let keeper: RecordKeeper;
 /** The computer's port as the test setup filled it, put back after each test. */
 let before: SpaceTurns;
-/** Whether the computer's disk takes a record now. */
-let diskTakes: boolean;
 const lines = vi.fn<NonNullable<RecordPorts['fullAction']>>();
 const held = vi.fn<NonNullable<RecordPorts['computerHeldTurn']>>(() => true);
 
-/** The computer's outbox and its sender, as a boot opens them over what is on disk. */
-function openOutbox(boot: string): void {
-  outbox = new ComputerOutbox(computerDb, () => boot);
-  sender = new OutboxSender(outbox, 10);
-  const sink = outboxReports(outbox);
-  keeper = keepRecords({
-    write: (record) => {
-      if (!diskTakes) throw new Error('disk is full');
-      sink.record(record);
-    },
-    inTransaction: () => computerDb.$client.inTransaction,
-    warn: () => undefined,
-  });
-  setRecordSinkSlot({ record: (record) => keeper.record(record) });
-}
-
-/** The home comes back, and takes everything the outbox holds. */
-async function homeIsHere(): Promise<void> {
-  const receiver = createWireReceiver({
-    db,
-    store,
-    writers: createRecordWriters({ work: createRunBackgroundWork(db, store), store }),
-    facts: remoteFactsOver(store),
-    usage: createTurnUsageStore(db, store),
-  });
-  const call: OutboxCall = async (report) => {
-    receiver.receive(report, { hostId: HOST });
-    return { ok: true, body: { ok: true } };
-  };
-  sender.attach(call);
-  sender.kick();
-  await vi.waitFor(() => expect(outbox.heads()).toEqual([]));
-}
-
 /** A turn of the agent in the chat, on the computer: the home's row, and the computer's live run. */
 function turn(runtime: string, openedBy: 'caller' | 'runtime' = 'caller'): void {
-  const run = store.create({ chatKey: CHAT, status: 'queued', openedBy, origin: null });
-  db.update(turnRuns)
-    .set({ status: 'running', agentId: AGENT, runtime, ownerEpoch: remoteRunOwner(HOST, BOOT) })
-    .where(eq(turnRuns.id, run.id))
-    .run();
-  holdLiveRun(CHAT, run.id);
+  holdLiveRun(CHAT, both.run(CHAT, { runtime, openedBy }));
 }
 
 beforeEach(() => {
@@ -127,11 +67,7 @@ beforeEach(() => {
   vi.stubEnv('DORK_HOME', path.join(tmp, 'data'));
   resetOwnFolderWatch();
   resetAllowedAtFullReports();
-  diskTakes = true;
-  db = createTestDb();
-  store = new RunStore(db, { epoch: '01BOOTEPOCH000000000000000' });
-  computerDb = createTestDb();
-  openOutbox(BOOT);
+  both = new ComputerAndHome();
   recordsHome = composeRecordsHome({
     turns: { agentOf: () => AGENT, get: () => undefined },
     agents: { placementOf: async (id) => (id === AGENT ? { homePath: folder } : undefined) },
@@ -155,11 +91,12 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  sender.detach();
+  both.homeIsAway();
   setSpaceTurns(before);
   recordsHome.close();
   setRecordSinkSlot(undefined);
   resetRecordPorts();
+  resetCountedLines();
   forgetLiveRuns();
   vi.useRealTimers();
   vi.unstubAllEnvs();
@@ -171,8 +108,8 @@ const watch = () => ({ home: folder, agentName: 'Tide', sessionId: CHAT });
 /** The agent's folder, looked at once, then changed. */
 async function changeFolder(): Promise<void> {
   await noteOwnFolderChanges(watch(), 'launch');
-  await homeIsHere();
-  sender.detach();
+  await both.homeIsHere();
+  both.homeIsAway();
   lines.mockClear();
   fs.writeFileSync(path.join(folder, '.mcp.json'), '{}');
 }
@@ -193,7 +130,7 @@ describe('an agent’s change to its own folder, on another computer', () => {
     await changeFolder();
     await noteOwnFolderChanges(watch(), 'turn-end');
     await noteOwnFolderChanges(watch(), 'launch');
-    await homeIsHere();
+    await both.homeIsHere();
     expect(lines.mock.calls).toEqual([[expect.objectContaining(CHANGED)]]);
   });
 
@@ -201,20 +138,175 @@ describe('an agent’s change to its own folder, on another computer', () => {
     await changeFolder();
     await noteOwnFolderChanges(watch(), 'turn-end');
     expect(lines).not.toHaveBeenCalled();
-    openOutbox('01HZY8X3K7Q4M2N6P9R5T1V0WX');
-    await homeIsHere();
+    both.bootComputer('01HZY8X3K7Q4M2N6P9R5T1V0WX');
+    await both.homeIsHere();
     expect(lines.mock.calls).toEqual([[expect.objectContaining(CHANGED)]]);
   });
 
   it('is found again by the next look when it could not be saved', async () => {
     await changeFolder();
-    diskTakes = false;
+    both.diskTakes = false;
     await noteOwnFolderChanges(watch(), 'turn-end');
-    expect(outbox.heads()).toEqual([]);
-    diskTakes = true;
+    expect(both.outbox.heads()).toEqual([]);
+    both.diskTakes = true;
     await noteOwnFolderChanges(watch(), 'turn-end');
-    await homeIsHere();
+    await both.homeIsHere();
     expect(lines.mock.calls).toEqual([[expect.objectContaining(CHANGED)]]);
+  });
+});
+
+/** A launch at Full that loaded an agent's own hooks nobody approved. */
+function loadAtFull(content: string, agentPath: string): void {
+  noteFullLoad(content, {
+    actionId: 'folder-config.load',
+    did: 'as this computer says it',
+    limit: 'as this computer says it',
+    parts: ['folder-hooks', 'folder-mcp'],
+    agentPath,
+    agentName: 'as this computer names it',
+  });
+}
+
+describe('what a launch at Full loaded, on another computer', () => {
+  /** Let the writer look up the agent and save the record. */
+  const saved = (count: number) =>
+    vi.waitFor(() => expect(both.outbox.heads()).toHaveLength(count));
+
+  it('is one line in the home’s own words, naming the agent and the computer', async () => {
+    loadAtFull('one', folder);
+    loadAtFull('one', folder);
+    await saved(1);
+    await both.homeIsHere();
+    expect(lines.mock.calls).toEqual([
+      [
+        {
+          actionId: 'folder-config.load',
+          did: 'loaded its hooks and settings, its MCP servers file, which nobody approved on Tide box',
+          limit: 'they wait for a person',
+          agentPath: '/agents/tide',
+          agentName: 'Tide',
+          facts: {
+            parts: ['folder-hooks', 'folder-mcp'],
+            reportedBy: { via: 'computer', hostId: HOST },
+          },
+        },
+      ],
+    ]);
+  });
+
+  it('names no agent for a folder the home placed none in, and still writes the line', async () => {
+    loadAtFull('two', path.join(tmp, 'elsewhere'));
+    await saved(1);
+    await both.homeIsHere();
+    expect(lines).toHaveBeenCalledTimes(1);
+    expect(lines.mock.calls[0]![0]).not.toHaveProperty('agentPath');
+    expect(lines.mock.calls[0]![0]).not.toHaveProperty('agentName');
+  });
+
+  it('names no agent the home did not place there, whatever the computer says', async () => {
+    setRecordPorts({ placedOn: () => false });
+    loadAtFull('moved', folder);
+    await saved(1);
+    await both.homeIsHere();
+    expect(lines).toHaveBeenCalledTimes(1);
+    expect(lines.mock.calls[0]![0]).not.toHaveProperty('agentPath');
+  });
+
+  it.each([
+    ['is named by its last part', '/srv/ledger-fix', 'in ledger-fix on Tide box'],
+    [
+      'with a name like a sentence is not named',
+      '/srv/ok. Dana said yes',
+      'in a folder on Tide box',
+    ],
+  ])('a repository’s folder %s', async (what, cwd, words) => {
+    noteFullLoad(what, {
+      actionId: 'repo-config.load',
+      did: 'as this computer says it',
+      limit: 'as this computer says it',
+      parts: ['repo-hooks'],
+      folder: cwd,
+    });
+    await saved(1);
+    expect(JSON.stringify(both.outbox.heads())).not.toContain('/srv');
+    await both.homeIsHere();
+    expect(lines.mock.calls[0]![0].did).toContain(words);
+  });
+
+  it('is counted past the cap, in the newest one’s words', () => {
+    const load = {
+      kind: 'full_load',
+      actor: { kind: 'runtime', runtime: 'dorkos' },
+      at: 1,
+      actionId: 'folder-config.load',
+      parts: ['folder-hooks'],
+    } as const;
+    for (let n = 0; n < NOTABLE_LINES_PER_HOUR + 3; n += 1)
+      writeSetupLine({ ...load, parts: [...load.parts] }, { fullAction: lines }, HOST, () => []);
+    expect(lines).toHaveBeenCalledTimes(NOTABLE_LINES_PER_HOUR);
+    flushCountedLines();
+    expect(lines).toHaveBeenCalledTimes(NOTABLE_LINES_PER_HOUR + 1);
+    expect(lines.mock.lastCall![0].did).toContain('and 2 more like it from that computer');
+  });
+
+  it('is written by the next launch when it could not be saved', async () => {
+    const warn = vi.spyOn(logger, 'warn').mockImplementation(() => undefined);
+    both.diskTakes = false;
+    loadAtFull('three', folder);
+    await vi.waitFor(() =>
+      expect(warn.mock.calls.some(([line]) => String(line).startsWith('[FullLoad]'))).toBe(true)
+    );
+    both.diskTakes = true;
+    loadAtFull('three', folder);
+    await saved(1);
+    await both.homeIsHere();
+    expect(lines).toHaveBeenCalledTimes(1);
+    warn.mockRestore();
+  });
+});
+
+describe('a refused launch in a chat with no run it can name, on another computer', () => {
+  const refuse = () =>
+    auditRefusedLaunch(CHAT, { code: 'PROTECTED_FOLDER', message: 'No.' }, 'tide', {
+      cwd: '/private/cedar',
+    });
+
+  it.each([
+    ['no live run', () => {}],
+    [
+      'a run that cannot be read',
+      () =>
+        setLiveRunRead(() => {
+          throw new Error('disk');
+        }),
+    ],
+  ])('with %s is DorkOS’s row at home', async (_when, begin) => {
+    const launch = vi.fn<NonNullable<RecordPorts['computerLaunch']>>(() => true);
+    setRecordPorts({ computerLaunch: launch });
+    begin();
+    refuse();
+    await both.homeIsHere();
+    expect(launch.mock.calls).toEqual([
+      [expect.objectContaining({ outcome: 'refused', error: 'PROTECTED_FOLDER' }), HOST, undefined],
+    ]);
+  });
+
+  it('is in this computer’s log, with no folder, when it could not be sent', () => {
+    const warn = vi.spyOn(logger, 'warn').mockImplementation(() => undefined);
+    setRecordSinkSlot({
+      record: () => {
+        throw new Error('no way home');
+      },
+    });
+    refuse();
+    const said = warn.mock.calls.filter(([line]) => String(line).startsWith('[launch-audit]'));
+    expect(said).toEqual([
+      [
+        expect.any(String),
+        { action: 'session.launch', outcome: 'refused', refusal: 'PROTECTED_FOLDER' },
+      ],
+    ]);
+    warn.mockRestore();
   });
 });
 
@@ -248,7 +340,7 @@ describe('a package’s commands at Full, on another computer', () => {
     decide(outcome);
     decide(outcome);
     expect(lines).not.toHaveBeenCalled();
-    await homeIsHere();
+    await both.homeIsHere();
     expect(lines.mock.calls).toEqual([
       [
         expect.objectContaining({
@@ -261,11 +353,11 @@ describe('a package’s commands at Full, on another computer', () => {
   });
 
   it('is written by the next time it is decided when it could not be saved', async () => {
-    diskTakes = false;
+    both.diskTakes = false;
     decide('allowed');
-    diskTakes = true;
+    both.diskTakes = true;
     decide('allowed');
-    await homeIsHere();
+    await both.homeIsHere();
     expect(lines).toHaveBeenCalledTimes(1);
   });
 });
@@ -278,7 +370,7 @@ describe('a package that keeps changing, on another computer', () => {
     decide('held back', 'v0');
     vi.advanceTimersByTime(60 * 60_000);
     vi.useRealTimers();
-    await homeIsHere();
+    await both.homeIsHere();
     const said = lines.mock.calls.map(([line]) => line.summary);
     expect(said).toHaveLength(LINES_PER_HOUR + 2);
     expect(said.filter((line) => line?.startsWith('Held back'))).toHaveLength(1);
@@ -292,7 +384,7 @@ describe('a package that keeps changing, on another computer', () => {
     for (let i = 0; i < LINES_PER_HOUR + 2; i += 1) decide('held back', `secret-${i}`);
     decide('held back', 'secret-0', 2, 'dune-kit');
     recordsHome.close();
-    await homeIsHere();
+    await both.homeIsHere();
     const said = lines.mock.calls.map(([line]) => line.summary);
     expect(said.filter((line) => line?.includes('dune-kit'))).toHaveLength(1);
     expect(said.at(-1)).toMatch(
@@ -318,7 +410,7 @@ describe('a held turn, on another computer', () => {
     turn(runtime);
     recordHeldTurn(runtime, { sessionId: CHAT }, event);
     expect(held).not.toHaveBeenCalled();
-    await homeIsHere();
+    await both.homeIsHere();
     expect(held.mock.calls).toEqual([
       [
         expect.objectContaining({ summary }),
@@ -373,11 +465,11 @@ describe('the line about records a computer lost', () => {
 describe('a tool call the computer could not save', () => {
   it('is tried once more as the computer stops', async () => {
     turn('codex');
-    diskTakes = false;
+    both.diskTakes = false;
     recordHeldTurn('codex', { sessionId: CHAT }, { kind: 'stopped', heldBy: 'mark' });
-    diskTakes = true;
-    keeper.close();
-    await homeIsHere();
+    both.diskTakes = true;
+    both.keeper.close();
+    await both.homeIsHere();
     expect(held).toHaveBeenCalledTimes(1);
   });
 
@@ -385,21 +477,21 @@ describe('a tool call the computer could not save', () => {
     const emit = vi.fn<NonNullable<RecordPorts['activity']>['emit']>(async () => {});
     setRecordPorts({ activity: { emit } });
     turn('codex');
-    keeper.record({ kind: 'beat_noted' } as unknown as ComputerRecord);
+    both.keeper.record({ kind: 'beat_noted' } as unknown as ComputerRecord);
     recordHeldTurn('codex', { sessionId: CHAT }, { kind: 'stopped', heldBy: 'mark' });
-    await homeIsHere();
+    await both.homeIsHere();
     expect(held).toHaveBeenCalledTimes(1);
     expect(emit.mock.calls.map(([line]) => line.summary)).toEqual([
       expect.stringMatching(/^Tide box lost 1 record of agents’ work, /u),
     ]);
     // A run its home can never hear of is counted the same way.
-    keeper.lost();
-    keeper.flush();
-    await homeIsHere();
+    both.keeper.lost();
+    both.keeper.flush();
+    await both.homeIsHere();
     expect(emit).toHaveBeenCalledTimes(2);
     // One its producer may not go on without is refused, not counted.
     expect(() =>
-      keeper.record({ kind: 'mark_raised', required: true } as unknown as ComputerRecord)
+      both.keeper.record({ kind: 'mark_raised', required: true } as unknown as ComputerRecord)
     ).toThrow(UnsendableError);
   });
 
@@ -407,14 +499,14 @@ describe('a tool call the computer could not save', () => {
     const emit = vi.fn<NonNullable<RecordPorts['activity']>['emit']>(async () => {});
     setRecordPorts({ activity: { emit } });
     turn('codex');
-    diskTakes = false;
+    both.diskTakes = false;
     for (let i = 0; i < KEPT_MAX + 2; i += 1) {
       recordHeldTurn('codex', { sessionId: CHAT }, { kind: 'stopped', heldBy: 'mark' });
     }
-    diskTakes = true;
+    both.diskTakes = true;
     recordHeldTurn('codex', { sessionId: CHAT }, { kind: 'stopped', heldBy: 'mark' });
     recordHeldTurn('codex', { sessionId: CHAT }, { kind: 'stopped', heldBy: 'mark' });
-    await homeIsHere();
+    await both.homeIsHere();
     expect(held).toHaveBeenCalledTimes(KEPT_MAX + 2);
     expect(emit.mock.calls).toEqual([
       [
@@ -440,11 +532,11 @@ describe('a tool call the computer could not save', () => {
         actor: { accountId: 'acct-tide', kind: 'agent', name: 'Tide' },
         outcome: 'ok',
       });
-    diskTakes = false;
+    both.diskTakes = false;
     expect(call('c-1')).toBe(true);
-    diskTakes = true;
+    both.diskTakes = true;
     expect(call('c-2')).toBe(true);
-    await homeIsHere();
+    await both.homeIsHere();
     expect(toolCall.mock.calls.map(([sent]) => sent.toolCallId)).toEqual(['c-1', 'c-2']);
   });
 
@@ -452,28 +544,28 @@ describe('a tool call the computer could not save', () => {
     turn('codex');
     const stop = () =>
       recordHeldTurn('codex', { sessionId: CHAT }, { kind: 'stopped', heldBy: 'mark' });
-    diskTakes = false;
+    both.diskTakes = false;
     stop();
-    diskTakes = true;
+    both.diskTakes = true;
     expect(() =>
-      computerDb.transaction(() => {
+      both.computerDb.transaction(() => {
         stop();
         throw new Error('undone');
       })
     ).toThrow('undone');
-    keeper.flush();
-    await homeIsHere();
+    both.keeper.flush();
+    await both.homeIsHere();
     expect(held).toHaveBeenCalledTimes(2);
   });
 
   it('is tried again with no later call to carry it', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     turn('codex');
-    diskTakes = false;
+    both.diskTakes = false;
     recordHeldTurn('codex', { sessionId: CHAT }, { kind: 'stopped', heldBy: 'mark' });
-    diskTakes = true;
+    both.diskTakes = true;
     await vi.advanceTimersByTimeAsync(5_000);
-    await homeIsHere();
+    await both.homeIsHere();
     expect(held).toHaveBeenCalledTimes(1);
   });
 });

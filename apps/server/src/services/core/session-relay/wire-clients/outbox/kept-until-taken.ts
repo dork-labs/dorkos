@@ -82,9 +82,12 @@ function isRequired(record: ComputerRecord): boolean {
 
 /** Whether a record's producer deals with a failed save itself, so keeping it would write it twice. */
 function throwsToItsProducer(record: ComputerRecord): boolean {
-  // The next look at the folder, or the next launch with the package, finds it again.
+  // The next look at the folder, or the next launch, finds it again.
   return (
-    record.kind === 'own_folder_changed' || record.kind === 'package_hooks' || isRequired(record)
+    record.kind === 'own_folder_changed' ||
+    record.kind === 'package_hooks' ||
+    record.kind === 'full_load' ||
+    isRequired(record)
   );
 }
 

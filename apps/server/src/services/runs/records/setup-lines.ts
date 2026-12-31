@@ -8,11 +8,18 @@
  *   computer that reported it, else the line is DorkOS's. Its chat is named
  *   only when every run of it here is that agent's. File names are held to the
  *   same rule the computer holds them to; one that fails is only counted.
+ * - **A launch at Full loaded settings nobody approved.** Always written. The
+ *   agent is named by the same rule, and the repository's folder only when its
+ *   name is plain.
+ * - **A Codex home holds a Claude account.** Always written, by DorkOS.
  * - **A package's commands ran, or were held back, because of Full.** Always
  *   written, by DorkOS. The package's name was picked by whoever made it, so
  *   it is shown only when it reads as a name.
  * - **Records lost.** Always written, by DorkOS: how many the computer could
  *   not save, and when, by its own clock.
+ * - **A plugin reload cost a chat its cached conversation.** By DorkOS; the chat is named only when
+ *   it is bound to that computer.
+ * - **A refusal in a chat with no run** (`runless-lines.ts`).
  * - **A held turn.** An audit row by the run's own agent, on the run the sink
  *   checked, in the words a Mac's own row has.
  *
@@ -20,13 +27,19 @@
  */
 import {
   changedAgainLine,
+  FULL_LOAD_LIMIT,
+  fullLoadDid,
   heldTurnLine,
+  pluginReloadLine,
   shownSetupFile,
   type ComputerRecordOf,
 } from '@dorkos/shared/computer-records';
+import { sessionPath } from '@dorkos/shared/session-link';
 import { agentOfRecord } from './audit.js';
-import { cleanText } from './clean.js';
+import { computerWord } from './clean.js';
+import { andMore, LINES_PER_HOUR, lineAllowed, NOTABLE_LINES_PER_HOUR } from './hourly-cap.js';
 import { portOf, type RecordAgent, type RecordContext, type RecordPorts } from './ports.js';
+import { writeRunlessRefusal } from './runless-lines.js';
 
 /** How many files a line names before "and N more". */
 const NAMED_IN_LINE = 5;
@@ -37,10 +50,15 @@ const PLAIN_PACKAGE = /^(?:@[A-Za-z0-9._-]{1,64}\/)?[A-Za-z0-9._-]{1,128}$/u;
 /** A folder name a line may show as it is: no spaces, so it can never read as a sentence. */
 const PLAIN_SEGMENT = /^[A-Za-z0-9._-]{1,64}$/u;
 
-/** What this home calls the computer that reported. */
-function computerWord(ports: RecordPorts, hostId: string): string {
-  const name = ports.computerName?.(hostId);
-  return (name !== undefined ? cleanText(name) : undefined) ?? 'a linked computer';
+/** The agent a record names, when this home placed it on the computer that reported it. */
+function placedAgent(
+  record: ComputerRecordOf<'own_folder_changed' | 'full_load'>,
+  ports: RecordPorts,
+  hostId: string
+): RecordAgent | undefined {
+  const { agentId, kind } = record;
+  if (agentId === undefined || !portOf(ports, 'placedOn', kind)(agentId, hostId)) return undefined;
+  return portOf(ports, 'agentOf', kind)(agentId);
 }
 
 /** The changed files a line names, with a count for the rest. */
@@ -60,17 +78,14 @@ function filesWord(files: readonly string[], count: number): string {
  * @param chatAgents - The agent of each run of a chat placed on that computer, `null` for none.
  * @returns Always `true`: the line is written whatever could not be named.
  */
-export function writeOwnFolderChanged(
+function writeOwnFolderChanged(
   record: ComputerRecordOf<'own_folder_changed'>,
   ports: RecordPorts,
   hostId: string,
   chatAgents: (chatId: string) => readonly (string | null)[]
 ): boolean {
   const { agentId, chatId, found } = record;
-  const placed = agentId !== undefined && portOf(ports, 'placedOn', record.kind)(agentId, hostId);
-  const agent: RecordAgent | undefined = placed
-    ? portOf(ports, 'agentOf', record.kind)(agentId)
-    : undefined;
+  const agent = placedAgent(record, ports, hostId);
   const files = record.files.flatMap((name) => shownSetupFile(name) ?? []);
   // A count below what it names is not believed.
   const count = Math.max(record.count, record.files.length);
@@ -123,7 +138,7 @@ function folderWord(folder: string): string {
  * @param hostId - The computer that reported it.
  * @returns Always `true`.
  */
-export function writePackageHooks(
+function writePackageHooks(
   record: ComputerRecordOf<'package_hooks'>,
   ports: RecordPorts,
   hostId: string
@@ -185,6 +200,7 @@ function whenWord(firstAt: number, lastAt: number): string {
  * @param ports - The registered ports.
  * @param hostId - The computer that reported it.
  * @returns Always `true`.
+ * @internal Exported for testing.
  */
 export function writeRecordsLost(
   record: ComputerRecordOf<'records_lost'>,
@@ -208,6 +224,164 @@ export function writeRecordsLost(
     metadata: { count, firstAt, lastAt, reportedBy: { via: 'computer', hostId } },
   });
   return true;
+}
+
+/**
+ * What a launch at Full loaded on another computer, as an Activity line.
+ *
+ * @param record - The parsed record.
+ * @param ports - The registered ports.
+ * @param hostId - The computer that reported it.
+ * @returns Always `true`: whatever could not be named, it has a line, or past the cap is counted.
+ */
+function writeFullLoad(
+  record: ComputerRecordOf<'full_load'>,
+  ports: RecordPorts,
+  hostId: string
+): boolean {
+  const { kind, actionId, parts, folder } = record;
+  const line = portOf(ports, 'fullAction', kind);
+  const agent = placedAgent(record, ports, hostId);
+  const did = fullLoadDid(parts, folder === undefined ? undefined : folderWord(folder));
+  const write = (more?: number) =>
+    line({
+      actionId,
+      did: `${did} on ${computerWord(ports, hostId)}${more === undefined ? '' : andMore(more)}`,
+      limit: FULL_LOAD_LIMIT,
+      ...(agent ? { agentPath: agent.path, agentName: agent.displayName ?? agent.name } : {}),
+      facts: {
+        parts,
+        ...(more !== undefined ? { more } : {}),
+        reportedBy: { via: 'computer', hostId },
+      },
+    });
+  if (lineAllowed({ hostId, kind }, NOTABLE_LINES_PER_HOUR, write)) write();
+  return true;
+}
+
+/**
+ * A Codex home on another computer that holds a Claude account, as an Activity line.
+ *
+ * @param record - The parsed record.
+ * @param ports - The registered ports.
+ * @param hostId - The computer that reported it.
+ * @returns Always `true`.
+ */
+function writeCodexFolderNested(
+  record: ComputerRecordOf<'codex_folder_nested'>,
+  ports: RecordPorts,
+  hostId: string
+): boolean {
+  const { kind } = record;
+  const activity = portOf(ports, 'activity', kind);
+  const write = (more?: number) =>
+    void activity.emit({
+      actorType: 'system',
+      actorLabel: 'DorkOS',
+      category: 'system',
+      eventType: 'codex_account_folder.nested',
+      summary: `Codex may not start on ${computerWord(ports, hostId)}. Keep Claude Code account folders outside the Codex home there${more === undefined ? '' : andMore(more)}.`,
+      metadata: {
+        ...(more !== undefined ? { more } : {}),
+        reportedBy: { via: 'computer', hostId },
+      },
+    });
+  if (lineAllowed({ hostId, kind }, LINES_PER_HOUR, write)) write();
+  return true;
+}
+
+/**
+ * A plugin reload that cost a chat something on another computer, as an Activity line.
+ *
+ * @param record - The parsed record.
+ * @param ports - The registered ports.
+ * @param hostId - The computer that reported it.
+ * @returns Always `true`: past the cap it is counted.
+ */
+function writePluginReloaded(
+  record: ComputerRecordOf<'plugin_reloaded'>,
+  ports: RecordPorts,
+  hostId: string
+): boolean {
+  const { kind, chatId, deferred, heldMs, release } = record;
+  const activity = portOf(ports, 'activity', kind);
+  const theirs = portOf(ports, 'chatOn', kind)(chatId, hostId);
+  const line = pluginReloadLine({ deferred, heldMs, release }, computerWord(ports, hostId));
+  const write = (more?: number) =>
+    void activity.emit({
+      actorType: 'system',
+      actorLabel: 'DorkOS',
+      category: 'system',
+      eventType: 'plugins.reloaded',
+      ...(theirs
+        ? {
+            resourceType: 'session',
+            resourceId: chatId,
+            linkPath: sessionPath({ session: chatId }),
+          }
+        : {}),
+      summary: more === undefined ? line : `${line}${andMore(more)}`,
+      metadata: {
+        contextTokens: record.contextTokens ?? null,
+        deferred,
+        heldMs,
+        release: release ?? null,
+        mcpServersAdded: record.mcpServersAdded,
+        mcpServersRemoved: record.mcpServersRemoved,
+        lspToolChange: record.lspToolChange,
+        ...(more !== undefined ? { more } : {}),
+        reportedBy: { via: 'computer', hostId },
+      },
+    });
+  if (lineAllowed({ hostId, kind }, LINES_PER_HOUR, write)) write();
+  return true;
+}
+
+/** The kinds whose line is always written here, closed: a new one without a writer is a type error. */
+export const SETUP_LINE_KINDS = {
+  own_folder_changed: true,
+  package_hooks: true,
+  records_lost: true,
+  full_load: true,
+  codex_folder_nested: true,
+  runless_refusal: true,
+  plugin_reloaded: true,
+} as const;
+
+/** One of {@link SETUP_LINE_KINDS}. */
+export type SetupLineKind = keyof typeof SETUP_LINE_KINDS;
+
+/**
+ * Write the line of a record another computer made about its own setup.
+ *
+ * @param record - The parsed record.
+ * @param ports - The registered ports.
+ * @param hostId - The computer that reported it.
+ * @param chatAgents - The agent of each run of a chat placed on that computer, `null` for none.
+ * @returns Always `true`.
+ */
+export function writeSetupLine(
+  record: ComputerRecordOf<SetupLineKind>,
+  ports: RecordPorts,
+  hostId: string,
+  chatAgents: (chatId: string) => readonly (string | null)[]
+): boolean {
+  switch (record.kind) {
+    case 'own_folder_changed':
+      return writeOwnFolderChanged(record, ports, hostId, chatAgents);
+    case 'package_hooks':
+      return writePackageHooks(record, ports, hostId);
+    case 'records_lost':
+      return writeRecordsLost(record, ports, hostId);
+    case 'full_load':
+      return writeFullLoad(record, ports, hostId);
+    case 'codex_folder_nested':
+      return writeCodexFolderNested(record, ports, hostId);
+    case 'runless_refusal':
+      return writeRunlessRefusal(record, ports, hostId, chatAgents);
+    case 'plugin_reloaded':
+      return writePluginReloaded(record, ports, hostId);
+  }
 }
 
 /**
