@@ -103,11 +103,12 @@ export class HeavyShellSlots {
    *
    * @param sessionId - The DorkOS session.
    * @param callId - The tool call.
+   * @param expected - When settling an ask, never release a replacement's share.
    */
-  finish(sessionId: string, callId: string): void {
+  finish(sessionId: string, callId: string, expected?: HeldSlot): void {
     const forSession = this.held.get(sessionId);
     const slot = forSession?.get(callId);
-    if (!forSession || !slot) return;
+    if (!forSession || !slot || (expected && slot !== expected)) return;
     forSession.delete(callId);
     if (forSession.size === 0) this.held.delete(sessionId);
     slot.release();
@@ -145,6 +146,8 @@ export interface HeldShellAsk {
   readonly approval: ApprovalEvent;
   /** Where its slot is kept while its call runs. */
   readonly slots: HeavyShellSlots;
+  /** Whether the original turn still owns the pending request after a wait. */
+  readonly current?: () => boolean;
   /** The gate, the settings and the log; the server's own by default. */
   readonly deps?: RuntimeWaitDeps;
 }
@@ -244,6 +247,10 @@ export async function* holdHeavyShell(
       : undefined;
   // A chat holding a slot shares it at once (the share key), so this never waits behind its own.
   const slot = yield* waitInLine(ask, command);
+  if (ask.current && !ask.current()) {
+    slot?.release();
+    return;
+  }
   if (turn.signal?.aborted) {
     // A Stop ended the wait: refused, never handed to a level that would approve it on its own.
     slot?.release();
@@ -260,12 +267,12 @@ export async function* holdHeavyShell(
   let decided = false;
   try {
     for await (const event of decide()) {
-      if (settlesAsk(event, approval.toolCallId)) slots.finish(turn.sessionId, callId);
+      if (settlesAsk(event, approval.toolCallId)) slots.finish(turn.sessionId, callId, slot);
       yield event;
     }
     decided = true;
   } finally {
     // The decision threw, or the turn stopped reading: the slot is nobody's now.
-    if (!decided) slots.finish(turn.sessionId, callId);
+    if (!decided || (ask.current && !ask.current())) slots.finish(turn.sessionId, callId, slot);
   }
 }

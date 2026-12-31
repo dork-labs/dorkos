@@ -41,7 +41,7 @@
  * @module services/runtimes/opencode/session-event-mapper
  */
 import { z } from 'zod';
-import { searchRootFor, type NativeToolInput } from './permission-input.js';
+import { searchRootFor, shellInputFor, type NativeToolInput } from './permission-input.js';
 import type { AssistantMessage, Event, SessionStatus, Todo } from '@opencode-ai/sdk';
 import type { SessionTaskStatus, StreamEvent, TaskItem } from '@dorkos/shared/types';
 import {
@@ -208,8 +208,8 @@ export interface OpenCodePermissionState {
   readonly pendingPermissionSessions: Map<string, string>;
   /** Latest native tool input, keyed by session and call id, including children. */
   readonly nativeToolInputs?: Map<string, NativeToolInput>;
-  /** Search asks delivered before the running tool snapshot, keyed by permission. */
-  earlySearch?: Map<string, { messageID: string; callID: string }>;
+  /** Search and shell asks delivered before the running tool snapshot, keyed by permission. */
+  earlyTool?: Map<string, { messageID: string; callID: string }>;
   /**
    * Permission id → the tool call it gates, when the ask names one: how a heavy `bash` call's
    * slot finds its call's end (`messaging/load-gate-hold.ts`, DOR-4209).
@@ -270,23 +270,16 @@ export function mapPermissionAsked(
   const tool = parsed.data.tool;
   if (tool) state.permissionCallIds?.set(id, tool.callID);
   const part = tool && state.nativeToolInputs?.get(JSON.stringify([sessionID, tool.callID]));
-  state.earlySearch?.delete(id);
-  if (!part && tool?.messageID && tool.callID && (permission === 'grep' || permission === 'glob')) {
-    (state.earlySearch ??= new Map()).set(id, tool);
-  }
   const call = part && part.messageID === tool?.messageID ? part : undefined;
   const nativeInput = call?.input;
-  const inputComplete = nativeInput !== undefined;
-  // Where a `bash` call runs: its `workdir`, or `null` for the session's folder. Left out unless
-  // the call's own input has been seen in full, which is when it carries the command: a pending
-  // call's input is empty, and an ask can come before the rest (DOR-5469, Security F1).
-  const workdir =
-    permission === 'bash' && inputComplete && typeof nativeInput?.command === 'string'
-      ? {
-          command: nativeInput.command,
-          dorkosWorkdir: typeof nativeInput.workdir === 'string' ? nativeInput.workdir : null,
-        }
-      : {};
+  // A permission may arrive before the running part. Only the native part
+  // can supply a shell's folder. Metadata must not set our internal field.
+  const shell = permission === 'bash' ? shellInputFor(call) : undefined;
+  state.earlyTool?.delete(id);
+  const unresolved =
+    permission === 'bash' ? !shell : !part && (permission === 'grep' || permission === 'glob');
+  if (unresolved && tool?.messageID && tool.callID) (state.earlyTool ??= new Map()).set(id, tool);
+  const inputComplete = permission === 'bash' ? !!shell : nativeInput !== undefined;
   // An ask for a server's tool carries no details of its own: its pattern is `*`, any call of the
   // tool. The call's arguments are the request, so the card carries them, or nothing at all.
   const bare = Object.keys(metadata).length === 0 && patterns.every((pattern) => pattern === '*');
@@ -307,7 +300,8 @@ export function mapPermissionAsked(
           ...metadata,
           ...args,
           dorkosSearchRoot: searchRootFor(permission, call, metadata),
-          ...workdir,
+          dorkosWorkdir: undefined,
+          ...shell,
         }),
         ...(inputComplete ? { inputComplete: true } : {}),
         timeoutMs: PENDING_APPROVAL_TIMING.attended.countdownMs,
@@ -356,7 +350,7 @@ export function mapPermissionReplied(
     return [];
   }
   state.pendingPermissionSessions.delete(parsed.data.requestID);
-  state.earlySearch?.delete(parsed.data.requestID);
+  state.earlyTool?.delete(parsed.data.requestID);
   const reason = APPROVAL_REASON_BY_REPLY[parsed.data.reply];
   return [
     {
@@ -395,7 +389,7 @@ export function* closeOpenPermissions(state: OpenCodePermissionState): Generator
     yield { type: 'interaction_cancelled', data: { interactionId: permissionId } };
   }
   state.pendingPermissionSessions.clear();
-  state.earlySearch?.clear();
+  state.earlyTool?.clear();
 }
 
 /**

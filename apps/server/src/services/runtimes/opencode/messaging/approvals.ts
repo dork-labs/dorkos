@@ -16,26 +16,11 @@
  * derived by `listPendingInteractions`. The store auto-denies the request
  * at the profile's terminal deadline.
  *
- * **One thing here is unverified, and it is stated rather than assumed.**
- * Whether the OpenCode sidecar applies an expiry of its own to an unanswered
- * `Permission` is not settled by anything in `@opencode-ai/sdk`'s surface or in
- * this directory, and it cannot be settled by reading — it needs one live turn
- * held past ten minutes (spec `ask-parks-on-timeout`, "What is not done"). If
- * the sidecar DOES expire one, DorkOS's park outlives it: the card stays
- * answerable here, and an answer given after that point meets a permission the
- * sidecar has already dropped — the respond call fails, or its
- * `permission.replied` echo arrives with nobody's decision on it and
- * {@link PendingApprovalStore.consumeExpired} is the only thing that could tell
- * the two apart. Until somebody runs that turn, this module claims a park for
- * OpenCode only as far as DorkOS's own timer goes.
- *
- * **What OpenCode does NOT get: a park notice.** The Claude adapter pushes a
- * `system_status` line at ten minutes through its own event queue. This pass is
- * a generator over the sidecar's stream with no seam to inject a DorkOS-authored
- * event, so the card and the room lane park identically and the "I am waiting
- * here" sentence is claude-code's only. Named here rather than discovered later.
- * The pass can report its own wait for the computer and lost permission
- * replies because it observes those events directly.
+ * The sidecar's own expiry remains unverified past ten minutes. A late
+ * answer to a dropped ask can fail or arrive after expiry. See the
+ * ask-parks-on-timeout spec and PendingApprovalStore.consumeExpired.
+ * OpenCode has no park notice. Its event stream can report waits and
+ * lost permission replies that it observes directly.
  *
  * @module services/runtimes/opencode/approvals
  */
@@ -57,10 +42,20 @@ import {
   readOpenCodeTurnMode,
   type OpenCodeTurnOptions,
 } from './turn-options.js';
-import { answerAutomatically, respondPermission } from './permissions/reply.js';
+import {
+  alreadyAnswered,
+  answerAutomatically,
+  reserveReply,
+  refuseUnconfirmedShell,
+  respondPermission,
+} from './permissions/reply.js';
 import { resolveGrantVerdict } from './directory-grants.js';
 import { installedPackageReadGrants } from './package-grants.js';
-import { confirmEarlySearch } from './permissions/early-search.js';
+import {
+  confirmEarlySearch,
+  confirmEarlyShell,
+  earlyShellOwner,
+} from './permissions/early-search.js';
 import { editNeedsPerson, protectedFileVerdict } from './protected-files.js';
 import { turnProtectedRoots } from '../../shared/policy/turn-protected-roots.js';
 import type { ProtectedPathRoots } from '../../../core/protected-paths/protected-path-check.js';
@@ -324,18 +319,10 @@ export const REASON_REPLY_TIMEOUT_MS = 2_000;
  * "The user rejected permission to use this specific tool call.", and it ends
  * OpenCode's loop, where a reason goes back to the model as the tool's error.
  *
- * The SDK's v1 route takes no message. The sidecar's own
- * `POST /permission/{requestID}/reply` takes `{reply, message}` (typed in the
- * pinned 1.19.3's v2 SDK). The v1 client has no method for it, so the route is
- * named on the v1 method's request, whose options spread over its own URL.
- *
- * That route names no session, so OpenCode finds the ask by `?directory=`:
- * left out, it looks in the folder the sidecar was started in, boots that
- * folder (about 70 s on the pinned binary, offline) and answers "not found"
- * (DOR-5248). So the session's stored folder rides along, and the attempt is
- * bounded by {@link REASON_REPLY_TIMEOUT_MS}. If the sidecar will not take it
- * in time, the plain reject still lands: a refusal never turns into an
- * approval or a hanging ask.
+ * The SDK's v1 method accepts the v2 URL, which supports a reason. It
+ * needs the session's stored directory or the sidecar starts a different
+ * folder (DOR-5248). Bound the wait, then fall back to a plain refusal
+ * while the same request is still current.
  *
  * @param provider - Sidecar client source, routed by `target.cwd`
  * @param target - The OpenCode session that RAISED the request, the turn's cwd,
@@ -346,11 +333,19 @@ export const REASON_REPLY_TIMEOUT_MS = 2_000;
  */
 export async function rejectPermissionWithReason(
   provider: OpenCodeClientProvider,
-  target: { ocSessionId: string; cwd: string; directory: string },
+  target: {
+    ocSessionId: string;
+    cwd: string;
+    directory: string;
+    owner?: ApprovalRouting['automaticReply'];
+    current?: () => boolean;
+  },
   permissionID: string,
   message: string
 ): Promise<void> {
-  const client = await provider.getClient(target.cwd);
+  if (target.current && !target.current()) return;
+  if (!reserveReply(target.owner, target.ocSessionId, permissionID)) return;
+  const client = target.owner?.client ?? (await provider.getClient(target.cwd));
   const stop = new AbortController();
   let timer: NodeJS.Timeout | undefined;
   const expired = new Promise<string>((resolve) => {
@@ -387,25 +382,15 @@ export async function rejectPermissionWithReason(
   } finally {
     clearTimeout(timer);
   }
-  await respondPermission(provider, target, permissionID, 'reject');
+  if (target.current && !target.current()) return;
+  if (target.owner && !target.owner.ownsSession()) return;
+  await respondPermission(provider, { ...target, client }, permissionID, 'reject');
 }
 
 /**
- * Permission-mode enforcement on the mapped turn stream (NOTES.md §2):
- * auto-approvable requests are answered `once` and SUPPRESSED (the user
- * never sees a card); forwarded requests are tracked with an auto-deny
- * timer; `permission.replied` echoes (`interaction_cancelled`) clear the
- * pending record so the timer cannot deny an already-answered request.
- * The mode is read live from the registry so a mid-turn PATCH applies to
- * the very next request.
- *
- * Every answer — auto-approve, auto-deny, and the record `approveTool()`
- * later resolves — is addressed to the session that ASKED, which for a
- * subagent's prompt is its child session rather than the turn's (DOR-1126).
- *
- * A heavy `bash` ask first waits for the machine's line (`load-gate-hold.ts`,
- * DOR-4209), and only then reaches the decision below, unchanged; a call's
- * `tool_call_end` gives its slot back.
+ * Confirm early shell requests before the load gate. After waiting, apply the
+ * live mode and all guards, then answer only the session that raised the ask.
+ * Approval cards expire on a timer. Permission replies clear that timer.
  *
  * @param deps - The runtime state this pass reads (see {@link ApprovalGateDeps})
  * @param turn - The turn's approval routing (see {@link ApprovalRouting})
@@ -426,40 +411,59 @@ export async function* enforceApprovals(
     yield* decideApproval(deps, turn, event);
     return;
   }
+  const ask = event.data as ApprovalEvent;
+  const { ocSessionId } = turn;
+  const id = ask.toolCallId;
+  const askedIn = turn.permissions.pendingPermissionSessions.get(id) ?? ocSessionId;
+  if (alreadyAnswered(turn.automaticReply, askedIn, id)) return;
+  const early = earlyShellOwner(turn, ask);
+  const current = early ?? (() => true);
+  const approval = early ? await confirmEarlyShell(turn, ask) : ask;
+  if (!current()) return;
+  if (!approval) {
+    yield* refuseUnconfirmedShell(
+      deps.provider,
+      turn,
+      ocSessionId,
+      id,
+      'OpenCode couldn’t confirm the command and its folder. Try again.'
+    );
+    return;
+  }
   yield* holdHeavyShell(
     {
       turn,
-      approval: event.data as ApprovalEvent,
+      approval,
       slots: deps.approvals.heavyJobs,
+      current,
       ...(deps.loadGate ? { deps: deps.loadGate } : {}),
     },
-    () => decideApproval(deps, turn, event),
-    () => refuseStoppedAsk(deps, turn, event.data as ApprovalEvent)
+    () => decideApproval(deps, turn, { ...event, data: approval }, current),
+    () => refuseStoppedAsk(deps, turn, approval, current)
   );
 }
 
 /**
- * What the person and the model read about a heavy command whose chat was stopped while it waited.
- *
- * @internal Exported for testing.
+ * Message for a Stop during a load-gate wait. @internal Exported for testing.
  */
 export const STOPPED_WHILE_WAITING_REASON = 'The chat was stopped, so this command did not run.';
 
-/**
- * Refuse an ask whose chat was stopped while it waited for the machine's line, the way a shell
- * guard's refusal is given: a reject the model reads, and a `permission_denied` the person sees.
- * Never the level's auto-approve: nobody is left in the turn to act for.
- */
+function reasonTarget(turn: ApprovalRouting, ocSessionId: string, current: () => boolean) {
+  const { cwd, directory, automaticReply: owner } = turn;
+  return { ocSessionId, cwd, directory, owner, current };
+}
+
 async function* refuseStoppedAsk(
   deps: ApprovalGateDeps,
   turn: ApprovalRouting,
-  approval: ApprovalEvent
+  approval: ApprovalEvent,
+  current: () => boolean
 ): AsyncGenerator<StreamEvent> {
   const askedIn =
     turn.permissions.pendingPermissionSessions.get(approval.toolCallId) ?? turn.ocSessionId;
   await rejectPermissionWithReason(
     deps.provider,
-    { ocSessionId: askedIn, cwd: turn.cwd, directory: turn.directory },
+    reasonTarget(turn, askedIn, current),
     approval.toolCallId,
     STOPPED_WHILE_WAITING_REASON
   );
@@ -475,61 +479,27 @@ async function* refuseStoppedAsk(
   };
 }
 
-/**
- * The decision {@link enforceApprovals} makes for one mapped event, after any
- * wait for the machine's line: what it always was.
- */
 async function* decideApproval(
   deps: ApprovalGateDeps,
   turn: ApprovalRouting,
-  event: StreamEvent
+  event: StreamEvent,
+  current: () => boolean = () => true
 ): AsyncGenerator<StreamEvent> {
   const { sessionId, cwd } = turn;
   if (event.type === 'approval_required') {
-    // StreamEvent's `type`/`data` are not a discriminated pair; the mapper
-    // guarantees an ApprovalEvent body under this type.
     const approval = event.data as ApprovalEvent;
-    // Cast, not proven by this file: `resolveApprovalDecision` above
-    // compares `mode` against LITERAL enum names (`'bypassPermissions'`,
-    // `'acceptEdits'`) to decide auto-approval, and does derive meaning from
-    // the name — unlike the display-only narrowings in the runtime facade.
-    // The actual invariant that keeps this registry holding only opencode's
-    // own enum-shaped ids is enforced remotely, in
-    // `routes/sessions.ts`'s `rejectUndeclaredPermissionMode` gate on
-    // `PATCH /api/sessions/:id` — NOT by anything in this registry or this
-    // adapter. `resolveApprovalDecision`'s own literal-name fallback (any
-    // unmatched mode asks) is what keeps an id that gate never checked from
-    // silently escalating here, so this stays safe even if the invariant
-    // above is ever violated by a direct runtime caller that bypasses the
-    // HTTP route's check.
-
-    // The session that raised THIS ask. A subagent's prompt belongs to its
-    // child session, and `POST /session/{id}/permissions/{permissionID}` is
-    // per-session — the turn's own id would not find it. The fallback keeps a
-    // request the mapper never recorded (a recovery path, a shape change)
-    // answerable on the turn's own session rather than dropping it.
+    if (!current()) return;
+    // Children ask in their own session. Keep the original session for replies.
     const askedIn =
       turn.permissions.pendingPermissionSessions.get(approval.toolCallId) ?? turn.ocSessionId;
-    // ## Read LIVE, at approval time — and that is why `updateSession` on this
-    // runtime never reports a change as pending (DOR-1435)
-    //
-    // The registry is consulted per ask, so a permission mode changed while a
-    // turn is streaming governs the very next tool this turn asks about. That
-    // makes `{ updated: true }` in `opencode-runtime.ts` an honest answer, not
-    // an unaudited one: there is no window where the person's stricter choice
-    // is saved but the run is still enjoying the looser one. The other two
-    // adapters cannot say that — Claude's CLI stops calling back at all under a
-    // mode that never asks, and Codex's sandbox is fixed when the turn starts —
-    // which is exactly why they DO report it. Do not "align" this one with them.
-    // This turn's folder grants answer first, and in every mode: a refusal
-    // inside a `read` grant has to beat `bypassPermissions`, which would
-    // otherwise approve the write below. Failure to confirm a refusal cannot undo it.
+    // Refuse protected writes before grants or mode-based approval.
     const roots = turn.protectedRoots ?? turnProtectedRoots(cwd);
     // A resumed session can run in a stored directory different from the launch folder.
     // Resolve native requests there as well, preserving denials under either spelling.
-    const checked = turn.permissions.earlySearch?.has(approval.toolCallId)
-      ? await confirmEarlySearch(turn, approval, askedIn)
-      : approval;
+    const checked =
+      approval.toolName !== 'bash' && turn.permissions.earlyTool?.has(approval.toolCallId)
+        ? await confirmEarlySearch(turn, approval, askedIn)
+        : approval;
     const launchVerdict = protectedFileVerdict(checked, roots);
     const fileVerdict =
       launchVerdict === 'deny' || !turn.directory || turn.directory === roots.cwd
@@ -557,12 +527,13 @@ async function* decideApproval(
     }
     // A held turn may not change a folder whose code runs with no click (DOR-5023), in any mode.
     const heldFolders = await turnHeldFolders({ ...turn, runId: turn.runId }, roots);
+    if (!current()) return;
     const heldEdit = heldFolders && heldEditRefusal(turn, approval, heldFolders);
     if (heldFolders && heldEdit) {
       recordHeldRefusal(turn, approval, heldFolders.heldBy);
       await rejectPermissionWithReason(
         deps.provider,
-        { ocSessionId: askedIn, cwd, directory: turn.directory },
+        reasonTarget(turn, askedIn, current),
         approval.toolCallId,
         heldEdit
       );
@@ -582,8 +553,12 @@ async function* decideApproval(
     // mode's auto-approve, so Full cannot skip them: the protected-files list
     // (DOR-4522), then an installed package's own guards. OpenCode has no
     // hooks of its own (DOR-4379).
-    const liveMode = readOpenCodeTurnMode(deps.registry, sessionId, turn.sendPermissionMode);
-    const mode = effectiveApprovalMode(liveMode, turn.permissionCeiling);
+    const currentMode = () =>
+      effectiveApprovalMode(
+        readOpenCodeTurnMode(deps.registry, sessionId, turn.sendPermissionMode),
+        turn.permissionCeiling
+      );
+    const mode = currentMode();
     if (approval.toolName === 'bash') {
       const full = mode === 'bypassPermissions';
       // A `bash` call is put to a person unless this mode approves it (grants never answer one).
@@ -594,12 +569,28 @@ async function* decideApproval(
         raisesCard,
         ...(heldFolders ? { heldFolders } : {}),
       });
+      if (!current()) return;
+      // A change during a slow guard must never grant the old level's authority.
+      // A declined Stop can leave the sidecar sending new or repeated asks.
+      // The automatic reply path remembers which ones were already answered.
+      if (mode !== currentMode() || turn.signal?.aborted) {
+        yield* refuseUnconfirmedShell(
+          deps.provider,
+          turn,
+          askedIn,
+          approval.toolCallId,
+          turn.signal?.aborted
+            ? STOPPED_WHILE_WAITING_REASON
+            : 'Permissions changed during the check. Try again.'
+        );
+        return;
+      }
       if (!verdict.allowed) {
         // The model reads the guard's words as the tool's error (DOR-4447);
         // the person sees them on the event below.
         await rejectPermissionWithReason(
           deps.provider,
-          { ocSessionId: askedIn, cwd, directory: turn.directory },
+          reasonTarget(turn, askedIn, current),
           approval.toolCallId,
           verdict.reason
         );
