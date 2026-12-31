@@ -22,7 +22,7 @@
  *    the usage record. A call is counted only once it starts, so calls the agent has in flight at
  *    once can each pass: the cap can go over by that many, for archives as for writes;
  * 7. somebody on the team started the chain the turn belongs to ({@link setAllowanceChainOrigin}).
- *    Boot wires the reader (`chainOriginOf`); until then every turn reads as `unknown`, so every
+ *    Boot wires the reader (`liveChainOriginOf`); until then every turn reads as `unknown`, so every
  *    call asks;
  * 8. the turn is unmarked, or every outsider mark on it comes from a read of the same Linear
  *    connection the call writes to (`turn-power/marks-from.ts`, Security's condition 3). A web page, another

@@ -11,6 +11,7 @@ import type {
 } from '@dorkos/shared/agent-runtime';
 import { joinCeilings, keyLimitOf } from '@dorkos/shared/merged-holds';
 import { READ_ONLY_LEVEL } from '@dorkos/shared/permission-semantics';
+import type { ChainOrigin } from '@dorkos/shared/turn-start-carries';
 import {
   ceilingCarrying,
   marksHold,
@@ -61,6 +62,8 @@ export interface ChatCaller {
    * heartbeat's lines from a marked beat), so the message holds its receiver with an unknown source.
    */
   carriesUnknown?: true;
+  /** For a report, set by the server alone: who started the chain of the turn it speaks for. */
+  chainOriginAtTurnEnd?: ChainOrigin;
 }
 
 /** What a row stores when its sender's turn carried no teammate's chain. */

@@ -341,6 +341,8 @@ describe('chat.view_received_message: it passes on where the words came from (fe
   beforeEach(() => {
     startTurn(CHAT);
     setTrustedSourcesPort({
+      appOf: () => undefined,
+      unaskedWritesIn: () => false,
       list: () => [
         {
           kind: 'connection',

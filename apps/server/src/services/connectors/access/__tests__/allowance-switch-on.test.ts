@@ -1,6 +1,6 @@
 /**
  * The Linear allowance switched on (DOR-5645): boot wires who started a turn's chain
- * (`chainOriginOf`), so a teammate's chain skips the card and a stranger's still asks. Also
+ * (`liveChainOriginOf`), so a teammate's chain skips the card and a stranger's still asks. Also
  * Security's conditions on switching it on: a seat this process did not see born is never `team`
  * (1), a let-through line names the chain's origin and the marks' sources (2), and a marked turn
  * passes only when every mark is a read of the same Linear connection (3). The harness is
@@ -13,7 +13,7 @@ import { markRunningTurnOutsider } from '../../../core/turn-power/turn-levels.js
 import { readSourcesOf } from '../../../core/turn-power/live-outsider-turns.js';
 import { noteOwnersCleanSend } from '../../../core/turn-power/held-chat-mark.js';
 import {
-  chainOriginOf,
+  liveChainOriginOf,
   noteRoomChainOrigin,
   resetChainOrigins,
 } from '../../../core/turn-power/turn-start-marks.js';
@@ -50,7 +50,7 @@ describe('the allowance switched on at boot (DOR-5645)', () => {
 
   it('runs a Linear write from a teammate-only room with no card', async () => {
     const chat = await h.markedChat(undefined, undefined, roomTurn(fresh('seat'), 'team', true));
-    expect(chainOriginOf(chat)).toBe('team');
+    expect(liveChainOriginOf(chat)).toBe('team');
     expect(await h.write(chat, REV.create, CREATE)).toEqual({ outcome: 'ran', cards: 0 });
   });
 
@@ -74,7 +74,7 @@ describe('the allowance switched on at boot (DOR-5645)', () => {
 
   it('cards a turn nobody vouched for', async () => {
     const chat = await h.markedChat();
-    expect(chainOriginOf(chat)).toBe('unknown');
+    expect(liveChainOriginOf(chat)).toBe('unknown');
     expect((await h.write(chat, REV.create, CREATE)).cards).toBe(1);
   });
 

@@ -1,6 +1,4 @@
 import { useId, useState } from 'react';
-import { STEP_UP_REQUIRED_CODE } from '@dorkos/shared/step-up';
-import { STEP_UP_NOT_CONFIRMED_MESSAGE } from '@/layers/shared/lib';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -15,6 +13,8 @@ import {
   SwitchSettingRow,
 } from '@/layers/shared/ui';
 import { useSetWritesBack, useWritesBack } from '../../model/use-writes-back';
+import { SwitchNotSaved } from './SwitchNotSaved';
+import { TeamWritesSwitch } from './TeamWritesSwitch';
 
 /** Props for {@link WritesBackBlock}. */
 interface WritesBackBlockProps {
@@ -22,6 +22,10 @@ interface WritesBackBlockProps {
   connectionId: string;
   /** The app's display name, e.g. "Linear". */
   appName: string;
+  /** The account's own name, said when the person has more than one of this app. */
+  accountLabel: string;
+  /** The account on one line, with its address when it has one, for a yes that covers it. */
+  accountName: string;
 }
 
 /**
@@ -42,8 +46,16 @@ export const WRITES_BACK_LABEL = 'Let agents write back without asking';
  * Off by default. Turning it on asks the person to confirm the app copies
  * nothing somewhere public on its own (DorkOS can't see an app's own syncs),
  * then "Confirm it's you"; turning it off is immediate.
+ *
+ * Under it sits the wider switch for the agents the person made
+ * ({@link TeamWritesSwitch}), from the same read, so neither moves the other.
  */
-export function WritesBackBlock({ connectionId, appName }: WritesBackBlockProps) {
+export function WritesBackBlock({
+  connectionId,
+  appName,
+  accountLabel,
+  accountName,
+}: WritesBackBlockProps) {
   const writesBack = useWritesBack(connectionId);
   const set = useSetWritesBack(connectionId);
   const [confirming, setConfirming] = useState(false);
@@ -71,33 +83,31 @@ export function WritesBackBlock({ connectionId, appName }: WritesBackBlockProps)
 
   // While a change is on its way (or waits on "Confirm it's you"), show where it goes.
   const checked = set.isPending ? set.variables.writesBackUnasked : state.writesBackUnasked;
-  // Not confirming it's you is a choice, not a failure: the switch stays off,
-  // and a calm line says nothing changed, so it never looks like it saved (DOR-4909).
-  const notConfirmed =
-    set.isError && (set.error as { code?: unknown } | null)?.code === STEP_UP_REQUIRED_CODE;
-  const failed = set.isError && !notConfirmed;
+  const team = state.teamWrites;
 
   return (
-    <div data-testid="writes-back-block" className="space-y-1">
-      <SwitchSettingRow
-        label={WRITES_BACK_LABEL}
-        description={`For agents that read only ${appName}. Sends and deletes still ask.`}
-        checked={checked}
-        disabled={set.isPending}
-        onCheckedChange={(next) => {
-          if (next) setConfirming(true);
-          else set.mutate({ writesBackUnasked: false });
-        }}
-      />
-      {failed && (
-        <p role="alert" className="text-destructive text-sm">
-          Couldn’t change this. Try again.
-        </p>
-      )}
-      {notConfirmed && (
-        <p role="status" className="text-status-warning-fg text-sm font-medium">
-          {STEP_UP_NOT_CONFIRMED_MESSAGE}
-        </p>
+    <div data-testid="writes-back-block" className="space-y-6">
+      <div className="space-y-1">
+        <SwitchSettingRow
+          label={WRITES_BACK_LABEL}
+          description={`For agents that read only ${appName}. Sends and deletes still ask.`}
+          checked={checked}
+          disabled={set.isPending}
+          className="min-h-0 max-md:min-h-0"
+          onCheckedChange={(next) => {
+            if (next) setConfirming(true);
+            else set.mutate({ writesBackUnasked: false });
+          }}
+        />
+        <SwitchNotSaved error={set.error} />
+      </div>
+      {team?.supported && (
+        <TeamWritesSwitch
+          state={team}
+          accountLabel={accountLabel}
+          accountName={accountName}
+          onRetry={() => void writesBack.refetch()}
+        />
       )}
       <ConfirmWritesBack
         open={confirming}

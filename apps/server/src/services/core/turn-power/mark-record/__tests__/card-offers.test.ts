@@ -96,6 +96,8 @@ let approvals: ApprovalService;
 let accounts: Map<string, string>;
 let ownerMade: boolean;
 let teamName: string | undefined;
+/** The app whose accounts hold writes nobody was asked about. */
+let unaskedIn: string | undefined;
 let chats = 0;
 
 /** One turn of Wren's in a fresh chat, below Full, then what it read. */
@@ -182,6 +184,7 @@ beforeEach(() => {
     ['conn-made-up', 'made_up_app'],
   ]);
   ownerMade = true;
+  unaskedIn = undefined;
   // The setting writes and readers, wired as startup wires them, over memory.
   let trusted: readonly unknown[] = [];
   let own: AgentPermissions | undefined;
@@ -203,6 +206,8 @@ beforeEach(() => {
   });
   setTrustedSourcesPort({
     list: listTrustedSources,
+    appOf: (connectionId) => accounts.get(connectionId),
+    unaskedWritesIn: (app) => app !== undefined && app === unaskedIn,
     ownerMadeAt: () => ownerMade,
     outsideTextOff: (agentPath) => outsideTextStopAt(agentPath) === 'off',
   });
@@ -372,6 +377,13 @@ describe('the agent’s own setting', () => {
   });
 });
 
+it('never offers to trust an app agents have changed without asking', async () => {
+  unaskedIn = 'linear';
+  // Trusting it would not keep the next card away, so only the agent's own setting is left.
+  expect(await offersOn(await turn([LINEAR]))).toEqual([SETTING_OFF]);
+  expect(await offersOn(await turn([LINEAR_TEAM]), { outward: true })).toEqual([]);
+});
+
 it('offers nothing for an agent the owner didn’t make', async () => {
   ownerMade = false;
   expect(await cardFor(await turn([LINEAR]))).not.toHaveProperty('askLess');
@@ -496,6 +508,8 @@ describe('failing to work an offer out costs only the offer', () => {
       ownerMadeAt: () => {
         throw new Error('unreadable');
       },
+      appOf: () => undefined,
+      unaskedWritesIn: () => false,
     });
     expect(read(approvalId)).toMatchObject({ markReason: { kind: 'reads' } });
     expect(read(approvalId)).not.toHaveProperty('askLess');

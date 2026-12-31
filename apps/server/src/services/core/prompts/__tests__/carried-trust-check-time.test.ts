@@ -155,7 +155,12 @@ function reset() {
 beforeEach(() => {
   reset();
   registerTestHomes([LEAD.agentPath, WORKER.agentPath]);
-  setTrustedSourcesPort({ list: () => list, ownerMadeAt: (agent) => ownerMade.has(agent) });
+  setTrustedSourcesPort({
+    appOf: () => undefined,
+    unaskedWritesIn: () => false,
+    list: () => list,
+    ownerMadeAt: (agent) => ownerMade.has(agent),
+  });
   setTurnMarkedSink((row) => {
     rows.push(row);
     return `row-${rows.length}`;
@@ -235,6 +240,8 @@ describe('a carried source is judged against the list at check time', () => {
     await deliver(worker, [sentRow(sender)]);
     expect(await writeAsks(worker)).toBe(true);
     setTrustedSourcesPort({
+      appOf: () => undefined,
+      unaskedWritesIn: () => false,
       list: () => list,
       ownerMadeAt: (agent) => ownerMade.has(agent),
       outsideTextOff: (agentPath) => agentPath === WORKER.agentPath,

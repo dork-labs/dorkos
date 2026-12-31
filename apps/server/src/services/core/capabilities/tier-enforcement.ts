@@ -120,7 +120,8 @@ import {
   recordMarkRefused,
   turnReadOutsideWords,
 } from '../turn-power/mark-record/card-reason.js';
-import { cardNotesOutsideWords, markGateOf } from './marked-turn-holds.js';
+import { cardSentence } from './approval-card/card-sentence.js';
+import { markGateOf } from './marked-turn-holds.js';
 import { BLOCKED_LIMIT_REASON, blockedLimitMessage } from './blocked-limit-message.js';
 import {
   blockedPermissionMessage,
@@ -142,10 +143,9 @@ import {
   type ApprovalTicket,
   type BlockedRequestLimit,
   describeRemainingArguments,
+  noteConfigPatchCard,
   type SubjectBinding,
-  withOutsideWordsNote,
 } from '../approvals/index.js';
-import { noteConfigPatchCard } from '../approvals/model/front-door-cards.js';
 import { logger } from '../../../lib/logger.js';
 import {
   APPROVAL_TOKEN_ARGUMENT,
@@ -158,7 +158,7 @@ import {
   REVOKED_ACCESS_MESSAGE,
 } from './approval-wording.js';
 import { heldPermission, type SpendAsk } from './spend-permission.js';
-import { askerOf, describeGatedAttempt } from './approval-card/gated-attempt-sentence.js';
+import { askerOf } from './approval-card/gated-attempt-sentence.js';
 import { cardTextsOfCall } from './approval-card/whole-request-of-call.js';
 import { approvalBindingInput, gateViewOf, type GateView } from './declarations/gate-action.js';
 import { boundKeyOf, type BoundCaller } from './context/bound-caller.js';
@@ -174,7 +174,7 @@ import type {
   TierEnforcementDecision,
 } from './approval-card/tier-decision.js';
 
-export { describeGatedAttempt };
+export { describeGatedAttempt } from './approval-card/gated-attempt-sentence.js';
 export type * from './approval-card/tier-decision.js';
 
 /** Where a retry carries its approval token, per surface. */
@@ -598,12 +598,8 @@ export function enforceCapabilityTier(request: TierEnforcementRequest): TierEnfo
   const { who, requestedBy } = askerOf(identity, boundCaller);
 
   /**
-   * Audit a destructive attempt the approval store itself could not process.
-   *
-   * The throw propagates (the caller's surface turns it into a 500 and the
-   * action does not run), but the attempt must not vanish: "the database was
-   * down while an agent reached for something irreversible" is exactly the line an
-   * operator needs, and it used to be lost because the throw jumped past `audit`.
+   * Audit an attempt the approval store itself could not process. The throw propagates (a 500, and
+   * the action does not run), but an operator still needs the line that says it was tried.
    */
   const auditStoreFailure = (): void => {
     const payload = denied(
@@ -618,10 +614,8 @@ export function enforceCapabilityTier(request: TierEnforcementRequest): TierEnfo
   /**
    * Record a fresh request for THIS action and tell the caller how to retry.
    *
-   * Typed to {@link FreshAskReason}, not the wider reason union: everything that
-   * reaches here mints a NEW approval, and `isFreshApprovalAsk` promises exactly
-   * that to the in-session hold. `awaiting_decision` echoes an existing approval
-   * and is built inline below, so the compiler now keeps the two apart.
+   * Typed to {@link FreshAskReason}: everything that reaches here mints a NEW approval, as
+   * `isFreshApprovalAsk` promises the in-session hold. `awaiting_decision` is built inline below.
    */
   // A card the turn's mark raised, recorded with the reads that caused it (spec `fewer-asks` §5.2).
   const markTurn = {
@@ -629,8 +623,13 @@ export function enforceCapabilityTier(request: TierEnforcementRequest): TierEnfo
     sessionIds: [requestingSession?.sessionId, connectorAuthority?.sessionId],
     agentPath: identity?.agentPath,
   };
+  const asking = {
+    sessionId: markTurn.sessionId,
+    readOutsideWords: () => turnReadOutsideWords(markTurn.sessionId, markTurn.agentPath),
+  };
   const markCaused =
     permission?.forOutsideWords === true || serviceAction?.keptCardBecause === 'outside-words';
+  const saysWhy = markCaused || permission?.teamWriteWhy !== undefined;
   const ask = (reason: FreshAskReason, note?: string): TierEnforcementDecision => {
     // A turn nobody is watching (a scheduled run, an automatic carry-over) fails
     // at once with a reason instead of raising a card nobody can answer (DOR-3394).
@@ -673,11 +672,7 @@ export function enforceCapabilityTier(request: TierEnforcementRequest): TierEnfo
       ticket = gate!.approvals.request({
         ...binding,
         wholeRequest,
-        summary: withOutsideWordsNote(
-          describeGatedAttempt(action, input, who, subject, serviceAction, markTurn.sessionId),
-          cardNotesOutsideWords(action.id) &&
-            turnReadOutsideWords(requestingSession?.sessionId, identity?.agentPath)
-        ),
+        ...cardSentence(action, input, who, subject, serviceAction, asking, permission),
         ...(detail !== undefined ? { detail } : {}),
         ...(requestedBy ? { requestedBy } : {}),
         ...(subject ? { subject } : {}),
@@ -687,19 +682,15 @@ export function enforceCapabilityTier(request: TierEnforcementRequest): TierEnfo
         // case it says anything a person does not already have.
         ...(!requestedBy && origin ? { origin } : {}),
         ...(connectorAuthority ? { connectorAuthority } : {}),
-        // The raw path alongside the display label, because an Always allow
-        // writes onto the agent and the blocked-request limits count per agent,
-        // and a label is not a key. An anonymous caller records none, which is
-        // what keeps Always allow off its card.
+        // The raw path beside the label: an Always allow writes onto the agent, and the
+        // blocked-request limits count per agent. An anonymous caller records none.
         ...(identity ? { requestedByPath: identity.agentPath } : {}),
-        // The area the gate decided on, so the card and the grant route read
-        // the same answer to "may this be allowed always?".
+        // The gate's own area, so the card and the grant route agree on "allow always?".
         area: permission?.area ?? null,
         ...(blockedAsk && blockedRequest ? { blockedRequest } : {}),
         ...(callRaisesPermissions(action, input) ? { raisesPermissions: true } : {}),
-        // Why it asks, for a card the mark raised (spec `fewer-asks` §8.4). A connector call that
-        // came with its principal alone names its chat there.
-        ...(markCaused ? { markReason: markReasonOf(markTurn, markGateOf(request)) } : {}),
+        // Why it asks, for a card the mark or the team-writes rule raised (spec `fewer-asks` §8.4).
+        ...(saysWhy ? { markReason: markReasonOf(markTurn, markGateOf(request)) } : {}),
         // Where to tell the answer, when the surface had a session at all. Not
         // read by any decision here — see the field's own docblock.
         ...(requestingSession ? { requestingSession } : {}),
@@ -711,7 +702,7 @@ export function enforceCapabilityTier(request: TierEnforcementRequest): TierEnfo
       throw err;
     }
     noteConfigPatchCard(ticket.approvalId, action.id, input);
-    if (markCaused) recordMarkCard(markTurn, action.id, ticket.approvalId);
+    recordMarkCard(markTurn, action.id, ticket.approvalId, permission, markCaused);
     const payload: ApprovalRequiredPayload = {
       status: 'approval_required',
       capabilityId: action.id,

@@ -57,6 +57,9 @@ import {
   type MovedChatRecord,
 } from '@dorkos/shared/merged-holds';
 
+// A chat's first id, beside {@link chatKeys}, for the records that keep one entry per chat.
+export { primaryOf };
+
 let db: Db | undefined;
 
 /** Whether a chat's latest turn was held, and the limit it started with when it was. */

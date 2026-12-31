@@ -21,6 +21,7 @@ import {
   type AgentAllowanceWrite,
 } from '../../../../core/prompts/agent-allowance.js';
 import { allowanceCardCheck, setShouldAskActivity } from '../../../../core/prompts/should-ask.js';
+import { principalTurnOf } from '../../../../connectors/principal/server-principal.js';
 import { setAllowanceCardCheck } from '../../../allowance-card.js';
 import { inSessionToolName } from '../../../../core/tool-names/tool-names.js';
 import { createCanUseTool } from '../../messaging/interactive-handlers.js';
@@ -140,7 +141,7 @@ beforeEach(() => {
   setAllowanceChainOrigin(() => 'team');
   // The space side's answer, as boot wires it, over a stand-in for the tool's own preflight.
   setAllowanceCardCheck(
-    allowanceCardCheck(async (_principal, _tool, input) => preflightFor(input))
+    allowanceCardCheck(async (_principal, _tool, input) => preflightFor(input), principalTurnOf)
   );
 });
 afterEach(() => {

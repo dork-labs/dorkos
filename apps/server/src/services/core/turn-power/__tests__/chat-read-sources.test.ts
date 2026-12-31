@@ -90,7 +90,12 @@ function rowsOf(sessionId: string) {
 
 beforeEach(() => {
   list = [];
-  setTrustedSourcesPort({ list: () => list, ownerMadeAt: (agentPath) => agentPath === WREN });
+  setTrustedSourcesPort({
+    appOf: () => undefined,
+    unaskedWritesIn: () => false,
+    list: () => list,
+    ownerMadeAt: (agentPath) => agentPath === WREN,
+  });
   auditDb = createTestDb();
   initAuditTrail({
     log: new AuditLog(auditDb),

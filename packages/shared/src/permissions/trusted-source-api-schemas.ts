@@ -51,6 +51,11 @@ export const TrustedSourceListResponseSchema = z
   .object({
     /** This page's trusted sources; an entry a hand edit broke is left out. */
     trustedSources: z.array(TrustedSourceSchema),
+    /**
+     * Ids of this page's entries whose reads count as outside text again, because agents changed
+     * that app without asking.
+     */
+    trustEnded: z.array(z.string()),
     nextCursor: nextCursorOutput,
   })
   .openapi('TrustedSourceListResponse');

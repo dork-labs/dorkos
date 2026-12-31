@@ -22,6 +22,7 @@ import { resolveTurnRuntimeType } from '../../services/runtimes/shared/resolve-a
 import { runRoomFilesStep } from '../../services/rooms/turn-door/room-files.js';
 import { initSeenVersions } from '../../services/session/new-since/seen-versions.js';
 import { IS_DEV_BUILD, SERVER_VERSION } from '../../lib/version.js';
+import { connectedAppFacts } from '../../services/connectors/access/team-writes/unasked-writes-store.js';
 import {
   SessionStartedByStore,
   setSessionStartedByStore,
@@ -378,16 +379,15 @@ export async function wireSessionServices(refs: ServerRefs, built: WireSessionSe
   });
   // Which agents the owner made, and a person's marks (spec `fewer-asks` §7.3).
   wireOwnerMade(refs, dorkHome, activityService);
-  // The owner's trusted sources (spec `fewer-asks` §7.2), read fresh at every check; only an agent
-  // the owner made takes them (§7.3). No mesh or no record: no agent does.
+  // The owner's trusted sources, read fresh, for agents the owner made (`fewer-asks` §7.2, §7.3).
   setTrustedSourcesPort({
     list: listTrustedSources,
     ownerMadeAt: (agentPath) => {
       const id = refs.meshCore?.getByPath(agentPath)?.id;
       return id !== undefined && ownerMadeRecord()?.isOwnerMade(id) === true;
     },
-    // The "Outside text" switch (§7.1): the stop already applies §7.3, so an agent the owner
-    // didn't make is Off only when a person set Off on its own page.
+    ...connectedAppFacts(db),
+    // The "Outside text" switch (§7.1): the stop already applies §7.3.
     outsideTextOff: (agentPath) => outsideTextStopAt(agentPath) === 'off',
   });
   // The tasks and agents that said they read outside text, kept where no agent

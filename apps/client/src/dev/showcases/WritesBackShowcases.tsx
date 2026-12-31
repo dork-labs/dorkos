@@ -50,7 +50,12 @@ function WritesBack({ start }: { start: ConnectorWritesBack | Error }) {
   return (
     <QueryClientProvider client={client}>
       <TransportProvider transport={transport}>
-        <WritesBackBlock connectionId="conn-northwind" appName="Northwind Tracker" />
+        <WritesBackBlock
+          connectionId="conn-northwind"
+          appName="Northwind Tracker"
+          accountLabel="Work"
+          accountName="Work"
+        />
       </TransportProvider>
     </QueryClientProvider>
   );

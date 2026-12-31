@@ -85,6 +85,10 @@ export const MCP_ORIGIN_LABEL = {
   other: 'Settings outside DorkOS',
 } as const;
 
+/** Under an entry reads no longer count as trusted; Linear is the one app this happens to. */
+export const LINEAR_TRUST_ENDED =
+  'Counts as outside text since agents were allowed to update Linear without asking.';
+
 /** The kind picker's accessible name. */
 export const TRUSTED_SOURCE_KIND_PICKER = 'Kind of source';
 

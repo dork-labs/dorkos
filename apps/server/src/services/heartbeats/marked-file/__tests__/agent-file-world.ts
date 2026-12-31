@@ -371,6 +371,8 @@ export async function start(id = 'claude-code') {
   });
   record = getRunRecord()!;
   setTrustedSourcesPort({
+    appOf: () => undefined,
+    unaskedWritesIn: () => false,
     list: () => trusted,
     ownerMadeAt: (agentPath) => agentPath === home,
   });

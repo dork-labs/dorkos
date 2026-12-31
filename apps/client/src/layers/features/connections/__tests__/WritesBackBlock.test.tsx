@@ -35,7 +35,17 @@ function renderBlock(overrides: Partial<Transport> = {}) {
   }
   return {
     transport,
-    ...render(<WritesBackBlock connectionId="c-1" appName="Linear" />, { wrapper: Wrapper }),
+    ...render(
+      <WritesBackBlock
+        connectionId="c-1"
+        appName="Linear"
+        accountLabel="Acme"
+        accountName="Acme"
+      />,
+      {
+        wrapper: Wrapper,
+      }
+    ),
   };
 }
 

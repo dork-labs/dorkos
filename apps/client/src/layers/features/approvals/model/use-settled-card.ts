@@ -23,8 +23,13 @@ export interface SettledCard {
   approval: PendingApproval;
   /** Whether this browser reached DorkOS over the network. */
   onNetwork: boolean;
-  /** Whether the card may be answered yet. Once `true`, nothing here changes again. */
+  /** Whether the card may be answered yet. Once `true`, only {@link turnOver} changes again. */
   settled: boolean;
+  /**
+   * Set once a turn this card said a yes would cover is over, and never unset: the card stops
+   * saying it, without moving anything.
+   */
+  turnOver: boolean;
   /** Set when a font was too late: the fonts the card stays in, so that one can't wrap it again. */
   fonts?: CSSProperties;
 }
@@ -104,7 +109,12 @@ export function useSettledCard(approval: PendingApproval, namesReady: boolean): 
   const config = useConfig();
   const { ready: fontsReady, fonts } = useFontsReady();
   const [kept, setKept] = useState<SettledCard>();
-  if (kept) return kept;
+  if (kept) {
+    if (kept.turnOver || !kept.approval.coversTurn || approval.coversTurn) return kept;
+    const over = { ...kept, turnOver: true };
+    setKept(over);
+    return over;
+  }
 
   const context = config.data?.approvalAnswerContext;
   const now: SettledCard = {
@@ -121,6 +131,7 @@ export function useSettledCard(approval: PendingApproval, namesReady: boolean): 
     // As `useOnNetwork` reads it: unknown is not the network, and the server's refusal is the floor.
     onNetwork: config.data?.callerRoute === 'lan',
     settled: namesReady && fontsReady && !config.isPending,
+    turnOver: false,
     fonts,
   };
   if (now.settled) setKept(now);
@@ -128,9 +139,10 @@ export function useSettledCard(approval: PendingApproval, namesReady: boolean): 
 }
 
 /**
- * The names, and a room message's words, for a card drawn in a chat. A chat's stream has readers
- * who may not see either, so its card says only what kind of place was read, and that the words were
- * left out; the person's own list has both.
+ * What only the person's own list knows of a card drawn in a chat. A chat's stream has readers who
+ * may not see names or a room message's words, so its card says only what kind of place was read,
+ * and that the words were left out; the list has both. The stream also sends a card once, so whether
+ * a yes still covers the turn is the list's to say.
  *
  * @param approval - The approval, as the chat has it.
  * @returns The approval with both when the list has them, and whether to stop waiting: they
@@ -157,6 +169,7 @@ export function useChatCardNames(approval: PendingApproval): {
       ...approval,
       ...(markReason ? { markReason } : {}),
       ...(detail === undefined ? {} : { detail, detailWithheld: undefined }),
+      ...(listed ? { coversTurn: listed.coversTurn } : {}),
     },
     ready: !missing || isError || waited,
   };

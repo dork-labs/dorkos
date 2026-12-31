@@ -44,6 +44,14 @@ export const WRITES_BACK_SECTIONS: PlaygroundSection[] = [
     category: 'Connections',
     keywords: ['write back', 'without asking', 'same app', 'sync', 'confirm', 'switch'],
   },
+  // Source: TeamWritesShowcases.
+  {
+    id: 'update-linear-without-asking',
+    title: 'Update Linear without asking',
+    page: 'home-inbox',
+    category: 'Connections',
+    keywords: ['linear', 'issues', 'comments', 'without asking', 'needs you', 'switch', 'sync'],
+  },
   // DOR-5645. Source: AgentAllowanceShowcases.
   {
     id: 'issues-without-asking',

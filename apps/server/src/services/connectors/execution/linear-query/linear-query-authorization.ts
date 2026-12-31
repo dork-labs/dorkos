@@ -60,6 +60,7 @@ import {
   type ExecutionRow,
   type ResolvedExecutionActor,
 } from '../live-checks/execution-row.js';
+import { OWN_CHECK_KIND } from '../usage-store.js';
 import { linearQueryUnavailable } from './linear-query-refusals.js';
 
 /** The capability a checked query's authority binding names. */
@@ -110,6 +111,11 @@ export interface LinearQueryCall {
   readonly connectionId: string;
   /** The checked query. */
   readonly checked: CheckedLinearQuery;
+  /**
+   * DorkOS asks this for itself, under the agent's access: its usage row is kept, and is not
+   * listed as something the agent did. Never set from anything an agent sent.
+   */
+  readonly ownCheck?: true;
 }
 
 const sha256 = (value: string): string => createHash('sha256').update(value).digest('hex');
@@ -254,7 +260,7 @@ export class LinearQueryAuthorization {
       executionConfigGeneration: row.executionConfigGeneration,
       payer: managed ? 'dorkos_managed' : 'operator_byo',
       // The usage row's kind and hash, never the text (Security, DOR-5645).
-      argumentsHash: `checked-query:sha256:${checked.documentHash}`,
+      argumentsHash: `${call.ownCheck ? OWN_CHECK_KIND : 'checked-query:'}sha256:${checked.documentHash}`,
       ...(managed
         ? {
             managedGrantScopeVersion: managed.scopeVersion,

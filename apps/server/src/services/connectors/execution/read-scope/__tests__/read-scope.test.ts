@@ -148,7 +148,12 @@ describe('a trusted source narrowed to one place inside an account', () => {
     resetLiveOutsiderTurns();
     registerTestHomes([AGENT.agentPath]);
     vi.spyOn(eventFanOut, 'broadcast').mockImplementation(() => {});
-    setTrustedSourcesPort({ list: () => list, ownerMadeAt: (at) => at === AGENT.agentPath });
+    setTrustedSourcesPort({
+      appOf: () => undefined,
+      unaskedWritesIn: () => false,
+      list: () => list,
+      ownerMadeAt: (at) => at === AGENT.agentPath,
+    });
     db = createDb(':memory:');
     runMigrations(db);
     const provider = new FakeConnectorProvider({

@@ -71,7 +71,12 @@ const fresh = () => `trusted-${(counter += 1)}`;
 
 /** Owner-made: Wren only. */
 function setPort(): void {
-  setTrustedSourcesPort({ list: () => list, ownerMadeAt: (agentPath) => agentPath === WREN });
+  setTrustedSourcesPort({
+    appOf: () => undefined,
+    unaskedWritesIn: () => false,
+    list: () => list,
+    ownerMadeAt: (agentPath) => agentPath === WREN,
+  });
 }
 
 async function turn(sessionId: string, opts?: MessageOpts) {
@@ -182,6 +187,8 @@ describe('isTrustedSource', () => {
     setTrustedSourcesPort(undefined);
     expect(isTrustedSource(linearRead, wren)).toBe(false);
     setTrustedSourcesPort({
+      appOf: () => undefined,
+      unaskedWritesIn: () => false,
       list: () => {
         throw new Error('unreadable');
       },

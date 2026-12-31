@@ -73,7 +73,6 @@ export { fullPersonSettingRefusal, FULL_PERSON_SETTING_REFUSAL } from './person-
 // The id a stored permission is keyed by, for a capability gated by an old one (C9a).
 export { gateViewOf } from './declarations/gate-action.js';
 import type { CapabilitySource } from '@dorkos/shared/capabilities';
-import type { TeamWriteWhy } from '@dorkos/shared/approval-schemas';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
@@ -102,16 +101,22 @@ import {
   mayAskInMarkedTurn,
   mayReachOutside,
 } from './marked-turn-holds.js';
-import { connectorWriteAnswer, type ConnectorGateFacts } from '../prompts/should-ask.js';
-export { connectorGateFacts } from '../prompts/connector-gate-facts.js';
+import type { ConnectorGateFacts } from '../prompts/should-ask.js';
+import {
+  connectorGateFacts,
+  connectorWriteCard,
+  type ConnectorWriteCard,
+} from '../prompts/connector-write-gate.js';
 import type { PermissionStop } from '@dorkos/shared/agent-runtime';
 import type { AgentIdentity } from '../agent-identity/agent-identity-service.js';
 import type { GatedAction } from './tier-enforcement.js';
 import { logger } from '../../../lib/logger.js';
 import type { KeyWrites } from '../../../lib/program-reach/key-writes.js';
 
+export { connectorGateFacts };
+
 /** A resolved permission, as the gate receives it. */
-export interface CallPermission extends ResolvedPermission {
+export interface CallPermission extends ResolvedPermission, ConnectorWriteCard {
   /** Set when the agent's manifest could not be read: Blocked, and not approvable. */
   unreadable?: true;
   /**
@@ -119,17 +124,6 @@ export interface CallPermission extends ResolvedPermission {
    * card may be shown (DOR-3417): Blocked, not approvable, and refused with this plain reason.
    */
   keeperRefusal?: string;
-  /** Set when the call asks because its turn read words from outside the team (DOR-3969). */
-  forOutsideWords?: true;
-  /** With `forOutsideWords`, for a change to team work: which rule asked, for the card's words. */
-  teamWriteWhy?: TeamWriteWhy;
-  /**
-   * Set with `forOutsideWords` when the mark is the only reason the call asks: unmarked, it would
-   * have run. It says which kind of gate asked, as this call was decided: `kept`, one the Outside
-   * text switch never lifts, or `switch`, one that follows it. For what the card may offer
-   * (spec `fewer-asks` §8.4); no gate reads it.
-   */
-  markAlone?: 'kept' | 'switch';
 }
 
 /**
@@ -474,12 +468,19 @@ export async function resolveCallPermission(
    */
   const noteIfUnasked = (state: CallPermission['state'] | null): void => {
     if (!marked || !full || !HELD_IN_A_MARKED_TURN.has(action.id)) return;
-    if (identity?.inactive === 'revoked' || (state !== null && state !== 'allowed')) return;
+    if (identity?.inactive === 'revoked') return;
+    if (state === null || state === 'allowed') recordFullAction({});
+  };
+  /** One Activity line for a call at Full, naming the action, the agent and the chat. */
+  const recordFullAction = (
+    how: Pick<Parameters<typeof recordMarkedFullAction>[0], 'refused' | 'tightened' | 'marked'>
+  ): void => {
     const chat = request.sessionId ?? principalTurn?.sessionId;
     const title = (action as { title?: unknown }).title;
     recordMarkedFullAction({
       actionId: action.id,
       title: typeof title === 'string' ? title : action.id,
+      ...how,
       ...(identity ? { agentPath: identity.agentPath } : {}),
       ...(identity?.displayName ? { agentName: identity.displayName } : {}),
       ...(chat ? { sessionId: chat } : {}),
@@ -495,17 +496,7 @@ export async function resolveCallPermission(
   // with a plain reason and one Activity line.
   /** The refusal every level keeps, at Full: no card, one Activity line (DOR-3417, DOR-3426). */
   const keeperRefused = (keeperRefusal: string): CallPermission => {
-    const chat = request.sessionId ?? principalTurn?.sessionId;
-    const title = (action as { title?: unknown }).title;
-    recordMarkedFullAction({
-      actionId: action.id,
-      title: typeof title === 'string' ? title : action.id,
-      refused: true,
-      marked,
-      ...(identity ? { agentPath: identity.agentPath } : {}),
-      ...(identity?.displayName ? { agentName: identity.displayName } : {}),
-      ...(chat ? { sessionId: chat } : {}),
-    });
+    recordFullAction({ refused: true, marked });
     return {
       area: action.area ?? 'permissions',
       state: 'blocked',
@@ -513,20 +504,6 @@ export async function resolveCallPermission(
       layer: 'floor',
       keeperRefusal,
     };
-  };
-  /** The Activity line for a call at Full that only turned a person's settings down (DOR-3426). */
-  const noteFullTightening = (): void => {
-    const chat = request.sessionId ?? principalTurn?.sessionId;
-    const title = (action as { title?: unknown }).title;
-    recordMarkedFullAction({
-      actionId: action.id,
-      title: typeof title === 'string' ? title : action.id,
-      tightened: true,
-      marked,
-      ...(identity ? { agentPath: identity.agentPath } : {}),
-      ...(identity?.displayName ? { agentName: identity.displayName } : {}),
-      ...(chat ? { sessionId: chat } : {}),
-    });
   };
   // A person's setting (`config_patch` reaching past its own area) is decided below, so its
   // refusal names the setting (DOR-3426). Marked or not (DOR-3440): Full asks nobody.
@@ -538,17 +515,17 @@ export async function resolveCallPermission(
     // Full, only one that reaches outside the team or can't be undone.
     const cardArea =
       strangerTurn || outwardAtFull ? markedTurnCardArea(action.id, request) : undefined;
-    // A write back to the app the turn read (DOR-4794), or one an agent's yes covers (DOR-5645).
-    const ask = cardArea && connectorWriteAnswer(request);
-    if (cardArea !== undefined && ask !== 'allow') {
+    // The three kinds that let a write through, asked in every turn (`connector-write-gate.ts`).
+    // Unmarked, the tier alone decides, and it lets an `act` call run.
+    const alone = action.tier === 'act' ? markAlone : undefined;
+    const card = connectorWriteCard(request, cardArea !== undefined, alone);
+    if (card) {
       return {
-        area: cardArea,
+        area: cardArea ?? 'connections',
         state: 'ask',
         source: 'always-asks',
         layer: 'floor',
-        forOutsideWords: true,
-        // Unmarked, the tier alone decides, and it lets an `act` call run.
-        ...(action.tier === 'act' ? { markAlone } : {}),
+        ...card,
       };
     }
     // No area: the tier decides, and an `act` call runs unasked (`execute_write`), with one line.
@@ -596,7 +573,7 @@ export async function resolveCallPermission(
     if (raised === undefined || raised.length > 0) {
       return keeperRefused(fullPersonSettingRefusal(raised ?? []));
     }
-    if (identity?.inactive !== 'revoked') noteFullTightening();
+    if (identity?.inactive !== 'revoked') recordFullAction({ tightened: true, marked });
     return { area: areas[0]!, state: 'allowed', source: 'floor', layer: 'floor' };
   }
 

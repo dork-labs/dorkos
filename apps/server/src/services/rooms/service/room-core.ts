@@ -223,6 +223,11 @@ export function createRoomCore(
   // space copy, so the author asked about here is irrelevant.
   const isSpaceRoom = (roomId: string): boolean =>
     (deps.mirrorAccess?.canRead(roomId, '') ?? null) !== null;
+  // Who is the team, the same readers for the dispatcher and every collaborator.
+  const team: Pick<RoomCore, 'isOwnerAuthor' | 'isOwnerMadeAgent'> = {
+    isOwnerAuthor: deps.isOwnerAuthor,
+    isOwnerMadeAgent: (agentId) => deps.isOwnerMadeAgent?.(agentId) === true,
+  };
   const triggers = new RoomTriggerDispatcher({
     store: deps.store,
     reactions: deps.reactions,
@@ -230,7 +235,7 @@ export function createRoomCore(
     agents: deps.agents,
     // Who the owner is and what they like to be called, so an agent reads the
     // operator by name rather than by the registry's 'You' (DOR-2458).
-    isOwnerAuthor: deps.isOwnerAuthor,
+    ...team,
     // The 👀 receipt (DOR-2823): written straight to the reaction store, so it
     // is the room's courtesy and never the agent's answer or its reaction budget.
     markReceipt: (roomId, entryId, authorId, on) => {
@@ -321,7 +326,7 @@ export function createRoomCore(
     maxAttachmentsPerEntry: deps.maxAttachmentsPerEntry,
     roomRepoPath: deps.roomRepoPath,
     ...(deps.canvasNow ? { canvasNow: deps.canvasNow } : {}),
-    isOwnerAuthor: deps.isOwnerAuthor,
+    ...team,
     ...(deps.operatorName ? { operatorName: deps.operatorName } : {}),
     ...(deps.operatorTimeZone ? { operatorTimeZone: deps.operatorTimeZone } : {}),
     isOwnerRecord: deps.isOwnerRecord,
@@ -330,6 +335,5 @@ export function createRoomCore(
     readCursors: deps.readCursors,
     agents: deps.agents,
     isRoomMuted: deps.isRoomMuted,
-    isOwnerMadeAgent: (agentId) => deps.isOwnerMadeAgent?.(agentId) === true,
   };
 }

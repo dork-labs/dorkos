@@ -136,6 +136,11 @@ export interface ApprovalRequestInput {
    * Its `hold` is kept on the row alone, for what the card may offer.
    */
   markReason?: RaisedMarkReason;
+  /**
+   * Told the new card's id before the card is first shown, so what it reads live
+   * (`ApprovalCardLookups` in `approval-card.ts`) already knows it.
+   */
+  onNewId?: (approvalId: string) => void;
   /** A Marketplace card too long for `detail` (DOR-3070); see `storableMarketplaceCard`. */
   marketplace?: MarketplaceCardInput;
 }

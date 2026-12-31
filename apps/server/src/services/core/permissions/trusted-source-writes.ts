@@ -73,6 +73,11 @@ export interface TrustedSourceWriteDeps {
    * (tests), the caller's app is checked alone.
    */
   connectionToolkit?: (connectionId: string) => string | undefined;
+  /**
+   * The ids of the entries whose reads mark again (`trustEndedIds`, `trusted-sources.ts`), for the
+   * owner's list to say so.
+   */
+  trustEnded?: (entries: readonly TrustedSource[]) => string[];
 }
 
 let deps: TrustedSourceWriteDeps | undefined;
@@ -111,6 +116,15 @@ export function listTrustedSources(): TrustedSource[] {
     const parsed = TrustedSourceSchema.safeParse(raw);
     return parsed.success ? [parsed.data] : [];
   });
+}
+
+/**
+ * Which of these entries reads no longer count as trusted, by id, for the list the owner sees.
+ *
+ * @param entries - The entries shown.
+ */
+export function trustEndedAmong(entries: readonly TrustedSource[]): string[] {
+  return deps?.trustEnded?.(entries) ?? [];
 }
 
 /** A fresh entry id. */

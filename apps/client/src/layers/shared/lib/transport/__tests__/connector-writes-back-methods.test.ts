@@ -28,4 +28,26 @@ describe('createConnectorWritesBackMethods', () => {
       body: '{"writesBackUnasked":true,"confirmsNoOutsideSync":true}',
     });
   });
+
+  it.each<[string, () => Promise<unknown>, string]>([
+    [
+      'on, with the confirmation',
+      () => methods.setConnectorTeamWrites('c/1', true),
+      '{"teamWritesUnasked":true,"confirmsStaysInTeam":true}',
+    ],
+    ['off', () => methods.setConnectorTeamWrites('c/1', false), '{"teamWritesUnasked":false}'],
+    [
+      'Not now, which names no switch',
+      () => methods.dismissConnectorTeamWritesOffer('c/1'),
+      '{"dismissesTeamWritesOffer":true}',
+    ],
+  ])('puts team writes through the same door: %s', async (_what, call, body) => {
+    const fetchMock = answer({});
+    await call();
+    expect(firstRequest(fetchMock)).toEqual({
+      url: '/api/connectors/connections/c%2F1/writes-back',
+      method: 'PUT',
+      body,
+    });
+  });
 });

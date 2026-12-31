@@ -195,6 +195,8 @@ describe('a carried hold that names its sources', () => {
   // check decides its trust; 5b builds the pass. Here H is carried and is not C, so C still asks.
   it('carries a trusted read as itself, so a write back to C still asks', async () => {
     setTrustedSourcesPort({
+      appOf: () => undefined,
+      unaskedWritesIn: () => false,
       list: () => [
         {
           kind: 'host',

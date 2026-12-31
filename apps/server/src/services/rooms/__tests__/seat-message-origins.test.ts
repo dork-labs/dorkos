@@ -6,6 +6,12 @@ import { ChatMessageStore } from '../../conversations/chat-messages/chat-message
 import { describeSessionFor } from '../../extensions/agent-send/agent-send-defaults.js';
 import { runtimeRegistry } from '../../core/runtime-registry.js';
 import { BridgeSessionAdopter } from '../../relay/chat-bridge/adopt-session.js';
+import {
+  saveOriginRecord,
+  setChainOriginDb,
+} from '../../core/turn-power/chain-origin/origin-records.js';
+import { setTrustedSourcesPort } from '../../core/turn-power/mark-record/trusted-sources.js';
+import { resetChainOrigins } from '../../core/turn-power/turn-start-marks.js';
 import { roomSessionPlace } from '../repo/room-turn-place.js';
 import { agentLookupFor, createRoomHarness, outcomeRunner } from './room-test-harness.js';
 import type { RoomTurnRequest } from '../room-turn-port.js';
@@ -70,6 +76,9 @@ afterEach(async () => {
   inbox.stop();
   await inbox.idle();
   chats.stop();
+  resetChainOrigins();
+  setChainOriginDb(undefined);
+  setTrustedSourcesPort(undefined);
 });
 
 function recordOwner(sessionId: string, origin: string | null): void {
@@ -362,6 +371,38 @@ it.each(['interactive', 'session-relay'])(
     await inbox.idle();
     expect(turns).toHaveLength(1);
     expect(store.get(receipt.messageId)?.status).toBe('delivered');
+  }
+);
+
+it.each([
+  ['team', [caller.agentPath], 'team'],
+  ['team', [], 'unknown'],
+  ['stranger', [caller.agentPath], 'stranger'],
+] as const)(
+  'a private message from a %s chain, sent by one of the owner’s agents %j, starts a %s turn',
+  async (origin, ownerMade, expected) => {
+    setChainOriginDb(harness.db);
+    setTrustedSourcesPort({
+      appOf: () => undefined,
+      unaskedWritesIn: () => false,
+      list: () => [],
+      ownerMadeAt: (path) => ownerMade.some((made) => made === path),
+    });
+    const target = room(false);
+    harness.store.bindRoomSession(
+      target.id,
+      harness.authors.resolveAgent(home, 'Bo').id,
+      'origin-target',
+      new Date().toISOString()
+    );
+    recordOwner('origin-target', 'room');
+    seatAsk('origin-target');
+    const strangerRan = origin === 'stranger';
+    saveOriginRecord(caller.sessionId, { origin, strangerRan, history: 'born' });
+    await chats.send(caller, { to: 'origin-target', message: 'Go.', replyTo: 'bridge-ask' });
+    await inbox.idle();
+    expect(turns).toHaveLength(1);
+    expect(turns[0]?.savedOrigin).toBe(expected);
   }
 );
 
