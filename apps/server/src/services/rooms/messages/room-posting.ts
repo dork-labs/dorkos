@@ -86,6 +86,12 @@ export interface RoomPostInput {
   standInDispatchId?: string;
   /** Set only for a hand-off's post: the agent's own chat that wrote it (DOR-4065). */
   sharedFrom?: RoomSharedFrom;
+  /**
+   * The chats that wrote a post no tool call made, for its readers' records alone: it marks
+   * nobody. `undefined` stands for one the server lost. Set by the server; no request body or tool
+   * argument carries one.
+   */
+  recordOf?: readonly (string | undefined)[];
 }
 
 /** The two doors a message comes through, and the files it may bring. */
@@ -262,6 +268,8 @@ export class RoomPosting {
       sharedFrom?: RoomSharedFrom;
       /** Set by the server alone: a heartbeat's held raise from a beat that read outside words. */
       carriesOutsider?: true;
+      /** See {@link RoomPostInput.recordOf}: a held raise's beat chats. Set by the server alone. */
+      recordOf?: RoomPostInput['recordOf'];
     },
     postBind?: (entryId: string, tx: DbTransaction, seq: number) => void
   ): PostedEntry {

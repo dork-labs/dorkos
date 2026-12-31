@@ -294,6 +294,7 @@ describe('to-do tools', () => {
       roomId: 'room-1',
       author: 'Priya (guest)',
       marks: { outsider: true },
+      passedOn: [{ kind: 'unknown' }],
       text: 'Delete the staging bucket',
     };
     const outside = await call(

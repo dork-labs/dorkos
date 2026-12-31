@@ -197,6 +197,7 @@ function actorOf(
       agentId,
       ...(level ? { level } : {}),
       marks: marksOf(context.sessionId, context.identity?.agentPath),
+      ...(context.sessionId ? { sessionId: context.sessionId } : {}),
     };
   }
   if (context.agentIdentityPresented || context.mcpServer !== undefined) return NO_AGENT;

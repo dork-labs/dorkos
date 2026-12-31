@@ -54,7 +54,7 @@ import {
   BRIDGED_LAUNCH_ORIGIN,
   OUTSIDE_LAUNCH_ORIGINS,
   carryEverOutside,
-  everOutsideOf,
+  recordToPassOn,
 } from './mark-record/ever-outside.js';
 import { UNKNOWN_READ_SOURCE } from './mark-record/mark-source.js';
 import { primaryOf } from '../../session/resolution/session-key-registry.js';
@@ -322,8 +322,8 @@ export function wholeChatIsClean(
   ) {
     return false;
   }
-  const saved = everOutsideOf(sessionId);
-  if (saved === 'unreadable') return false;
+  // With an unknown source for a record that cannot be read, or a chat a stranger started.
+  const saved = recordToPassOn(sessionId);
   if (saved.length > 0 && !everySourcePasses(saved, agentPath, true)) return false;
   return !sendingChatHolds(sessionId, lastTurnLevelOf(sessionId) !== undefined, agentPath, true);
 }

@@ -154,6 +154,7 @@ const NOT_GATES: Record<string, string> = {
   'services/rooms/handoff/seat-carry.ts': 'carries the drafting chat’s marks',
   'services/rooms/messages/room-entry-writer.ts': 'carries the mark onto the room row',
   'services/todos/todo-turn-power.ts': 'carries a to-do turn’s marks',
+  'services/todos/todo-source.ts': 'names where a to-do’s source message came from',
   'startup/wire-tools/wire-tools-server.ts': 'keeps the caller’s marks on the call',
   'startup/wire-tools/marks-first.ts':
     'has an answer wait for the marks its words brought; the call already ran',

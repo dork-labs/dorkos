@@ -24,7 +24,7 @@ import type {
 import type { RecordAuditInput } from '../../record/audit/audit-trail.js';
 import { launchFacts } from '../../core/computer-reads/computer-reads.js';
 import { logger } from '../../../lib/logger.js';
-import { notedRefusalMarks, noteRefusalStart } from '../approvals/run-marks.js';
+import { notedRefusalMarks, noteScheduleStart } from '../approvals/run-marks.js';
 import { readRefusedToolsColumn } from '../history/run-cap-column.js';
 import type { TaskStore } from '../task-store.js';
 import { readRefusalProblem, writeRefusalProblem } from './refusal-problem.js';
@@ -77,7 +77,7 @@ export function refusedSchedules(deps: RefusedScheduleTurnDeps): RefusedSchedule
   const words = (wake: RefusedScheduleWake): string | undefined => {
     const still = owed(wake);
     if (typeof still === 'string') return undefined;
-    noteRefusalStart(still.task, wake.sessionId);
+    noteScheduleStart(still.task, wake.sessionId);
     return refusedScheduleWords(still.task, still.refusals, refusedRunOf(deps.db, wake.runId));
   };
   return {

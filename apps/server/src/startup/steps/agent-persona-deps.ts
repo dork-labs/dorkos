@@ -27,6 +27,7 @@ import { markCallerTurnReadingChats } from '../../services/core/capabilities/mar
 import { runtimeRegistry } from '../../services/core/runtime-registry.js';
 import { peekProjector } from '../../services/session/session-state-projector.js';
 import {
+  carryEverOutside,
   chatHoldsOutsideText,
   sendingChatHolds,
 } from '../../services/core/turn-power/chat-outside-words.js';
@@ -161,6 +162,7 @@ export function directSendDepsFor(
         });
         return chat.ok ? { chatId: chat.chatId, agentPath: chat.agentPath } : undefined;
       },
+      carryRecord: carryEverOutside,
       agentTurnHold: (agentPath, chat, tokenChat) => {
         const ceiling = chat
           ? markedBoundOf(chat.chatId, undefined)
