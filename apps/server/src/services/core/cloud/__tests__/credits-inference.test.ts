@@ -105,10 +105,17 @@ describe('a launch that chose credits', () => {
 
   it('gets the endpoint and token it was handed', async () => {
     __setCreditsStateForTests({ token, now: live });
-    expect(await resolveCreditsLaunchEnv(DECLARES, 'Claude Code', 0)).toEqual({
+    const launch = await resolveCreditsLaunchEnv(DECLARES, 'Claude Code', 0);
+    expect(launch.env).toEqual({
       ANTHROPIC_BASE_URL: token.endpoints.anthropicMessages,
       ANTHROPIC_AUTH_TOKEN: token.token,
     });
+    launch.check();
+    __setCreditsStateForTests({ token: { ...token, tokenId: 'refreshed' }, now: live });
+    expect(launch.check).toThrow(CreditsUnavailableError);
+    expect(launch.linked()).toBe(true);
+    __setCreditsStateForTests({ token: null });
+    expect(launch.linked()).toBe(false);
   });
 
   it('is refused, not emptied, when no live token can be had (fail closed)', async () => {

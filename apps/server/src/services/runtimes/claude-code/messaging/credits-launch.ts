@@ -44,9 +44,11 @@ import { scrubForCredits } from '../../shared/credits/environment.js';
 import { BASELINE_ENV_NAMES } from '../../shared/runtime-environment-catalog.js';
 import { runtimeInheritedNames } from '../../shared/runtime-environment-config.js';
 import { TURN_REFERENCE_ENV_NAMES } from '../../shared/references/turn-reference-env.js';
+import { detectAuthError } from '@dorkos/shared/runtime-error-classification';
 import type { StreamEvent } from '@dorkos/shared/types';
 import {
   CreditsUnavailableError,
+  creditsRefusalEvent,
   asCreditsStopped as asCreditsStoppedFor,
   creditsStoppedEvent as creditsStoppedEventFor,
 } from '../../../core/cloud/credits-protocols.js';
@@ -325,14 +327,12 @@ export function onCreditsSession(
   return root !== undefined && isCreditsClaudeRoot(root);
 }
 
-/**
- * The event a Claude Code credits turn ends with when its token was refused
- * partway through ({@link creditsStoppedEventFor}, named for this runtime).
- *
- * @param details - What the backend said, if anything.
- */
-export function creditsStoppedEvent(details?: string): StreamEvent {
-  return creditsStoppedEventFor(CLAUDE_CODE_LABEL, details);
+/** A late launch refusal or a credential failure during an active credits turn. */
+export function creditsTurnFailure(error: unknown): StreamEvent | null {
+  const refusal = creditsRefusalEvent(error);
+  if (refusal) return refusal;
+  const message = error instanceof Error ? error.message : String(error);
+  return detectAuthError({ message }) ? creditsStoppedEventFor(CLAUDE_CODE_LABEL, message) : null;
 }
 
 /**

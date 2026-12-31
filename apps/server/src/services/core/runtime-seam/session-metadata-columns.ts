@@ -333,8 +333,9 @@ export function captureRuntimeModel(
     ...(state && {
       attempt() {
         if (!update(state, { modelLaunchState: 'attempted-v1' })) return;
-        // A summary can precede Doe's ordinary request in the same turn.
-        if (runtime === 'doe') state = 'attempted-v1';
+        // Keep the original owner predicate for Doe after a summary and
+        // for Claude after an SDK resume that needs another launch.
+        if (boundOnly) state = 'attempted-v1';
         return () => {
           update('attempted-v1', { modelLaunchState: 'established-v1' });
         };

@@ -99,10 +99,9 @@ import {
   stopHeldWork,
   type SessionEndingPort,
 } from './end-sessions.js';
-import { detectAuthError } from '@dorkos/shared/runtime-error-classification';
 import {
   asCreditsStopped,
-  creditsStoppedEvent,
+  creditsTurnFailure,
   onCreditsSession,
 } from './messaging/credits-launch.js';
 import { withClaudeConfigDir } from './claude-config-env-lock.js';
@@ -615,7 +614,7 @@ export class ClaudeCodeRuntime implements AgentRuntime {
       modelThinkingCapability: modelCapability,
       modelSupportsAutoMode: modelCapability && (modelCapability.supportsAutoMode ?? false),
       lookupModel: (value) => this.cache.resolveModelCapability(value),
-      creditsChoice: () => this.sessionStore.creditsChoice(session, sessionId),
+      creditsChoice: (attempt) => this.sessionStore.creditsChoice(session, sessionId, attempt),
       plugins: this.activatedPlugins,
       // Cold SDK cache → null: built-ins are unknowable before the first query for this cwd,
       // so the sender passes command-shaped content through unverified (DOR-107).
@@ -724,9 +723,10 @@ export class ClaudeCodeRuntime implements AgentRuntime {
       connectorRevokeReason = sawRuntimeError ? 'runtime_failed' : 'turn_terminal';
     } catch (error) {
       connectorRevokeReason = observedEvent ? 'runtime_failed' : 'setup_failed';
-      const message = error instanceof Error ? error.message : String(error);
-      if (onCreditsSession(session) && detectAuthError({ message })) {
-        yield creditsStoppedEvent(message);
+      if (!onCreditsSession(session)) throw error;
+      const refusal = creditsTurnFailure(error);
+      if (refusal) {
+        yield refusal;
         return;
       }
       throw error;

@@ -27,6 +27,21 @@ import type { HeldUserPrompt } from '../sdk/sdk-utils.js';
 export const INIT_TIMEOUT_MS = 60_000;
 
 /**
+ * Settle an SDK startup or input check, even when it fails before the waiter attaches.
+ * The original promise stays rejected so dispatch can surface the refusal.
+ */
+export function deliverySignal() {
+  let resolve!: () => void;
+  let reject!: (err: unknown) => void;
+  const promise = new Promise<void>((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
+  promise.catch(() => {});
+  return { promise, resolve, reject };
+}
+
+/**
  * How long the polite close is given before the process is closed out from
  * under it. Matches the OpenCode sidecar's shutdown grace: long enough for a
  * drain that is actually working, short enough that shutdown stays snappy.
@@ -429,6 +444,8 @@ export interface SessionPumpOptions {
    * warm pump instead of refusing.
    */
   reserveSlot?: () => Promise<void>;
+  /** Revalidate a direct credential after the wait and before starting a process. */
+  validateLaunch?: () => void;
   /**
    * A hold this pump owned has been released, so whatever was waiting on it may
    * run now (spec `warm-process-lifecycle` D1/D2a `onDispatchGateChange`).

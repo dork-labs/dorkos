@@ -212,7 +212,10 @@ export interface MessageSenderOpts {
    */
   lookupModel?: (value: string | undefined) => ModelOption | undefined;
   /** Capture an ordinary saved choice before the credits catalog is requested. */
-  creditsChoice?: () => { check?: () => void; remember(model: string): Promise<void> };
+  creditsChoice?: (attempt?: ClaudeModelAttempt) => {
+    check?: () => void;
+    remember(model: string): Promise<void>;
+  };
   /** Saved-model attempt owned by this send, when proof can be captured. */
   modelAttempt?: ClaudeModelAttempt | undefined;
   /**
@@ -377,7 +380,9 @@ export interface ResolvedLaunch {
    * status events (the notice among them, unless this session was already told
    * about this model). Absent when no model was swapped.
    */
-  substitution?: { check?: () => void; commit: () => Promise<void> };
+  substitution?: { commit: () => Promise<void> };
+  /** Recheck the direct credential and saved selection before sending, then the link on reply. */
+  credits?: { check(): void; checkCredential(): void; checkRetry(): void; linked(): boolean };
   /**
    * What this launch is pinned to, in the shape `captureLaunchFingerprint`
    * takes. Resolved even on the turn path, where nothing reads it: computing it
@@ -415,12 +420,12 @@ export function resolveEffectiveCwd(opts: MessageSenderOpts, messageOpts?: Messa
  * @param resolved - What `resolveLaunch` answered.
  */
 export async function* deliverStatusEvents(
-  resolved: Pick<ResolvedLaunch, 'statusEvents' | 'substitution'>
+  resolved: Pick<ResolvedLaunch, 'statusEvents' | 'substitution' | 'credits'>
 ): AsyncGenerator<StreamEvent> {
   for (const event of resolved.statusEvents) {
-    resolved.substitution?.check?.();
+    resolved.credits?.check();
     yield event;
   }
-  resolved.substitution?.check?.();
+  resolved.credits?.check();
   await resolved.substitution?.commit();
 }

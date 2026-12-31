@@ -34,6 +34,7 @@ import type {
   ToolDecisionOptions,
 } from '@dorkos/shared/agent-runtime';
 import type { AgentSession } from '../agent-types.js';
+import type { ClaudeModelAttempt } from '../sdk/first-model-response.js';
 import { captureCreditsChoice } from './dispatch/credits-choice.js';
 import { SESSIONS } from '../../../../config/constants.js';
 import { logger } from '../../../../lib/logger.js';
@@ -560,12 +561,13 @@ export class SessionStore {
   }
 
   /** Capture the exact session and preference before a credits swap is evaluated. */
-  creditsChoice(session: AgentSession, sessionId: string) {
+  creditsChoice(session: AgentSession, sessionId: string, attempt?: ClaudeModelAttempt) {
     return captureCreditsChoice(
       this.settingsPort,
       sessionId,
       session,
-      () => this.findSession(sessionId) === session
+      () => this.findSession(sessionId) === session,
+      attempt
     );
   }
 

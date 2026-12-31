@@ -35,7 +35,8 @@ const recorded = readFileSync(
   .map((line) => JSON.parse(line) as SDKMessage)
   .find((frame) => frame.type === 'stream_event' && frame.event.type === 'message_start');
 
-function modelStart(
+/** Build a tagged message start from the pinned SDK recording for runtime dispatch tests. */
+export function modelStart(
   chatId: string,
   messageId: string,
   overrides?: Partial<SDKPartialAssistantMessage>
