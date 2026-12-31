@@ -30,7 +30,6 @@ import { creditsKilled } from '../../core/cloud/credits-availability.js';
 import { readCreditsSettings } from '../../core/cloud/credits-defaults.js';
 import { awaitCreditsToken, heldCreditsToken } from '../../core/cloud/credits-inference.js';
 import {
-  baseModelId,
   creditsModelOptions,
   creditsModelsFor,
   peekCreditsModelsFor,
@@ -44,7 +43,7 @@ import {
 } from '../../core/cloud/credits-protocols.js';
 import { CREDITS_PROVIDER_ID } from '../shared/credits/environment.js';
 import { isCloudLinked } from '../../core/cloud/v1-client.js';
-import { DOE_CREDITS_SUPPORT } from './credentials.js';
+import { DOE_CREDITS_SUPPORT, findDoeCreditsModel } from './credentials.js';
 
 /** The request formats DorkOS tries, best first, when it picks a chat's model. */
 export const DOE_CREDITS_PREFERENCE: readonly RuntimeCreditsProtocol[] = [
@@ -184,11 +183,9 @@ function frozenFor(
  * configured.
  *
  * `candidates` are the models the chat already names, best first: its own
- * model, its agent's, then `runtimes.doe.defaultModel`. The first one credits
- * serve wins, in the first served format that serves it, by the same rule
- * every credits launch uses; when that is not the first candidate,
- * `replaced` names the one it stands in for. Matched by base id, so a variant marker
- * (`[1m]`) still finds its model, and the frozen id is always the catalog's.
+ * model, its agent's, then `runtimes.doe.defaultModel`. For each candidate
+ * prefer the first eligible format with the exact id, then a base-id match.
+ * When a later candidate wins, `replaced` names the one it stands in for.
  * With none served, the catalog's recommended model in the first served format
  * runs; when it stands in for a named model, `replaced` says so, so the turn
  * can tell the person.
@@ -208,22 +205,21 @@ export async function chooseDoeCreditsInference(
   const protocols = servedProtocols(token);
   const from = candidates[0];
   for (const [index, requested] of candidates.entries()) {
-    for (const protocol of protocols) {
+    const pick = await findPick(requested, protocols, async (protocol) => {
       const verdict = await launchModel(
         { credits: { ...DOE_CREDITS_SUPPORT, protocol } },
         requested
       );
-      if (verdict.kind !== 'as-named') continue;
-      const entry = findModel(await modelsFor(protocol), requested);
-      if (!entry) continue;
-      const inference = frozenFor(token, protocol, entry);
-      // A later candidate standing in for the chat's own model is a swap too.
-      if (index === 0 || from === undefined) return { inference };
-      return {
-        inference,
-        replaced: { from, fromName: await nameOf(from, modelsFor), toName: entry.displayName },
-      };
-    }
+      return verdict.kind === 'as-named' ? modelsFor(protocol) : [];
+    });
+    if (!pick) continue;
+    const inference = frozenFor(token, pick.protocol, pick.model);
+    // A later candidate standing in for the chat's own model is a swap too.
+    if (index === 0 || from === undefined) return { inference };
+    return {
+      inference,
+      replaced: { from, fromName: await nameOf(from, modelsFor), toName: pick.model.displayName },
+    };
   }
   for (const protocol of protocols) {
     const model = recommendedIn(await modelsFor(protocol), protocol);
@@ -237,9 +233,20 @@ export async function chooseDoeCreditsInference(
   throw new CreditsUnavailableError('no-models', RUNTIME_LABEL);
 }
 
-/** A catalog entry for a model id, matched without its variant marker. */
-function findModel(models: readonly InferenceModel[], id: string): InferenceModel | undefined {
-  return models.find((model) => baseModelId(model.id) === baseModelId(id));
+/** Keep the first compatible variant only if no eligible format lists the exact id. */
+async function findPick(
+  id: string,
+  protocols: readonly RuntimeCreditsProtocol[],
+  modelsFor: (protocol: RuntimeCreditsProtocol) => Promise<readonly InferenceModel[]>
+): Promise<DoeCreditsPick | undefined> {
+  let fallback: DoeCreditsPick | undefined;
+  for (const protocol of protocols) {
+    const model = findDoeCreditsModel(await modelsFor(protocol), id);
+    if (!model) continue;
+    if (model.id === id) return { protocol, model };
+    fallback ??= { protocol, model };
+  }
+  return fallback;
 }
 
 /** A model's name for a person: the catalog's, in any format that lists it, else its id. */
@@ -247,11 +254,7 @@ async function nameOf(
   id: string,
   modelsFor: (protocol: RuntimeCreditsProtocol) => Promise<readonly InferenceModel[]>
 ): Promise<string> {
-  for (const protocol of DOE_CREDITS_PREFERENCE) {
-    const entry = findModel(await modelsFor(protocol), id);
-    if (entry) return entry.displayName;
-  }
-  return id;
+  return (await findPick(id, DOE_CREDITS_PREFERENCE, modelsFor))?.model.displayName ?? id;
 }
 
 /** Ports for {@link listDoeCreditsModels}. */
