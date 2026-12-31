@@ -27,6 +27,7 @@ const A_DAY_AND_MORE_MS = 27 * 60 * 60_000;
  * @param sources - What the target rule reads; `undefined` while no hand-over is composed.
  * @param modesOf - A runtime's declared modes; the runtime registry's by default.
  * @param now - The clock, epoch ms.
+ * @internal Exported for testing.
  */
 export function createBeatChatPlaces(
   db: Db,

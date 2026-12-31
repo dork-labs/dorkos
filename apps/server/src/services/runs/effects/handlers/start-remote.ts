@@ -62,7 +62,7 @@ import type { WaitReason } from '@dorkos/shared/turn-port';
 import type { StartTurnDeps } from './start-turn.js';
 
 /** The agent of a chat's first start. */
-export interface FirstStartAgent {
+interface FirstStartAgent {
   readonly agentId: string;
   /** The agent's home on this home. */
   readonly path: string;

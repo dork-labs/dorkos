@@ -16,7 +16,7 @@ import type { TurnPermissionLevel } from '@dorkos/shared/agent-runtime';
 import { resolveBeatChat, type BeatChat } from '../beat-chat.js';
 
 /** The day's beat chats, and the one the next beat runs in. */
-export interface BeatChatOfDay {
+interface BeatChatOfDay {
   /** The agent. */
   agentId: string;
   /** The chat the beat runs in. */

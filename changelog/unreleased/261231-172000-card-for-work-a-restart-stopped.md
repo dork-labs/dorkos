@@ -15,6 +15,7 @@ covers:
   - 'feat(server): one card a day for a spin-off whose parent chat stays behind'
   - 'feat(relay): one notice for each chat and sender when a chat stays behind'
   - "feat(server): save a chat's start and agent with its first turn elsewhere"
+  - 'refactor(server): one check decides whether a first start keeps its agent'
 ---
 
 ### Changed

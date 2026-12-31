@@ -45,8 +45,9 @@ export function firstStarts(db: Db, sources: FirstStartSources): FirstStarts {
         return 'gone';
       }
       // A run whose task file changed keeps no agent on its chat, so its content gets no connected apps.
-      const run = request.origin.kind === 'schedule' ? sources.taskRunOf(request) : undefined;
-      const onChat = request.origin.kind !== 'schedule' || (run !== undefined && !run.cappedAt);
+      const scheduled = request.origin.kind === 'schedule';
+      const run = scheduled ? sources.taskRunOf(request) : undefined;
+      const onChat = !scheduled || (run !== undefined && !run.cappedAt);
       return { agentId, path, onChat };
     },
     saveFirstStart({ sessionId, runtime, origin, agent }) {

@@ -138,6 +138,8 @@ const BASELINE: Record<string, number> = {
   'server/services/tasks/agent-mode/agent-mode-run-origin.ts': 1,
   'server/startup/agent-tool-reach/background-calls.ts': 1,
   'server/startup/computers/agent-run-starts.ts': 2,
+  // A scheduled run whose task file changed, or can't be read, keeps no agent on its chat (W20).
+  'server/startup/computers/moved-chats/first-start.ts': 1,
   'server/startup/computers/remote-chat-marks.ts': 1, // a room's new turn takes its marks from its posts
   'server/startup/computers/remote-clean-start.ts': 2, // moved from remote-clean-turn.ts
   'shared/turn-chat-box.ts': 2,
