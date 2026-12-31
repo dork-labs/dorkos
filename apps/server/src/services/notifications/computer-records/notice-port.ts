@@ -63,10 +63,14 @@ function logFailure(kind: string) {
  *
  * @param record - The checked notice record.
  * @param agent - The record's agent from the space's directory, for a notice about one.
+ * @param computer - The linked computer a sign-in was reported from, and what the space calls it.
+ * @param computer.hostId - The computer, as a `dork:host:` reference.
+ * @param computer.name - What the space calls it.
  */
 export function writeComputerNotice(
   record: ComputerRecordOf<'notice'>,
-  agent: RecordAgent | undefined
+  agent: RecordAgent | undefined,
+  computer?: { hostId: string; name: string }
 ): void {
   const { notice } = record;
   switch (notice.notificationKind) {
@@ -101,6 +105,17 @@ export function writeComputerNotice(
           ? { deviceRef: notice.deviceRef, label: deviceLabel(notice.label), labelFrom: 'computer' }
           : { severalSince: notice.severalSince! }
       ).catch(logFailure(notice.notificationKind));
+      return;
+    case 'account.signin_review':
+      // The writer refuses before this when no other computer reported it.
+      if (!computer) return;
+      void notify(notice.notificationKind, {
+        onComputer: computer.hostId,
+        accountName: computer.name,
+        change: notice.change,
+        ...(notice.orgChanged !== undefined ? { orgChanged: notice.orgChanged } : {}),
+        fingerprint: notice.fingerprint,
+      }).catch(logFailure(notice.notificationKind));
       return;
     case 'account.limited':
     case 'account.reset':
