@@ -97,6 +97,8 @@ export interface RelayDeliveryRequest {
   expectTarget?: CheckedNotifyTarget | null;
   /** The words came from a turn that read outside words: a DorkOS DM keeps that mark. */
   marked?: boolean;
+  /** The chats that wrote it when no turn is sending it now, kept with a DorkOS DM's record. */
+  recordOf?: readonly (string | undefined)[];
 }
 
 /** Where a notification went, or why it could not go anywhere. */
@@ -263,6 +265,7 @@ function tryDm(notifyDm: NotifyDmDeps, request: RelayDeliveryRequest): RelayDeli
       message: request.message,
       ...(request.fromSessionId && { sessionId: request.fromSessionId }),
       ...(request.marked === true ? { marked: true } : {}),
+      ...(request.recordOf ? { recordOf: request.recordOf } : {}),
     },
     notifyDm
   );

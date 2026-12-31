@@ -59,9 +59,9 @@ export function carryAccountMoveMarks(from: string, to: string): () => void {
 
 /**
  * Give a chat that continues another on another runtime (ADR 261130-135004) every mark the old one
- * carries, and write its saved hold to match, so a restart keeps the marks. Called inside the
- * transaction that writes the move's link: if the hold cannot be written, it throws and nothing
- * of the move is kept.
+ * carries, and write its saved hold and outside record to match, so a restart keeps them. Called
+ * inside the transaction that writes the move's link: if the hold cannot be written, it throws and
+ * nothing of the move is kept.
  *
  * @param tx - The move's transaction.
  * @param from - The chat it continues.

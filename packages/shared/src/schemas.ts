@@ -2072,6 +2072,12 @@ export const AlwaysAllowScopeSchema = z
 
 export type AlwaysAllowScope = z.infer<typeof AlwaysAllowScopeSchema>;
 
+/** Whether a program's key started the work a card asks about, so each answer covers one call. */
+export const StartedByProgramSchema = z
+  .boolean()
+  .optional()
+  .describe("True when a program's key started this work, so each answer covers one call.");
+
 export const ApprovalEventSchema = z
   .object({
     toolCallId: z.string(),
@@ -2104,6 +2110,7 @@ export const ApprovalEventSchema = z
       .array(z.string())
       .optional()
       .describe('What Always allow adds, one entry per change.'),
+    startedByProgram: StartedByProgramSchema,
     remainingMs: z
       .number()
       .optional()
@@ -2190,6 +2197,7 @@ export const PendingInteractionDTOSchema = z
         .array(z.string())
         .optional()
         .describe('What Always allow adds, one entry per change.'),
+      startedByProgram: StartedByProgramSchema,
     }),
     z.object({
       type: z.literal('question'),
@@ -3576,6 +3584,7 @@ export const ToolCallPartSchema = z
       .array(z.string())
       .optional()
       .describe('What Always allow adds, one entry per change.'),
+    approvalStartedByProgram: StartedByProgramSchema,
     approvalInputComplete: z
       .boolean()
       .optional()

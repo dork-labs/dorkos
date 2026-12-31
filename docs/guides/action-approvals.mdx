@@ -146,9 +146,9 @@ computer, so it changes any of these settings, and anything else running as you 
 it cannot do is do it quietly: every change **that command** makes is written to your audit log, and
 to your log at `~/.dork/logs/dorkos.log` by name.
 
-`dorkos config reset` and `dorkos init` leave a record too, in your audit log and in Activity. It
-names the settings that changed, not their values. Some of DorkOS's other commands
-still change settings without this record, such as `dorkos telemetry`, `dorkos auth`, `dorkos cloud`
+`dorkos config reset`, `dorkos init`, `dorkos telemetry enable` and `dorkos telemetry disable` leave a
+record too, in your audit log and in Activity. It names the settings that changed, not their values.
+Some of DorkOS's other commands still change settings without this record, such as `dorkos auth`, `dorkos cloud`
 and parts of `dorkos harness`. `dorkos config edit` opens the file itself. So a quiet log is not
 proof a setting never moved.
 

@@ -218,7 +218,7 @@ export function createToolsPort(deps: ToolsPortDeps): ServerToolsPort {
     const runId = decided.run.id;
     /** Record a helper's call as its run's (C11-3): background work, or a live run's helper. */
     const recorded = (outcome: BackgroundCallDone['outcome']) => {
-      if (helper === undefined || caller.transport !== 'in-process') return;
+      if (helper === undefined || caller.transport === 'loopback') return;
       deps.runs.background?.called({
         runId,
         backgroundWorkId: helper,

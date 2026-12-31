@@ -1,0 +1,103 @@
+import type { DoeConfig, JsonValue } from '@dorkos/doe';
+import type { SessionSettingsPort } from '@dorkos/shared/agent-runtime';
+import type { ActiveTurn, DoeTurnHostState } from './execute-turn.js';
+
+type Snapshot = ReturnType<NonNullable<SessionSettingsPort['captureRuntimeModel']>>;
+
+/** Keep discovery, the optional credits replacement and the request on one saved choice. */
+export function prepareDoeChoice(
+  host: DoeTurnHostState,
+  id: string,
+  turn: ActiveTurn,
+  choice: {
+    snapshot: Snapshot;
+    local: string | undefined;
+    saved: string | undefined;
+    fresh: boolean;
+    temporary: boolean;
+    verify: () => void;
+  }
+) {
+  const { snapshot, temporary } = choice;
+  let expected = choice.local;
+  let durable = choice.saved;
+  const changed = () => new Error('Your model changed. Send your message again.');
+  const current = () => {
+    const record = host.sessions.get(id);
+    return host.active.get(id) === turn && !!record && record.session.model === expected;
+  };
+  function check() {
+    turn.controller.signal.throwIfAborted();
+    if (!choice.fresh && !snapshot?.attempt) return;
+    if (!current() || snapshot?.isCurrent?.() === false) throw changed();
+  }
+  if (snapshot?.model != null && snapshot.model !== durable && snapshot.attempt) throw changed();
+
+  function rememberOwned(owner: NonNullable<Snapshot>, model: string) {
+    // The settings row owns the choice. Mirror its winning write in Doe's separate store.
+    if (!owner.replaceIfCurrent(model)) throw changed();
+    if (!host.sessions.update(id, { model })) throw changed();
+    host.settingsRevision.set(id, (host.settingsRevision.get(id) ?? 0) + 1);
+    expected = model;
+    durable = model;
+    check();
+  }
+
+  async function remember(model: string) {
+    if (temporary) return;
+    check();
+    if (snapshot) return rememberOwned(snapshot, model);
+    // A suggestion cannot create a binding or write through a recovery alias.
+    if (host.settingsPort?.captureRuntimeModel) return;
+    await host.runtime.updateSession(id, { model });
+    expected = model;
+    durable = model;
+    check();
+  }
+
+  function forModel(
+    selected: string,
+    resolved: string,
+    discovered?: { inference: JsonValue; replacement?: string; announce: () => void }
+  ): DoeConfig['beforeModelRequest'] {
+    if (temporary || !snapshot?.attempt) return;
+    const attempt = snapshot.attempt;
+    let establish: (() => void) | undefined;
+    let complete = false;
+    return (request) => {
+      if (complete) return;
+      check();
+      choice.verify();
+      // Credentials and protocol setup can yield to a newer selection. Only the
+      // first guarded handoff may narrow the picker to the discovered format.
+      if (discovered?.replacement) rememberOwned(snapshot, discovered.replacement);
+      // Credits resolve variants to a catalog id. A named profile may instead force
+      // its own model, in which case this request cannot prove the saved choice.
+      if (durable !== undefined && selected !== durable) return;
+      establish ??= attempt();
+      if (!establish) throw changed();
+      if (discovered) {
+        host.sessions.setInference(id, discovered.inference);
+        check();
+        discovered.announce();
+        discovered = undefined;
+      }
+      if (request.scope !== 'main' || request.purpose !== 'run' || request.modelId !== resolved)
+        return;
+      const answered = establish;
+      return () => {
+        if (turn.controller.signal.aborted || !current() || snapshot?.isCurrent?.() === false)
+          return;
+        try {
+          choice.verify();
+        } catch {
+          // A removed or rotated profile cannot claim this reply. Its usage is already durable.
+          return;
+        }
+        answered();
+        complete = true;
+      };
+    };
+  }
+  return { check, remember, forModel };
+}

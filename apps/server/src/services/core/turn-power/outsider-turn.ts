@@ -29,7 +29,13 @@ export { recordMarkCard, recordMarkRefused } from './mark-record/mark-outcomes.j
 // What a kept gate's marks are held by (`keptMarksOf`), beside it for the gates that ask it.
 export { marksHold } from './turn-marks.js';
 // Whether the whole chat is clean, not only its running turn, for a saved Allowed.
-export { wholeChatIsClean } from './chat-outside-words.js';
+export {
+  addEverOutside,
+  carryEverOutside,
+  copySourcesTo,
+  wholeChatIsClean,
+} from './chat-outside-words.js';
+export { carryWorkWords, type SavedWorkKind } from './mark-record/work-words.js';
 // The API key's limit the chat's latest turn ran under, for the same choice.
 export { chatKeyLimit } from './chat-row/chat-key-limit.js';
 export type { ReadMarkSource } from './live-outsider-turns.js';

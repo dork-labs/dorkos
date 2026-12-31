@@ -7,6 +7,7 @@
  *
  * @vitest-environment node
  */
+import { randomUUID } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ulid } from 'ulidx';
 import { z } from 'zod';
@@ -43,6 +44,10 @@ import {
   createBackgroundCalls,
   setBackgroundCalls,
 } from '../../agent-tool-reach/background-call-reads.js';
+import {
+  installRemoteRunRules,
+  type RemoteRunRules,
+} from '../../../services/core/hub-relay/rules-copy/remote-run-rules.js';
 import { createWireToolsServer } from '../wire-tools-server.js';
 import { kitDomain } from '../../../services/core/capabilities/kit/kit-capabilities.js';
 import {
@@ -64,6 +69,7 @@ import { coreAgentToolsDomain } from '../../../services/core/operator/agent-tool
 import { chatCountKitTool } from '../../../services/session/running-chats/chat-count-kit-tool.js';
 import { createCoreToolReach } from '../../agent-tool-reach/core-tool-reach.js';
 import { isKitTool } from '../../steps/capability-wiring/kit-wiring.js';
+import { holdsEveryMark } from './marks-held.fixture.js';
 
 /** One live connection, as the kit sender reads it from its deps. */
 type KitCallChannel = NonNullable<ReturnType<KitSenderDeps['connection']>>;
@@ -71,7 +77,8 @@ type KitCallChannel = NonNullable<ReturnType<KitSenderDeps['connection']>>;
 const OWNER = 'acct_made_up_owner';
 const AGENT = '01HZY8X3K7Q4M2N6P9R5T1V0WB';
 const AGENT_PATH = '/projects/prober';
-const CHAT = '0b4b1a2c-3d4e-4f50-8a6b-7c8d9e0f1a2b';
+// A fresh chat per test: a mark a call leaves is kept on its chat for the process.
+let CHAT = '';
 const BOOT = '01HZY8X3K7Q4M2N6P9R5T1V0WK';
 const OLD_BOOT = '01HZY8X3K7Q4M2N6P9R5T1V0WM';
 const EPOCH = '01BOOTEPOCH000000000000000';
@@ -102,6 +109,20 @@ const registry = composeRegistry(
           invoke: async (_deps, input) => {
             ran.push(`read:${(input as { name: string }).name}`);
             return { read: (input as { name: string }).name };
+          },
+        }),
+        defineCapability({
+          id: 'probe.write',
+          title: 'Write the thing',
+          description: 'Writes the named thing.',
+          tier: 'act',
+          area: null,
+          input: z.object({ name: z.string() }),
+          output: z.object({ wrote: z.string() }),
+          surfaces: { mcp: { toolName: 'probe_write', servers: ['in-session'] } },
+          invoke: async (_deps, input) => {
+            ran.push(`write:${(input as { name: string }).name}`);
+            return { wrote: (input as { name: string }).name };
           },
         }),
         defineCapability({
@@ -152,7 +173,9 @@ const computer = (callId = ulid(Date.now()), bootId = BOOT) => ({
   hold: () => true,
 });
 
+holdsEveryMark();
 beforeEach(async () => {
+  CHAT = randomUUID();
   db = createTestDb();
   ran = [];
   approvals = new ApprovalService(db);
@@ -243,6 +266,63 @@ describe('a tools call from an agent computer', () => {
     expect(first).toMatchObject({ ok: true });
     expect(again).toEqual(first);
     expect(ran).toEqual(['read:ledger']);
+  });
+
+  it.each([
+    { what: 'its marks have not arrived', keeps: true },
+    { what: 'the home restarted and has signed the run no rules yet', keeps: false },
+    { what: 'the home keeps no rules at all', keeps: null },
+  ])('keeps an answer back while $what, and gives it to a repeat once they have', async (at) => {
+    let there = false;
+    const rules = { keeps: () => at.keeps || there, marksArrived: async () => there };
+    installRemoteRunRules(at.keeps === null ? null : (rules as unknown as RemoteRunRules));
+    const same = computer();
+    const ask = () =>
+      server().serve(toolCall('probe_read', 'ledger'), new AbortController().signal, same);
+    const early = [await ask(), await ask()];
+    there = true;
+    installRemoteRunRules(rules as unknown as RemoteRunRules);
+    const again = await ask();
+    installRemoteRunRules(null);
+    for (const one of early) {
+      expect(one).toMatchObject({ ok: false, code: 'call_answer_withheld' });
+      expect(JSON.stringify(one)).not.toContain('ledger');
+    }
+    expect(again).toMatchObject({ ok: true, output: expect.stringContaining('ledger') });
+    expect(ran).toEqual(['read:ledger']);
+  });
+
+  it('writes once when a call whose answer was held back is made again, and says it ran', async () => {
+    let there = false;
+    installRemoteRunRules({
+      keeps: () => true,
+      marksArrived: async () => there,
+    } as unknown as RemoteRunRules);
+    const same = computer();
+    const ask = () =>
+      server().serve(toolCall('probe_write', 'ledger'), new AbortController().signal, same);
+    const held = await ask();
+    there = true;
+    const again = await ask();
+    installRemoteRunRules(null);
+    expect(held).toMatchObject({ ok: false, message: expect.stringMatching(/ran.*held.*Don’t/) });
+    expect(again).toMatchObject({ ok: true, output: expect.stringContaining('wrote') });
+    expect(ran).toEqual(['write:ledger']);
+  });
+
+  it('hands over an answer that brought no mark after a restart, before any rules are signed', async () => {
+    installRemoteRunRules({
+      keeps: () => false,
+      marksArrived: async () => false,
+    } as unknown as RemoteRunRules);
+    const answer = await server().serve(
+      toolCall('no_such_tool', 'ledger'),
+      new AbortController().signal,
+      computer()
+    );
+    installRemoteRunRules(null);
+    expect(answer).toMatchObject({ ok: false });
+    expect(answer).not.toMatchObject({ code: 'call_answer_withheld' });
   });
 
   it('lists the kit tools only to a computer that agreed kit.call (§5.1)', async () => {

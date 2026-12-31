@@ -56,6 +56,7 @@ function readsFor(run: RunRuleView | undefined, placedOn: string | null = HOST):
       runById: () => run,
       placementHostOf: () => placedOn ?? undefined,
       leaving: () => false,
+      letsGoOn: () => true,
       isOwnedBy,
     },
   };

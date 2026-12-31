@@ -164,6 +164,8 @@ export interface BeatRunnerDeps {
     openMarks?(agentId: string): TurnMarks;
     /** Every bound the agent's open promises and to-dos carry (DOR-3088); absent reads none. */
     openCeiling?(agentId: string): TurnPermissionCeiling | undefined;
+    /** Copy where their words came from to the beat's chat's record; absent copies nothing. */
+    passOpenWords?(agentId: string, chat: string): void;
   };
   /** How a beat turn starts. */
   launcher: BeatTurnLauncher;

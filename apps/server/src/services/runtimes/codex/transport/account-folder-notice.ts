@@ -30,7 +30,7 @@ export function noteCodexAccountLayout(codexHome: string, accounts: readonly str
   }
   if (warned.has(home)) return;
   warned.add(home);
-  const summary = 'Codex may not start. Keep Claude Code account folders outside the Codex home.';
+  const summary = 'Keep Claude Code account folders outside the Codex home.';
   logger.warn(summary);
   writeActivity?.(summary);
 }

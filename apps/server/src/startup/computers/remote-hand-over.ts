@@ -51,6 +51,7 @@ import {
 import { resolveAgentHome } from '../../services/core/agent-identity/agent-home.js';
 import { toolsHeldInAMarkedTurn } from '../../services/core/capabilities/catalog/tool-visibility.js';
 import { buildTurnRules } from '../../services/core/turn-power/turn-rules/builder.js';
+import { outsideMarkedCall } from '../../services/core/turn-power/running-turn-marks.js';
 import { chatFactsOf, sessionAgentNow } from '../../services/core/agent-identity/session-agent.js';
 import { runtimeRegistry } from '../../services/core/runtime-registry.js';
 import { resolveAgentIdForPath } from '../../services/mesh/agent-path-lookup.js';
@@ -96,9 +97,10 @@ import {
 import { turnToolList } from '../runtimes/turn-tool-list.js';
 import { localExtensionSource } from './extension-starts.js';
 import { keepChatMarks, keepRunMarksOnChat, withChatMark } from './remote-chat-marks.js';
-import { noteRemoteStart } from './remote-clean-turn.js';
+import { awaitsCleanStart, noteRemoteStart } from './remote-clean-turn.js';
 import { agentRuntimeOf, homeLevelOf, type HomeLevelSources } from './remote-level.js';
 import { boundAtHome, remoteRefusalOf, remoteRunInputsOf } from './remote-run-inputs.js';
+import { RemoteMarkFeed } from './remote-mark-feed.js';
 import { RemoteRulesRestore } from './remote-rules-restore.js';
 import { remoteRenewals, stopBackground } from './remote-renewals.js';
 import { RemoteLivenessLines } from './remote-liveness.js';
@@ -205,27 +207,35 @@ function composeRules(
   db: Db,
   levels: HomeLevelSources,
   hostOfChannel: (computerId: string) => string | null
-): { home: HomeRules; kept: RemoteRunRules } {
+): { home: HomeRules; kept: RemoteRunRules; marks: RemoteMarkFeed } {
   let home: HomeRules | null = null;
   const kept = new RemoteRunRules({
     build: (input) =>
-      buildTurnRules({
-        ...input,
-        chatIds: everyIdOf(input.sessionId),
-        heldTools: toolsHeldInAMarkedTurn(),
-      }),
+      // A pause or an edit made by a marked call signs copies too: that mark is the call's alone.
+      outsideMarkedCall(() =>
+        buildTurnRules({
+          ...input,
+          chatIds: everyIdOf(input.sessionId),
+          heldTools: toolsHeldInAMarkedTurn(),
+          cleanStart: awaitsCleanStart(input.runId),
+        })
+      ),
     rules: () => home!,
     channel: liveChannel,
-    levelOf: (_runId, inputs) => homeLevelOf(levels, inputs),
+    levelOf: (_runId, inputs) => outsideMarkedCall(() => homeLevelOf(levels, inputs)),
     toolsOf: async (inputs) => {
       const home = levels.agentPath(inputs.agentId);
-      return home ? turnToolList(resolveAgentHome(home), inputs.sessionId) : undefined;
+      if (!home) return undefined;
+      return outsideMarkedCall(() => turnToolList(resolveAgentHome(home), inputs.sessionId));
     },
     // A pause rides each live run's copy as `paused: true` (W19).
     paused: (agentId) => agentPause()?.isPaused(agentId) !== undefined,
+    signing: (run) => marks.signed(run),
+    forgotten: (runId) => marks.letGo(runId),
   });
+  const marks = new RemoteMarkFeed(kept, (runId) => home?.views.live(runId) != null);
   home = new HomeRules({
-    builder: { rules: (run) => kept.rulesOf(run) },
+    builder: { rules: (run) => kept.signRules(run) },
     versions: createRunRulesVersion(db),
     lease: {
       leftMs: ({ computerId, agentId }) => {
@@ -251,7 +261,7 @@ function composeRules(
     });
   });
   installRemoteRunRules(kept);
-  return { home, kept };
+  return { home, kept, marks };
 }
 
 /**
@@ -409,6 +419,7 @@ function remoteHandOver(
       const inputs = withChatMark(asked, remoteRunInputsOf(request, computerId));
       // First, as it throws when it cannot be kept: nothing is sent then.
       keepChatMarks(request.sessionId, inputs.marks ?? {}, inputs.permissionCeiling);
+      rules.marks.starting(run.id, request.sessionId);
       rules.kept.keep(run.id, inputs);
       noteRemoteStart(asked);
       // Kept on the row, so a copy signed again after a restart is never looser (W17).

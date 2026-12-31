@@ -206,13 +206,18 @@ it('binds a new day and a moved seat once, preserving the saved chat on same-day
   const row = (id: string) =>
     db.select().from(sessionMetadata).where(eq(sessionMetadata.sessionId, id)).get();
   runtime.withScenarios([quick, quick, quick]);
+  /** Each chat handed its open to-dos' record, and how many turns had run by then. */
+  const passed: Array<[string, string, number]> = [];
   const deps: BeatCycleDeps = {
     store,
     launcher: createBeatTurnLauncher(() => record.port),
     clock: { ...systemClock, now: () => clock },
     hoursFor: () => resolveWorkingHours({ timezone: 'UTC', workingHours: null }),
     gatherers: {},
-    todoPromises: { list: () => [] },
+    todoPromises: {
+      list: () => [],
+      passOpenWords: (agentId, chat) => passed.push([agentId, chat, answered.length]),
+    },
     outbox: {
       openRaises: () => [],
       resolve: () => undefined,
@@ -283,7 +288,14 @@ it('binds a new day and a moved seat once, preserving the saved chat on same-day
     hitLimit: () => false,
     newEpisode: () => false,
   };
-  expect(await fire(true)).not.toBe(original);
+  const moved = await fire(true);
+  expect(moved).not.toBe(original);
+  // Before each turn, to the chat that turn runs in.
+  expect(passed).toEqual([
+    [agent.id, original, 0],
+    [agent.id, original, 1],
+    [agent.id, moved, 2],
+  ]);
   expect(row(original)).toMatchObject({
     model: 'chosen-model',
     modelLaunchState: 'established-v1',

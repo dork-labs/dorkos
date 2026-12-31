@@ -9,7 +9,7 @@
  * - **Only marks raised**: the turn goes on, and each rules object its chat
  *   holds takes them before the home hears that the copy arrived. This computer
  *   works that out itself, field by field, against the last copy the home
- *   signed, never against an object it raised here.
+ *   signed, never against an object it raised here (`local-marks.ts`).
  * - **Anything else**, stricter or looser, and a copy that is gone: the run's
  *   rules end for good and the turn is stopped as `turn.stop` stops it. A put
  *   is acknowledged only once that stop is confirmed.
@@ -87,7 +87,14 @@ export function onlyRaisesMarks(before: RulesCopyRules, after: RulesCopyRules): 
     notAfter: 0,
   } as const;
   const raised = withMarksOf({ ...structuredClone(before), ...envelope }, after);
-  return isDeepStrictEqual({ ...raised, version: 1 }, { ...after, ...envelope });
+  return isDeepStrictEqual(inOrder({ ...raised, version: 1 }), inOrder({ ...after, ...envelope }));
+}
+
+/** Rules with what they list put in one order: the home and this computer may add in another. */
+function inOrder(rules: TurnRules): object {
+  const teammate = rules.marks.teammate.map((origin) => JSON.stringify(origin)).sort();
+  const held = [...rules.tools.held].sort();
+  return { ...rules, marks: { ...rules.marks, teammate }, tools: { ...rules.tools, held } };
 }
 
 /** Whether a copy differs from the one before only in its version, its life and raised marks. */
@@ -173,8 +180,13 @@ export class LiveRules {
     return () => clearInterval(timer);
   }
 
-  /** Every object the chat holds takes the marks, as on a Mac: one process runs all its work. */
-  private raiseChat(chat: string, raise: TurnRulesRaise): void {
+  /**
+   * Every object the chat holds takes the marks, as on a Mac: one process runs all its work.
+   *
+   * @param chat - The chat, by the id it is kept under here.
+   * @param raise - What is true of it now.
+   */
+  raiseChat(chat: string, raise: TurnRulesRaise): void {
     for (const [runId, { sessionId }] of this.signed)
       if (this.deps.turns.chatRanIn(runId) === chat) this.deps.raise(sessionId, runId, raise);
   }

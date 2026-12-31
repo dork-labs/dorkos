@@ -15,16 +15,16 @@
  *
  * @module services/rooms/service/room-read-marks
  */
-import type { ReadMarkSource } from '@dorkos/shared/computer-records';
 import type { RoomEntry } from '@dorkos/shared/room-schemas';
 import type { RoomViewer } from '../../core/member-checks/member-gate.js';
 import {
   markCallerTurnOutsider,
-  markCallerTurnWithSources,
+  markCallerTurnPassedOn,
   type CallerTurn,
+  type PassedOn,
 } from '../../core/capabilities/mark-caller-turn.js';
 import { isEntryAuthorExternal } from '../limits/turn-ceiling.js';
-import { roomReadSources, type ReadMessage } from './room-read-sources.js';
+import { roomReadPassedOn, type ReadMessage } from './room-read-sources.js';
 import type {
   MemberRoomMatch,
   MemberRoomSummary,
@@ -84,7 +84,7 @@ export function projectMemberMatches(
  * `room-read-sources.ts`): nothing for the team's own words in a team-only room.
  */
 function markIfOutside(rooms: RoomService, caller: CallerTurn, read: readonly ReadMessage[]): void {
-  if (read.length > 0) markCallerTurnWithSources(caller, roomReadSources(rooms, read), 'rooms');
+  if (read.length > 0) markCallerTurnPassedOn(caller, roomReadPassedOn(rooms, read), 'rooms');
 }
 
 /**
@@ -92,10 +92,10 @@ function markIfOutside(rooms: RoomService, caller: CallerTurn, read: readonly Re
  * (`canvas/read-room-canvas.ts`, the room-read rule).
  *
  * @param caller - The verified call.
- * @param sources - The sources of the documents it returned.
+ * @param passed - What the documents it returned pass on.
  */
-export function markCanvasRead(caller: CallerTurn, sources: readonly ReadMarkSource[]): void {
-  markCallerTurnWithSources(caller, sources, 'rooms.read_canvas');
+export function markCanvasRead(caller: CallerTurn, passed: PassedOn): void {
+  markCallerTurnPassedOn(caller, passed, 'rooms.read_canvas');
 }
 
 /** Whether any of these rooms has a member on a bridged chat, or one nobody can resolve. */

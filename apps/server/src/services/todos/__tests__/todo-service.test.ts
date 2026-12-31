@@ -192,6 +192,7 @@ describe('TodoService', () => {
           entryId: 'entry-1',
           author: 'guest-priya',
           marks: { outsider: true },
+          passedOn: [{ kind: 'unknown' }],
           titleFromSource: true,
         },
       });
@@ -500,7 +501,13 @@ describe('TodoService', () => {
     const made = todos.create(PERSON, {
       what: 'Ship it',
       assignee: { kind: 'agent', agentId: 'agent-a' },
-      source: { entryId: 'entry-9', author: 'owner', marks: {}, titleFromSource: false },
+      source: {
+        entryId: 'entry-9',
+        author: 'owner',
+        marks: {},
+        passedOn: [],
+        titleFromSource: false,
+      },
     });
     todos.update(agent('agent-a', CAPPED), made.id, { state: 'kept', note: 'Shipped.' });
     const rows = db.select().from(auditEvents).all();

@@ -10,7 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createTestDb } from '@dorkos/test-utils/db';
 import type { AgentRuntime } from '@dorkos/shared/agent-runtime';
 import type { StreamEvent } from '@dorkos/shared/types';
-import type { TaskRun } from '@dorkos/shared/schemas';
+import type { Task, TaskRun } from '@dorkos/shared/schemas';
 import type { AgentToolDeps } from '../../../core/agent-tool-kit/agent-tool-kit.js';
 import { ApprovalService } from '../../../core/approvals/index.js';
 import { eventFanOut } from '../../../core/event-fan-out.js';
@@ -38,6 +38,12 @@ import {
   type TaskViewReader,
 } from '../../view/task-view-capabilities.js';
 import type { RunTimes } from '../run-read-marks.js';
+import {
+  addEverOutside,
+  everOutsideOf,
+  setEverOutsideDb,
+} from '../../../core/turn-power/mark-record/ever-outside.js';
+import { addWorkWords } from '../../../core/turn-power/mark-record/work-words.js';
 
 const ANA_HOME = '/agents/ana';
 const ANA = { agentPath: ANA_HOME, displayName: 'Ana', createdAt: '2026-11-17T12:00:00.000Z' };
@@ -66,9 +72,14 @@ async function ranAtFull(sessionId: string) {
   }
 }
 
+/** A page some writing chat once read. */
+const PAGE = { kind: 'web', host: 'example.com' } as const;
+/** The last reader's chat. */
+let lastReader: string;
+
 /** A reader chat whose turn ran clean. */
 async function reader() {
-  const chat = fresh('reader');
+  const chat = (lastReader = fresh('reader'));
   await ranAtFull(chat);
   return chat;
 }
@@ -94,6 +105,7 @@ beforeEach(() => {
   resetChosenTurns();
   resetLiveOutsiderTurns();
   vi.spyOn(eventFanOut, 'broadcast').mockImplementation(() => {});
+  setEverOutsideDb(createTestDb());
   initCapabilityTierGate({ approvals: new ApprovalService(createTestDb()) });
   initPermissionGate({
     readConfig: () => ({ preset: 'trusted', defaults: { areas: {}, actions: {} } }),
@@ -104,6 +116,7 @@ beforeEach(() => {
 afterEach(() => {
   resetCapabilityTierGate();
   resetPermissionGate();
+  setEverOutsideDb(undefined);
   vi.restoreAllMocks();
   setTaskViewReader(undefined);
   resetChosenTurns();
@@ -114,7 +127,7 @@ afterEach(() => {
 describe('tasks.view_runs and tasks.view_run', () => {
   function readerOf(runs: TaskRun[], withCheck = true): TaskViewReader {
     return {
-      listTasks: async () => [],
+      listTasks: async () => [{ id: 's-global' } as Task],
       connectorReads: async () => null,
       scheduleOwners: () => new Map([['s-global', null]]),
       listRuns: () => runs,
@@ -154,6 +167,24 @@ describe('tasks.view_runs and tasks.view_run', () => {
     expect(await read('tasks.view_run', { id: runs[1]!.id })).toBe(true);
   });
 
+  it.each(['tasks.view_runs', 'tasks.view_run'])(
+    '%s adds a clean run’s chat record to the reader’s, and marks nothing',
+    async (id) => {
+      const run = runIn('clean');
+      addEverOutside(run.sessionId!, [PAGE]);
+      setTaskViewReader(readerOf([run]));
+      expect(await read(id, id === 'tasks.view_run' ? { id: run.id } : {})).toBe(false);
+      expect(everOutsideOf(lastReader)).toEqual([PAGE]);
+    }
+  );
+
+  it('tasks.view_list adds what each schedule’s writer had on its record', async () => {
+    addWorkWords('schedule', 's-global', [PAGE]);
+    setTaskViewReader(readerOf([]));
+    expect(await read('tasks.view_list', {})).toBe(false);
+    expect(everOutsideOf(lastReader)).toEqual([PAGE]);
+  });
+
   it('mark every read when no run check was handed in', async () => {
     setTaskViewReader(readerOf([runIn('clean')], false));
     expect(await read('tasks.view_runs', {})).toBe(true);
@@ -161,10 +192,19 @@ describe('tasks.view_runs and tasks.view_run', () => {
 });
 
 describe('tasks_get_run_history', () => {
-  async function history(runs: TaskRun[]) {
+  const history = (runs: TaskRun[]) =>
+    calls('tasks_get_run_history', { schedule_id: 's-global' }, runs);
+
+  /** Call a schedule tool from a chat of its own; whether it marked that chat. */
+  async function calls(name: string, input: object, runs: TaskRun[]) {
     const chat = await reader();
     const deps = {
-      taskStore: { listRuns: () => runs, getTask: () => ({ id: 's-global', agentId: null }) },
+      taskStore: {
+        listRuns: () => runs,
+        runHistory: () => () => ({ lastRunAt: null }),
+        getTasks: () => [{ id: 's-global', agentId: null, enabled: true, status: 'active' }],
+        getTask: () => ({ id: 's-global', agentId: null }),
+      },
       tasksReach: { ...createTaskToolReach(), runHoldsOutsideText: holds },
       defaultCwd: '/tmp/test',
       dorkHome: '/tmp/test-dork-home',
@@ -180,8 +220,8 @@ describe('tasks_get_run_history', () => {
       server.instance as unknown as {
         _registeredTools: Record<string, { handler: (a: unknown, e: unknown) => Promise<unknown> }>;
       }
-    )._registeredTools.tasks_get_run_history!;
-    await tool.handler({ schedule_id: 's-global' }, {});
+    )._registeredTools[name]!;
+    await tool.handler(input, {});
     return held(chat);
   }
 
@@ -191,5 +231,18 @@ describe('tasks_get_run_history', () => {
 
   it('marks a reader that read a run that held outside words', async () => {
     expect(await history([runIn('clean'), runIn('marked')])).toBe(true);
+  });
+
+  it('adds a clean run’s chat record to the reader’s, and marks nothing', async () => {
+    const run = runIn('clean');
+    addEverOutside(run.sessionId!, [PAGE]);
+    expect(await history([run])).toBe(false);
+    expect(everOutsideOf(lastReader)).toEqual([PAGE]);
+  });
+
+  it('tasks_list adds what each schedule’s writer had on its record', async () => {
+    addWorkWords('schedule', 's-global', [PAGE]);
+    expect(await calls('tasks_list', {}, [])).toBe(false);
+    expect(everOutsideOf(lastReader)).toEqual([PAGE]);
   });
 });

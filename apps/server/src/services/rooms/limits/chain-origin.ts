@@ -26,6 +26,9 @@ export type { ChainOrigin };
 /** A message a turn answers or was shown; a reaction shown on the agent's own post has no id. */
 type OriginEntry = ReadEntry;
 
+/** What a kept record nobody can read counts as. */
+const UNKNOWN: ReadMarkSource = Object.freeze({ kind: 'unknown' });
+
 /** How many posts are remembered. */
 const MEMORY = 10_000;
 
@@ -44,6 +47,8 @@ const postSources = new Map<string, readonly ReadMarkSource[]>();
 export interface PostSourcesStore {
   /** The post's `writer_sources`, or `null` when it has none or there is no such post. */
   read(roomId: string, entryId: string): string | null;
+  /** The post's `writer_ever_outside`, or `null` when none was kept or there is no such post. */
+  readSaved(roomId: string, entryId: string): string | null;
 }
 
 let postSourcesStore: PostSourcesStore | null = null;
@@ -122,6 +127,26 @@ export function storedEntrySourcesOf(
     return stored === null ? null : parseWriterSources(stored);
   } catch {
     return undefined;
+  }
+}
+
+/**
+ * What the saved records of a post's writer chats named when it was written, for a reader's own
+ * record: `null` when none was kept, an unknown source when what was kept can't be read.
+ *
+ * @param entryId - The post's id.
+ * @param roomId - The post's room.
+ */
+export function savedEntrySourcesOf(
+  entryId: string,
+  roomId: string
+): readonly ReadMarkSource[] | null {
+  if (!postSourcesStore) return null;
+  try {
+    const stored = postSourcesStore.readSaved(roomId, entryId);
+    return stored === null ? null : (parseWriterSources(stored) ?? [UNKNOWN]);
+  } catch {
+    return [UNKNOWN];
   }
 }
 

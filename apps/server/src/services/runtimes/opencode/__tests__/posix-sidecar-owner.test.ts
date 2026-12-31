@@ -4,8 +4,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { composeOpenCodeSidecarOwnership } from '../../../../startup/runtimes/opencode-sidecar.js';
+import { waitForGroupAbsence } from '../sidecar-owner/posix-sidecar.js';
 import { openPositiveControl } from './custody/fixtures/runner-parent-exit-observer.js';
 
 const fixture = fileURLToPath(new URL('./fixtures/posix-sidecar-owner.mjs', import.meta.url));
@@ -23,6 +24,39 @@ function isPresent(pid: number): boolean {
     return false;
   }
 }
+
+describe('process group exit confirmation', () => {
+  const denied = () => {
+    throw Object.assign(new Error('Denied'), { code: 'EPERM' });
+  };
+
+  it('waits for explicit absence after a temporary macOS permission error', async () => {
+    const observe = vi
+      .fn(() => {
+        throw Object.assign(new Error('Absent'), { code: 'ESRCH' });
+      })
+      .mockImplementationOnce(denied);
+    await expect(waitForGroupAbsence(123, Date.now() + 1000, 'darwin', observe)).resolves.toBe(
+      true
+    );
+    expect(observe.mock.calls).toEqual([
+      [-123, 0],
+      [-123, 0],
+    ]);
+  });
+
+  it('keeps a denied check uncertain and respects the original deadline', async () => {
+    const observe = vi.fn(denied);
+    await expect(waitForGroupAbsence(123, Date.now() + 1000, 'linux', observe)).resolves.toBe(
+      false
+    );
+    expect(observe).toHaveBeenCalledTimes(1);
+    await expect(waitForGroupAbsence(123, Date.now() + 50, 'darwin', observe)).resolves.toBe(false);
+    const expired = vi.fn(denied);
+    await expect(waitForGroupAbsence(123, Date.now(), 'darwin', expired)).resolves.toBe(false);
+    expect(expired).not.toHaveBeenCalled();
+  });
+});
 
 describe.skipIf(process.platform !== 'darwin' && process.platform !== 'linux')(
   'ordinary OpenCode POSIX sidecar ownership',

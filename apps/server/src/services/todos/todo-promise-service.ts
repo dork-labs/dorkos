@@ -56,7 +56,7 @@ export {
   type TodoPromiseObserver,
   type LastTodoWake,
 } from './todo-promise-types.js';
-import { withWordMarks } from './todo-word-marks.js';
+import { keepWriterRecord, passWriterRecord, withWordMarks, writerOf } from './todo-word-marks.js';
 import { TODO_ESTIMATES, wakeMoments } from './timing/todo-wake-plan.js';
 import {
   TODO_LIST_LIMIT,
@@ -242,6 +242,19 @@ export class TodoPromiseService {
   }
 
   /**
+   * Copy to a chat where the words of the agent's open promises and to-dos came from, for the beat
+   * that reads them there. A record only: it marks nothing.
+   *
+   * @param agentId - The agent.
+   * @param chat - The chat its beat runs in.
+   */
+  passOpenWords(agentId: string, chat: string): void {
+    for (const row of this.store.list({ agentId, state: 'open' }, TODO_LIST_LIMIT)) {
+      passWriterRecord(row.id, chat);
+    }
+  }
+
+  /**
    * Every bound the agent's open to-dos carry (DOR-3088, Security's Must 4): a beat
    * that reads them, and the due wake that starts one, run no stronger than the lowest of them.
    * Undefined when every open one is the agent's own or a person's.
@@ -343,6 +356,7 @@ export class TodoPromiseService {
       brief: null,
     };
     this.store.insert(row);
+    keepWriterRecord(row.id, writerOf(assigner, input.sourceSessionId));
     this.audit(row, 'todo.created', 'create', [
       { field: 'state', after: 'open' },
       ...(row.dueAt ? [{ field: 'dueAt', after: row.dueAt }] : []),
@@ -448,6 +462,7 @@ export class TodoPromiseService {
    */
   private lowerFloor(row: AgentTodoRow, actor: TodoPromiseActor, wordsOnly = false): void {
     if (isOwnPromise(row) && actor.kind === 'person' && !wordsOnly) return;
+    keepWriterRecord(row.id, writerOf(actor));
     const floor = wordsOnly
       ? { authority: row.authority, authorityMarks: withWordMarks(row.authorityMarks, actor) }
       : actor.kind === 'agent' && isOwnPromise(row)
@@ -465,18 +480,7 @@ export class TodoPromiseService {
               )
             ),
           }
-        : floorAfter(
-            row,
-            actor.kind === 'agent'
-              ? {
-                  kind: 'agent',
-                  agentId: actor.agentId,
-                  level: actor.level,
-                  marks: actor.marks ?? NO_MARKS,
-                }
-              : // As in `create`: the promise rule, handed on as `proven`.
-                { kind: 'person', proven: speaksAsPerson(actor) }
-          );
+        : floorAfter(row, writerOf(actor));
     if (floor.authority === row.authority && floor.authorityMarks === row.authorityMarks) return;
     const updated = this.store.update(row.id, floor)!;
     this.audit(updated, 'todo.authority_lowered', 'modify', [

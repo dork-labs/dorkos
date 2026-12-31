@@ -6,7 +6,10 @@ import path from 'node:path';
 import { realPathOf } from '@dorkos/shared/directory-grants';
 import type { CodexOptions } from '@openai/codex-sdk';
 import type { SessionSettings } from '@dorkos/shared/types';
-import { PROTECTED_PATHS } from '../../../core/protected-paths/protected-paths.js';
+import {
+  PROJECT_RUNTIME_CONFIG_PATHS,
+  PROTECTED_PATHS,
+} from '../../../core/protected-paths/protected-paths.js';
 import {
   isProtectedPath,
   protectedPathTest,
@@ -240,6 +243,7 @@ async function protectedEntries(
   );
   const exact = new Map<string, ReadonlySet<string>>();
   const expanded = expandDeepGlobs(matched, {
+    projectSettings: PROJECT_RUNTIME_CONFIG_PATHS,
     platform,
     working: [...activeFolders, ...writable.flatMap(spellings)],
     onExact: (base, keys) => exact.set(base, keys),

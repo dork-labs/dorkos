@@ -668,10 +668,10 @@ export const KEY_RECORD_LEVEL: TurnPermissionLevel = Object.freeze({
 });
 
 /**
- * A key's ceiling with the key record on each level below Full autonomy. A key at Full gets none,
- * and no level changes.
+ * A program's ceiling with the key record on each level below Full autonomy. A key at Full gets
+ * none, and no level changes. A caller DorkOS can't identify gets it too.
  *
- * @param ceiling - The bounds a key's turn is sent with.
+ * @param ceiling - The bounds the program's turn is sent with.
  */
 export function withKeyRecord<T extends TurnPermissionCeiling>(ceiling: T): T {
   if (Array.isArray(ceiling)) return ceiling.map((bound) => withKeyRecord(bound)) as unknown as T;

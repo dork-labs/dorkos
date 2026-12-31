@@ -1,5 +1,5 @@
 /**
- * The record `dorkos config` and `dorkos init` leave, run through the real
+ * The record `dorkos config`, `dorkos init` and `dorkos telemetry` leave, run through the real
  * config store and a real database in a temp data directory.
  */
 import fs from 'node:fs';
@@ -15,6 +15,7 @@ import { AuditLog } from '../../../../apps/server/src/services/record/audit/audi
 import { handleConfigCommand } from '../config-commands.js';
 import { createServerConfigWriter } from '../config-write.js';
 import { runInitWizard } from '../init-wizard.js';
+import { runTelemetryDispatcher } from '../commands/telemetry/telemetry.js';
 
 const STOP = 'runtimes.defaultTrustStop';
 const PENDING = 'pending-settings-records.jsonl';
@@ -139,6 +140,57 @@ describe('with a database', () => {
     expect(fields[2]).toEqual([STOP]);
     expect(fields[4]).toContain('permissions.preset');
     expect(fields[5]).toContain('ui.theme');
+  });
+
+  it('records turning telemetry on and off from a terminal, naming only what moved', async () => {
+    store.setDot('ui.theme', 'dark');
+    expect(await runTelemetryDispatcher(home, 'enable', ['--channel', 'heartbeat'])).toBe(0);
+    expect(await runTelemetryDispatcher(home, 'disable', [])).toBe(0);
+
+    const rows = await auditRows();
+    expect(rows.map((row) => [detail(row, 'command'), detail(row, 'asked')])).toEqual([
+      ['dorkos telemetry enable', ['telemetry.heartbeat']],
+      ['dorkos telemetry disable', undefined],
+    ]);
+    for (const row of rows) {
+      expect(row).toMatchObject({ outcome: 'ok', action: 'config.changed' });
+      expect(detail(row, 'ranFrom')).toBe('terminal');
+      expect(row.details.map((entry) => entry.field)).toContain('telemetry.heartbeat');
+      expect(row.summary).not.toContain('Kept as set');
+    }
+    expect(await activityRows()).toHaveLength(2);
+  });
+
+  it('refuses to turn telemetry on in an agent’s shell, and still turns it off', async () => {
+    // A person turned everything on first, so turning it off has something to stop.
+    expect(await runTelemetryDispatcher(home, 'enable', [])).toBe(0);
+    store.setDot('telemetry.usage', false);
+    vi.stubEnv('DORKOS_SESSION_ID', 'session-1');
+    const flags = () => initConfigManager(home).get('telemetry');
+    const before = flags();
+    // The stubbed exit throws, which the dispatcher reports as a failure.
+    expect(await runTelemetryDispatcher(home, 'enable', [])).toBe(1);
+    expect(await runTelemetryDispatcher(home, 'enable', ['--channel', 'usage'])).toBe(1);
+    expect(flags()).toEqual(before);
+    expect(console.error).toHaveBeenCalledWith(
+      "An agent can't run `dorkos telemetry enable`. Ask the person to run it."
+    );
+
+    expect(await runTelemetryDispatcher(home, 'status', [])).toBe(0);
+    expect(await runTelemetryDispatcher(home, 'disable', [])).toBe(0);
+    expect(before).toMatchObject({ install: true, heartbeat: true, errorReporting: true });
+    expect(flags()).toMatchObject({
+      install: false,
+      heartbeat: false,
+      usage: false,
+      errorReporting: false,
+    });
+    expect((await auditRows()).map((row) => row.outcome)).toEqual([
+      'ok',
+      'refused',
+      'refused',
+      'ok',
+    ]);
   });
 
   it('records what it refused in an agent’s shell, by the agent, and changes nothing', async () => {

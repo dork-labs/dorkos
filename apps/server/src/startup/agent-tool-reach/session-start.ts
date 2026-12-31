@@ -26,6 +26,7 @@ import { isKept } from '../../services/core/permissions/existing-chats-raise.js'
 import { markedBoundOf } from '../../services/core/turn-power/chat-row/chat-key-limit.js';
 import { carriedHoldOf, lastTurnLevelOf } from '../../services/core/turn-power/turn-levels.js';
 import {
+  carryEverOutside,
   chatCarriesOutsideWords,
   chatWasCleared,
   recordSpinOffStart,
@@ -71,6 +72,7 @@ export const startServices: StartServices = {
   marksForTurn: (...args) => marksForTurn(...args),
   noteSpinOffLaunch: (...args) => noteSpinOffLaunch(...args),
   recordSpinOffStart: (...args) => recordSpinOffStart(...args),
+  carryEverOutside: (...args) => carryEverOutside(...args),
   chatWasCleared: (...args) => chatWasCleared(...args),
   forgetSpinOffLaunch: (...args) => forgetSpinOffLaunch(...args),
   isInsideRoomsDir: (...args) => isInsideRoomsDir(...args),

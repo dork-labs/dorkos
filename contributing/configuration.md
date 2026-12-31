@@ -1868,19 +1868,19 @@ Since DOR-1507 the list above is **pinned by a test**: `configManager.set(` is a
 
 #### What the command line records
 
-`dorkos config reset` (one section or everything), `dorkos init` and `dorkos init --yes` each leave one record: an audit row and a linked Activity line in the `permissions` category (`lib/command-line/settings-record.ts`). A default is what a fresh install carries, not always the stricter value (`runtimes.defaultTrustStop` ships as `autonomy`), so a reset is recorded like any other change.
+`dorkos config reset` (one section or everything), `dorkos init`, `dorkos init --yes`, `dorkos telemetry enable` and `dorkos telemetry disable` each leave one record: an audit row and a linked Activity line in the `permissions` category (`lib/command-line/settings-record.ts`). A default is what a fresh install carries, not always the stricter value (`runtimes.defaultTrustStop` ships as `autonomy`), so a reset is recorded like any other change.
 
 - **What it holds:** the command, whether it ran in an agent's shell or a terminal, who ran it, and the names of the settings that changed, never their values. A run that changed nothing says so. A whole-config reset also names the settings it kept (`config/protected/protected-state.ts`).
 - **Who ran it:** the agent when its token still resolves, otherwise `unidentified`.
-- **Refusals:** a reset, `init`, `config edit` or `config set` refused in an agent's shell leaves a record with outcome `refused`.
+- **Refusals:** a reset, `init`, `config edit`, `config set` or `telemetry enable` refused in an agent's shell leaves a record with outcome `refused`.
 - **`dorkos config set`** leaves the same `config.changed` audit row as the other settings doors, with surface `cli`.
 - **No database to write to:** the CLI never creates or migrates `dork.db`. When there is none, or it cannot take the row, the record waits in `pending-settings-records.jsonl` in the data directory. The server adds it once at its next start, marked as reported by the command line. A file the server cannot read is renamed and kept, so it never blocks the next one. The command itself always goes ahead.
 
 #### What still writes without a line, and why that is a decision
 
-- **`dorkos config edit`, `dorkos auth`, `dorkos telemetry`, `dorkos cloud`.** Every one is a verb a person typed, naming the thing it changes; none can be pointed at an arbitrary path. `config edit` hands over the raw file, so nothing here can see what changed in it.
+- **`dorkos config edit`, `dorkos auth`, `dorkos cloud`.** Every one is a verb a person typed, naming the thing it changes; none can be pointed at an arbitrary path. `config edit` hands over the raw file, so nothing here can see what changed in it.
 
-  **These are not small settings, so do not round the list up in user-facing copy.** `dorkos telemetry enable` moves six `operator-only` leaves; `dorkos auth enable` moves `auth.enabled`; `dorkos cloud link` moves the account token and name. All silent. Any sentence promising that "your log names what changed a setting" has to name the commands that leave a record, not "the command line" — reproduced during review, and the changelog and `docs/guides/action-approvals.mdx` were both narrowed for it.
+  **These are not small settings, so do not round the list up in user-facing copy.** `dorkos auth enable` moves `auth.enabled`; `dorkos cloud link` moves the account token and name. All silent. Any sentence promising that "your log names what changed a setting" has to name the commands that leave a record, not "the command line" — reproduced during review, and the changelog and `docs/guides/action-approvals.mdx` were both narrowed for it.
 
 - **The `dorkos harness` commands that save a hooks or global choice** call `logConfigWrite`, but add no audit row, because the command line connects the audit log only for `dorkos config set`.
 

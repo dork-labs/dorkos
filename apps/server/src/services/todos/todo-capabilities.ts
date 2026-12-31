@@ -198,7 +198,13 @@ function writingCall(
   if (!context.sessionId) return NO_SESSION;
   const marks = marksOf(context.sessionId, context.identity?.agentPath);
   return {
-    actor: { kind: 'agent', agentId: caller.agentId, level: turnLevelOf(context), marks },
+    actor: {
+      kind: 'agent',
+      agentId: caller.agentId,
+      level: turnLevelOf(context),
+      marks,
+      sessionId: context.sessionId,
+    },
     marked: hasMarks(marks),
     parent: todoDeps.parentOf(context.sessionId),
   };
@@ -346,6 +352,7 @@ export const todosDomain: CapabilityDomain = {
             entryId: facts.entryId,
             author: facts.author,
             marks: facts.marks,
+            passedOn: facts.passedOn,
             titleFromSource: titleIsFromSource(input.what, facts),
           };
           roomId = facts.roomId;

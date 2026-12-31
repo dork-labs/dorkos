@@ -42,6 +42,7 @@ import type { ReadMarkSource } from '@dorkos/shared/computer-records';
 import { logger } from '../../../../lib/logger.js';
 import { firstIdOf, turnLetOutsideTextThrough } from '../chat-outside-words.js';
 import { holdToKeep } from './card-offers.js';
+import { everOutsideOf } from './ever-outside.js';
 import { trustedEntryNow } from './source-blocks.js';
 import { otherChatLetReadThrough } from './switch-reads.js';
 import { roomTurnReadOutsideWords } from '../outside-words.js';
@@ -240,9 +241,12 @@ export function markReasonOf(turn: MarkReasonTurn, gate: MarkGate = {}): RaisedM
     }
     // This turn is clean, but the chat still holds what an earlier one read.
     if (wholeChatIsClean(quiet, turn.agentPath)) return UNKNOWN;
-    return readsReason(
-      chatEverSources(quiet)?.filter((s) => trustedEntryNow(s, turn.agentPath) === undefined)
-    );
+    const untrusted = (sources: readonly ReadMarkSource[] | undefined) =>
+      sources?.filter((s) => trustedEntryNow(s, turn.agentPath) === undefined);
+    // The saved record names what a turn before a restart read, which memory holds as unknown.
+    const saved = everOutsideOf(quiet);
+    const recorded = saved === 'unreadable' ? undefined : untrusted(saved);
+    return readsReason(recorded?.length ? recorded : untrusted(chatEverSources(quiet)));
   } catch (err) {
     logger.warn('[approvals] could not tell why a card asks; it says so', { err: String(err) });
     return UNKNOWN;

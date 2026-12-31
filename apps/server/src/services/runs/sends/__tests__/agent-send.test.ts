@@ -138,6 +138,35 @@ describe('the level and the marks, by caller (§7.3)', () => {
     expect(ceilingOf(world, clean.runId)).toBeUndefined();
   });
 
+  it('hands an agent’s calling chat’s record to the chat before its run, and nobody else’s', async () => {
+    writeSendPolicy(
+      world.db,
+      AGENT,
+      {
+        programs: { mode: 'all' },
+        agents: { mode: 'listed', ids: [OTHER_AGENT] },
+        outsidePeers: false,
+      },
+      OWNER
+    );
+    const fox = { kind: 'agent', agentId: OTHER_AGENT } as const;
+    const identity = { identity: { agentPath: '/agents/fox' } as never };
+    await send(person);
+    await send(program());
+    expect(world.carried).toEqual([]);
+    world.deps = {
+      ...world.deps,
+      callingChat: async () => ({ chatId: 'fox-chat', agentPath: '/agents/fox' }),
+    };
+    const known = await send(fox, {}, identity);
+    world.deps = { ...world.deps, callingChat: async () => undefined };
+    const unknown = await send(fox, {}, identity);
+    expect(world.carried).toEqual([
+      { from: 'fox-chat', to: runRow(world.db, known.runId).sessionId, started: false },
+      { from: undefined, to: runRow(world.db, unknown.runId).sessionId, started: false },
+    ]);
+  });
+
   it('holds a peer to the lowest level, marked, once its owner lets peers in (P22)', async () => {
     const peer = { kind: 'peer', credential: 'local-token' } as const;
     expect((await refusalOf(send(peer))).code).toBe('SEND_AGENT_NOT_FOUND');
@@ -156,7 +185,7 @@ describe('the level and the marks, by caller (§7.3)', () => {
       const answer = await send({ kind: 'peer', credential });
       expect(world.store.ofRun(answer.runId)!.caller.key).toBe(`peer:${credential}`);
       expect(runRow(world.db, answer.runId).marks).toEqual({ outsider: true });
-      expect(ceilingOf(world, answer.runId)).toEqual(LOWEST_LEVEL);
+      expect(ceilingOf(world, answer.runId)).toEqual({ ...LOWEST_LEVEL, byKey: true });
     }
   });
 });

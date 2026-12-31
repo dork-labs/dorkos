@@ -65,6 +65,8 @@ export interface TurnRulesInput {
    * is ever taken away.
    */
   marks?: TurnMarks;
+  /** Whether it is a clean turn elsewhere that has not started yet (`marksAtBuild`). */
+  cleanStart?: boolean;
   /** Which DorkOS tools the turn is shown; none given means every gated tool is hidden. */
   tools?: Omit<TurnRulesTools, 'held'>;
   /** The tools that hold a marked turn; in the object once the turn is marked. */
@@ -85,7 +87,7 @@ export interface TurnRulesInput {
 export function buildTurnRules(input: TurnRulesInput): TurnRules {
   const ceiling = input.permissionCeiling;
   // What the space's own stores say now; one that cannot be read throws, so the send is refused.
-  const kept = marksAtBuild(input.chatIds, input.home);
+  const kept = marksAtBuild(input.chatIds, input.home, input.cleanStart);
   const marks = [
     marksForTurn({
       ...(ceiling !== undefined ? { permissionCeiling: ceiling } : {}),

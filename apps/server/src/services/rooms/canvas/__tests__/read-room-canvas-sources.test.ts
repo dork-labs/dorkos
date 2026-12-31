@@ -48,6 +48,7 @@ import {
   setCanvasFilePlace,
   setCanvasService,
   setCanvasWriterHolds,
+  setCanvasWriterRecord,
   setCanvasWriterSources,
 } from '../../../canvas/index.js';
 import { roomsDomain } from '../../room-capabilities.js';
@@ -58,8 +59,18 @@ import {
   scriptedRunner,
 } from '../../__tests__/room-test-harness.js';
 import type { RoomHarness } from '../../__tests__/room-test-harness.js';
-import { roomCanvasSources } from '../read-room-canvas.js';
+import { roomCanvasPassedOn } from '../read-room-canvas.js';
 import { noteCanvasRevision } from '../../../canvas/canvas-read-marks.js';
+import { recordToPassOn } from '../../../core/turn-power/chat-outside-words.js';
+import {
+  addEverOutside,
+  everOutsideOf,
+  setEverOutsideDb,
+} from '../../../core/turn-power/mark-record/ever-outside.js';
+
+/** The sources alone of what a canvas read passes on. */
+const roomCanvasSources = (...args: Parameters<typeof roomCanvasPassedOn>) =>
+  roomCanvasPassedOn(...args).sources.map(({ source }) => source);
 
 const ANA = '/agents/ana';
 const BO = '/agents/bo';
@@ -91,6 +102,8 @@ async function ranAtFull(sessionId: string) {
 }
 
 let harness: RoomHarness;
+/** Set by the tests of the saved record, so the others compare a read's marks alone. */
+let keepsRecords = false;
 let registry: CapabilityRegistry;
 let roomId: string;
 let bo: string;
@@ -142,6 +155,9 @@ beforeEach(() => {
 afterEach(() => {
   setCanvasWriterHolds(undefined);
   setCanvasWriterSources(undefined);
+  setCanvasWriterRecord(undefined);
+  setEverOutsideDb(undefined);
+  keepsRecords = false;
   setCanvasFilePlace(undefined);
   setContinuationHoldDb(undefined);
   resetChosenTurns();
@@ -194,7 +210,11 @@ async function anaReads(documentId?: string) {
       retryChannel: 'mcp-argument',
     }
   );
-  return { marked: marksOf(chat, ANA).outsider === true, sources: readSourcesOf(chat) };
+  return {
+    marked: marksOf(chat, ANA).outsider === true,
+    sources: readSourcesOf(chat),
+    ...(keepsRecords ? { saved: everOutsideOf(chat) } : {}),
+  };
 }
 
 describe('rooms.read_canvas follows the room-read rule', () => {
@@ -446,5 +466,34 @@ describe('roomCanvasSources: documents from outside, and what it cannot judge', 
     expect(sourcesOf(broken, { type: 'markdown', content: 'Plant the beans.' })).toEqual([
       expect.objectContaining({ kind: 'unknown' }),
     ]);
+  });
+});
+
+describe('rooms.read_canvas and the writing chat’s saved record', () => {
+  const page = { kind: 'web' as const, host: 'example.com' };
+  beforeEach(() => {
+    keepsRecords = true;
+    setEverOutsideDb(harness.db);
+    setCanvasWriterRecord(recordToPassOn);
+  });
+
+  it('adds it to the reader’s, and marks nothing for it', async () => {
+    const chat = fresh();
+    addEverOutside(chat, [page]);
+    const document = await boWritesFrom(chat, []);
+    expect(await anaReads(document.id)).toEqual({ marked: false, sources: [], saved: [page] });
+    expect(await anaReads((await boWrites()).id)).toMatchObject({ marked: false, saved: [] });
+  });
+
+  it('speaks for an unknown source, which still marks the reader', async () => {
+    setCanvasWriterSources(() => undefined);
+    setCanvasWriterHolds(() => true);
+    const document = await boWrites();
+    const read = await anaReads(document.id);
+    expect(read).toMatchObject({ marked: true, saved: [] });
+    expect(read.sources).toEqual([expect.objectContaining({ kind: 'unknown' })]);
+    // With no record kept beside the write, the unknown source is saved.
+    setCanvasWriterRecord(undefined);
+    expect((await anaReads((await boWrites()).id)).saved).toEqual([{ kind: 'unknown' }]);
   });
 });

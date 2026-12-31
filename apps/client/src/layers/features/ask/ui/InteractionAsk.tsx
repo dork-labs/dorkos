@@ -30,6 +30,7 @@ import { formatAskTimeLeft } from '../lib/format-time-left';
 import { useAnswerAsk } from '../model/use-answer-ask';
 import { AskCard } from './AskCard';
 import { AskReceiptLine } from './AskReceiptLine';
+import { StartedByProgramLine } from './StartedByProgramLine';
 
 /** What {@link InteractionAsk} takes. */
 export interface InteractionAskProps {
@@ -185,6 +186,7 @@ export function InteractionAsk({
           )}
           <ApprovalRequestPath request={parts.request} path={approval.blockedPath} />
           <ApprovalRequestNotes notes={parts.notes} />
+          {approval.startedByProgram && <StartedByProgramLine />}
         </div>
       )}
       {interaction.type === 'elicitation' && (

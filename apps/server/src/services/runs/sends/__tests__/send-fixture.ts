@@ -38,6 +38,8 @@ export interface SendWorld {
   paused: boolean;
   /** What a calling agent's running turns carry. */
   agentHold: { ceiling?: TurnPermissionCeiling; marked: boolean };
+  /** Each record handed on: the calling chat, the chat, and whether its run was there yet. */
+  readonly carried: Array<{ from: string | undefined; to: string; started: boolean }>;
   /** Move the clock. */
   now: number;
 }
@@ -55,6 +57,7 @@ export function sendWorld(keys: readonly FixtureKey[] = [], savedKeyId?: string)
     db,
     paused: false,
     agentHold: { marked: false },
+    carried: [] as SendWorld['carried'],
     now: Date.UTC(2026, 11, 24, 12),
   } as SendWorld;
   const clock = () => world.now;
@@ -78,6 +81,10 @@ export function sendWorld(keys: readonly FixtureKey[] = [], savedKeyId?: string)
     agentName: (id) => agents.get(id) ?? 'an agent',
     callingChat: async () => undefined,
     agentTurnHold: () => world.agentHold,
+    carryRecord: (from, to) => {
+      const runs = db.select().from(turnRuns).where(eq(turnRuns.sessionId, to)).all();
+      world.carried.push({ from, to, started: runs.length > 0 });
+    },
     holdsOutsideWords: () => false,
     describeChat: async () => ({ bound: false }),
     replySoFar: () => '',

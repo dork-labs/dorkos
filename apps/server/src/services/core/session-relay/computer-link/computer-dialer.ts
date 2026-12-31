@@ -61,6 +61,7 @@ import { wireComputerAsks } from '../wire-clients/asks-client.js';
 import { computerReport } from '../wire-clients/computer-report.js';
 import { HeldTurns } from '../wire-clients/held-turns.js';
 import { LiveRules, type LiveRulesDeps } from '../wire-clients/live-rules.js';
+import { LocalMarks, type LocalMarksDeps } from '../wire-clients/local-marks.js';
 import { rulesHolderFeed, type RulesHolderFeed } from '../wire-clients/rules-holder-feed.js';
 import {
   applyComputerConfigView,
@@ -90,7 +91,10 @@ export interface ComputerDialerOptions {
   /** The runtime registry the reads find a chat's runtime in. */
   registry: ChatRuntimes;
   /** This computer's face, runtimes and chats, as the turn taker reads them. */
-  turns: TurnTakerDeps & { raiseRules: LiveRulesDeps['raise'] };
+  turns: TurnTakerDeps & {
+    raiseRules: LiveRulesDeps['raise'];
+    chatMarked: LocalMarksDeps['chatMarked'];
+  };
   /** This computer's pause set: which agents no turn may start for. */
   pauses: { hold(entry: ComputerPauseEntry): void; lift(agentId: string): void };
   /** This computer's own settings, which the home's settings notice is applied over. */
@@ -242,6 +246,7 @@ export function composeComputerLink(options: ComputerDialerOptions): ComputerLin
     },
     saved: (runId, kind) => outbox.holdsFact(runId, kind),
     chatKeyOf,
+    marksOwed: (chat) => localMarks.owedFor(chat),
     lost: () => records.lost(),
   });
   const dispatcher = wireDispatcherFeed(turns);
@@ -260,6 +265,8 @@ export function composeComputerLink(options: ComputerDialerOptions): ComputerLin
     stop: (runId) => taker.stopRun(runId),
   });
   const unwatchRules = live.watch();
+  const { chatMarked } = options.turns;
+  const localMarks: LocalMarks = new LocalMarks({ outbox, turns, live, chatMarked });
   const endChats = chatEnder(async (agentId) => {
     const root = agents.agentRootOf(agentId);
     return (root && (await options.endChatsUnder(root, () => {}))) || false;
@@ -348,7 +355,10 @@ export function composeComputerLink(options: ComputerDialerOptions): ComputerLin
     reports: {
       ...intoOutbox,
       report: (fact) => turns.report(fact),
-      record: (record) => records.record(record),
+      record: (record) => {
+        records.record(record);
+        localMarks.saved(record);
+      },
     },
     dispatcher,
     turnRules: rulesHolderFeed(rules, turns, live, chatKeyOf),

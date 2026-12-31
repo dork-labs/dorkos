@@ -288,8 +288,10 @@ type RoomFileRead = Extract<ReadMarkSource, { kind: 'file-place' }> & {
 
 /** A read of a room's file tied to its post: what it passes on, and a check for after the read. */
 interface RoomFileTie {
-  /** The post's sources: an empty list for a clean post. */
-  readonly sources: readonly ReadMarkSource[];
+  /** The post's sources, with how the reader notes each: an empty list for a clean post. */
+  readonly sources: readonly { source: ReadMarkSource; carried: boolean | 'recorded' }[];
+  /** What the post kept of its writer chats' saved records, for the reader's own. */
+  readonly saved: readonly ReadMarkSource[];
   /** Whether the file is still the bytes that were judged; asked once the read is done. */
   readonly unchanged: () => boolean;
 }
@@ -333,6 +335,10 @@ function asPassedOn(source: ReadMarkSource): ReadMarkSource {
  */
 export function roomFileReadSources(source: ReadMarkSource): {
   sources: readonly ReadMarkSource[];
+  /** The sources the reader's saved record speaks for (`carriedWithRecord`). */
+  recorded?: ReadonlySet<ReadMarkSource>;
+  /** What to add to the reader's saved record. */
+  saved?: readonly ReadMarkSource[];
   unchanged?: () => boolean;
 } {
   if (source.kind !== 'file-place' || source.place !== 'room-attachments')
@@ -340,9 +346,14 @@ export function roomFileReadSources(source: ReadMarkSource): {
   if (typeof source.path !== 'string' || !roomFiles) return { sources: [source] };
   try {
     const tie = roomFiles(source as RoomFileRead);
-    return tie === undefined
-      ? { sources: [source] }
-      : { sources: tie.sources.map(asPassedOn), unchanged: tie.unchanged };
+    if (tie === undefined) return { sources: [source] };
+    const passed = tie.sources.map((one) => ({ ...one, source: asPassedOn(one.source) }));
+    return {
+      sources: passed.map((one) => one.source),
+      recorded: new Set(passed.filter((one) => one.carried === 'recorded').map((o) => o.source)),
+      saved: tie.saved,
+      unchanged: tie.unchanged,
+    };
   } catch {
     return { sources: [source] };
   }

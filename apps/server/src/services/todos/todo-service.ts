@@ -27,7 +27,7 @@ import type { TodoRow } from '@dorkos/db';
 import type { AuditChange } from '@dorkos/shared/audit-schemas';
 import type { TodoState } from '@dorkos/shared/todo-promise-schemas';
 import { recordAudit } from '../record/audit/audit-trail.js';
-import { mergeMarks, NO_MARKS, type TurnMarks } from '../core/turn-power/turn-marks.js';
+import { mergeMarks, NO_MARKS } from '../core/turn-power/turn-marks.js';
 import {
   agentWordsMarks,
   authorityOf,
@@ -60,6 +60,7 @@ import {
   requireMayGiveAgentWork,
 } from './todo-policy.js';
 import type { TodoPatch, TodoStore } from './todo-store.js';
+import { keepWriterRecord, type SourceWords } from './todo-word-marks.js';
 import { isLateMove, nextDueHistory } from './timing/due-history.js';
 
 /** Who a to-do is assigned to. */
@@ -68,13 +69,11 @@ export type TodoAssignee =
   | { readonly kind: 'person'; readonly account: string };
 
 /** The message a to-do was made from, as the server read it. */
-export interface TodoSource {
+export interface TodoSource extends SourceWords {
   /** The room entry. */
   readonly entryId: string;
   /** Who wrote it, recorded apart from the assigner. */
   readonly author: string;
-  /** The marks its author carries: an outsider's or a teammate's words keep their mark (Must 2). */
-  readonly marks: TurnMarks;
   /** Whether the title is still the source's words, unedited. */
   readonly titleFromSource: boolean;
 }
@@ -360,6 +359,7 @@ export class TodoService {
       rank: input.rank ?? null,
     };
     this.deps.store.insert(row);
+    keepWriterRecord(row.id, actor, input.source);
     this.audit(row, actor, 'todo.created', 'create', [
       { field: 'state', after: 'open' },
       { field: 'assignee', after: assigneeLabel(row) },
@@ -527,6 +527,7 @@ export class TodoService {
         audit.push({ field: 'authority', before: row.authority, after: floor.authority });
       }
       Object.assign(patch, floor);
+      keepWriterRecord(row.id, actor);
     }
     const updated = this.deps.store.update(row.id, patch)!;
     this.audit(updated, actor, action, 'modify', audit, change.note);

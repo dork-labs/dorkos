@@ -238,6 +238,7 @@ export class Doe {
           signal,
           approve: this.config.approve,
           retry: this.config.retry,
+          beforeModelRequest: this.config.beforeModelRequest,
           purpose: options.purpose,
           onEvent: this.emit,
           onMessage: async (message) => {

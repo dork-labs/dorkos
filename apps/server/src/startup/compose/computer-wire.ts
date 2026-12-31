@@ -15,8 +15,8 @@
  *   run's tokens and the tools client (S3).
  * - P2 rules: each send's object is built from the copy the home signed for its
  *   run, and read only while that copy is good (S2); with none, the send is
- *   refused. A copy that raises marks reaches the running turn, and any other
- *   change stops it (S4).
+ *   refused. A copy that raises marks reaches the running turn, any other
+ *   change stops it, and a mark raised here holds before its home has it (S4).
  * - P3 agent facts: the copies the home synced here and the folders this
  *   computer chose (`synced-agent-facts.ts`), and the prompt text each start
  *   carried. An agent the home has not synced has no home, so its start is
@@ -59,7 +59,11 @@ import {
 } from '../../services/runtimes/claude-code/sessions/processes/chat-processes.js';
 import { getComputerTurnPort } from '../../services/session/turn-port/computer-face.js';
 import { holdAgentHere, resumeHere } from '../../services/session/turn-port/pause/pause-set.js';
-import { raiseTurnRules } from '../../services/session/turn-port/turn-rules/holder.js';
+import {
+  noteLateMark,
+  raiseTurnRules,
+  tellMarked,
+} from '../../services/session/turn-port/turn-rules/holder.js';
 import { composeRecordsHome } from './computer-records-home.js';
 import { gateRuntimeTurns, realRuntimeRefusal } from './real-runtime-gate.js';
 import { endChatsUnder } from '../../services/core/session-relay/runner-lease/end-chats.js';
@@ -168,6 +172,11 @@ export function composeComputerWire(options: ComputerWireOptions): ComputerWire 
       cwdOf: (chat) => peekProjector(chat)?.cwd,
       chatKeyOf: queueKeyOf,
       raiseRules: raiseTurnRules,
+      // As a Mac's mark stores tell the holder (`turn-rules-wiring.ts`).
+      chatMarked: (chat) => {
+        noteLateMark(chat);
+        tellMarked(chat);
+      },
     },
     pauses: { hold: holdAgentHere, lift: resumeHere },
     settings: configReadWriter(),

@@ -12,9 +12,9 @@ import { MainRequestAdmission } from '../../services/core/lifecycle/main-request
  * (spec `send-to-an-agent` D13a, DOR-5325): a send, a send that waits behind a
  * running turn, and a steer each carry the key's level as the turn's bound, and
  * the outside mark unless its owner trusted its words. A program's words wait
- * for a turn within its level: a steer joins a running turn only when that
- * turn's level is within the key's bound. The launch, the dispatcher, the queue
- * and the turn-level record run for real.
+ * for a turn within its level that a key started: a steer joins a running turn
+ * only then, and never a person's. The launch, the dispatcher, the queue and the
+ * turn-level record run for real.
  */
 import fs from 'node:fs';
 import os from 'node:os';
@@ -378,10 +378,24 @@ describe('a program’s message, as the runtime receives it (DOR-5325)', () => {
     });
   });
 
-  it('lets a trusted key’s steer join a running turn within its level', async () => {
+  it('queues a trusted key’s steer behind a person’s turn at its own level', async () => {
+    storedMode = 'default';
+    fakeRuntime.withScenarios([heldTurn(), quickTurn]);
+    await post({ content: 'long job' }, PERSON);
+    await turnOpts(1);
+
+    const steer = await post({ content: 'and this', disposition: 'steer' }, keyUser('key-trusted'));
+
+    expect(steer.outcome).toMatchObject({ applied: 'queue', degradedBecause: 'not-steerable' });
+    expect(fakeRuntime.deliverIntoTurn).not.toHaveBeenCalled();
+    releaseTurn();
+    expect(await turnOpts(2)).toMatchObject({ permissionCeiling: ACT });
+  });
+
+  it('lets a trusted key’s steer join a turn it started, within its level', async () => {
     storedMode = 'default';
     fakeRuntime.withScenarios([heldTurn()]);
-    await post({ content: 'long job' }, PERSON);
+    await post({ content: 'long job' }, keyUser('key-trusted'));
     await turnOpts(1);
 
     const steer = await post({ content: 'and this', disposition: 'steer' }, keyUser('key-trusted'));

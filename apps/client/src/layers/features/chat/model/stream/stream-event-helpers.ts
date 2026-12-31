@@ -48,6 +48,7 @@ export function deriveFromParts(parts: MessagePart[]): {
         approvalAlwaysAllowScope: part.approvalAlwaysAllowScope,
         approvalAlwaysAllowBreadth: part.approvalAlwaysAllowBreadth,
         approvalAlwaysAllowAdds: part.approvalAlwaysAllowAdds,
+        approvalStartedByProgram: part.approvalStartedByProgram,
       });
     }
   }

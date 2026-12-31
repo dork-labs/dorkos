@@ -25,6 +25,8 @@
  * 5. Lists, or calls through the port, which runs the call as that run's agent
  *    in the registry's one gate with the proof in its context, and answers only
  *    with the fields the connection agreed.
+ * 6. Hands the answer over once the computer holds every mark the run carries
+ *    (`marks-first.ts`).
  *
  * A call is taken once (W12's stored answers): before its tool runs, its row
  * goes in the once-only ledger (`runs/wire-receipts/tool-call-receipts.ts`),
@@ -82,6 +84,7 @@ import {
 import { wireRuleOf } from '../../services/core/capabilities/wire/wire-table.js';
 import { computerOwner } from '../../services/core/computer-owner/computer-owner.js';
 import { getAgentIdentityService } from '../../services/core/agent-identity/agent-identity-service.js';
+import { remoteRunRules } from '../../services/core/hub-relay/rules-copy/remote-run-rules.js';
 import { noteReadMark } from '../../services/core/turn-power/live-outsider-turns.js';
 import { runAsMarkedCall } from '../../services/core/turn-power/running-turn-marks.js';
 import { primaryOf } from '../../services/session/resolution/session-key-registry.js';
@@ -110,6 +113,7 @@ import { agentPausedOnSpace, backgroundCalls } from '../agent-tool-reach/backgro
 import { registryToolSource } from '../agent-tool-reach/registry-tool-source.js';
 import { relayOwnerActor } from '../../services/core/session-relay/live-deps.js';
 import { saysItsMarks } from './call-marks.js';
+import { afterItsMarks } from './marks-first.js';
 import { endHeldCall } from './held-call-ending.js';
 import { runInToolCallScope } from '../../services/record/audit/index.js';
 import { KIT_CALL_NEEDS_UPDATE, withoutKitTools, type IsKitTool } from './kit-tools.js';
@@ -148,11 +152,11 @@ interface ProvenComputer {
   readonly hold: () => boolean;
 }
 
-/** The run a call was bound to, and whether it came from the run's background work. */
+/** The run a call was bound to, and the item of its background work it came from, if one. */
 interface BoundRun {
   readonly id: string;
   readonly sessionId: string;
-  readonly background: boolean;
+  readonly item?: string;
 }
 
 /** What a computer someone else linked hears when a tool fails on the home. */
@@ -227,6 +231,7 @@ export function createWireToolsServer(wiring: WireToolsWiring): WireToolsServer 
       runById: (runId) => getRunRecord()?.store.get(runId),
       placementHostOf: (agentId) => computers.placementHostOf(agentId),
       leaving: (agentId) => computers.leaving(agentId),
+      letsGoOn: (runId, item) => remoteRunRules()?.letsGoOn(runId, item) ?? false,
       isOwnedBy,
     },
   };
@@ -313,12 +318,15 @@ export function createWireToolsServer(wiring: WireToolsWiring): WireToolsServer 
     };
   }
 
-  /** Whether the run still takes calls: its chat open, and for the main thread, live and not stopping. */
+  /**
+   * Whether the run still takes calls: its chat open, and the run live and not stopping, or ended
+   * with the home still letting the calling item go on.
+   */
   function stillTakesCalls(run: BoundRun): boolean {
     if (!reads.background || reads.background.chatEnded(run.sessionId, run.id)) return false;
-    if (run.background) return true;
     const live = reads.liveRunOf(run.sessionId);
-    return live?.id === run.id && (live.endingDetail.stopRequests ?? []).length === 0;
+    if (live) return live.id === run.id && (live.endingDetail.stopRequests ?? []).length === 0;
+    return run.item !== undefined && (reads.wire?.letsGoOn(run.id, run.item) ?? false);
   }
 
   /** The context the call names. */
@@ -434,7 +442,7 @@ export function createWireToolsServer(wiring: WireToolsWiring): WireToolsServer 
     const run: BoundRun = {
       id: bound.run.id,
       sessionId: bound.run.sessionId,
-      background: call.backgroundWorkId !== undefined,
+      ...(call.backgroundWorkId !== undefined ? { item: call.backgroundWorkId } : {}),
     };
     const caller = await callerOf(registry, call, proof, computer, run);
     if (!caller) return refused;
@@ -450,22 +458,22 @@ export function createWireToolsServer(wiring: WireToolsWiring): WireToolsServer 
     const { hostId, bootId, callId } = computer;
     const key: ToolCallKey = { hostId, bootId, callId };
     const start = receipts.begin(key, run.id);
-    if (start.kind === 'answered') return start.answer;
+    const { agentPath } = caller.identity;
+    if (start.kind === 'answered') return afterItsMarks(run, agentPath, start.answer);
     let outcome = toolsPortRefusal('tools_unavailable');
     try {
-      keepMarks(run.id, run.sessionId, call.marks?.outsider === true, caller.identity.agentPath);
-      const { agentPath } = caller.identity;
+      keepMarks(run.id, run.sessionId, call.marks?.outsider === true, agentPath);
       const invoke = () => callTool(port, call, caller, signal, computer.agreed);
       const says = saysItsMarks(call, computer.agreed, proof, run.id);
       outcome =
         says && proof.ownerLinked
           ? await invoke()
           : await runAsMarkedCall({ sessionId: run.sessionId, agentPath, primaryOf }, invoke);
-      outcome = endHeldCall(wiring.db, outcome, signal, caller.identity.agentPath);
-      return outcome;
+      outcome = endHeldCall(wiring.db, outcome, signal, agentPath);
     } finally {
       receipts.finish(key, outcome);
     }
+    return afterItsMarks(run, agentPath, outcome);
   }
 
   return {

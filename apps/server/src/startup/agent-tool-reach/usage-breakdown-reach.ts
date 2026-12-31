@@ -24,8 +24,7 @@ import { readerFor } from '../../services/record/audit/audit-capabilities.js';
 import { readableSessionIds } from '../../services/record/audit/session-visibility.js';
 import { auditTrail } from '../../services/record/audit/audit-trail.js';
 import { chatTitleOf } from '../../services/conversations/chat-messages/chat-message-wiring.js';
-import { chatReadSources } from '../../services/core/turn-power/chat-outside-words.js';
-import { markCallerTurnWithSources } from '../../services/core/capabilities/mark-caller-turn.js';
+import { markCallerTurnReadingChats } from '../../services/core/capabilities/mark-caller-turn.js';
 import type { UsageBreakdownReach } from '../../services/core/operator/agent-tools/usage-breakdown-tool.js';
 
 /** The breakdown's reach, over this process's live services. */
@@ -48,10 +47,6 @@ export function createUsageBreakdownReach(): UsageBreakdownReach {
       readableSessionIds(readerFor({ accounts: auditTrail()?.accounts }, context), chatIds),
     titleOf: (chatId) => chatTitleOf(chatId),
     markTitleSources: (context, chatIds) =>
-      markCallerTurnWithSources(
-        context,
-        chatIds.flatMap(chatReadSources),
-        'accounts.usage_breakdown'
-      ),
+      markCallerTurnReadingChats(context, chatIds, 'accounts.usage_breakdown'),
   };
 }

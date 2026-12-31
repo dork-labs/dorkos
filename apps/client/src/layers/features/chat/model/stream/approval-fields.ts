@@ -33,5 +33,6 @@ export function approvalFieldsOf(event: Extract<SessionEvent, { type: 'approval_
     approvalAlwaysAllowScope: event.alwaysAllowScope,
     approvalAlwaysAllowBreadth: event.alwaysAllowBreadth,
     approvalAlwaysAllowAdds: event.alwaysAllowAdds,
+    approvalStartedByProgram: event.startedByProgram,
   };
 }

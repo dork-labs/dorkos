@@ -21,11 +21,12 @@ import { carryRoomPostWords } from '../../core/turn-power/outside-words.js';
 import { parseWriterSources } from '../../../lib/mark-sources/stored-mark-sources.js';
 import { carryWriterChats } from '../limits/chain-origin.js';
 import { postOriginOf } from '../limits/post-origins.js';
-import { writerSourcesOf } from '../limits/writer-sources.js';
+import { writerEverOutsideOf, writerSourcesOf } from '../limits/writer-sources.js';
 import { landedPostOf } from '../limits/own-room-reply.js';
 import {
   chatCarriesOutsideWords,
   chatReadSources,
+  recordToPassOn,
 } from '../../core/turn-power/chat-outside-words.js';
 import { NO_MARKS, marksOfLevel, type TurnMarks } from '../../core/turn-power/turn-marks.js';
 import { ulid } from 'ulidx';
@@ -309,6 +310,7 @@ export class RoomEntryWriter {
       via?: ForwardVia;
       standInDispatchId?: string;
       sharedFrom?: RoomSharedFrom;
+      recordOf?: readonly (string | undefined)[];
     },
     within?: (tx: DbTransaction) => void,
     opts?: {
@@ -437,6 +439,9 @@ export class RoomEntryWriter {
       },
       chatReadSources
     );
+    // And what those chats' saved records named, for its readers' own: it marks nobody.
+    const writers = { carryWordsFrom: opts?.carryWordsFrom, recordOf: input.recordOf };
+    const writerEverOutside = writerEverOutsideOf(writers, recordToPassOn);
     // Who started the chain it belongs to (DOR-5645), kept the same way.
     const chainOrigin = postOriginOf(
       {
@@ -459,6 +464,7 @@ export class RoomEntryWriter {
           ...(rowMarks ? { turnMarks: JSON.stringify(rowMarks) } : {}),
           ...(held ? { heldToDefault: true } : {}),
           ...(writerSources !== null ? { writerSources } : {}),
+          ...(writerEverOutside !== null ? { writerEverOutside } : {}),
         })
         .where(and(eq(roomEntries.roomId, roomId), eq(roomEntries.id, id)))
         .run();

@@ -38,6 +38,7 @@ export default defineConfig({
     './src/schema/session/session-switch-reads.ts',
     './src/schema/session/session-chain-origins.ts',
     './src/schema/session/session-own-room.ts',
+    './src/schema/session/session-ever-outside.ts',
     './src/schema/session/turn-context.ts',
     './src/schema/session/chat-messages.ts',
     './src/schema/session/work-claims.ts',

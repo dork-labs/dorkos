@@ -19,6 +19,7 @@ import { recordTurnLevels } from '../../core/turn-power/turn-levels.js';
 import { CLAUDE_CODE_CAPABILITIES } from '../../runtimes/claude-code/runtime-constants.js';
 import { agentLookupFor, createRoomHarness } from './room-test-harness.js';
 import { ANA, useRealRoomTurnDoor } from './room-real-door.fixture.js';
+import { everOutsideOf, setEverOutsideDb } from '../../core/turn-power/mark-record/ever-outside.js';
 
 const world = useRealRoomTurnDoor();
 
@@ -131,5 +132,25 @@ describe('the room runner and who started the chain', () => {
       .catch(refused);
     expect(chainOriginOf('seat-chat-3')).toBe('team');
     expect(liveChainOriginOf('seat-chat-3')).toBe('unknown');
+  });
+
+  it('the seat’s saved record holds what the room handed the turn before it starts', async () => {
+    setEverOutsideDb(world.db);
+    try {
+      const page = { kind: 'web' as const, host: 'example.com' };
+      const port = door();
+      let atHandOver: unknown;
+      vi.mocked(port.handOver).mockImplementation(async (input, { runId }) => {
+        atHandOver = everOutsideOf(input.sessionId!);
+        return { kind: 'refused', runId, reason: 'busy' } as never;
+      });
+      const runner = createSessionRoomTurnRunner({}, () => port);
+      await runner.run({ ...request('seat-chat-3'), everOutside: [page] }).catch(refused);
+      expect(atHandOver).toEqual([page]);
+      await runner.run(request('seat-chat-4')).catch(refused);
+      expect(atHandOver).toEqual([]);
+    } finally {
+      setEverOutsideDb(undefined);
+    }
   });
 });

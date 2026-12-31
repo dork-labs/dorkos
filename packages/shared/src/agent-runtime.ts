@@ -147,10 +147,11 @@ export interface TurnPermissionLevel {
    */
   readonly teammate?: readonly TeammateOrigin[];
   /**
-   * True when the turn is work one of the owner's API keys below Full autonomy started. A record,
+   * True when the turn is work a program started below Full autonomy: one of the owner's API
+   * keys, the MCP override key, the local MCP token, or a caller DorkOS can't identify. A record,
    * not a power axis: no mode is admitted or refused by it. OpenCode reads it before it approves
    * a file edit on its own (`editNeedsPerson`). It belongs to that work, so a turn a person
-   * starts later in the same chat has none.
+   * starts later in the same chat has none. The name is saved with waiting work, so it stays.
    */
   readonly byKey?: true;
 }
@@ -340,7 +341,7 @@ export interface ManagedMcpServerResolver {
 
 interface CapturedSessionModel {
   readonly model: string | null;
-  /** Recheck the captured Claude credits owner at SDK input without a write. */
+  /** Recheck the captured owner and choice at model handoff without a write. */
   isCurrent?(): boolean;
   replaceIfCurrent(model: string): boolean;
   /** Commit an owned attempt. Only its attributed reply can use the returned callback. */
@@ -359,7 +360,7 @@ export interface SessionSettingsPort {
   /** Capture a bound choice. OpenCode also supports replacement before binding. */
   captureRuntimeModel?(
     sessionId: string,
-    runtime: 'opencode' | 'claude-code'
+    runtime: 'opencode' | 'claude-code' | 'doe'
   ): CapturedSessionModel | undefined;
   /** Capture an existing Codex/unbound row for an owned model replacement and first response. */
   captureCodexModel?(sessionId: string): CapturedSessionModel | undefined;

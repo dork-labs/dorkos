@@ -3,10 +3,15 @@
  * asked once per run, an outsider's or a gone agent's ask goes to the person, the runner never
  * starts it again without an answer, and "run it again" starts exactly one new run.
  */
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished } from 'vitest';
 import { createTestDb } from '@dorkos/test-utils/db';
 import { wakeStartKey } from '@dorkos/shared/turn-port';
 import { todoTurns, type Db } from '@dorkos/db';
+import {
+  addEverOutside,
+  everOutsideOf,
+  setEverOutsideDb,
+} from '../../core/turn-power/mark-record/ever-outside.js';
 import { AuditLog } from '../../record/audit/audit-log.js';
 import type { EffectStore, NewEffect } from '../../runs/effects/effect-store.js';
 import { TurnNotices } from '../../runs/effects/turn-notices.js';
@@ -167,6 +172,24 @@ describe('a to-do whose run ended with it still open', () => {
     await settled();
     await endRuns();
     expect(agentAsks).toHaveLength(2);
+  });
+
+  it('gives the new run’s chat what the chat that asked for it had on its record', async () => {
+    setEverOutsideDb(db);
+    onTestFinished(() => setEverOutsideDb(undefined));
+    const page = { kind: 'web', host: 'example.com' } as const;
+    addEverOutside('asking-chat', [page]);
+    const made = todos.create(
+      { ...agent('agent-b'), sessionId: 'clean-chat' },
+      { what: 'Tidy the made-up notes', assignee: toA }
+    );
+    await settled();
+    await endRuns();
+    runEnded.runAgain({ ...agent('agent-b'), sessionId: 'asking-chat' }, made.id);
+    await settled();
+    expect(launches).toHaveLength(2);
+    expect(everOutsideOf('chat-1')).toEqual([]);
+    expect(everOutsideOf('chat-2')).toEqual([page]);
   });
 
   it('never starts an ended run’s to-do again without an answer', async () => {

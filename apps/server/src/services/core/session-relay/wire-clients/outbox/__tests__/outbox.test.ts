@@ -239,6 +239,25 @@ describe('the sender', () => {
     expect(outbox.heads().map((e) => e.runId)).toEqual([RUN_A]);
     expect(outbox.owed().owed).toEqual([RUN_A]);
   });
+
+  it('keeps a mark the home cannot read, and says whose it is until the home takes it', async () => {
+    outboxReports(outbox).record({
+      kind: 'mark_raised',
+      actor: { kind: 'runtime', runtime: 'test-mode' },
+      at: Date.now(),
+      runId: RUN_A,
+      raised: { mark: 'outsider', source: { kind: 'web' } },
+      required: true,
+    });
+    const sender = new OutboxSender(outbox);
+    const unreadable: RelayError = { status: 501, code: 'needs_update', message: 'cannot read' };
+    sender.attach(home(() => ({ ok: false, error: unreadable })).call);
+    await settle();
+    expect(outbox.marksOwed()).toEqual([RUN_A]);
+    sender.attach(home(() => ({ ok: true, body: { ok: true } })).call);
+    await settle();
+    expect(outbox.marksOwed()).toEqual([]);
+  });
 });
 
 describe('sent twice, written once on the home (D3, D4)', () => {

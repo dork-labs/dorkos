@@ -184,6 +184,7 @@ export function SessionAsks({
               approvalAlwaysAllowScope={activeInteraction.approvalAlwaysAllowScope}
               approvalAlwaysAllowBreadth={activeInteraction.approvalAlwaysAllowBreadth}
               approvalAlwaysAllowAdds={activeInteraction.approvalAlwaysAllowAdds}
+              approvalStartedByProgram={activeInteraction.approvalStartedByProgram}
               approvalRequestCode={activeInteraction.approvalRequestCode}
               agentName={agentName}
               allowsDenyReason={allowsDenyReason}

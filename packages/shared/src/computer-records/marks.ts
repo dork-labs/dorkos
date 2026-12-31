@@ -115,6 +115,22 @@ const MarkSchema = z.discriminatedUnion('mark', [
   }),
 ]);
 
+/** The marks that say nothing of outside words. */
+const OTHER_MARKS: readonly unknown[] = ['read_ended', 'alias_level', 'teammate_meter'];
+
+/**
+ * Whether a record that did not parse, or was not written, may say a turn read
+ * words from outside: a mark that is not one known to say something else. A
+ * mark a newer computer named, or one with nothing readable in it, counts.
+ *
+ * @param record - The record, as it came.
+ */
+export function mayRaiseOutsideMark(record: unknown): boolean {
+  if (typeof record !== 'object' || record === null) return false;
+  const { kind, raised } = record as { kind?: unknown; raised?: { mark?: unknown } | null };
+  return kind === 'mark_raised' && !OTHER_MARKS.includes(raised?.mark);
+}
+
 /** One mark on a run's or a chat's turn. */
 export const MarkRaisedRecordSchema = z.strictObject({
   ...recordBase('mark_raised'),

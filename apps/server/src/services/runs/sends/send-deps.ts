@@ -69,6 +69,11 @@ export interface DirectSendDeps {
    */
   readonly callingChat: (context: CallerChatFacts) => Promise<CallingChat | undefined>;
   /**
+   * Copy a calling agent's chat's saved record of outside words to the chat its words go to, before
+   * the run starts; an unknown source when the calling chat is not known. It marks nothing.
+   */
+  readonly carryRecord: (from: string | undefined, to: string) => void;
+  /**
    * What a calling agent's work carries (§7.6): its bounds, and whether it holds
    * outside words. Asked of the calling chat alone, as a `chat_send` is; with no
    * chat, of the agent's running turns, but a key's limit of the chat its token

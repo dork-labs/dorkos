@@ -33,16 +33,30 @@ function until<T>(work: Promise<T>, deadline: number): Promise<T | undefined> {
   ]).finally(() => timer.abort());
 }
 
-async function waitForGroupAbsence(pid: number, deadline: number): Promise<boolean> {
-  do {
+/**
+ * After reaping the anchor, require the kernel to confirm that its group is gone.
+ * Darwin can briefly deny this check while it reaps the remaining members.
+ * @internal
+ */
+export async function waitForGroupAbsence(
+  pid: number,
+  deadline: number,
+  platform = process.platform,
+  observe: (group: number, signal: 0) => boolean = process.kill
+): Promise<boolean> {
+  while (Date.now() < deadline) {
     try {
-      // Observation only. The anchor is the sole group signaler.
-      process.kill(-pid, 0);
+      // Signal zero only observes. The anchor alone can stop its group.
+      observe(-pid, 0);
     } catch (error) {
-      return (error as NodeJS.ErrnoException).code === 'ESRCH';
+      const code = (error as NodeJS.ErrnoException).code;
+      if (code === 'ESRCH') return Date.now() < deadline;
+      if (platform !== 'darwin' || code !== 'EPERM') return false;
     }
-    await delay(25);
-  } while (Date.now() < deadline);
+    const remaining = deadline - Date.now();
+    if (remaining <= 0) break;
+    await delay(Math.min(25, remaining));
+  }
   return false;
 }
 

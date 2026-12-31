@@ -341,7 +341,7 @@ describe('message/send is agent.send', () => {
       marks: { outsider: true },
       origin: { caller: 'peer' },
     });
-    expect(ceilingOf(world, task.id)).toEqual({ asks: 'always', reach: 'read' });
+    expect(ceilingOf(world, task.id)).toEqual({ asks: 'always', reach: 'read', byKey: true });
   });
 });
 
@@ -369,7 +369,7 @@ describe('what a peer cannot ask for', () => {
           configuration: { blocking: false },
         })
       ).result;
-      expect(ceilingOf(world, task.id)).toEqual({ asks: 'always', reach: 'read' });
+      expect(ceilingOf(world, task.id)).toEqual({ asks: 'always', reach: 'read', byKey: true });
       expect(runRow(world.db, task.id)).toMatchObject({
         marks: { outsider: true },
         origin: { caller: 'peer', wordsTrusted: false },

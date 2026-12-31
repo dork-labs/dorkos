@@ -18,8 +18,12 @@ import { and, desc, eq, gt, inArray, ne } from 'drizzle-orm';
 import { authors, roomEntries, roomMembers, rooms, type Db } from '@dorkos/db';
 import { isExternalNaturalKey } from '../../rooms/author-registry.js';
 import type { Change, GatherContext, Gatherer } from './types.js';
-import { entryMarksOf } from '../../core/turn-power/turn-levels.js';
-import { hasMarks, parseStoredMarks, type TurnMarks } from '../../core/turn-power/turn-marks.js';
+import {
+  entryMarksOf,
+  hasMarks,
+  parseStoredMarks,
+  type TurnMarks,
+} from '../../core/turn-power/turn-levels.js';
 
 /** How far back a first beat looks, with no last beat to measure from. */
 const FIRST_BEAT_LOOKBACK_MS = 24 * 60 * 60 * 1000;

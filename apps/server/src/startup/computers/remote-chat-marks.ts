@@ -23,14 +23,16 @@ import {
   storedTeammatesOf,
 } from '../../services/core/turn-power/chat-row/chat-turn-record.js';
 import { lastTurnHeld, noteTurnHold } from '../../services/core/turn-power/continuation-hold.js';
+import { noteTrustedRead } from '../../services/core/turn-power/live-outsider-turns.js';
 import { hasMarks, type TurnMarks } from '../../services/core/turn-power/turn-marks.js';
 import { getRunRecord } from '../../services/runs/index.js';
 import {
   runBoundsOf,
   runMarksOf,
+  unionMarks,
   type StoredMarks,
 } from '../../services/runs/remote-runs/run-bounds.js';
-import { MarkNotKeptError } from '../../services/runs/turn-levels/run-marks.js';
+import { lastRunMarked, MarkNotKeptError } from '../../services/runs/turn-levels/run-marks.js';
 import { isRemoteRunOwner } from '../../services/runs/wire-receipts/remote-owner.js';
 import { primaryOf } from '../../services/session/resolution/session-key-registry.js';
 import { isCleanStart } from './remote-clean-start.js';
@@ -39,15 +41,18 @@ import { joinCeilings, keyLimitOf, storedLimitOf } from '@dorkos/shared/merged-h
 import type { TurnStartRequest } from '@dorkos/shared/turn-port';
 
 /**
- * The marks a chat's row keeps now.
+ * The marks a chat's row keeps now, and the outside mark of its last runs: that is where one the
+ * row could not keep is (`markLastRun`), and any other is on both.
  *
  * @param sessionId - The chat, by any id it answers to.
  */
 export function chatMarksKept(sessionId: string): StoredMarks {
   const teammate = storedTeammatesOf(sessionId);
   if (teammate === TEAMMATES_UNREADABLE) return { outsider: true };
+  const store = getRunRecord()?.store;
+  const outside = lastTurnHeld(sessionId) || (store && lastRunMarked(store, sessionId));
   return {
-    ...(lastTurnHeld(sessionId) ? { outsider: true as const } : {}),
+    ...(outside ? { outsider: true as const } : {}),
     ...(teammate !== undefined ? { teammate } : {}),
   };
 }
@@ -78,6 +83,16 @@ export function keepChatMarks(
 }
 
 /**
+ * Remember that a chat read outside words in a turn that may be over, so what it sends another
+ * chat later is held even after a clean turn ended its marks. The running turn is not marked by it.
+ *
+ * @param sessionId - The chat.
+ */
+export function noteReadElsewhere(sessionId: string): void {
+  noteTrustedRead(primaryOf(sessionId), { kind: 'unknown' });
+}
+
+/**
  * Give a chat the key limit of a turn that started there, in place of an earlier turn's. Read once
  * the report that said so is written down, as {@link endChatMarks} is. The limit of a turn sent and
  * not ended yet stays beside it. A run whose bounds cannot be read changes nothing.
@@ -104,7 +119,8 @@ export function takeKeyLimitOf(runId: string, sessionId: string): void {
 }
 
 /**
- * A remote run's inputs with the outsider mark its chat keeps, for a start that
+ * A remote run's inputs with every mark its own row keeps, whatever starts it: one sent again
+ * carries what landed on it the last time. And the outsider mark its chat keeps, for a start that
  * is not clean, as a start here takes it (`held-chat-mark.ts`): one that carries
  * the chat on, a schedule's, another chat's message. A room's new turn works out its
  * own marks from the posts it answers, and a teammate's limit is a bound the
@@ -114,10 +130,18 @@ export function takeKeyLimitOf(runId: string, sessionId: string): void {
  * @param inputs - What its rules are built from.
  */
 export function withChatMark(request: TurnStartRequest, inputs: RemoteRunInputs): RemoteRunInputs {
-  if (request.origin.kind === 'room' && !request.continues) return inputs;
-  if (isCleanStart(request)) return inputs;
-  if (chatMarksKept(request.sessionId).outsider !== true) return inputs;
-  return { ...inputs, marks: { ...inputs.marks, outsider: true } };
+  const store = getRunRecord()?.store;
+  const row = store && runMarksOf(store.frozen, request.runId);
+  const own = row && hasMarks(row) ? withMarks(inputs, row) : inputs;
+  if (request.origin.kind === 'room' && !request.continues) return own;
+  if (isCleanStart(request)) return own;
+  if (chatMarksKept(request.sessionId).outsider !== true) return own;
+  return withMarks(own, { outsider: true });
+}
+
+/** A run's inputs with more marks. */
+function withMarks(inputs: RemoteRunInputs, marks: StoredMarks): RemoteRunInputs {
+  return { ...inputs, marks: unionMarks(inputs.marks ?? {}, marks) };
 }
 
 /**

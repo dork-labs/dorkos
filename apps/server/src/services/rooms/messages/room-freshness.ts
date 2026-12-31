@@ -30,7 +30,11 @@
  * @module server/services/rooms/messages/room-freshness
  */
 import type { RoomEntry } from '@dorkos/shared/room-schemas';
-import { entryMarksOf, markRunningTurn } from '../../core/turn-power/turn-levels.js';
+import {
+  addEverOutside,
+  entryMarksOf,
+  markRunningTurn,
+} from '../../core/turn-power/turn-levels.js';
 import {
   hasMarks,
   mergeMarks,
@@ -44,6 +48,7 @@ import { authorRoomViewer } from '../../core/member-checks/member-gate.js';
 import { roomAuthorFactsById } from '../service/room-author-facts.js';
 import { roomWorkSpace } from '../service/room-work-space.js';
 import { projectEntry, UNTRUSTED_NOTE } from '../service/room-entry-projection.js';
+import { roomReadPassedOn } from '../service/room-read-sources.js';
 
 /** The most unseen messages a held post hands back; the newest are kept. */
 export const STALE_POST_SHOWN_MAX = 20;
@@ -191,9 +196,20 @@ export function holdIfStale(
   const unseen = unseenPosts(rooms, roomId, authorId);
   if (unseen.length === 0) return null;
   const marks = marksOfUnseen(rooms, roomId, unseen);
-  if (hasMarks(marks)) {
-    const sessions = new Set([callerSessionId, rooms.activeTurn(roomId, authorId)?.sessionId]);
-    for (const sessionId of sessions) if (sessionId) markRunningTurn(sessionId, marks);
+  const passed = roomReadPassedOn(
+    rooms,
+    unseen.map((entry) => ({ roomId, entry }))
+  );
+  // An unknown source the posts' kept records speak for (`recorded`) adds nothing to them.
+  const named = passed.sources.flatMap(({ source, carried }) =>
+    carried === 'recorded' ? [] : [source]
+  );
+  const sessions = new Set([callerSessionId, rooms.activeTurn(roomId, authorId)?.sessionId]);
+  for (const sessionId of sessions) {
+    if (!sessionId) continue;
+    if (hasMarks(marks)) markRunningTurn(sessionId, marks);
+    // And where the posts came from, as a room read of them passes on, on the reader's own record.
+    addEverOutside(sessionId, [...named, ...passed.saved]);
   }
   // Handed back now, so they count as read: a revised post goes through.
   for (const entry of unseen) noteSeen(roomId, authorId, entry.seq, callerSessionId);

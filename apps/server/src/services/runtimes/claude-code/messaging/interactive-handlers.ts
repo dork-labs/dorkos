@@ -59,10 +59,12 @@ import {
   hasAgentIdentity,
   IDENTITY_SCOPED_TOOLS,
 } from '../tool-gate/auto-allow.js';
+import { isKeyLevelReason } from '../tool-gate/key-level/rules-in-force.js';
 import {
-  carriesOutsiderMark,
+  answersOneCall,
   chosenFullAutonomy,
   gatePermissionMode,
+  keyLimitsTurn,
   neverAsks,
   resolveModeDecision,
   type CeilingedMode,
@@ -617,7 +619,8 @@ export function createCanUseTool(
       });
       // A held turn offers no "Always allow" (DOR-3204): it must not write a
       // standing rule into the folder.
-      const offered = carriesOutsiderMark(session) ? { ...context, suggestions: [] } : context;
+      // Nor does work a limited key started: the key's level decides each call.
+      const offered = answersOneCall(session) ? { ...context, suggestions: [] } : context;
       onCard(context.toolUseID);
       // A yes on a server for every agent's tool stays with this agent (DOR-3213 T9).
       return handleToolApproval(
@@ -653,7 +656,7 @@ export function createCanUseTool(
  * `shown` is the input as the card words it; the tool runs with `input`.
  */
 export function handleToolApproval(
-  session: InteractiveSession,
+  session: InteractiveSession & Parameters<typeof keyLimitsTurn>[0],
   toolUseId: string,
   toolName: string,
   input: Record<string, unknown>,
@@ -684,11 +687,13 @@ export function handleToolApproval(
     title: context.title,
     displayName: context.displayName,
     description: context.description,
-    decisionReason: context.decisionReason,
+    // The card's own line says a program started the work.
+    decisionReason: isKeyLevelReason(context.decisionReason) ? undefined : context.decisionReason,
     hasSuggestions: (context.suggestions?.length ?? 0) > 0,
     ...(alwaysAllowScope !== undefined ? { alwaysAllowScope } : {}),
     ...(alwaysAllowBreadth !== undefined ? { alwaysAllowBreadth } : {}),
     ...(alwaysAllowAdds !== undefined ? { alwaysAllowAdds } : {}),
+    ...(keyLimitsTurn(session) ? { startedByProgram: true } : {}),
   };
   if (alwaysAllowScope !== undefined) {
     logger.info('[handleToolApproval] always-allow suggestions offered', {

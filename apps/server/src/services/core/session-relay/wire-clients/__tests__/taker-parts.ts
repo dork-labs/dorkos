@@ -65,6 +65,7 @@ export function takerParts() {
     },
     saved: (runId, kind) => facts.some((fact) => fact.kind === kind && fact.runId === runId),
     chatKeyOf: (id) => id,
+    marksOwed: () => false,
     lost,
   });
   const feed = wireDispatcherFeed(turns);

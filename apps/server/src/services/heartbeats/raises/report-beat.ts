@@ -198,6 +198,7 @@ async function sendOtherLines(deps: ReportBeatDeps, report: ReportDelivery): Pro
   // message that carries them, whichever chat sends it (spec `fewer-asks` §8.2.1).
   const passedOn = [...byReader.values()].flat().flatMap((line) => line.beatId ?? []);
   if (deps.store.beatsMark(passedOn) !== 'clean') deps.store.markBeat(report.beatId);
+  deps.store.passBeatWordsOn(passedOn, report.beatId);
   let sent = 0;
   for (const [to, lines] of byReader) {
     await deps.outbox.deliverReport({

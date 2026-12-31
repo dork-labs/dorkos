@@ -44,11 +44,11 @@ import {
   defineCapability,
   type CapabilityDeps,
 } from '../../core/capabilities/capability-definition.js';
-import type { markCallerTurnWithSources } from '../../core/capabilities/mark-caller-turn.js';
 import type {
-  chatHoldsOutsideText,
-  chatReadSources,
-} from '../../core/turn-power/chat-outside-words.js';
+  markCallerTurnReadingChats,
+  markCallerTurnWithSources,
+} from '../../core/capabilities/mark-caller-turn.js';
+import type { chatHoldsOutsideText } from '../../core/turn-power/chat-outside-words.js';
 import { parseCarriedWords, rowCarriedSources } from './chat-message-ceiling.js';
 
 /**
@@ -58,9 +58,9 @@ import { parseCarriedWords, rowCarriedSources } from './chat-message-ceiling.js'
 export interface ReceivedMessageMarks {
   /** Whether a chat's messages may hold words from outside the team. */
   readonly chatHoldsOutsideText: typeof chatHoldsOutsideText;
-  /** Where a chat's words came from, as a read of them passes on. */
-  readonly chatReadSources: typeof chatReadSources;
-  /** Add those sources to the verified caller's running turn. */
+  /** Add where a chat's words came from to the verified caller's running turn. */
+  readonly markCallerTurnReadingChats: typeof markCallerTurnReadingChats;
+  /** Add the sources a message's row carried to the verified caller's running turn. */
   readonly markCallerTurnWithSources: typeof markCallerTurnWithSources;
 }
 
@@ -185,11 +185,10 @@ export const viewReceivedMessageCapability = (marks: ReceivedMessageMarks) =>
       const outsideWords =
         parseCarriedWords(row.ceilingJson) || marks.chatHoldsOutsideText(row.fromSessionId);
       // What the row carried when it was sent, and what its sender's chat holds now.
-      marks.markCallerTurnWithSources(
-        { sessionId: turn.chatId, identity: { agentPath: turn.agentPath } },
-        [...rowCarriedSources(row.ceilingJson), ...marks.chatReadSources(row.fromSessionId)],
-        'chat.view_received_message'
-      );
+      const reader = { sessionId: turn.chatId, identity: { agentPath: turn.agentPath } };
+      const carried = rowCarriedSources(row.ceilingJson);
+      marks.markCallerTurnWithSources(reader, carried, 'chat.view_received_message');
+      marks.markCallerTurnReadingChats(reader, [row.fromSessionId], 'chat.view_received_message');
       return {
         id: row.id,
         kind: row.kind,
