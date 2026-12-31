@@ -444,13 +444,13 @@ describe('end to end, against the fake harness', () => {
   }, 90_000);
 
   it('counts the user directories it wrote instead of asserting there were two', () => {
-    // The header used to say "the two user directories below" whatever the
-    // harness was. Claude Code's rounds write two; a run whose rounds wrote one
-    // has to say one.
     const both = runSmokeE2e('claude', 'ok', ['--free', '--scenario', 'user-tier']);
     expect(both.report).toContain('the two user directories below are inside it');
     const one = runSmokeE2e('opencode', 'ok', ['--scenario', 'user-tier', '--max-usd', '0.10']);
-    expect(one.report).not.toContain('opencode-probe');
+    if (process.platform === 'darwin' && !usesOwnedProbe()) {
+      expect(one.code).toBe(1);
+      expect(one.report).toContain('The turn did not start. Prepare the macOS observer');
+    } else expect(one.report).not.toContain('opencode-probe');
     expect(one.report).toContain('the one user directory below is inside it');
   }, 120_000);
 

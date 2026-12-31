@@ -75,6 +75,19 @@ export async function ownedProbe(
   const operation = new AbortController();
   const owners = new AbortController();
   const result: ProbeResult = { stdout: '', stderr: '', pid: 0, status: null, signal: null };
+  if (process.platform === 'darwin') {
+    const { directory, manifestSha256 } = descriptor();
+    if (!directory || !manifestSha256)
+      return {
+        ...result,
+        start: 'never-started',
+        cleanup: 'never-acquired',
+        error: {
+          code: 'EINVAL',
+          message: 'Prepare the macOS observer first. See contributing/paid-paths.md.',
+        },
+      };
+  }
   const stdout = capture();
   const stderr = capture();
   let allocation: Awaited<ReturnType<typeof allocatePosixSocketDirectory>> | undefined;

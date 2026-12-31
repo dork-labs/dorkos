@@ -72,10 +72,11 @@ vi.mock('../../services/runtimes/codex/transport/index.js', () => ({
   resolveCodexTransport: () => 'sdk',
 }));
 vi.mock('../../services/runtimes/doe/index.js', () => ({ DoeRuntime: stubRuntime('doe') }));
+const useCustody = vi.hoisted(() => vi.fn());
 vi.mock('../../services/runtimes/opencode/index.js', () => ({
   OpenCodeRuntime: stubRuntime('opencode'),
   OpenCodeSessionMap: class {},
-  openCodeServerManager: { usePlanners: vi.fn() },
+  openCodeServerManager: { usePlanners: vi.fn(), useCustody },
   planOpenCodeSidecar: vi.fn(),
   planOpenCodeTurn: vi.fn(),
 }));
@@ -97,6 +98,11 @@ describe('registering runtimes on an agent computer', () => {
     const registerHostRuntimes = vi.fn(async () => undefined);
     const result = await registerRuntimes({ ...DEPS, registerHostRuntimes });
     expect(registerHostRuntimes).not.toHaveBeenCalled();
+    if (process.platform === 'linux' || process.platform === 'darwin') {
+      expect(useCustody).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ start: expect.any(Function) })
+      );
+    }
     expect(registeredTypes()).toEqual(['opencode']);
     expect(runtimeRegistry.getDefaultType()).toBe('opencode');
     expect(result).toEqual({
