@@ -128,19 +128,6 @@ describe('salvageTelemetryDecision', () => {
 describe('salvageProtectedState', () => {
   const fresh = USER_CONFIG_DEFAULTS;
 
-  it('needs no telemetry carryover now that the channels default off', () => {
-    // `dorkos telemetry disable` / `dorkos config set` never touch
-    // `userHasDecided`, so there is no decision to carry. Since the Tier 1
-    // channels default OFF (ADR 260727-181825) the wipe lands on the protective
-    // value by itself, so nothing needs carrying — and nothing claims to.
-    const salvaged = salvageProtectedState(
-      { telemetry: { userHasDecided: false, install: false, heartbeat: false } },
-      fresh
-    );
-    expect(salvaged.telemetry).toBeUndefined();
-    expect(salvaged.leaves).toEqual({});
-  });
-
   it('drops a decision to keep sharing rather than raising exposure', () => {
     const sharing = { ...OPTED_OUT, install: true, heartbeat: true, usage: true };
     const salvaged = salvageProtectedState({ telemetry: sharing }, fresh);
@@ -283,9 +270,14 @@ describe('salvageProtectedState', () => {
   });
 
   it('survives an unreadable input without throwing — the caller is already failing', () => {
-    expect(salvageProtectedState(undefined, fresh)).toEqual({ leaves: {}, dropped: [] });
-    expect(salvageProtectedState('{ truncated', fresh)).toEqual({ leaves: {}, dropped: [] });
-    expect(salvageProtectedState(null, fresh)).toEqual({ leaves: {}, dropped: [] });
+    // It may have said no to any anonymous channel, so all three are kept off.
+    const leaves = {
+      'telemetry.install': false,
+      'telemetry.heartbeat': false,
+      'telemetry.usage': false,
+    };
+    for (const input of [undefined, '{ truncated', null])
+      expect(salvageProtectedState(input, fresh)).toEqual({ leaves, dropped: [] });
   });
 
   it('carries an upload allowlist narrower than the universal default', () => {
@@ -766,9 +758,9 @@ describe('ConfigManager recovery keeps protections (real conf + Ajv)', () => {
     manager.reset('telemetry');
 
     // Naming the section IS the explicit act, so it does exactly what it says —
-    // and what it says now lands on the defaults, which are off.
+    // and what it says now lands on the defaults: no value, which is off.
     expect(manager.get('telemetry').userHasDecided).toBe(false);
-    expect(manager.get('telemetry').install).toBe(false);
+    expect(manager.get('telemetry').install).toBeUndefined();
   });
 
   it('a reset never raises exposure, and re-arms the notice instead', () => {
@@ -781,9 +773,10 @@ describe('ConfigManager recovery keeps protections (real conf + Ajv)', () => {
 
     // Every channel, not just the one an earlier version of this test checked.
     const telemetry = manager.get('telemetry');
-    expect(telemetry.install).toBe(false);
-    expect(telemetry.heartbeat).toBe(false);
-    expect(telemetry.usage).toBe(false);
+    // No value is off.
+    expect(telemetry.install).toBeUndefined();
+    expect(telemetry.heartbeat).toBeUndefined();
+    expect(telemetry.usage).toBeUndefined();
     expect(telemetry.errorReporting).toBe(false);
     // The stored "no" to linking is carried: absent would follow usage (DOR-4999).
     expect(telemetry.linkAnalyticsToAccount).toBe(false);

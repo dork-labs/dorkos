@@ -2,13 +2,12 @@ import { ApprovalStepUpNote } from './ApprovalStepUpNote';
 import { HookApprovalCard } from './HookApprovalCard';
 import { useId } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
-import { Lock } from 'lucide-react';
 import { approvalHeading, type PendingApproval } from '@dorkos/shared/approval-schemas';
 import { revealHiddenCharacters } from '@dorkos/shared/marketplace-schemas';
-import { getPermissionArea, isFloorArea } from '@dorkos/shared/permissions';
+import { getPermissionArea } from '@dorkos/shared/permissions';
 import { Badge, Button } from '@/layers/shared/ui';
 import { cn } from '@/layers/shared/lib';
-import { AskCard, askExitTransition, NETWORK_ALWAYS_ALLOW_LINE } from '@/layers/features/ask';
+import { AskCard, askExitTransition } from '@/layers/features/ask';
 import { PaidActionMarker } from '@/layers/entities/connectors';
 import { agentLabelFrom } from '../lib/agent-label';
 import { receiptFor, suggestionLine } from '../lib/answer-words';
@@ -29,6 +28,7 @@ import {
 } from '../model/settling-approvals';
 import { useRequestText, useYesReady, type RequestText } from '../model/use-request-text';
 import { useChatCardNames, useSettledCard, type SettledCard } from '../model/use-settled-card';
+import { ApprovalAnswerNotes } from './ApprovalAnswerNotes';
 import { ApprovalAnswers } from './ApprovalAnswers';
 import { ApprovalAskLess } from './ApprovalAskLess';
 import { breakAtDots, SettingsLines } from './ApprovalDetailText';
@@ -60,9 +60,6 @@ const TIER_LABEL = {
  * base carries its own `md:h-8`.
  */
 const ANSWER_BUTTON = 'h-11 w-full px-2.5 text-xs md:h-7 md:w-auto';
-
-/** The line a floor-area card shows in place of Always allow. */
-export const FLOOR_AREA_LINE = 'Always allow isn’t offered here. This always needs your yes.';
 
 export interface ApprovalCardProps {
   /** The approval waiting on a decision. */
@@ -122,6 +119,12 @@ export interface ApprovalCardProps {
  * a request DorkOS cannot attribute to an agent, or an action with no area, it
  * is simply absent: no setting would help, and the card already says who asked.
  *
+ * ## A yes that covers the turn says so
+ *
+ * When DorkOS can't tell who started a chat, one Allow on a change to team work covers the rest of
+ * that turn (`coversTurn`). One line under the answers says it, there from the first draw, and the
+ * receipt says until when. If the turn ends first, both stop saying it.
+ *
  * ## After three one-time Allows, Always allow is suggested, once
  *
  * When the server says so (`suggestAlways`: this person answered Allow three
@@ -164,15 +167,15 @@ export interface ApprovalCardProps {
 export function ApprovalCard(props: ApprovalCardProps) {
   // Keyed: a card settles once, for one approval.
   const key = props.approval.approvalId;
-  const { markReason, detailWithheld } = props.approval;
-  return props.inChat && (markReason?.kind === 'reads' || detailWithheld) ? (
+  const { markReason, coversTurn, detailWithheld } = props.approval;
+  return props.inChat && (markReason?.kind === 'reads' || coversTurn || detailWithheld) ? (
     <NamedInChatCard key={key} {...props} />
   ) : (
     <SettlingCard key={key} {...props} namesReady />
   );
 }
 
-/** A chat's card with names, or a message's words, to find in the person's own list. */
+/** A chat's card with something to find in the person's own list ({@link useChatCardNames}). */
 function NamedInChatCard(props: ApprovalCardProps) {
   const { approval, ready } = useChatCardNames(props.approval);
   return <SettlingCard {...props} approval={approval} namesReady={ready} />;
@@ -196,6 +199,7 @@ function CapabilityApprovalCard({
   approval,
   onNetwork,
   settled,
+  turnOver,
   fonts,
   onDecided,
   inChat,
@@ -245,7 +249,8 @@ function CapabilityApprovalCard({
   const agentLabel = approval.requestedBy ? agentLabelFrom(approval.requestedBy) : 'this agent';
   // A paid run (DOR-4204 spec §4): money on the card, Allow once only.
   const spend = approval.serviceAction?.spend;
-  const [headingId, spendLineId] = [useId(), useId()];
+  const [headingId, spendLineId, wholeTurnId] = [useId(), useId(), useId()];
+  const coversTurn = approval.coversTurn === true && !turnOver;
   // A send that hides a recipient is decline-only too (DOR-4592); it keeps its action's name.
   const packageDecline = approval.cannotAllow === true && approval.packageLabel !== undefined;
   const heading =
@@ -258,9 +263,6 @@ function CapabilityApprovalCard({
           : (approval.serviceAction?.actionName ?? approval.capabilityTitle);
   const sentence = cardSentence(approval, requestText);
   const areaLabel = approval.area ? (getPermissionArea(approval.area)?.label ?? null) : null;
-  // A floor area never offers Always allow, and says why; every other reason it
-  // is absent needs no sentence (see the component docblock).
-  const floor = approval.area !== null && isFloorArea(approval.area);
   // From the network an answer is Allow once or Deny (DOR-2969): Always allow is
   // neither offered nor suggested, and one line says where it lives.
   const offersAlways =
@@ -520,7 +522,7 @@ function CapabilityApprovalCard({
               >
                 {spend && decision !== 'granted-always'
                   ? spendReceipt(decision, spend)
-                  : receiptFor(decision, agentLabel, approvalHeading(approval))}
+                  : receiptFor(decision, agentLabel, approvalHeading(approval), coversTurn)}
               </AskCard.Receipt>
             ) : (
               <>
@@ -558,7 +560,11 @@ function CapabilityApprovalCard({
                         className={ANSWER_BUTTON}
                         disabled={deciding || !yesReady}
                         aria-busy={deciding || undefined}
-                        aria-describedby={spend ? spendLineId : undefined}
+                        aria-describedby={
+                          [spend && spendLineId, coversTurn && wholeTurnId]
+                            .filter(Boolean)
+                            .join(' ') || undefined
+                        }
                         onClick={() =>
                           answer('granted', (callbacks) =>
                             grant.mutate(
@@ -635,23 +641,11 @@ function CapabilityApprovalCard({
                 </ApprovalAnswers>
               </>
             )}
-            {/* Why Always allow is missing, said once, and only where a setting
-              could never change it. */}
-            {onNetwork && approval.answerNeedsStepUp !== true && !decision && (
-              <p
-                data-slot="approval-network-line"
-                className="text-muted-foreground text-2xs flex items-center gap-1"
-              >
-                <Lock className="size-3" aria-hidden /> {NETWORK_ALWAYS_ALLOW_LINE}
-              </p>
-            )}
-            {floor && !decision && !onNetwork && (
-              <p
-                data-slot="approval-floor-line"
-                className="text-muted-foreground text-2xs max-w-xs @[34rem]/approval:text-right"
-              >
-                {FLOOR_AREA_LINE}
-              </p>
+            {!decision && (
+              <ApprovalAnswerNotes
+                {...{ approval, agentLabel, onNetwork, wholeTurnId }}
+                turnOver={!coversTurn}
+              />
             )}
           </div>
         </div>

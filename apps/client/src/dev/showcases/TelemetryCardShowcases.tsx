@@ -48,6 +48,36 @@ export function TelemetryCardShowcases() {
           <TelemetryInformMoment onClose={() => {}} linkTurnedOff />
         </Inline>
       </ShowcaseDemo>
+      <ShowcaseLabel>Informing, shown again after an update</ShowcaseLabel>
+      <ShowcaseDemo>
+        <Inline>
+          <TelemetryInformMoment
+            onClose={() => {}}
+            linkTurnedOff={false}
+            facts={{ repeated: true, keptOff: [] }}
+          />
+        </Inline>
+      </ShowcaseDemo>
+      <ShowcaseLabel>Informing, with one channel off in the file</ShowcaseLabel>
+      <ShowcaseDemo>
+        <Inline>
+          <TelemetryInformMoment
+            onClose={() => {}}
+            linkTurnedOff={false}
+            facts={{ repeated: false, keptOff: ['usage'] }}
+          />
+        </Inline>
+      </ShowcaseDemo>
+      <ShowcaseLabel>Informing again after an update, with one channel off</ShowcaseLabel>
+      <ShowcaseDemo>
+        <Inline>
+          <TelemetryInformMoment
+            onClose={() => {}}
+            linkTurnedOff={false}
+            facts={{ repeated: true, keptOff: ['usage'] }}
+          />
+        </Inline>
+      </ShowcaseDemo>
       <ShowcaseLabel>Explicit choice (gated or unknown region)</ShowcaseLabel>
       <ShowcaseDemo>
         <Inline>

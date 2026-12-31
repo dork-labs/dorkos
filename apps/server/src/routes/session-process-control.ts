@@ -15,6 +15,7 @@ import type { ChatProcessControl } from '../services/core/runtime-doors/chat-doo
 import { recordsForCopy } from '../services/core/turn-power/seat-marks.js';
 import { devtoolsCaptureStore } from '../services/session/index.js';
 import { recordChatFork } from '../services/work-graph/index.js';
+import { carryOriginRecord } from '../services/core/turn-power/chain-origin/origin-records.js';
 import { runtimeOf } from './session-detail-control.js';
 import { forkPlace } from './session-launcher.js';
 
@@ -53,6 +54,7 @@ export function sessionProcessControl(
         if (!forked) return { refused: copied ? 'FORK_FAILED' : 'FORK_CHAT_NOT_FOUND' };
         if (copied !== forked.id) keepRecords(forked.id);
         recordChatFork(internalId, forked.id);
+        carryOriginRecord(internalId, forked.id);
         return forked;
       } catch (err) {
         // The error says when a copy could not be deleted either, so a leftover can be found.

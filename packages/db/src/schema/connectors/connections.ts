@@ -115,6 +115,24 @@ export const connections = sqliteTable(
      * while it is off.
      */
     writesBackAttestedAt: text('writes_back_attested_at'),
+    /**
+     * When the person let agents they made change issues and comments in this account without
+     * asking, confirming that nothing posted there leaves the team. Null while that is off. It is
+     * a separate choice from {@link connections.writesBackUnasked}: neither ever sets the other.
+     * Only a person sets it, through the same operator-only route. A new sign-in clears it.
+     */
+    teamWritesConfirmedAt: text('team_writes_confirmed_at'),
+    /**
+     * When DorkOS first found that this account's issues don't read as synced elsewhere, so
+     * {@link connections.teamWritesConfirmedAt} could be offered. A record only: whether it can be
+     * turned on is worked out from `connector_sync_results` each time.
+     */
+    teamWritesReadyAt: text('team_writes_ready_at'),
+    /**
+     * When the person first answered that offer, by dismissing it or by turning the switch on. An
+     * answered offer doesn't come back; only a new sign-in clears it. Null while they haven't.
+     */
+    teamWritesDismissedAt: text('team_writes_dismissed_at'),
   },
   (table) => [
     uniqueIndex('connections_instance_external_ref_unique')

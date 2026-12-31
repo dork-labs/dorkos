@@ -12,6 +12,7 @@ import {
 } from '@/layers/entities/connectors';
 import { Button } from '@/layers/shared/ui';
 import { AgentApprovalLine } from './agent-request/AgentApprovalLine';
+import { TeamWritesOfferCard, useTeamWritesOffers } from './writes-back/TeamWritesOffers';
 import { accountAppName } from '../lib/app-list';
 import {
   miniAppWaitingLine,
@@ -60,7 +61,9 @@ interface NeedsYouProps {
  * requests that still need the person (an approved connect whose sign-in
  * may still be open, and an approved change DorkOS could not confirm). Each opens its
  * own dialog, except a mini app's: that one only leaves for its own page
- * outside the app, where no mini app code runs (DOR-3547). Below them, for
+ * outside the app, where no mini app code runs (DOR-3547), and an account
+ * whose issues agents may now be allowed to change: that one is answered
+ * right here. Below them, for
  * a day, requests another agent approved: done items with nothing to press,
  * so an agent's answer is seen, not silent.
  *
@@ -74,6 +77,7 @@ export function NeedsYou({ services, onOpenRequest, onOpenReview }: NeedsYouProp
   const pending = useConnectorManagementReviews('pending');
   const resolved = useConnectorManagementReviews('resolved');
   const miniApps = useMiniAppAccess();
+  const teamWrites = useTeamWritesOffers();
 
   const now = useMinuteClock();
   // A request another agent approved stays here for a day as a done item, so
@@ -111,7 +115,8 @@ export function NeedsYou({ services, onOpenRequest, onOpenReview }: NeedsYouProp
       (pending.data?.length ?? 0) +
       unsettled.length +
       approvedByAgents.length +
-      waitingMiniApps.length >
+      waitingMiniApps.length +
+      teamWrites.items.length >
     0;
   // Answered requests are where agents' approvals show: a failed read says so, never a gap.
   const approvalsFailed = answered.isError;
@@ -157,6 +162,13 @@ export function NeedsYou({ services, onOpenRequest, onOpenReview }: NeedsYouProp
             onOpen={() =>
               window.location.assign(miniAppAccessPageUrl(item.extensionId, item.service))
             }
+          />
+        ))}
+        {teamWrites.items.map((item) => (
+          <TeamWritesOfferCard
+            key={`team-writes-${item.connection.connectionId}`}
+            item={item}
+            onAnswered={teamWrites.onAnswered}
           />
         ))}
         {unsettled.map((review) => {

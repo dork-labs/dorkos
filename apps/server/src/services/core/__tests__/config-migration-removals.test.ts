@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { CONFIG_MIGRATIONS } from '../config-migrations/index.js';
 
-type Removal = { migration: string; removes: string[] };
+type Removal = { migration: string; removes: string[]; from?: Record<string, unknown> };
 const removals = JSON.parse(
   readFileSync(new URL('../config-migrations/removals.json', import.meta.url), 'utf8')
 ) as Record<string, Removal | string>;
@@ -66,9 +66,9 @@ describe('config-migrations/removals.json', () => {
       expect(body, `no config migration at ${version}`).toBeTypeOf('function');
       expect(body.name).toBe(entry.migration);
       for (const key of entry.removes) {
-        const data: Record<string, unknown> = {};
-        const store = storeOver(data);
-        store.set(key, 'qa-made-up-value');
+        const store = storeOver(structuredClone(entry.from ?? {}));
+        if (!entry.from) store.set(key, 'qa-made-up-value');
+        expect(store.has(key), `nothing at ${key} to remove`).toBe(true);
         body(store);
         expect(store.has(key), `${entry.migration} left ${key}`).toBe(false);
       }

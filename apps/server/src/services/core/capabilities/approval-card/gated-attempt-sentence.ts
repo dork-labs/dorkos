@@ -27,7 +27,7 @@ import type { CardDetail } from './tier-decision.js';
 import type { BoundCaller } from '../context/bound-caller.js';
 
 /** Who a card says asked: an agent, or a program or peer by its name. */
-type Asker = Pick<AgentIdentity, 'displayName' | 'agentPath'>;
+export type Asker = Pick<AgentIdentity, 'displayName' | 'agentPath'>;
 
 /**
  * Who a card says asked, and the label its approval records; neither for a

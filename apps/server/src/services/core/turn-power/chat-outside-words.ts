@@ -42,6 +42,7 @@ import {
 } from './live-outsider-turns.js';
 import {
   noteSwitchRead,
+  postsSwitchReadDraft,
   readSwitchLetThrough,
   recordOnlyReadInTurn,
 } from './mark-record/switch-reads.js';
@@ -60,6 +61,7 @@ export { markEventsOf } from './mark-record/mark-record.js';
 // What a message's rows carried, for the chat messages' launch and steer notes (§8.2).
 export { noteCarriedLaunch, noteTrustedCarry } from './carried-sources.js';
 export { everySourcePasses } from './mark-record/source-blocks.js';
+export { setSwitchReadDrafts } from './mark-record/switch-reads.js';
 
 /** Launch origins whose every turn is a stranger's: an outside agent, a connected app's event. */
 const OUTSIDE_LAUNCH_ORIGINS: ReadonlySet<string> = new Set(['outside-sender', 'connector-event']);
@@ -163,31 +165,6 @@ export function readTurnLetThrough(
   if (read !== false || chat === undefined) return read;
   const drafts = postsSwitchReadDraft(sessionId!);
   return drafts === false ? postsSwitchReadDraft(chat) : drafts;
-}
-
-/** Whether a chat is a room chat posting a draft a switch-read chat handed it. */
-type SwitchReadDrafts = (sessionId: string) => boolean;
-
-let switchReadDrafts: SwitchReadDrafts | undefined;
-
-/**
- * Set how a room chat running a hand-off from a chat the switch let a read through is found
- * (fewer asks D9): the rooms layer keeps that fact with the hand-off, so it outlives the drafting
- * chat's own record. With none set, no chat is one.
- *
- * @param next - The check, or `undefined`.
- */
-export function setSwitchReadDrafts(next: SwitchReadDrafts | undefined): void {
-  switchReadDrafts = next;
-}
-
-/** {@link SwitchReadDrafts}, failing closed: a check that throws is unreadable, never `false`. */
-function postsSwitchReadDraft(sessionId: string): boolean | 'unreadable' {
-  try {
-    return switchReadDrafts?.(sessionId) === true;
-  } catch {
-    return 'unreadable';
-  }
 }
 
 /**

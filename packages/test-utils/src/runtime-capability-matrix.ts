@@ -36,7 +36,7 @@ import {
   type RuntimeCapability,
 } from './runtime-capability-types.js';
 import { GUARD_CAPABILITIES } from './runtime-capability-guards.js';
-import { MEDIA_CAPABILITIES } from './runtime-capability-media.js';
+import { CLAUDE_CLI_PROBE, MEDIA_CAPABILITIES } from './runtime-capability-media.js';
 import {
   CODEX_RESUME_EVIDENCE,
   CODEX_SESSION_ID_EVIDENCE,
@@ -44,7 +44,7 @@ import {
   OPENCODE_RESUME_EVIDENCE,
   OPENCODE_SESSION_ID_EVIDENCE,
   PRODUCT_RUNTIME_CAPABILITIES,
-  SCRIPTED_TOOL_APPROVAL,
+  SCRIPTED,
 } from './runtime-capability-product.js';
 import { renderRuntimeCapabilityRows } from './runtime-capability-renderer.js';
 import { openCodeLive, STREAMING_CAPABILITIES } from './runtime-capability-streaming.js';
@@ -118,7 +118,7 @@ export const RUNTIME_CAPABILITIES: readonly RuntimeCapability[] = [
       codex: CODEX_RESUME_EVIDENCE,
       opencode: OPENCODE_RESUME_EVIDENCE,
       doe: yes,
-      'test-mode': { status: 'unverified', reason: TEST_FIXTURE },
+      'test-mode': SCRIPTED.resume,
     },
   },
   {
@@ -132,7 +132,7 @@ export const RUNTIME_CAPABILITIES: readonly RuntimeCapability[] = [
       codex: CODEX_SESSION_ID_EVIDENCE,
       opencode: OPENCODE_SESSION_ID_EVIDENCE,
       doe: yes,
-      'test-mode': { status: 'unverified', reason: TEST_FIXTURE },
+      'test-mode': SCRIPTED.sessionId,
     },
   },
   {
@@ -171,7 +171,7 @@ export const RUNTIME_CAPABILITIES: readonly RuntimeCapability[] = [
       },
       opencode: yes,
       doe: { status: 'not-supported', reason: 'DorkOS does not expose this feature.' },
-      'test-mode': { status: 'unverified', reason: TEST_FIXTURE },
+      'test-mode': SCRIPTED.fork,
     },
   },
 
@@ -189,7 +189,7 @@ export const RUNTIME_CAPABILITIES: readonly RuntimeCapability[] = [
       codex: yes,
       opencode: yes,
       doe: yes,
-      'test-mode': SCRIPTED_TOOL_APPROVAL,
+      'test-mode': SCRIPTED.approval,
     },
   },
 
@@ -250,8 +250,8 @@ export const RUNTIME_CAPABILITIES: readonly RuntimeCapability[] = [
     },
     cells: {
       'claude-code': {
-        status: 'unverified',
-        reason: 'Declared and offered; no test pins that a plan-mode turn changes nothing.',
+        status: 'partial',
+        reason: `In an ${CLAUDE_CLI_PROBE}, Plan mode asks before a Write and leaves the file untouched on refusal. Other tools and approval of the plan remain unverified.`,
       },
       codex: {
         status: 'not-supported',
@@ -421,7 +421,7 @@ export const RUNTIME_CAPABILITIES: readonly RuntimeCapability[] = [
       codex: yes,
       opencode: yes,
       doe: yes,
-      'test-mode': { status: 'unverified', reason: TEST_FIXTURE },
+      'test-mode': SCRIPTED.instructions,
     },
   },
   {
@@ -434,7 +434,7 @@ export const RUNTIME_CAPABILITIES: readonly RuntimeCapability[] = [
       codex: yes,
       opencode: yes,
       doe: yes,
-      'test-mode': { status: 'unverified', reason: TEST_FIXTURE },
+      'test-mode': SCRIPTED.grants,
     },
   },
 

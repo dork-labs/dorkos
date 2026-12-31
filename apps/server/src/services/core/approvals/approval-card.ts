@@ -86,6 +86,11 @@ export interface ApprovalCardLookups {
    */
   computerNameOf?: (hostRef: string) => string | undefined;
   /**
+   * Whether a yes to this card covers the rest of its turn right now
+   * (`core/prompts/team-write-turn-yes.ts`). The card's words only; no gate reads it.
+   */
+  coversTurn?: (approvalId: string) => boolean;
+  /**
    * The agent registered at a path now, so the card can wear its face. One registered
    * after the request never asked, so the card leaves it out.
    * A label could not say: an agent writes its own name, and may copy another's.
@@ -226,6 +231,7 @@ export function toPendingApproval(
     ...withServiceAction(row.serviceAction),
     ...withMarkReason(row, markReader !== false),
     ...(markReader === true ? withAskLess(row, markOffersNow) : {}),
+    ...(lookups.coversTurn?.(row.id) ? { coversTurn: true as const } : {}),
     ...withMarketplaceSummary(row.marketplaceSummary),
     // The raw path stays off the wire (see `requestedByPath`'s own comment); what
     // goes out is the one bit a surface needs, which is whether there is one.

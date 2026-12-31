@@ -1902,20 +1902,20 @@ export function runtimeConformance(
     });
 
     describe('messaging', () => {
-      it(`RT-STR-01: sendMessage yields well-formed StreamEvents and terminates with '${TERMINAL_EVENT_TYPE}'`, async () => {
+      it('RT-STR-01: sendMessage yields well-formed events ending with exactly one done', async () => {
         const runtime = makeRuntime();
         const sessionId = nextSessionId();
         runtime.ensureSession(sessionId, sessionOpts(runtime));
 
         const events = await drainTurn(runtime, sessionId);
 
-        expect(events.length).toBeGreaterThan(0);
+        expect(events.filter((event) => event.type === TERMINAL_EVENT_TYPE)).toHaveLength(1);
         for (const event of events) StreamEventSchema.parse(event);
         assertRuntimeTimingEvents(events);
 
         // The generator completed (the for-await above returned) AND the final
         // event is the turn-ending type — consumers key turn teardown on it.
-        expect(events[events.length - 1]!.type).toBe(TERMINAL_EVENT_TYPE);
+        expect(events.at(-1)?.type).toBe(TERMINAL_EVENT_TYPE);
       });
 
       it('any `usage` on a session_status is a well-formed UsageStatus', async () => {

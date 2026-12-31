@@ -6,6 +6,7 @@
  * @module services/core/config-migrations/v0-147-onward
  */
 import { clampPublishingLimits } from '@dorkos/shared/config-schema';
+import { channelsStoredOff, channelValuesAreOldDefaults } from '@dorkos/shared/telemetry-consent';
 
 /**
  * Seed `telemetry.destinations` (DOR-5000) where the stored `telemetry`
@@ -156,4 +157,32 @@ export function seedDorkBotSwitch(store: {
   if (section === null || typeof section !== 'object' || Array.isArray(section)) return;
   if ('dorkBot' in section) return;
   store.set('agents', { ...section, dorkBot: 'on' });
+}
+
+/**
+ * Drop the old seeded `false` from the three anonymous telemetry channels
+ * (ADR 261122-133041), where nobody answered and an earlier version already ran.
+ * That version stored `false` for each by default and never read it, so it
+ * says nothing about what the person wants; no stored value is off too, so
+ * nothing starts sending here. The notice is owed once more and says so.
+ *
+ * Kept: every value of an install that answered, and a `false` in a file
+ * somebody prepared before the first start (`channelValuesAreOldDefaults`
+ * tells them apart even when the file has no version and runs the whole
+ * chain). Running it twice changes nothing.
+ *
+ * @param store - The config store conf hands each migration.
+ */
+export function dropSeededChannelValues(store: {
+  get: (key: string) => unknown;
+  set: (key: string, value: unknown) => void;
+}): void {
+  const telemetry = store.get('telemetry');
+  if (telemetry === null || typeof telemetry !== 'object' || Array.isArray(telemetry)) return;
+  if (!channelValuesAreOldDefaults(telemetry)) return;
+  const off = channelsStoredOff(telemetry);
+  if (off.length === 0) return;
+  const kept: Record<string, unknown> = { ...telemetry };
+  for (const channel of off) delete kept[channel];
+  store.set('telemetry', kept);
 }

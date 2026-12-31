@@ -5,10 +5,9 @@
  */
 import type { MatrixCell, RuntimeCapability } from './runtime-capability-types.js';
 
-const IMAGE_INPUT_UNVERIFIED: MatrixCell = {
-  status: 'unverified',
-  reason: 'The composer sends the saved file path. How the agent receives the image needs a test.',
-};
+/** Shared offline checks for Claude Code image input and Plan mode. */
+export const CLAUDE_CLI_PROBE =
+  '[offline CLI test](../../apps/server/src/services/runtimes/claude-code/messaging/__tests__/capability-probes.binary.test.ts)';
 
 /** Image input and the tool images stored by the configured server. */
 export const MEDIA_CAPABILITIES: readonly RuntimeCapability[] = [
@@ -18,7 +17,10 @@ export const MEDIA_CAPABILITIES: readonly RuntimeCapability[] = [
     title: 'Attach images to a message',
     expected: 'Images the person attaches reach the agent with the message.',
     cells: {
-      'claude-code': IMAGE_INPUT_UNVERIFIED,
+      'claude-code': {
+        status: 'partial',
+        reason: `In an ${CLAUDE_CLI_PROBE}, Claude Code reads a saved PNG from the message and returns its exact bytes to a scripted model. The upload and delivery to a live model remain unverified.`,
+      },
       codex: {
         status: 'partial',
         reason:

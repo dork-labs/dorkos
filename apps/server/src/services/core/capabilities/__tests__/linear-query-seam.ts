@@ -1,7 +1,8 @@
 /**
  * The checked Linear query's reach (DOR-5645, Security's condition): only the agent-shell read
- * door runs it, only its own definition names the capability or the raw GraphQL action, and only
- * the connector domain registers it. Spread into the gate-bypass scan's list
+ * door runs an agent's query, only the sync check before a team write, or quietly after a call that
+ * succeeded, runs DorkOS's own, only its own definition names the capability or the raw GraphQL action, and only the connector domain
+ * registers it. Spread into the gate-bypass scan's list
  * (`gate-bypass-scan.test.ts`, through `bypass-identity.ts`), which fails on any other module.
  *
  * @module services/core/capabilities/__tests__/linear-query-seam
@@ -10,6 +11,7 @@ import type { ProtectedEffect } from './bypass-identity.js';
 
 const CAPABILITY = 'services/connectors/execution/linear-query/linear-query-capability.ts';
 const AUTHORIZATION = 'services/connectors/execution/linear-query/linear-query-authorization.ts';
+const SYNC_CHECK = 'services/connectors/access/team-writes/sync-check.ts';
 const DOOR = 'services/connectors/agent-shell/agent-shell-capabilities.ts';
 
 /** The query seam's effects. */
@@ -29,7 +31,9 @@ export const LINEAR_QUERY_SEAM_EFFECTS: ProtectedEffect[] = [
     call: 'executeCheckedQuery',
     allowed: {
       'services/connectors/execution/execution-broker.ts': 'the definition itself',
-      [CAPABILITY]: 'the query capability: its one caller (Security, DOR-5645)',
+      [CAPABILITY]: 'the query capability (Security, DOR-5645)',
+      [SYNC_CHECK]:
+        'reads where an issue or comment, or a team’s newest issues, are synced, before a team write or quietly after a call that succeeded: DorkOS’s own fixed queries, as the same agent, and the answer reaches no turn',
     },
   },
   {
@@ -38,6 +42,8 @@ export const LINEAR_QUERY_SEAM_EFFECTS: ProtectedEffect[] = [
     allowed: {
       [AUTHORIZATION]: 'the definition itself',
       [CAPABILITY]: 'the query capability, for the one call it is checking',
+      [SYNC_CHECK]:
+        'the sync check, before a team write or quietly after a call that succeeded, for its own fixed queries',
     },
   },
   {

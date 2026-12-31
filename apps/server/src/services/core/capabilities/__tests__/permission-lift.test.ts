@@ -161,6 +161,8 @@ describe('an Allowed saved on an action that asks by default', () => {
     async (id) => {
       setOutsideTextPort({ stopAt: () => 'off' });
       setTrustedSourcesPort({
+        appOf: () => undefined,
+        unaskedWritesIn: () => false,
         list: () => [],
         ownerMadeAt: () => true,
         outsideTextOff: () => true,

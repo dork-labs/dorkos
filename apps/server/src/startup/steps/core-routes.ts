@@ -12,7 +12,7 @@ import {
   accessChangeReads,
   approvedByField,
 } from '../../services/connectors/access/access-change-ledger.js';
-import { writesBackStore } from '../../services/connectors/access/writes-back-store.js';
+import { connectionWriteSwitches } from '../../services/connectors/access/team-writes-store.js';
 import path from 'node:path';
 import { setStepUpExtensionRiskInputs } from '../../services/extensions/step-up/step-up-extension-risk.js';
 import { useStepUpRiskLedgerFile } from '../../services/extensions/step-up/step-up-risk-ledger.js';
@@ -198,8 +198,8 @@ export function mountCoreRoutes(refs: ServerRefs, built: MountCoreRoutesInput) {
     miniAppAccessFor(() => settledExtensionRecords(refs.extensionManager));
   const connectionAccessDeps = {
     ledger: accessChangeReads(db),
-    // A person's per-app switch; never reachable by an agent (DOR-4794).
-    writesBack: writesBackStore(db),
+    // A person's per-app switches; never reachable by an agent (DOR-4794).
+    writesBack: connectionWriteSwitches(db),
     activity: activityService,
     miniAppAccess,
     sessionAccess: new ConnectorSessionAccessService({

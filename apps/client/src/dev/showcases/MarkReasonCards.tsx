@@ -128,6 +128,35 @@ export function MarkReasonCards({
           />
         </div>
       </ShowcaseDemo>
+
+      <ShowcaseLabel>One Allow covers the rest of the agent’s turn</ShowcaseLabel>
+      <ShowcaseDemo responsive>
+        <div className="w-full max-w-3xl">
+          <ApprovalList
+            approvals={['Scout', undefined].map((requestedBy, index) =>
+              sample({
+                approvalId: `01JZ000000000000000000008${index}`,
+                capabilityId: 'connectors.execute_write',
+                capabilityTitle: 'Change something in a connected app',
+                tier: 'act',
+                area: null,
+                alwaysOffered: false,
+                requestedBy,
+                summary: 'Update an issue in Linear',
+                serviceAction: {
+                  serviceId: 'linear',
+                  serviceName: 'Linear',
+                  accountLabel: 'Acme',
+                  actionName: 'Update issue',
+                  details: [{ label: 'Issue', value: 'GAR-12' }],
+                },
+                markReason: { kind: 'team-write', why: 'unplaced-chain' },
+                coversTurn: true,
+              })
+            )}
+          />
+        </div>
+      </ShowcaseDemo>
     </>
   );
 }

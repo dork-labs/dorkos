@@ -171,7 +171,7 @@ export function toMember(row: RoomMemberRow): RoomMember {
 export function toEntry(row: RoomEntryRow): RoomEntry {
   // Storage-only columns stay here: the turn id for the repeat rule, a mirrored room's timeline
   // position, which only orders reads, an import's source key, and what decides how the turns a
-  // post starts are held (its marks, its hold, and where its writers' words came from).
+  // post starts are held (its marks, its hold, where its writers' words came from, and who started its chain).
   const {
     dispatchId: _internalDispatchId,
     timelineBand: _timelineBand,
@@ -180,6 +180,7 @@ export function toEntry(row: RoomEntryRow): RoomEntry {
     turnMarks: _turnMarks,
     heldToDefault: _heldToDefault,
     writerSources: _writerSources,
+    chainOrigin: _chainOrigin,
     ...rest
   } = row;
   return {

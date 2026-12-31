@@ -735,6 +735,7 @@ export const CONFIG_WRITE_POLICY = {
   'telemetry.channelNotice.version': 'operator-only',
   'telemetry.channelNotice.informed': 'operator-only',
   'telemetry.channelNotice.cardShown': 'operator-only',
+  'telemetry.channelNotice.valuesStored': 'operator-only',
   // Where usage data goes and the keys for it (DOR-5000). Only the destination
   // doors on `/api/telemetry-destinations` write it, and `refuseDedicatedConfigPaths` refuses
   // it to every config door, so this is the second guard. Every field,

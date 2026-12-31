@@ -107,7 +107,13 @@ describe("a marked turn's note to a person", () => {
   });
 
   it('is still held with the "Outside text" switch Off', () => {
-    setTrustedSourcesPort({ list: () => [], ownerMadeAt: () => true, outsideTextOff: () => true });
+    setTrustedSourcesPort({
+      appOf: () => undefined,
+      unaskedWritesIn: () => false,
+      list: () => [],
+      ownerMadeAt: () => true,
+      outsideTextOff: () => true,
+    });
     expect(hold({ kind: 'group', approver: true })).toBe('messages');
   });
 

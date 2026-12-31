@@ -116,5 +116,6 @@ export function newApprovalRow(
         marketplaceSummary: null,
         ...requestTextOf(input.wholeRequest, input, row, isWholePackageCard(row)),
       };
+  input.onNewId?.(row.id);
   return { row: { ...row, ...text }, token };
 }

@@ -28,7 +28,7 @@ import {
   seatMessageNotice,
   SEAT_MESSAGE_BATCH_MAX,
 } from './seat-message-prompt.js';
-import { joinSeatCarry } from '@dorkos/shared/turn-start-carries';
+import { joinSeatCarry, strictestOrigin } from '@dorkos/shared/turn-start-carries';
 import { roomStartAnchor } from '../room-trigger/room-start-anchor.js';
 import { exchangeAllows, senderIsRoomMember } from './seat-message-guards.js';
 import type {
@@ -444,13 +444,16 @@ export class RoomSeatMessages implements RoomSeatMessagesPort {
         withRoomMarks(
           this.core,
           first.target.authorId,
-          joinSeatCarry(
-            ...batch.flatMap((item) => [
-              item.carried,
-              seatCarryOf(item.row),
-              carryFrom(item.row.fromSessionId, item.row.fromAgentPath),
-            ])
-          ),
+          {
+            ...joinSeatCarry(
+              ...batch.flatMap((item) => [
+                item.carried,
+                seatCarryOf(item.row),
+                carryFrom(item.row.fromSessionId, item.row.fromAgentPath),
+              ])
+            ),
+            chainOrigin: strictestOrigin(batch.map((item) => item.row.chainOrigin ?? 'unknown')),
+          },
           room,
           lastEntry
         ),
