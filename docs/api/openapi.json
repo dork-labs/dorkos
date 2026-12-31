@@ -147508,6 +147508,16 @@
               }
             }
           },
+          "501": {
+            "description": "`not_supported`: settings for a chat running on another computer can’t be changed here.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "502": {
             "description": "`signin_unreachable`: the remote server did not answer",
             "content": {
