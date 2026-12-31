@@ -167,11 +167,15 @@ describe('DorkOS picks the model', () => {
   });
 
   it('keeps the exact menu choice across served formats before using a base match', async () => {
-    const models = asyncInFormat([
+    const catalog = [
       model('orchard', ['anthropicMessages']),
       model('orchard[1m]', ['openaiChat'], ['openaiChat']),
-    ]);
-    const menu = await listDoeCreditsModels({ token: () => everyFormat, models });
+    ];
+    const models = asyncInFormat(catalog);
+    const menu = await listDoeCreditsModels({
+      token: () => everyFormat,
+      catalog: async () => ({ models: catalog, fresh: true }),
+    });
     expect(menu[0]?.value).toBe('orchard[1m]');
     const choose = (...candidates: string[]) =>
       chooseDoeCreditsInference(candidates, {
@@ -283,14 +287,31 @@ describe('DorkOS picks the model', () => {
   it('lists the picked format with the pick first, described as chosen by DorkOS', async () => {
     const options = await listDoeCreditsModels({
       token: () => everyFormat,
-      models: asyncInFormat(CATALOG),
+      catalog: async () => ({ models: CATALOG, fresh: true }),
     });
     expect(options.map((o) => [o.value, o.description, o.isDefault ?? false])).toEqual([
       ['a-best', CHOSEN_BY_DORKOS, true],
       ['a-other', '', false],
     ]);
     expect(options.every((o) => o.paidFromCredits)).toBe(true);
+    expect(options.some((o) => o.creditsListOutOfDate)).toBe(false);
   });
+
+  it.each([true, false])(
+    'keeps the stale warning with a later recommendation = %s',
+    async (pick) => {
+      const models = [
+        model('apple', ['anthropicMessages']),
+        model('pear', ['openaiChat'], pick ? ['openaiChat'] : []),
+      ];
+      const catalog = vi.fn(async () => ({ models, fresh: false }));
+      const options = await listDoeCreditsModels({ token: () => everyFormat, catalog });
+      expect(catalog).toHaveBeenCalledOnce();
+      expect(options.map((o) => [o.value, o.creditsListOutOfDate, !!o.isDefault])).toEqual([
+        [pick ? 'pear' : 'apple', true, pick],
+      ]);
+    }
+  );
 
   it('reads as ready on credits with no token yet, and needs a pick once one is held', () => {
     const base = { inUse: () => true, linked: () => true, models: inFormat(CATALOG) };
