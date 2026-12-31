@@ -8,10 +8,20 @@
  *
  * @module services/runtimes/codex/agent-context
  */
+import type { AgentHome } from '@dorkos/shared/agent-facts';
+import { buildAgentContextAppend } from '../shared/agent-context.js';
+import { buildHomeSkillsBlock } from '../shared/home-skills-block.js';
 import { buildRoomToolsBlock } from '../shared/room-tools-context.js';
 import type { DorkosMcpInjection } from '../shared/dorkos-mcp-injection.js';
 import { renderAgentToolGuidance } from '../shared/tools/agent-tool-guidance.js';
 import { CODEX_DORKOS_TOOL_PREFIX } from '../../core/tool-names/tool-names.js';
+
+/** Include a named Home reference before the stable context digest is computed. */
+export function buildCodexContextAppend(home: AgentHome | undefined, cwd: string, named?: string) {
+  return buildAgentContextAppend(home, cwd, undefined, {
+    homeSkills: (agent, folder) => buildHomeSkillsBlock(agent, folder, named),
+  });
+}
 
 /**
  * Where a Codex agent drives a browser (DOR-4357). On macOS, Codex's own

@@ -164,3 +164,14 @@ export function commandIntentTokens(): ReadonlySet<string> {
   }
   return tokens;
 }
+
+/** The Home file a person named on one turn, with no grant to read or run it. */
+export interface HomeSkillReference {
+  namedHomeSkill?: string;
+}
+
+/** Read only a leading slash name. Built-in commands take precedence over skills. */
+export function homeSkillReference(content: string): HomeSkillReference {
+  const name = /^\/([\w-]+)(?=\s|$)/u.exec(content)?.[1];
+  return name && !resolveCommandIntent(name) ? { namedHomeSkill: name } : {};
+}

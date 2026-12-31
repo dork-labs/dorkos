@@ -76,7 +76,6 @@ import { readLogBackedHistory } from '../../session/log-backed-history.js';
 import { SessionLockManager, runtimeLockHolder } from '../../session/session-lock.js';
 import { logger } from '../../../lib/logger.js';
 import { DEFAULT_CWD } from '../../../lib/resolve-root.js';
-import { buildAgentContextAppend } from '../shared/agent-context.js';
 import { homeOf, turnAgentOf, type AgentHome } from '@dorkos/shared/agent-facts';
 import { runtimeFacts } from '../agent-facts.js';
 import {
@@ -131,7 +130,7 @@ import { dorkosToolsPosture } from '../shared/dorkos-mcp-injection.js';
 import { resolveCodexLaunchTools } from './mcp-server-config.js';
 import { codexTurnPrompt, grantedWritableDirectories } from './turn-input.js';
 import { CodexContextGate } from './context-gate.js';
-import { buildCodexAgentContext } from './agent-context.js';
+import { buildCodexAgentContext, buildCodexContextAppend } from './agent-context.js';
 import { enumerateCodexMcpServers } from './enumerate-mcp-servers.js';
 import { skillCommandsFor } from '../shared/home-skill-commands.js';
 import type { ConnectorRuntimeMcpInjection, ConnectorRuntimeTools } from '../connector-tools.js';
@@ -915,7 +914,7 @@ export class CodexRuntime implements AgentRuntime {
       // per turn IN the conversation. {@link CodexContextGate} decides which half
       // this turn owes: the whole append when the thread has not been told (or the
       // agent was edited since), else the memory block alone, which changes mid-thread.
-      const append = await buildAgentContextAppend(agentPath, cwd);
+      const append = await buildCodexContextAppend(agentPath, cwd, opts?.namedHomeSkill);
       const selection = this.contextGate.select(sessionId, append);
 
       // The room verbs and the Blocked-area lines ride outside the gate, per turn.

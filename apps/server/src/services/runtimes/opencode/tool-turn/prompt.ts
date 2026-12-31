@@ -111,7 +111,8 @@ export async function dispatchOpenCodePrompt(
     !!opts?.roomTurn,
     undefined,
     dorkosApplied ? await offeredAgentTools?.() : undefined,
-    turnShownTools({ ids: [sessionId], runId: opts?.runId }).blockedNote
+    turnShownTools({ ids: [sessionId], runId: opts?.runId }).blockedNote,
+    command || opts?.packageCommand ? undefined : opts?.namedHomeSkill
   );
   // On credits the prompt always names the credits provider: the
   // session's model when it is a credits model, else the default one.

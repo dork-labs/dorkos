@@ -432,20 +432,19 @@ describe('the outside words a row another chat sent carries on (DOR-4029)', () =
     expect(seen).toEqual([false, false]);
   });
 
-  // DOR-4693: the note is the turn's, not the chat's. Only a room turn ever cleared it, so in a
-  // direct chat one agent message that carried outside words marked every owner turn after it.
+  // DOR-4693: outside words in a direct chat used to mark every later owner turn.
   it('clears for the owner’s own next send, which carries none', async () => {
     setQueuedChatWordsResolver(() => true);
     const seen: boolean[] = [];
     runtime.withScenarios([noting(seen), noting(seen)]);
     await send('from a marked chat', CHAT_A);
     await settle();
-    await send('the owner, afterwards', PERSON, OWNER);
+    await send('/plan-trip next week', PERSON, OWNER);
     await settle();
     expect(seen).toEqual([true, false]);
+    expect(runtime.sendMessage.mock.calls[1]![2]).toMatchObject({ namedHomeSkill: 'plan-trip' });
   });
 
-  // Security's condition: only the owner's own clean send ends it.
   it.each([
     ['a chat message whose sender held a mark, even with no words', CHAT_A, {}],
     ['a heartbeat', 'heartbeat', { turnStarter: 'agent', unattended: true }],
@@ -464,9 +463,10 @@ describe('the outside words a row another chat sent carries on (DOR-4029)', () =
     noteRoomTurnWords(session, true);
     const seen: boolean[] = [];
     runtime.withScenarios([noting(seen)]);
-    await send('next', clientId, extra);
+    await send('/plan-trip next week', clientId, extra);
     await settle();
     expect(seen).toEqual([true]);
+    expect(runtime.sendMessage.mock.calls[0]![2]).not.toHaveProperty('namedHomeSkill');
     setQueuedChatHoldResolver(undefined);
   });
 
