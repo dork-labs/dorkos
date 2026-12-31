@@ -27,23 +27,27 @@ import os from 'node:os';
 import * as childProcess from 'node:child_process';
 import path from 'node:path';
 import type { AddressInfo } from 'node:net';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, inject, it, vi } from 'vitest';
+import type { LaneReader } from '@dorkos/test-utils/run-custody';
 import type { StreamEvent } from '@dorkos/shared/types';
-import { buildSidecarSpawnEnv } from '../server-manager.js';
+import { buildSidecarSpawnEnv, OpenCodeServerManager } from '../server-manager.js';
 import { OPENCODE_OWN_PLAN } from '../credits-sidecar.js';
 import { PROJECT_PLUGINS_CODE } from '../messaging/project-plugin-guard.js';
 import { preparePluginDependencies } from './project-plugin-settlement/prepare-plugin-dependencies.js';
 import { observeAfterProjectCalls } from './project-plugin-settlement/observe-after-project-calls.js';
 import { createPluginProofDiagnostics } from './project-plugin-settlement/plugin-proof-diagnostics.js';
+import { connectPosixWorker } from './custody/posix-endpoint.js';
+import { acquireWorkerCustody } from './custody/worker.js';
+import { createPinnedManagerCustody } from './pinned-manager-custody.js';
+import { OFFLINE_PROXY_ENV, pinnedOpenCode } from './pinned-opencode.js';
 import {
-  OFFLINE_PROXY_ENV,
-  pinnedOpenCode,
-  runPinnedOpenCode,
-  guardedOpenCodeSpawn,
-} from './pinned-opencode.js';
+  guardPinnedOpenCodePort,
+  isPinnedFixtureCleanupUncertain,
+  runOwnedPinnedOpenCode,
+} from './pinned-opencode-owned.js';
 import { throughTestSeam } from '../../../../__tests__/setup/turn-rules-wiring.js';
 
-// Keep the real OS process, while observing manager launches as well as CLI launches.
+// A future fallback to a direct launch must fail before the binary runs.
 vi.mock('node:child_process', async (importOriginal) => {
   const actual = await importOriginal<typeof import('node:child_process')>();
   return { ...actual, spawn: vi.fn(actual.spawn) };
@@ -114,41 +118,81 @@ function projectWithMarkerPlugin(root: string, marker: string): string {
   return project;
 }
 
-/** Run `opencode run` in `cwd` until it exits; 100 s at most. */
-async function runOnce(cwd: string, env: Record<string, string>): Promise<string> {
-  return runPinnedOpenCode(['run', '-m', 'fake/x', 'hello'], { cwd, env }, async (child) => {
-    let output = '';
-    child.stdout.on('data', (data) => (output += String(data)));
-    child.stderr.on('data', (data) => (output += String(data)));
-    await new Promise<void>((resolve) => {
-      // Let the run finish: the plugin is imported after the first model call.
-      const deadline = setTimeout(resolve, 100_000);
-      child.once('close', () => {
-        clearTimeout(deadline);
-        resolve();
-      });
-    });
-    return output;
+/** Observe both output lanes through native close, with the original 100 s limit. */
+async function runControl(
+  binary: string,
+  cwd: string,
+  env: Record<string, string>,
+  signal: AbortSignal
+): Promise<void> {
+  const worker = await acquireWorkerCustody({
+    admitted: true,
+    provided: inject('openCodeCustody'),
+    signal,
+    deadline: null,
+    connect: connectPosixWorker,
   });
+  const run = async () => {
+    signal.throwIfAborted();
+    const child = await guardPinnedOpenCodePort(worker.channel.port).start(
+      {
+        executable: binary,
+        argv: ['run', '-m', 'fake/x', 'hello'],
+        cwd,
+        env,
+        stdio: { stdin: 'pipe', stdout: 'pipe', stderr: 'pipe' },
+      },
+      signal
+    );
+    return runOwnedPinnedOpenCode(child, async (owned) => {
+      const observed = diagnostics.native(owned, 'run');
+      const drain = async (lane?: LaneReader) => {
+        if (!lane) throw new Error('Plugin control output was unavailable');
+        for (;;) {
+          const result = await lane.read();
+          if (result.kind === 'eof') return;
+          if (result.kind === 'error') throw new Error('Plugin control output failed');
+        }
+      };
+      let deadline: ReturnType<typeof setTimeout> | undefined;
+      try {
+        await Promise.race([
+          Promise.all([owned.close, drain(observed.stdout), drain(observed.stderr)]),
+          new Promise<never>((_, reject) => {
+            deadline = setTimeout(() => reject(new Error('Plugin control timed out')), 100_000);
+          }),
+        ]);
+        signal.throwIfAborted();
+      } finally {
+        clearTimeout(deadline);
+      }
+    });
+  };
+  const [result] = await Promise.allSettled([run()]);
+  const [cleanup] = await Promise.allSettled([worker.close()]);
+  if (cleanup.status === 'rejected') {
+    if (result.status === 'rejected')
+      throw new AggregateError([result.reason, cleanup.reason], 'Plugin control cleanup failed');
+    throw cleanup.reason;
+  }
+  if (result.status === 'rejected') throw result.reason;
 }
 
 describe.skipIf(BINARY === null)('a project plugin on the real OpenCode (DOR-4394)', () => {
   let root: string;
   let calls: string[];
   let model: Awaited<ReturnType<typeof fakeModel>>;
-  let manager: { shutdown: () => Promise<void> } | undefined;
+  let manager: OpenCodeServerManager;
+  let custody: ReturnType<typeof createPinnedManagerCustody> | undefined;
+  const suite = new AbortController();
+  let retainControl = false;
 
   let dependencies: Awaited<ReturnType<typeof preparePluginDependencies>> | undefined;
-  const integrityChecks: Promise<void>[] = [];
   beforeAll(async () => {
     const realSpawn = vi.mocked(childProcess.spawn).getMockImplementation()!;
     vi.spyOn(childProcess, 'spawn').mockImplementation(((binary, args, options) => {
-      if (binary !== BINARY) return realSpawn(binary, args ?? [], options ?? {});
-      const result = guardedOpenCodeSpawn(realSpawn, binary, args ?? [], options ?? {});
-      integrityChecks.push(result.verified);
-      const role = args?.[0];
-      diagnostics.native(result.child, role === 'run' || role === 'serve' ? role : 'other');
-      return result.child;
+      if (binary === BINARY) throw new Error('Direct OpenCode plugin fixture launch refused');
+      return realSpawn(binary, args ?? [], options ?? {});
     }) as typeof childProcess.spawn);
     root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'oc-plugin-guard-live-')));
     calls = [];
@@ -208,27 +252,56 @@ describe.skipIf(BINARY === null)('a project plugin on the real OpenCode (DOR-439
       })
     );
     (await import('../../../core/config-manager.js')).initConfigManager(dorkHome);
+    custody = createPinnedManagerCustody(inject('openCodeCustody'), suite.signal, {
+      acquire: acquireWorkerCustody,
+      guard(port) {
+        const pinned = guardPinnedOpenCodePort(port);
+        return {
+          async start(request, signal) {
+            return diagnostics.native(await pinned.start(request, signal), 'serve');
+          },
+        };
+      },
+    });
+    manager = new OpenCodeServerManager({ custody: custody.port });
   }, 120_000);
 
+  // Vitest can move on after an interrupted control. Its fixture is no
+  // longer safe to reuse until the separate worker has joined.
+  beforeEach(() => {
+    if (retainControl) throw new Error('Previous plugin control cleanup was not confirmed');
+  });
+
   afterAll(async () => {
-    try {
+    const [shutdown] = await Promise.allSettled([manager?.shutdown()]);
+    const proof = custody?.report();
+    suite.abort();
+    vi.restoreAllMocks();
+    vi.unstubAllEnvs();
+    const failures = [
+      ...(shutdown.status === 'rejected' ? [shutdown.reason] : []),
+      ...(proof?.failures ?? []),
+    ];
+    await model?.close();
+    if (shutdown.status === 'rejected' || proof?.retain || retainControl)
+      failures.push(new Error('Plugin fixture cleanup unconfirmed, retaining its working folder'));
+    else {
       try {
-        await manager?.shutdown();
-      } finally {
-        await Promise.all(integrityChecks);
         await dependencies?.verifyUnchanged();
         if (dependencies)
           console.info(`[opencode-plugin-proof] dependency-seal-after-close ${dependencies.seal}`);
+      } catch (error) {
+        failures.push(error);
       }
-    } finally {
-      vi.restoreAllMocks();
-      vi.unstubAllEnvs();
-      await model?.close();
       if (root) fs.rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
     }
+    if (failures.length) throw new AggregateError(failures, 'Plugin fixture shutdown failed');
   });
 
-  it('control: the switch alone does not stop the plugin, so the marker is a real signal', async () => {
+  it('control: the switch alone does not stop the plugin, so the marker is a real signal', async ({
+    signal,
+  }) => {
+    if (!BINARY) throw new Error('Pinned plugin control unavailable');
     const marker = path.join(root, 'control-marker');
     const project = projectWithMarkerPlugin(path.join(root, 'control'), marker);
     // Its own data, state and cache folders: a finished `opencode run` must
@@ -249,23 +322,24 @@ describe.skipIf(BINARY === null)('a project plugin on the real OpenCode (DOR-439
     // The run stays alive until the import has had its chance; the assertion
     // is unchanged, so a plugin that never loads still fails this.
     holdReply = () => !fs.existsSync(marker);
-    let output: string;
     try {
-      output = await runOnce(project, env);
+      retainControl = true;
+      await runControl(BINARY, project, env, signal);
+      retainControl = false;
+    } catch (error) {
+      retainControl = isPinnedFixtureCleanupUncertain(error);
+      throw error;
     } finally {
       holdReply = undefined;
     }
-    expect(fs.existsSync(marker), output).toBe(true);
+    expect(fs.existsSync(marker)).toBe(true);
   }, 150_000);
 
   it("DorkOS refuses a real prompt there, and the plugin's code never runs", async () => {
     const marker = path.join(root, 'guarded-marker');
     const project = projectWithMarkerPlugin(path.join(root, 'guarded'), marker);
-    const { OpenCodeServerManager } = await import('../server-manager.js');
     const { OpenCodeRuntime } = await import('../opencode-runtime.js');
-    const live = new OpenCodeServerManager();
-    manager = live;
-    const runtime = new OpenCodeRuntime({ provider: live });
+    const runtime = new OpenCodeRuntime({ provider: manager });
     runtime.ensureSession('guarded', { permissionMode: 'default', cwd: project });
     const before = calls.length;
 
@@ -302,12 +376,7 @@ describe.skipIf(BINARY === null)('a project plugin on the real OpenCode (DOR-439
   it('the calls DorkOS makes outside a turn do not import it either (Security Should 1)', async () => {
     const marker = path.join(root, 'side-marker');
     const project = projectWithMarkerPlugin(path.join(root, 'side'), marker);
-    const { OpenCodeServerManager } = await import('../server-manager.js');
-    const live =
-      (manager as InstanceType<typeof OpenCodeServerManager> | undefined) ??
-      new OpenCodeServerManager();
-    manager = live;
-    const client = await diagnostics.call('getClient', () => live.getClient(project));
+    const client = await diagnostics.call('getClient', () => manager.getClient(project));
     const query = { query: { directory: project } };
     // The four calls DorkOS sends with a project folder outside a turn: a new
     // session's bind, MCP status, the config read beside it, and the model list.
