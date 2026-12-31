@@ -221,17 +221,14 @@ describe('isHelperWorking, the question the stall watchdog asks', () => {
     expect(harness.pump.isHelperWorking()).toBe(false);
   });
 
-  // DOR-2717. A Monitor, a Workflow or a backgrounded MCP task is just as
+  // DOR-2717. A Workflow or a backgrounded MCP task is just as
   // silent between its steps as a helper, and the watchdog cut them at ten
   // minutes. Every live task type now excuses a silent turn.
-  it.each(['monitor', 'local_workflow', 'mcp_task'])(
-    'answers yes while a %s task runs',
-    async (type) => {
-      const harness = await warmPump();
-      await runTask(harness, type as BackgroundTaskType);
-      expect(harness.pump.isHelperWorking()).toBe(true);
-    }
-  );
+  it.each(['local_workflow', 'mcp_task'])('answers yes while a %s task runs', async (type) => {
+    const harness = await warmPump();
+    await runTask(harness, type as BackgroundTaskType);
+    expect(harness.pump.isHelperWorking()).toBe(true);
+  });
 
   it('answers no for a background shell alone, so a dev server cannot hide a hung turn', async () => {
     const harness = await warmPump();
@@ -335,8 +332,8 @@ describe('an open turn that is still talking is never past the ceiling', () => {
   it('ends a chain of short turns at 16 hours of nonstop work', async () => {
     let turnOpen = false;
     const harness = await warmPump({ hasRuntimeTurnOpen: () => turnOpen });
-    // A Monitor stays live across every turn, so the process is never quiet.
-    await runTask(harness, 'monitor');
+    // A Workflow stays live across every turn, so the process is never quiet.
+    await runTask(harness, 'local_workflow');
     // Turn after turn the agent starts itself, each one hour, back to back.
     for (let hour = 1; hour <= 15; hour += 1) {
       await harness.emit(assistantMessage());

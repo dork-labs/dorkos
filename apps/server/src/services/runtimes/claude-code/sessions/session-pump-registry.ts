@@ -96,6 +96,7 @@ import {
 import type { TurnSlotAnswer, TurnSlotAsk } from '@dorkos/shared/dispatch-hold';
 import { WarmSlotBook } from './warm-slot-book.js';
 import { coldProgramStarted, coldTurnsRunning, SlotLine } from './slot-wait/slot-line.js';
+import { lastResortOrder } from './slot-wait/last-resort.js';
 import { resolveMaxWarmSessions } from './slot-wait/warm-ceiling-size.js';
 import { waitsBehindReclaimGrace } from './slot-wait/warm-pool-options.js';
 import type { PumpStopReason, PumpTeardownReason } from './session-pump-contract.js';
@@ -141,6 +142,12 @@ export interface AcquirePumpOptions extends Omit<SessionPumpOptions, 'sessionId'
    * on the turn, so it may take a process inside its grace rather than wait.
    */
   skipReclaimGrace?: () => boolean;
+  /**
+   * When this session's oldest job in the load gate joined the line, or
+   * `undefined` when it has none (`slot-wait/gate-jobs.ts`). Asked, with the
+   * background tasks its process names as live, before the last resort closes it.
+   */
+  gateJobJoinedAt?: (liveTaskIds: readonly string[]) => number | undefined;
 }
 
 /** A pump plus the per-session bounds its acquire was held to. */
@@ -149,6 +156,7 @@ interface PumpEntry {
   warmIdleMs: number;
   reclaimGraceMs: number;
   skipReclaimGrace?: () => boolean;
+  gateJobJoinedAt?: AcquirePumpOptions['gateJobJoinedAt'];
   /** When the pump last went WARM, or undefined while it is not WARM. */
   warmSince?: number;
   /** The armed idle timer, or undefined when this session is not sitting warm. */
@@ -171,7 +179,7 @@ export class SessionPumpRegistry {
   private readonly line = new SlotLine(this.slots, {
     occupied: () => this.liveCount() + coldTurnsRunning(),
     isClosing: () => this.closing.size > 0,
-    reclaim: (key, skipsGrace) => this.reclaimWarmSlot(key, skipsGrace),
+    reclaim: (key, skipsGrace, waitedMs) => this.reclaimWarmSlot(key, skipsGrace, waitedMs),
   });
   /** Sessions whose launch is waiting for a slot. */
   private readonly waitingLaunches = new Set<string>();
@@ -235,6 +243,7 @@ export class SessionPumpRegistry {
       onWaitingForSlot,
       reclaimGraceMs,
       skipReclaimGrace,
+      gateJobJoinedAt,
       ...pumpOpts
     } = opts;
     const ceiling = typeof maxWarmSessions === 'function' ? maxWarmSessions : () => maxWarmSessions;
@@ -255,6 +264,7 @@ export class SessionPumpRegistry {
       warmIdleMs,
       reclaimGraceMs: reclaimGraceMs ?? 0,
       skipReclaimGrace,
+      gateJobJoinedAt,
     });
     liveRegistries.add(this);
     return pump;
@@ -820,9 +830,15 @@ export class SessionPumpRegistry {
    * @param asking - The session wanting the slot, which never reclaims itself
    * @param ignoresGrace - Whether a person waits on it, so no grace holds it back:
    *   LRU still takes the process that has been quiet longest
+   * @param waitedMs - How long it has waited, which bounds how long a chat with a
+   *   job in the load gate is spared
    * @returns True when a process was closed, false when none could be
    */
-  private async reclaimWarmSlot(asking: string, ignoresGrace: boolean): Promise<boolean> {
+  private async reclaimWarmSlot(
+    asking: string,
+    ignoresGrace: boolean,
+    waitedMs: number
+  ): Promise<boolean> {
     const candidates: string[] = [];
     const now = Date.now();
     let graceLeft = Infinity;
@@ -851,9 +867,9 @@ export class SessionPumpRegistry {
       }
     }
     // The last resort (DOR-2065, DOR-2717): a process holding for nothing but
-    // background shells and session timers. Either can run for ever (a dev
-    // server, a `/loop`), so twelve of them must not lock every other chat out.
-    // Never a helper, a Monitor or an owed delivery — those still refuse. The
+    // background shells and session timers. Never a helper or an owed delivery —
+    // those still refuse; a Monitor is a shell to the CLI, so it may go. A chat
+    // with a job in the load gate is spared for a while (`last-resort.ts`). The
     // reclaim itself wakes nobody (its woken turn would only reclaim the next
     // slot), so a chat holding a `/loop` is not relaunched for ever. The agent
     // hears on its next turn: DorkOS's note for the jobs, the CLI's own resume
@@ -862,13 +878,25 @@ export class SessionPumpRegistry {
     // ended its turn holding only timers, which leave no stop line, may still be
     // woken once by the held-work watch
     // (`conversations/chat-messages/report-back/held-work-watch.ts`).
-    for (const sessionId of this.slots.leastRecentFirst(candidates)) {
+    const holding = this.slots.leastRecentFirst(candidates).flatMap((sessionId) => {
+      const entry = this.entries.get(sessionId);
+      if (entry?.pump.isHoldingOnlyReclaimable() !== true) return [];
+      return [{ sessionId, gateJobJoinedAt: entry.gateJobJoinedAt?.(entry.pump.liveTaskIds()) }];
+    });
+    for (const sessionId of lastResortOrder(holding, { waitedMs, forPerson: ignoresGrace })) {
       const entry = this.entries.get(sessionId);
       if (entry === undefined) continue;
+      // Read before the close, which ends them.
+      const { shells } = entry.pump.quietness();
       if (!(await this.whileDraining(entry, entry.pump.reapReclaimable()))) continue;
       logger.info('[SessionPumpRegistry] reclaimed a warm slot from a background shell or timer', {
         reaped: sessionId,
         asking,
+        shells,
+        gateJob: holding.some(
+          (one) => one.sessionId === sessionId && one.gateJobJoinedAt !== undefined
+        ),
+        waitedMs,
       });
       return true;
     }

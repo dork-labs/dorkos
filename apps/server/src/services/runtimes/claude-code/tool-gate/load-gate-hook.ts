@@ -38,7 +38,8 @@
  * at once, so its `PostToolUse` gives the slot back while the job still runs: it waits for its turn
  * to start and no longer. Holding the slot until the background shell ends would mean trusting
  * the CLI's task-ended message to arrive, and one that never did would hold every heavy job on the
- * computer until the gate's bound; that is left for a later change.
+ * computer until the gate's bound; that is left for a later change. Its shell is remembered
+ * (`sessions/slot-wait/gated-shells.ts`), so the chat is not closed to make room while the job runs.
  *
  * **A heavy command that needs your OK gives its turn back while the card waits; after you
  * approve it runs straight away, so at most one job runs outside the line.** A card can wait for
@@ -74,6 +75,10 @@ import {
 import { loadGateSettings, machineLoadGate } from '../../../core/load-gate/machine-load-gate.js';
 import { loadWaitEvent, readSettingsOrNull } from '../../../core/load-gate/runtime-wait.js';
 import type { AgentSession } from '../agent-types.js';
+import { noteGatedShell } from '../sessions/slot-wait/gated-shells.js';
+
+/** Every job in this computer's line, for the warm-slot reclaim (`sessions/slot-wait/gate-jobs.ts`). */
+export const jobsInLine = () => machineLoadGate().lineJobs();
 
 /**
  * The one tool the gate holds: the CLI reads a word-only matcher as an exact tool name.
@@ -219,6 +224,8 @@ class LaunchSlots {
     { slot: HeldSlot; generation: number; agentId?: string }
   >();
   private readonly finished = new Set<string>();
+  /** Calls whose turn came and whose result has not: a card gives the slot back, not this. */
+  private readonly gated = new Set<string>();
   /** What stops each call's wait still in line, so a card can take its ticket out. */
   private readonly waits = new Map<string, AbortController>();
   /** Each live process's generation, and what stops the waits started under it. */
@@ -272,15 +279,18 @@ class LaunchSlots {
     // The same call held twice: the older slot is nobody's now.
     this.giveBack(toolUseId);
     this.held.set(toolUseId, { slot, generation, ...(agentId ? { agentId } : {}) });
+    remember(this.gated, toolUseId);
+  }
+
+  /** Whether a call that just ended was heavy and had its turn. Answers once per call. */
+  takeGated(toolUseId: string): boolean {
+    return this.gated.delete(toolUseId);
   }
 
   /** A call finished, ran or not: give its slot back, and remember it for a slot still coming. */
   finish(toolUseId: string): void {
     this.giveBack(toolUseId);
-    this.finished.add(toolUseId);
-    if (this.finished.size > FINISHED_MEMORY) {
-      this.finished.delete(this.finished.values().next().value!);
-    }
+    remember(this.finished, toolUseId);
   }
 
   /** Give back every slot whose holder passes `test`: the main thread is `undefined`. */
@@ -318,6 +328,12 @@ class LaunchSlots {
     this.held.delete(toolUseId);
     entry?.slot.release();
   }
+}
+
+/** Add a call to a set that keeps only the newest {@link FINISHED_MEMORY}. */
+function remember(calls: Set<string>, toolUseId: string): void {
+  calls.add(toolUseId);
+  if (calls.size > FINISHED_MEMORY) calls.delete(calls.values().next().value!);
 }
 
 /** Whether `event` is a load-wait notice no turn has taken off the queue yet. */
@@ -430,6 +446,10 @@ export function loadGateHooks(
 
   const afterCallHook: HookCallback = async (input) => {
     if (input.hook_event_name === 'PostToolUse' || input.hook_event_name === 'PostToolUseFailure') {
+      const gated = slots.takeGated(input.tool_use_id);
+      if (gated && input.hook_event_name === 'PostToolUse') {
+        noteGatedShell(session, input.tool_response);
+      }
       slots.finish(input.tool_use_id);
     }
     return noAnswer();

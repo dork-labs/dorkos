@@ -286,8 +286,11 @@ export class ProcessQuiet {
    * No turn open, no helper or other task, nothing owed, nobody waited on —
    * just shells, timers, or both. Such a process may be given up where a
    * working one may not: either can run for ever (a dev server, a `/loop`), so
-   * twelve of them must not lock every other chat out. Helpers and Monitors
-   * are never given up this way.
+   * twelve of them must not lock every other chat out. Helpers and Workflows
+   * are never given up this way. A Monitor is: the CLI stamps its command
+   * `local_bash`, the same as any shell (`turn-liveness.ts`), and ends it by
+   * itself within half an hour. A shell with a job in the load gate is spared
+   * for a while by the caller (`sessions/slot-wait/last-resort.ts`).
    */
   isHoldingOnlyReclaimable(): boolean {
     if (this.opts.isTurnOpen() || this.opts.hasRuntimeTurnOpen()) return false;
@@ -318,7 +321,7 @@ export class ProcessQuiet {
    *
    * What the stall watchdog asks before it calls a silent turn stalled. A
    * helper sends nothing for the length of one of its steps, and so does a
-   * Monitor, a Workflow or a backgrounded MCP task; each was cut at ten
+   * Workflow or a backgrounded MCP task; each was cut at ten
    * minutes when only helpers counted. Shells are left out on purpose: a dev
    * server started in the background runs for hours, and counting it would
    * hide every genuinely hung turn behind it. Bounded by the same

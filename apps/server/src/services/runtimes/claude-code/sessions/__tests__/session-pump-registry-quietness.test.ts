@@ -6,7 +6,7 @@
  * the last TURN WINDOW closed, so a warm process talking at length with no
  * window around it was reaped mid-sentence at five minutes; the warm-ceiling
  * reclaim asked `reap`, which counted background subagents and nothing else, so
- * a process pinned by a Monitor was handed to the next session that wanted a
+ * a process pinned by a Workflow was handed to the next session that wanted a
  * slot (DOR-2064, DOR-2065).
  *
  * In its own file rather than appended to `session-pump-registry.test.ts`
@@ -207,9 +207,9 @@ describe('the warm ceiling reclaims only processes that are not working', () => 
     const queries = new Map<string, FakeQuery>();
     const registry = new SessionPumpRegistry(identity);
     for (let i = 0; i < CEILING; i += 1) {
-      // A Monitor, not a subagent: the old rule counted `local_agent` alone, so
+      // A Workflow, not a subagent: the old rule counted `local_agent` alone, so
       // all twelve of these were reclaimable and the thirteenth sailed through.
-      await warmHolding(registry, queries, `held-${i}`, 'monitor');
+      await warmHolding(registry, queries, `held-${i}`, 'local_workflow');
     }
 
     const latecomer = registry.acquire('late', launchOpts(queries, 'late'));
@@ -265,13 +265,13 @@ describe('the warm ceiling reclaims only processes that are not working', () => 
     expect(registry.warmth('reporting')).toBe('warm');
   });
 
-  it('never reclaims a process a helper or Monitor holds, even when it is the oldest', async () => {
+  it('never reclaims a process a helper or Workflow holds, even when it is the oldest', async () => {
     const queries = new Map<string, FakeQuery>();
     const registry = new SessionPumpRegistry(identity);
     await warmHolding(registry, queries, 'agent-0', 'local_agent');
-    await warmHolding(registry, queries, 'monitor-1', 'monitor');
+    await warmHolding(registry, queries, 'workflow-1', 'local_workflow');
     for (let i = 2; i < CEILING - 1; i += 1) {
-      await warmHolding(registry, queries, `monitor-${i}`, 'monitor');
+      await warmHolding(registry, queries, `workflow-${i}`, 'local_workflow');
     }
     await warmHolding(registry, queries, 'shell-last', 'local_bash');
 
@@ -284,7 +284,7 @@ describe('the warm ceiling reclaims only processes that are not working', () => 
     expect(registry.warmth('shell-last')).toBe('cold');
     expect(registry.warmth('agent-0')).toBe('warm');
     for (let i = 1; i < CEILING - 1; i += 1) {
-      expect(registry.warmth(`monitor-${i}`)).toBe('warm');
+      expect(registry.warmth(`workflow-${i}`)).toBe('warm');
     }
   });
 });

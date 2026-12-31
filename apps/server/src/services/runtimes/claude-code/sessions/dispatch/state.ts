@@ -70,10 +70,9 @@ export interface SessionBundle {
   closedByStop: boolean;
   /**
    * Every background `task_type` the running process has reported, so each is
-   * logged once per process ({@link noteTaskTypes}). Which types a Monitor or a
-   * future task kind carries is not verified against a real CLI, and a real
-   * session's log is where that answer comes from (spec `warm-process-lifecycle`
-   * D1). Emptied when the process dies; a replacement process gets a fresh bundle.
+   * logged once per process ({@link noteTaskTypes}), which is how a type a
+   * newer CLI adds gets noticed (spec `warm-process-lifecycle` D1). Emptied when
+   * the process dies; a replacement process gets a fresh bundle.
    */
   seenTaskTypes: Set<string>;
   /**
