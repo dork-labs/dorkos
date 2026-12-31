@@ -35,7 +35,7 @@ export class ComputerService {
   private loaded = false;
   private loadWork?: Promise<void>;
   private lifecycle?: Promise<void>;
-  private fenced = false;
+  private fenced?: symbol;
   private serial: Promise<unknown> = Promise.resolve();
   private lease?: ComputerControlLease & { owner: string; expiresAt: number };
   private leaseTimer?: ReturnType<typeof setTimeout>;
@@ -145,15 +145,13 @@ export class ComputerService {
 
   private async begin(action: 'create' | 'start'): Promise<ComputerStatus> {
     this.admit(true);
-    await this.load();
+    const fence = this.fenced;
     return this.exclusive(async () => {
+      await this.status();
       if (this.record?.phase === 'uncertain') throw new ComputerRefusal('cleanup-uncertain');
-      if (
-        this.fenced &&
-        !this.lifecycle &&
-        (!this.record || ['stopped', 'missing'].includes(this.record.phase))
-      )
-        this.fenced = false;
+      const phase = this.record?.phase ?? 'missing';
+      if (fence === this.fenced && !this.lifecycle && ['stopped', 'missing'].includes(phase))
+        this.fenced = undefined;
       this.admit();
       if (this.lifecycle || this.record?.phase === 'ready') return this.projection();
       if (!this.record && action === 'start') throw new ComputerRefusal('not-ready');
@@ -401,9 +399,9 @@ export class ComputerService {
 
   /** Fence new work, join owned setup, stop precisely that computer, and retain its disk. */
   async stop(): Promise<ComputerStatus> {
-    this.fenced = true;
-    await this.load();
+    this.fenced = Symbol('stop');
     return this.exclusive(async () => {
+      await this.load();
       const retryableSetup =
         Boolean(this.lifecycle) || ['failed', 'missing'].includes(this.record?.phase ?? '');
       if (this.record && this.lifecycle) {

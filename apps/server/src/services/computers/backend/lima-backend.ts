@@ -20,11 +20,15 @@ import type {
   GuestCommand,
 } from './types.js';
 
+const CHAT_ENVIRONMENT_VERSION = 1;
+
 interface Owner extends ComputerIdentity, ComputerEndpoints {
   generation: number;
   intent: 'create' | 'start' | 'stop' | null;
   config: string;
   pluginSeedPending?: true;
+  /** Recorded only after the dependency seed and the guest hook both succeed. */
+  chatEnvironmentVersion?: number;
 }
 /** Local persistent VZ backend, confined to its exact private Lima home and owner record. */
 export class LimaComputerBackend implements ComputerBackend {
@@ -234,6 +238,9 @@ export class LimaComputerBackend implements ComputerBackend {
       const owner = JSON.parse(await readFile(path, 'utf8')) as Owner;
       if (owner.id !== identity.id || owner.instanceName !== identity.instanceName)
         throw new Error('Computer ownership mismatch');
+      // A guest can outlive its server. Older records have no pending flag,
+      // even when the running guest never received the chat hook.
+      if (owner.chatEnvironmentVersion !== CHAT_ENVIRONMENT_VERSION) owner.pluginSeedPending = true;
       return owner;
     } catch (error) {
       if (missingAllowed && (error as NodeJS.ErrnoException).code === 'ENOENT') return undefined;
@@ -378,6 +385,7 @@ export class LimaComputerBackend implements ComputerBackend {
   }
   private async boot(owner: Owner, preparePlugin: boolean): Promise<BackendObservation> {
     owner.intent = 'start';
+    delete owner.chatEnvironmentVersion;
     if (preparePlugin) owner.pluginSeedPending = true;
     await this.save(owner);
     const started = await this.run(['start', '--tty=false', owner.instanceName], 600_000);
@@ -429,6 +437,7 @@ export class LimaComputerBackend implements ComputerBackend {
     if (chatEnvironment.exitCode !== 0) return { phase: 'uncertain', generation: owner.generation };
     owner.opencodePassword = secrets.opencodePassword;
     owner.desktopPassword = secrets.desktopPassword;
+    owner.chatEnvironmentVersion = CHAT_ENVIRONMENT_VERSION;
     delete owner.pluginSeedPending;
     owner.intent = null;
     await this.save(owner);

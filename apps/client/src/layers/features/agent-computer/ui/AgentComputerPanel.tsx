@@ -82,7 +82,7 @@ export function AgentComputerPanel({ onOpenSession }: AgentComputerPanelProps) {
       )}
       {status?.phase === 'uncertain' && (
         <p role="alert" className="text-sm">
-          Couldn’t confirm its state. Reconnect before continuing.
+          Couldn’t confirm its state. Try Stop, then Start once it stops.
         </p>
       )}
       {status?.error?.code === 'cleanup-uncertain' && status.phase !== 'uncertain' && (
