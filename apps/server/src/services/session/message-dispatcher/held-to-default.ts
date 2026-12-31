@@ -89,7 +89,7 @@ function fitsWithin(bound: TurnPermissionLevel, running: TurnPermissionLevel): b
  * @param requested - The disposition asked for.
  * @param ceiling - The ceiling the words were sent with, if any.
  */
-export function ceilingMayJoin(
+function ceilingMayJoin(
   runtime: AgentRuntime,
   sessionKey: string,
   requested: Exclude<MessageDisposition, 'queue'>,
@@ -120,7 +120,7 @@ export function ceilingMayJoin(
  * @param sessionKey - The session's primary id, as its turns are recorded.
  * @param requested - The disposition asked for.
  */
-export function carriedHoldMayJoin(
+function carriedHoldMayJoin(
   sessionKey: string,
   requested: Exclude<MessageDisposition, 'queue'>
 ): boolean {
