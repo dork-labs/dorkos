@@ -5,8 +5,9 @@
  * Three pieces, composed at boot because each reads more than one domain:
  *
  * - {@link turnLevelAtEnd}: what a run's turn ended at, read from this
- *   process's own record of the turn's level (`core/turn-power`), never from
- *   the computer. The run record freezes it with the run's ending.
+ *   process's own record of the turn's level (`core/turn-power`), or, for a run
+ *   on another computer, from the rules this home held it to; never from the
+ *   computer. The run record freezes it with the run's ending.
  * - {@link recordBackgroundToolCall}: one audit record per call, tied to its
  *   run (`source.turnId`, the run's `dork:turn:` reference) and its item
  *   (`links.causedBy: helper:<id>`, as a helper's own tool calls are), carrying
@@ -18,6 +19,7 @@
  *
  * @module startup/agent-tool-reach/background-calls
  */
+import type { TurnPermissionLevel } from '@dorkos/shared/agent-runtime';
 import type { AuditEvent } from '@dorkos/shared/audit-schemas';
 import type { TurnOrigin } from '@dorkos/shared/turn-port';
 import { runReference } from '@dorkos/shared/turn-port';
@@ -27,6 +29,8 @@ import {
   latestTurnLevelAmong,
   marksOf,
 } from '../../services/core/turn-power/turn-levels.js';
+import type { TurnMarks } from '../../services/core/turn-power/turn-marks.js';
+import { remoteRunRules } from '../../services/core/hub-relay/rules-copy/remote-run-rules.js';
 import { auditTrail, recordAudit } from '../../services/record/audit/audit-trail.js';
 import { getRunRecord, type TurnRun } from '../../services/runs/index.js';
 import {
@@ -34,7 +38,14 @@ import {
   type FrozenTurnLevel,
   type RunTurnLevel,
 } from '../../services/runs/turn-levels/run-turn-levels.js';
+import {
+  hostOfRemoteOwner,
+  isRemoteRunOwner,
+} from '../../services/runs/wire-receipts/remote-owner.js';
 import { primaryOf } from '../../services/session/resolution/session-key-registry.js';
+
+/** The one runtime whose helpers call DorkOS tools after their turn, and whose modes decide them. */
+const HELPER_RUNTIME = 'claude-code';
 
 /**
  * The audit action of one DorkOS tool call from a run's background work.
@@ -59,16 +70,31 @@ export const LIVE_HELPER_TOOL_ACTION = 'runtime.helper_tool_used';
  * `undefined` when this process recorded no level for it (a turn from before a
  * restart), which freezes nothing.
  *
+ * A run on another computer has no such record here, and an earlier turn of its
+ * chat on this computer may: that one is never read for it. It ends at the level
+ * and marks this home held it to (`RemoteRunRules.levelNow`), or freezes nothing.
+ *
  * @param run - The run, as it moves to `ended`.
  */
-export function turnLevelAtEnd(run: Pick<TurnRun, 'sessionId'>): FrozenTurnLevel | undefined {
+export function turnLevelAtEnd(
+  run: Pick<TurnRun, 'id' | 'sessionId' | 'ownerEpoch' | 'runtime'>
+): FrozenTurnLevel | undefined {
+  if (isRemoteRunOwner(run.ownerEpoch)) {
+    const held = run.runtime === HELPER_RUNTIME ? remoteRunRules()?.levelNow(run.id) : undefined;
+    return held && frozenOf(held, held);
+  }
   const ids = [...new Set([run.sessionId, primaryOf(run.sessionId)])];
   const level = latestTurnLevelAmong(ids);
   const id = ids.find((candidate) => level !== undefined && lastTurnLevelOf(candidate) === level);
   if (level === undefined || id === undefined) return undefined;
-  const { outsider: _outsider, teammate: _teammate, ...power } = level;
   // `marksOf` adds a read of outside text the turn's level record does not carry.
-  const { outsider, teammate } = marksOf(id, undefined);
+  return frozenOf(level, marksOf(id, undefined));
+}
+
+/** A level's power and a set of marks, apart, as the run record keeps them. */
+function frozenOf(level: TurnPermissionLevel, marks: TurnMarks): FrozenTurnLevel {
+  const { outsider: _outsider, teammate: _teammate, ...power } = level;
+  const { outsider, teammate } = marks;
   return {
     level: power,
     marks: {
@@ -78,10 +104,16 @@ export function turnLevelAtEnd(run: Pick<TurnRun, 'sessionId'>): FrozenTurnLevel
   };
 }
 
+/** Where a run's call came from: the computer that ran it, when that is not this one. */
+function computerOf(ownerEpoch: string | null): { via?: 'computer'; hostId?: string } {
+  const hostId = hostOfRemoteOwner(ownerEpoch);
+  return hostId === null ? {} : { via: 'computer', hostId };
+}
+
 /** One DorkOS tool call from a run's registered background work, after the run ended. */
 export interface BackgroundToolCall {
   /** The run it belongs to. */
-  readonly run: Pick<TurnRun, 'id' | 'sessionId' | 'origin'>;
+  readonly run: Pick<TurnRun, 'id' | 'sessionId' | 'origin' | 'ownerEpoch'>;
   /** The run's frozen level and marks, as the call was decided at them. */
   readonly frozen: Pick<RunTurnLevel, 'level' | 'marks'>;
   /** The registered item it came from (the runtime's id for it). */
@@ -136,6 +168,7 @@ export function recordBackgroundToolCall(call: BackgroundToolCall): AuditEvent |
         runtime: call.runtime,
         sessionId: call.run.sessionId,
         turnId: call.run.id,
+        ...computerOf(call.run.ownerEpoch),
       },
       action: BACKGROUND_TOOL_ACTION,
       operation: 'execute',
@@ -178,7 +211,7 @@ export function countBackgroundCallsInto(): (event: AuditEvent) => void {
 /** One DorkOS tool call a helper made while its run's turn was still running. */
 export interface LiveHelperToolCall {
   /** The live run it was decided as. */
-  readonly run: Pick<TurnRun, 'id' | 'sessionId'>;
+  readonly run: Pick<TurnRun, 'id' | 'sessionId' | 'ownerEpoch'>;
   /** The helper's id, as Claude Code's hook named it (registered or not). */
   readonly helperId: string;
   /** The tool's listed name. */
@@ -213,6 +246,7 @@ export function recordLiveHelperToolCall(call: LiveHelperToolCall): AuditEvent |
         runtime: call.runtime,
         sessionId: call.run.sessionId,
         turnId: call.run.id,
+        ...computerOf(call.run.ownerEpoch),
       },
       action: LIVE_HELPER_TOOL_ACTION,
       operation: 'execute',

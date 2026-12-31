@@ -44,6 +44,7 @@ export class BoxTaker {
       },
       saved: (runId, kind) => this.saved.has(`${runId} ${kind}`),
       chatKeyOf,
+      marksOwed: () => false,
       lost: () => {},
     });
     this.taker = new TurnTaker(

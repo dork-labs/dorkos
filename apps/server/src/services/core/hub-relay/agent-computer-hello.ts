@@ -39,8 +39,10 @@
  * protocol refusal: answered with a refusing `call.result` while the
  * connection stays up, and counted per computer; past `HOME_MAX_REFUSALS` in
  * `HOME_REFUSAL_WINDOW_MS` the connection closes. A refusal by the server's
- * policy is answered the same way and never counted. Any other frame it
- * cannot read closes the connection, as today.
+ * policy is answered the same way and never counted. A report it cannot read
+ * that may be an outside mark is counted too, but served
+ * (`records-receiver/unread-mark.ts`, W20). Any other frame it cannot read
+ * closes the connection, as today.
  *
  * @module services/core/hub-relay/agent-computer-hello
  */
@@ -71,6 +73,7 @@ import type { ComputerRole } from '@dorkos/shared/wire/link';
 import { logger } from '../../../lib/logger.js';
 import type { ChannelEnd } from './hub-relay-registry.js';
 import { isCappedCall } from './computer-status/computer-calls.js';
+import { unreadMarkFrame } from './records-receiver/unread-mark.js';
 import {
   homeComputers,
   type ComputerHello,
@@ -224,7 +227,7 @@ export class AgentComputerLink {
    * @param inner - The opened inner frame's text.
    */
   read(inner: string): AgentComputerRead {
-    const frame = decodeRelayFrame(inner, AgentComputerFrameSchema);
+    let frame = decodeRelayFrame(inner, AgentComputerFrameSchema);
     // A dial that reports its runs and is not live yet may send its status
     // and heartbeats, nothing else. Anything else, a status it cannot read
     // included, closes it without touching the computer's counts.
@@ -240,7 +243,13 @@ export class AgentComputerLink {
       // Only a call is answered rather than closed on, and its refusal names
       // nothing from it but the id it is answering.
       const id = readRelayCallId(inner);
-      return id === null ? { kind: 'close' } : this.refuse(id, wireFeatureRefusal());
+      if (id === null) return { kind: 'close' };
+      // Except an outside mark: the home takes it as one it cannot read (W20).
+      frame = unreadMarkFrame(id, inner, this.bootId);
+      if (frame === null) return this.refuse(id, wireFeatureRefusal());
+      // Counted all the same, so a flood of them still closes the connection.
+      if (this.home.calls.refused(this.end.computerId))
+        return { kind: 'close', reason: 'refusals' };
     }
     if (frame.type === 'cancel') {
       if (!this.agreed.includes('call.cancel')) return this.counted();

@@ -273,6 +273,52 @@ describe('the hello both ways', () => {
     expect(calls.served).toEqual([]);
   });
 
+  it.each([
+    { what: 'a mark from a newer computer', record: { raised: { mark: 'made_up' }, extra: 1 } },
+    { what: 'a mark with nothing readable in it', record: { raised: null } },
+  ])('serves $what as one with only its run left, and never its words', async ({ record }) => {
+    const calls = { ...serving(), features: ['records.put', 'computer.status'] as const };
+    const computer = rawComputer([...CHAT_ONLY, 'records.put'], { ...AGENT_HOME, calls });
+    const [id, bootId, runId] = [AGENT, AGENT.replace('01K', '01H'), AGENT.replace('01K', '01J')];
+    const body = { kind: 'mark_raised', runId, text: 'echo-me-not', ...record };
+    computer.send({
+      type: 'call',
+      id: 'c1',
+      call: { op: 'records.put', id, bootId, record: body, later: true },
+    });
+    await flush(computer.wire);
+    expect(computer.results()).toMatchObject([{ id: 'c1', ok: true, body: { ok: true } }]);
+    const put = { op: 'records.put', id, bootId, record: { kind: 'mark_raised', runId } };
+    expect(calls.served).toEqual([put]);
+  });
+
+  it('counts each of them, so a flood closes the connection', async () => {
+    const calls = { ...serving(), features: ['records.put', 'computer.status'] as const };
+    const computer = rawComputer([...CHAT_ONLY, 'records.put'], { ...AGENT_HOME, calls });
+    const call = { op: 'records.put', id: AGENT, bootId: AGENT, record: { kind: 'mark_raised' } };
+    for (let id = 0; id <= HOME_MAX_REFUSALS; id += 1) {
+      computer.send({ type: 'call', id: `c${id}`, call: { ...call, later: true } });
+    }
+    await flush(computer.wire);
+    expect(calls.served).toHaveLength(HOME_MAX_REFUSALS);
+    expect(computer.hub.connected).toBe(false);
+  });
+
+  it('still refuses a record it cannot read that says nothing of outside words', async () => {
+    const calls = { ...serving(), features: ['records.put', 'computer.status'] as const };
+    const computer = rawComputer([...CHAT_ONLY, 'records.put'], { ...AGENT_HOME, calls });
+    for (const record of [
+      { kind: 'tool_use' },
+      { kind: 'mark_raised', raised: { mark: 'teammate_meter' } },
+    ]) {
+      const call = { op: 'records.put', id: AGENT, bootId: AGENT, record, later: true };
+      computer.send({ type: 'call', id: 'c1', call });
+    }
+    await flush(computer.wire);
+    expect(computer.results().map(({ ok }) => ok)).toEqual([false, false]);
+    expect(calls.served).toEqual([]);
+  });
+
   it('closes on a frame it cannot read that is not a call', async () => {
     const computer = rawComputer([...CHAT_ONLY, 'tools.call'], AGENT_HOME);
     computer.send({ type: 'result', id: 'r1', ok: true, body: {}, extra: 'field' });

@@ -47,7 +47,7 @@
 import { createHash } from 'node:crypto';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
-import { readManifest } from '@dorkos/shared/manifest';
+import { readHomeManifest, type AgentHome } from '@dorkos/shared/agent-facts';
 import {
   sanitizeWorkspaceKey,
   type EnsureWorkspaceRequest,
@@ -137,7 +137,8 @@ export function sessionCwdDeps(
   overrides: Partial<ResolveSessionCwdDeps> = {}
 ): ResolveSessionCwdDeps {
   return {
-    readManifest: (agentPath) => readManifest(agentPath, logger),
+    // On an agent computer this is the copy its home synced, never the agent's own file.
+    readManifest: (agentPath) => readHomeManifest(agentPath as AgentHome, logger),
     // An agent's managed checkout is made from a binding in its own
     // `agent.json`, which it can rewrite, so a new one always goes through an
     // agent's card (DOR-2335). A turn cannot carry the token back; the pending

@@ -20,6 +20,10 @@ export interface CopyView {
   readonly version: number;
   /** When the home's view ends, on its steady clock. */
   readonly endsAt: number;
+  /** The first version noted since the run last had no copy out. */
+  readonly since: number;
+  /** The newest rules the computer said it took since then: only an answer to a put says so. */
+  readonly confirmed?: Pick<RulesCopy, 'version' | 'rules'>;
 }
 
 /** Every copy this home has out, by run. */
@@ -40,9 +44,28 @@ export class CopyViews {
    */
   note(copy: RulesCopy): CopyView {
     const { version, lifeMs, rules: _rules, ...run } = copy;
-    const view = { run, version, endsAt: this.steady() + lifeMs + HUB_RELAY_SILENCE_TIMEOUT_MS };
+    const before = this.live(copy.runId);
+    const view: CopyView = {
+      run,
+      version,
+      endsAt: this.steady() + lifeMs + HUB_RELAY_SILENCE_TIMEOUT_MS,
+      since: before?.since ?? version,
+      ...(before?.confirmed ? { confirmed: before.confirmed } : {}),
+    };
     this.views.set(copy.runId, view);
     return view;
+  }
+
+  /**
+   * The computer said it took a copy. An answer about a copy from before the
+   * run's last drop, or older than one it already took, changes nothing.
+   *
+   * @param copy - The copy it answered.
+   */
+  confirm({ runId, version, rules }: RulesCopy): void {
+    const view = this.live(runId);
+    if (!view || version < view.since || version < (view.confirmed?.version ?? 0)) return;
+    this.views.set(runId, { ...view, confirmed: { version, rules } });
   }
 
   /**

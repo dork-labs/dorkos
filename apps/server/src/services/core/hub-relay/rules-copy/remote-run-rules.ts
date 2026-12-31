@@ -15,6 +15,11 @@
  *   level only ever holds tighter: a raised level reaches the agent's next
  *   turn, never a running one. A renewal is not a change and sends nothing
  *   here: it rides the next status answer (`HomeRules.renewalsFor`).
+ * - **Marks only rise.** The home's own notes of what a chat read can end while a
+ *   run goes on, so each copy also carries every mark the one signed before it
+ *   carried ({@link RemoteRunRules.signRules}). One that lands meanwhile is sent at
+ *   once, and an answer that may hold the words waits for it
+ *   ({@link RemoteRunRules.marksArrived}).
  * - **Fail closed.** A level the home cannot read, and a copy signed before
  *   any read, hold the run to the strictest level (`READ_ONLY_LEVEL`: read
  *   only, always asking), never the runtime's default: missing never means
@@ -34,10 +39,11 @@ import type {
 } from '@dorkos/shared/agent-runtime';
 import {
   READ_ONLY_LEVEL,
+  ceilingBounds,
   mergeTeammateOrigins,
   stricterLevel,
 } from '@dorkos/shared/permission-semantics';
-import type { TurnRules, TurnRulesTools } from '@dorkos/shared/turn-rules';
+import { raisedRules, type TurnRules, type TurnRulesTools } from '@dorkos/shared/turn-rules';
 import type { RulesCopy } from '@dorkos/shared/wire/rules';
 import { logger } from '../../../../lib/logger.js';
 import type { HomeRules, RulesChannel } from './home-rules.js';
@@ -76,8 +82,8 @@ type ToolList = Omit<TurnRulesTools, 'held'>;
 
 /**
  * The level that holds one run as the home reads it: never empty, since the
- * other computer's own stored mode may be looser. A level it cannot read is the
- * strictest one.
+ * other computer's own stored mode may be looser. A level it cannot read is
+ * `READ_ONLY_LEVEL` itself, that very object, which a level it did read never is.
  */
 type RemoteLevelOf = (runId: string, inputs: RemoteRunInputs) => Promise<TurnPermissionLevel>;
 
@@ -86,7 +92,10 @@ export interface RemoteRunRulesDeps {
   /** Step 6's builder: the turn's rules object, as a Mac's turn gets it. */
   build(input: RemoteRulesBuild): TurnRules;
   /** The home's rules copies; read at call time, since they are built over these rules. */
-  rules(): Pick<HomeRules, 'putRules' | 'dropRules' | 'dropAgent' | 'views'>;
+  rules(): Pick<
+    HomeRules,
+    'putRules' | 'dropRules' | 'dropAgent' | 'views' | 'letsGoOn' | 'unanswered'
+  >;
   /** The computer's live connection, or `null` while it is away. */
   channel(computerId: string): RulesChannel | null;
   /** The agent's level for a run, as the home reads it now. A throw counts as the strictest level. */
@@ -95,6 +104,10 @@ export interface RemoteRunRulesDeps {
   toolsOf?(inputs: RemoteRunInputs): Promise<ToolList | undefined>;
   /** Whether the space holds the agent paused now (W19); none, never. */
   paused?(agentId: string): boolean;
+  /** Told each time a run's rules are built for a copy to sign. */
+  signing?(run: RulesCopyRun): void;
+  /** Told as a run's rules are forgotten: it is over, or back in line. */
+  forgotten?(runId: string): void;
 }
 
 /** One kept run: its inputs and the agent levels that hold it. */
@@ -102,8 +115,16 @@ interface Kept {
   readonly inputs: RemoteRunInputs;
   /** The agent's level at its strictest so far; unread holds the run to the strictest level. */
   readonly level: TurnPermissionLevel | undefined;
+  /** Set once a read of the level failed: the run ends with no level to save. */
+  readonly unreadable?: true;
   /** The tool list as last read with the level. */
   readonly tools?: ToolList;
+  /** Whether a read the "Outside text" switch let through landed on it. */
+  readonly letThrough?: true;
+  /** The rules of the last copy signed for it: no later one carries fewer marks. */
+  readonly signed?: RulesCopy['rules'];
+  /** The rules of the last copy sent to its computer to confirm, its first one's included. */
+  readonly sent?: RulesCopy['rules'];
 }
 
 /** The rules of every remote run this home sent, by run. */
@@ -125,12 +146,7 @@ export class RemoteRunRules {
    * @param inputs - What its rules are built from.
    */
   keep(runId: string, inputs: RemoteRunInputs): void {
-    const before = this.kept.get(runId);
-    this.kept.set(runId, {
-      inputs,
-      level: before?.level,
-      ...(before?.tools ? { tools: before.tools } : {}),
-    });
+    this.kept.set(runId, { level: undefined, ...this.kept.get(runId), inputs });
   }
 
   /**
@@ -139,8 +155,13 @@ export class RemoteRunRules {
    *
    * @param runId - The run.
    * @param marks - The marks it carries now.
+   * @param letThrough - Whether the "Outside text" switch let a read through in it.
    */
-  addMarks(runId: string, marks: Pick<TurnPermissionLevel, 'outsider' | 'teammate'>): void {
+  addMarks(
+    runId: string,
+    marks: Pick<TurnPermissionLevel, 'outsider' | 'teammate'>,
+    letThrough = false
+  ): void {
     const kept = this.kept.get(runId);
     if (!kept) return;
     const had = kept.inputs.marks ?? {};
@@ -149,26 +170,55 @@ export class RemoteRunRules {
       ...(had.outsider || marks.outsider ? { outsider: true as const } : {}),
       ...(teammate !== undefined ? { teammate } : {}),
     };
-    this.kept.set(runId, { ...kept, inputs: { ...kept.inputs, marks: merged } });
+    this.kept.set(runId, {
+      ...kept,
+      inputs: { ...kept.inputs, marks: merged },
+      ...(letThrough ? { letThrough: true as const } : {}),
+    });
   }
 
   /**
-   * A run was marked while its copy is held: add the mark and push the
-   * stricter copy at once, a turn's or a background one (W17). A run with no
-   * copy here is left to its row, which its next copy is built from.
+   * A run was marked, or its chat was, while its copy is held: add the mark and
+   * push the stricter copy at once, a turn's or a background one (W17). A run with
+   * no copy here is left to its row, which its next copy is built from.
    *
    * @param runId - The run.
-   * @param marks - The marks it was given.
+   * @param marks - The marks it was given itself, if any.
    * @returns Whether a new copy was sent.
    */
   async marksRaised(
     runId: string,
-    marks: Pick<TurnPermissionLevel, 'outsider' | 'teammate'>
+    marks: Pick<TurnPermissionLevel, 'outsider' | 'teammate'> = {}
   ): Promise<boolean> {
-    const view = this.deps.rules().views.live(runId);
-    const before = view ? this.rulesOf(view.run) : null;
     this.addMarks(runId, marks);
-    return view !== null && before !== null && (await this.pushStricter(view.run, before));
+    const view = this.deps.rules().views.live(runId);
+    const sent = this.kept.get(runId)?.sent;
+    return view !== null && sent !== undefined && (await this.pushStricter(view.run, sent));
+  }
+
+  /**
+   * Wait until the computer holds every mark a run carries now, so words that
+   * brought one may be handed over. Only its own answer to a copy with those
+   * marks says so; one never sent, or replaced before it was answered, does not.
+   *
+   * @param runId - The run.
+   * @returns Whether it does; `false` when it did not take them, or is away.
+   */
+  async marksArrived(runId: string): Promise<boolean> {
+    const now = this.rulesOf({ runId });
+    if (now === null) return false;
+    const rules = this.deps.rules();
+    const held = () => sameMarks(rules.views.live(runId)?.confirmed?.rules, now);
+    if (held()) return true;
+    const last = rules.unanswered(runId);
+    if (sameMarks(last?.rules, now)) await last?.answer;
+    else {
+      const view = rules.views.live(runId);
+      const channel = view && this.deps.channel(view.run.computerId);
+      if (!view || !channel) return false;
+      await this.put(channel, view.run, true);
+    }
+    return held();
   }
 
   /**
@@ -192,7 +242,55 @@ export class RemoteRunRules {
   }
 
   /**
-   * The rules a run's copy carries now (the signer's builder port), or `null`
+   * The level a run is held to now, with every mark this process knows it
+   * carries: what the home saves as its turn ends, for the calls its background
+   * work makes afterwards. `undefined` when the home cannot say: a run it does
+   * not keep (it restarted since), a level not read or that could not be, or a
+   * bound that names only the runtime's own default.
+   *
+   * @param runId - The run.
+   */
+  levelNow(runId: string): TurnPermissionLevel | undefined {
+    const kept = this.kept.get(runId);
+    if (!kept?.level || kept.unreadable) return undefined;
+    const levels: TurnPermissionLevel[] = [];
+    for (const bound of ceilingBounds(ceilingOf(kept))) {
+      if (bound === 'runtime-default') return undefined;
+      levels.push(bound);
+    }
+    const level = levels.reduce(stricterLevel);
+    // The run's own marks, by the one rule that joins two levels' marks.
+    return stricterLevel(level, { ...level, ...kept.inputs.marks });
+  }
+
+  /**
+   * Whether the home lets one item of an ended run's background work go on now
+   * (`HomeRules.letsGoOn`).
+   *
+   * @param runId - The run.
+   * @param backgroundWorkId - The item.
+   */
+  letsGoOn(runId: string, backgroundWorkId: string): boolean {
+    return this.deps.rules().letsGoOn(runId, backgroundWorkId);
+  }
+
+  /**
+   * The rules a copy of a run is signed with (the signer's builder port):
+   * {@link RemoteRunRules.rulesOf}, kept as what its computer is held to from now on.
+   *
+   * @param run - What the copy is for.
+   */
+  signRules(run: RulesCopyRun): RulesCopy['rules'] | null {
+    const rules = this.rulesOf(run);
+    const kept = this.kept.get(run.runId);
+    if (rules === null || !kept) return null;
+    this.kept.set(run.runId, { ...kept, signed: rules, sent: kept.sent ?? rules });
+    this.deps.signing?.(run);
+    return rules;
+  }
+
+  /**
+   * The rules a run's copy carries now, or `null`
    * for a run this home never kept or whose marks it cannot read now: no copy
    * is signed without them (Security's ruling A on C23b part 3).
    *
@@ -204,13 +302,22 @@ export class RemoteRunRules {
     const ceiling = ceilingOf(kept);
     const { permissionCeiling: _own, sendMode: _send, ...inputs } = kept.inputs;
     try {
+      const built = this.deps.build({
+        ...inputs,
+        runId: run.runId,
+        permissionCeiling: ceiling,
+        ...(kept.tools ? { tools: kept.tools } : {}),
+      });
+      const { signed, letThrough } = kept;
+      const raised = letThrough
+        ? raisedRules(built, {
+            marks: built.marks,
+            outsideText: { ...built.outsideText, letThrough },
+            heldTools: [],
+          })
+        : built;
       const rules = toCopyRules(
-        this.deps.build({
-          ...inputs,
-          runId: run.runId,
-          permissionCeiling: ceiling,
-          ...(kept.tools ? { tools: kept.tools } : {}),
-        })
+        signed ? raisedRules(raised, { ...signed, heldTools: signed.tools.held }) : raised
       );
       return this.deps.paused?.(kept.inputs.agentId) ? { ...rules, paused: true } : rules;
     } catch (error) {
@@ -243,13 +350,24 @@ export class RemoteRunRules {
 
   /** Send a run's copy again when its rules are no longer `before`; whether one was sent. */
   private async pushStricter(run: RulesCopyRun, before: RulesCopy['rules']): Promise<boolean> {
-    if (JSON.stringify(this.rulesOf(run)) === JSON.stringify(before)) return false;
+    if (sameRules(this.rulesOf(run), before)) return false;
     const channel = this.deps.channel(run.computerId);
     if (channel === null) return false;
     // A background copy is re-signed as a renewal is: never past its deadline, none once it passed.
     // Stricter by construction (levels and marks only tighten): unacknowledged in 5 s, the run stops.
-    const put = await this.deps.rules().putRules(channel, run, undefined, { stricter: true });
-    return put.ok;
+    return this.put(channel, run, true);
+  }
+
+  /** Sign and send a run's copy, kept as what its computer was last asked to confirm once it went. */
+  private async put(channel: RulesChannel, run: RulesCopyRun, stricter: boolean): Promise<boolean> {
+    const rules = this.deps.rules();
+    const before = rules.views.live(run.runId)?.version;
+    const putting = rules.putRules(channel, run, undefined, { stricter });
+    // Signed and sent by now, or refused: the put waits only for the computer's answer.
+    const went = rules.views.live(run.runId)?.version !== before;
+    const kept = this.kept.get(run.runId);
+    if (kept && went) this.kept.set(run.runId, { ...kept, sent: kept.signed });
+    return (await putting).ok;
   }
 
   /**
@@ -268,10 +386,7 @@ export class RemoteRunRules {
       const view = this.deps.rules().views.live(runId);
       const channel = view ? this.deps.channel(view.run.computerId) : null;
       if (!view || channel === null) continue;
-      const put = await this.deps
-        .rules()
-        .putRules(channel, view.run, undefined, { stricter: paused });
-      if (put.ok) pushed.push(runId);
+      if (await this.put(channel, view.run, paused)) pushed.push(runId);
     }
     return pushed;
   }
@@ -297,6 +412,7 @@ export class RemoteRunRules {
     for (const [runId, kept] of [...this.kept]) {
       if (isLive(runId)) continue;
       this.kept.delete(runId);
+      this.deps.forgotten?.(runId);
       const rules = this.deps.rules();
       const channel = this.deps.channel(kept.inputs.computerId);
       if (channel === null) {
@@ -326,9 +442,26 @@ export class RemoteRunRules {
     const before = this.rulesOf({ runId });
     const level = now.level ? stricterLevel(now.level, read) : read;
     const { tools: _before, ...rest } = now;
-    this.kept.set(runId, { ...rest, level, ...(tools ? { tools } : {}) });
+    this.kept.set(runId, {
+      ...rest,
+      level,
+      ...(read === READ_ONLY_LEVEL ? { unreadable: true as const } : {}),
+      ...(tools ? { tools } : {}),
+    });
     return before;
   }
+}
+
+/** Whether two builds of a run's rules say the same. */
+function sameRules(a: RulesCopy['rules'] | null, b: RulesCopy['rules']): boolean {
+  return JSON.stringify(a) === JSON.stringify(b);
+}
+
+/** Whether two builds of a run's rules carry the same marks; none carries nothing. */
+function sameMarks(a: RulesCopy['rules'] | undefined, b: RulesCopy['rules']): boolean {
+  const marks = (of: RulesCopy['rules']) =>
+    JSON.stringify([of.marks, of.outsideText, of.tools.held]);
+  return a !== undefined && marks(a) === marks(b);
 }
 
 /** The start's own bound, then the agent's level, or the strictest level while none was read. */

@@ -36,24 +36,30 @@ export type LeftoverStop = 'stopped' | 'chat_ended';
  * cancelled, never put back in line; a `started` or `running` one ends
  * `stopped`, its outcome unknown, with its recovery decided, so nothing
  * continues it. A fact that arrives later is kept as a late one, and the run
- * says that facts were still owed (`factsOwed`).
+ * says that facts were still owed (`factsOwed`). Its chat is marked in the same
+ * write, since what the turn read may be among them; a chat that cannot be
+ * marked leaves the run as it is, by a throw.
  *
  * @param runs - The run record.
  * @param runId - The run.
  * @param owner - The earlier boot's owner; the run must still be its.
  * @param why - What ended it; a stop must be on the run's record.
+ * @param markChat - Marks the run's chat as one that may hold outside words.
  */
 export function stopLeftoverRun(
   runs: Pick<RunStore, 'transaction' | 'get' | 'move' | 'endTurn' | 'annotate' | 'stamp'>,
   runId: string,
   owner: string,
-  why: LeftoverStop
+  why: LeftoverStop,
+  markChat?: (sessionId: string) => void
 ): LeftoverDecision {
   return runs.transaction(() => {
     const run = runs.get(runId);
     if (!run || run.ownerEpoch !== owner) return 'none';
     if (why === 'stopped' && !run.endingDetail.stopRequests?.length) return 'none';
     if (run.status === 'starting') {
+      // It may have started all the same: that fact can be among what is owed.
+      markChat?.(run.sessionId);
       runs.move(run, 'cancelled', {
         leaseUntil: null,
         endedAt: runs.stamp(),
@@ -62,6 +68,7 @@ export function stopLeftoverRun(
       return why;
     }
     if (run.status !== 'started' && run.status !== 'running') return 'none';
+    markChat?.(run.sessionId);
     const detail = { delivery: 'unknown', factsOwed: true } as const;
     runs.endTurn({ ...run, ending: null }, 'stopped', detail);
     runs.annotate(runId, { recoveryDecidedAt: runs.stamp() });

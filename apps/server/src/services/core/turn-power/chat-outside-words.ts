@@ -166,8 +166,18 @@ export function readTurnLetThrough(
   const chat = typeof sessionId === 'string' && sessionId !== '' ? primaryOf(sessionId) : undefined;
   const read = readSwitchLetThrough(chat, agentPath);
   if (read !== false || chat === undefined) return read;
-  const drafts = postsSwitchReadDraft(sessionId!);
-  return drafts === false ? postsSwitchReadDraft(chat) : drafts;
+  return postsLetThroughDraft(sessionId!);
+}
+
+/**
+ * Whether a chat's turn posts a draft from a chat the switch let a read through in, whatever this
+ * chat read itself; `'unreadable'` when that cannot be read.
+ *
+ * @param sessionId - The chat.
+ */
+export function postsLetThroughDraft(sessionId: string): boolean | 'unreadable' {
+  const drafts = postsSwitchReadDraft(sessionId);
+  return drafts === false ? postsSwitchReadDraft(primaryOf(sessionId)) : drafts;
 }
 
 /**
@@ -189,6 +199,16 @@ export function readChatOutsideWords(
   const noted = readRoomTurnWords(sessionId);
   if (noted !== false) return noted;
   return launchOriginWords(sessionId, markStrangerTurns);
+}
+
+/**
+ * Whether a chat's words are a stranger's by how the chat was launched alone, whatever it read
+ * since: what a clean turn of it still holds. `'unreadable'` when that cannot be read.
+ *
+ * @param sessionId - The chat.
+ */
+export function chatLaunchedByStranger(sessionId: string): boolean | 'unreadable' {
+  return launchOriginWords(sessionId, env.DORKOS_MARK_STRANGER_TURNS);
 }
 
 /**

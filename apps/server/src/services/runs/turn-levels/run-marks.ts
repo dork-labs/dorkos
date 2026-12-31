@@ -11,7 +11,8 @@
  *
  * @module services/runs/turn-levels/run-marks
  */
-import type { RunStore } from '../run-store.js';
+import { maybeSent } from '../remote-runs/run-bounds.js';
+import type { RunStore, TurnRun } from '../run-store.js';
 
 /** The run store's query facet that keeps a run's marks. */
 type RunMarks = Pick<RunStore, 'frozen'>;
@@ -38,7 +39,9 @@ export class MarkNotKeptError extends Error {
  * Every turn a runtime opened by itself later in the same chat is raised too,
  * live or over (W17): such a turn took its marks from one before it, straight or
  * through another, so a mark that comes after has to follow. Which one it
- * followed is not stored, so all of them are raised: never too few.
+ * followed is not stored, so all of them are raised: never too few. So is the turn
+ * running in the chat now, whoever started it: what an earlier turn left running may
+ * have read while it ran, as on one computer every turn the chat holds is raised (W20).
  *
  * @param store - The run store.
  * @param runId - The run.
@@ -50,7 +53,7 @@ export function addOutsiderMark(store: ChatRunMarks, runId: string): string[] {
   if (!run) return [];
   const later = store
     .listForChat(run.sessionId)
-    .filter((one) => one.openedBy === 'runtime' && one.chatSeq > run.chatSeq);
+    .filter((one) => one.chatSeq > run.chatSeq && (one.openedBy === 'runtime' || isLive(one)));
   const rose: string[] = [];
   const newly = store.transaction(() => {
     const unmarked = [run, ...later].flatMap(({ id }) => {
@@ -64,6 +67,46 @@ export function addOutsiderMark(store: ChatRunMarks, runId: string): string[] {
   });
   rose.forEach(tell);
   return newly;
+}
+
+/** Whether a run is under way, or on its way to its computer. */
+const isLive = (run: TurnRun): boolean =>
+  run.status === 'starting' || run.status === 'started' || run.status === 'running';
+
+/**
+ * The runs that keep a mark their chat's row cannot: its last one that started, live or over, and
+ * every later one that may have reached its computer, though the home never saw it start.
+ */
+function lastRuns(store: ChatRunMarks, chatId: string): TurnRun[] {
+  const runs = store.listForChat(chatId);
+  const last = runs.map((run) => run.startedAt !== null).lastIndexOf(true);
+  return runs.filter((run, at) => at === last || (at > last && maybeSent(store.frozen, run)));
+}
+
+/**
+ * Put the outsider mark on a chat's last runs, and one under way, when the chat's own row cannot
+ * keep it: the next start reads it there ({@link lastRunMarked}), also after a restart (W20).
+ *
+ * @param store - The run store.
+ * @param chatId - The chat.
+ * @returns Whether there was a run to keep it: with none, nothing of the chat's reached a computer.
+ */
+export function markLastRun(store: ChatRunMarks, chatId: string): boolean {
+  const live = store.listForChat(chatId).filter(isLive);
+  const ids = new Set([...lastRuns(store, chatId), ...live].map((run) => run.id));
+  for (const id of ids) if (store.frozen.addOutsiderMark(id)) tell(id);
+  return ids.size > 0;
+}
+
+/**
+ * Whether the last run that started in a chat, or a later one that may have reached its computer,
+ * carries the outsider mark.
+ *
+ * @param store - The run store.
+ * @param chatId - The chat.
+ */
+export function lastRunMarked(store: ChatRunMarks, chatId: string): boolean {
+  return lastRuns(store, chatId).some((run) => runCarriesOutsiderMark(store, run.id));
 }
 
 let keeper: ((runId: string) => void) | null = null;

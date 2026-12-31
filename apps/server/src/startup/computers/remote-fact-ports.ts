@@ -27,7 +27,12 @@ import type { TurnRun } from '../../services/runs/run-store.js';
 import { remoteRunOwner } from '../../services/runs/wire-receipts/remote-owner.js';
 import { computerRecordOfRef } from '../space-computers.js';
 import { createRefusalLimiter } from '../wire-tools/refusal-limit.js';
-import { chatMarksKept, keepRunMarksOnChat } from './remote-chat-marks.js';
+import {
+  chatMarksKept,
+  keepChatMarks,
+  keepRunMarksOnChat,
+  noteReadElsewhere,
+} from './remote-chat-marks.js';
 import { remoteTurnStarted } from './remote-clean-turn.js';
 import { countRemoteFact } from './remote-turn-cost.js';
 import { remoteTurnEnded } from './remote-turn-end.js';
@@ -160,12 +165,13 @@ function openedRecorder(now: () => number): (event: RemoteRunOpened) => void {
 
 /**
  * One audit row for a mark that came after its run was over, and raised it or
- * a turn that followed it.
+ * a turn that followed it. Its chat is remembered as one that read outside words.
  *
  * @param run - The run the computer named.
  * @param hostRef - The computer's record, as a `dork:host:` reference.
  */
 export function recordLateMark(run: Pick<TurnRun, 'id' | 'sessionId'>, hostRef: string): void {
+  noteReadElsewhere(run.sessionId);
   const system = auditTrail()?.accounts.system();
   const { record, visibility } = readersOf(hostRef);
   recordAudit({
@@ -271,6 +277,13 @@ export function remoteFactPorts(
       });
     },
     marksKept: chatMarksKept,
+    unreadMarks: {
+      chatsOn: (hostId) => bindings.chatsOn(hostId),
+      keep: (sessionId) => {
+        keepChatMarks(sessionId, { outsider: true });
+        noteReadElsewhere(sessionId);
+      },
+    },
     opened: (event) => {
       if (event.kind === 'opened') keepRunMarksOnChat(event.runId);
       recordOpened(event);

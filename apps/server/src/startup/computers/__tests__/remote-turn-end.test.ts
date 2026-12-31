@@ -96,7 +96,7 @@ beforeEach(async () => {
   });
   home = new HomeRules(
     {
-      builder: { rules: (run) => kept.rulesOf(run) },
+      builder: { rules: (run) => kept.signRules(run) },
       versions: { next: () => (version += 1) },
       lease: { leftMs: () => 300_000 },
       sign: (data) => sign(null, data, homeKey.privateKey),

@@ -19,6 +19,7 @@ import {
   applyRemoteStatus,
   decideEarlierBoots,
 } from '../../services/runs/remote-runs/status-handler.js';
+import { keepChatMarks } from './remote-chat-marks.js';
 import { chatOver } from './remote-renewals.js';
 import { recordedControls } from './remote-run-controls.js';
 
@@ -72,6 +73,7 @@ export function reconcileRemoteRuns(recordId: string | null, computerId: string)
       awaiting,
       onAwaiting: (runId: string) => recordLeftover(runId, hostId, 'awaiting'),
       chatEnded: (run: TurnRun) => chatOver(run.sessionId, run.id),
+      markChat: (sessionId: string) => keepChatMarks(sessionId, { outsider: true }),
     };
     applyRemoteStatus(deps, hostId, report.runs);
     const decided = decideEarlierBoots(deps, hostId, report.runs);

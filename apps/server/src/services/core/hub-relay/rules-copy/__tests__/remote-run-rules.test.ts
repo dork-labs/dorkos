@@ -48,8 +48,11 @@ let kept: RemoteRunRules;
 let now: number;
 /** The agents the space holds paused (W19). */
 let pausedAgents: Set<string>;
+/** Whether the home's store of copy versions is busy. */
+let storeBusy: boolean;
 
 beforeEach(() => {
+  storeBusy = false;
   now = 0;
   pausedAgents = new Set();
   levels = new Map([
@@ -88,9 +91,10 @@ beforeEach(() => {
   });
   home = new HomeRules(
     {
-      builder: { rules: (run) => kept.rulesOf(run) },
+      builder: { rules: (run) => kept.signRules(run) },
       versions: {
         next: (id) => {
+          if (storeBusy) throw new Error('database is locked');
           const version = (versions.get(id) ?? 0) + 1;
           versions.set(id, version);
           return version;
@@ -118,6 +122,76 @@ async function startRun(n: number, agentId = AGENT, inputs: Partial<RemoteRunInp
 }
 
 const putsFor = (n: number) => puts.filter((copy) => copy.runId === runId(n));
+
+describe('whether a computer holds a run’s marks', () => {
+  const markedPuts = () => putsFor(1).filter((copy) => copy.rules.marks.outsider);
+
+  it('is a no while a copy with them could not be signed, and a yes once one arrived', async () => {
+    await startRun(1);
+    expect(await kept.marksArrived(runId(1))).toBe(true);
+    storeBusy = true;
+    await expect(kept.marksRaised(runId(1), { outsider: true })).rejects.toThrow();
+    await expect(kept.marksArrived(runId(1))).rejects.toThrow();
+    storeBusy = false;
+    expect(markedPuts()).toHaveLength(0);
+    expect(await kept.marksRaised(runId(1))).toBe(true);
+    expect(await kept.marksArrived(runId(1))).toBe(true);
+    expect(markedPuts()).toHaveLength(1);
+  });
+
+  it('is a no, every time, when a copy with them is too large to send', async () => {
+    await startRun(1);
+    const teammate = Array.from({ length: 400 }, (_, n) => ({
+      roomId: `room-made-up-${n}`,
+      authorId: `author-made-up-${n}`,
+    }));
+    kept.addMarks(runId(1), { teammate });
+    expect(await kept.marksArrived(runId(1))).toBe(false);
+    expect(await kept.marksArrived(runId(1))).toBe(false);
+    expect(putsFor(1)).toHaveLength(1);
+  });
+
+  it('is not told from a copy replaced before it was answered', async () => {
+    await startRun(1);
+    const open = channel;
+    let refuse = () => {};
+    channel = {
+      computerId: COMPUTER,
+      sendControl: () =>
+        new Promise((resolve) => {
+          const error: RelayError = { status: 409, code: 'conflict', message: 'Refused.' };
+          refuse = () => resolve({ ok: false, error });
+        }),
+    };
+    kept.addMarks(runId(1), { outsider: true });
+    const first = kept.marksArrived(runId(1));
+    // A status arrives: its renewal takes a higher version than the copy on its way.
+    home.renewalsFor(COMPUTER);
+    await home.resendUnacknowledged(channel);
+    const refuseFirst = refuse;
+    const second = kept.marksArrived(runId(1));
+    const refuseSecond = refuse;
+    expect(refuseSecond).not.toBe(refuseFirst);
+    refuseFirst();
+    expect(await first).toBe(false);
+    refuseSecond();
+    expect(await second).toBe(false);
+    home.renewalsFor(COMPUTER);
+    await home.resendUnacknowledged(open);
+    channel = open;
+    expect(await kept.marksArrived(runId(1))).toBe(true);
+    expect(markedPuts()).toHaveLength(1);
+  });
+
+  it('is not told from an answer about a copy dropped since', async () => {
+    await startRun(1);
+    const old = putsFor(1)[0]!;
+    home.views.drop(runId(1));
+    home.views.note({ ...old, version: 7 });
+    home.views.confirm(old);
+    expect(home.views.live(runId(1))?.confirmed).toBeUndefined();
+  });
+});
 
 describe('a mark raised while a run’s copy is held (W17)', () => {
   it('sends a stricter copy once, to the turn and to its background work after it', async () => {

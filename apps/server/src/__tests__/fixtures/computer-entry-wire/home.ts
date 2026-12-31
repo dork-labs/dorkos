@@ -61,6 +61,8 @@ export class TestHome {
   });
   /** How long each runner lease it grants for the agent lasts; 0 grants none. */
   leaseMs = 300_000;
+  /** Never answer a record while set, so the computer keeps owing it. */
+  holdRecords = false;
   private readonly wires: Wire[] = [];
   private connection: HubComputerConnection | undefined;
   private pumping: ReturnType<typeof setInterval> | undefined;
@@ -109,6 +111,7 @@ export class TestHome {
       serve: async (call) => {
         this.heard.push(call);
         if (this.mute && call.op === 'run.fact') await new Promise(() => undefined);
+        if (this.holdRecords && call.op === 'records.put') await new Promise(() => undefined);
         return { ok: true };
       },
     };

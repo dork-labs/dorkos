@@ -33,6 +33,7 @@ import {
   settled,
   type NotifyWireWorld,
 } from './notify-wire-world.js';
+import { holdsEveryMark } from './marks-held.fixture.js';
 
 const MARKED = { marks: { outsider: true } };
 const NONE_RAISED = { marks: {} };
@@ -43,6 +44,7 @@ const target = swappableServer();
 let home: string;
 let world: NotifyWireWorld;
 
+holdsEveryMark();
 beforeAll(() => {
   // The approvals route reads the login setting: a throwaway config, login off.
   home = mkdtempSync(join(tmpdir(), 'dorkos-notify-marks-'));

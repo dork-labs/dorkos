@@ -43,6 +43,20 @@ export class ChatComputerBindings {
   }
 
   /**
+   * Every chat bound to a computer.
+   *
+   * @param hostId - The computer's record, as a `dork:host:` reference.
+   */
+  chatsOn(hostId: string): string[] {
+    return this.db
+      .select({ sessionId: chatComputerBindings.sessionId })
+      .from(chatComputerBindings)
+      .where(eq(chatComputerBindings.hostId, hostId))
+      .all()
+      .map((row) => row.sessionId);
+  }
+
+  /**
    * Bind a chat, unless it is bound already: the first write wins.
    *
    * @param binding - The chat, its computer, its agent and the runtime there.

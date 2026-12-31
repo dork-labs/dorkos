@@ -43,7 +43,8 @@ export async function boot(db: Db) {
   const { ranUnder } =
     await import('../../../services/core/turn-power/__tests__/teammate-turn.fixture.js');
   const { installRunRecord } = await import('../../../services/runs/index.js');
-  const { addOutsiderMark } = await import('../../../services/runs/turn-levels/run-marks.js');
+  const { addOutsiderMark, markLastRun } =
+    await import('../../../services/runs/turn-levels/run-marks.js');
   const { runMarksOf } = await import('../../../services/runs/remote-runs/run-bounds.js');
   const { createRemoteFacts } = await import('../../../services/runs/remote-runs/remote-facts.js');
   const { ChatComputerBindings } =
@@ -142,6 +143,8 @@ export async function boot(db: Db) {
       addOutsiderMark(store, runId);
       await Promise.resolve();
     },
+    /** The chat read outside words, and its row could not keep the mark. */
+    keepsOnRun: () => markLastRun(store, CHAT),
     /** A lease's whole length passes with no word from the computer. */
     losesContact() {
       let now = 0;

@@ -26,6 +26,7 @@ import { turnFacts } from '../services/session/turn-port/facts.js';
 import { AGENT, RULES } from '../services/core/session-relay/rules-copy/__tests__/rules-fixture.js';
 import { turnStartOf } from '../services/core/hub-relay/__tests__/wire-turns-parts.js';
 import { runtimeRegistry } from '../services/core/runtime-registry.js';
+import { reportOutsideRead } from '../services/runtimes/shared/policy/mark-report.js';
 import { createSpaceDouble } from '../startup/compose/__tests__/space-double.js';
 import type { ComputerWireOptions } from '../startup/compose/computer-wire.js';
 import { TestHome } from './fixtures/computer-entry-wire/home.js';
@@ -303,6 +304,70 @@ describe('a turn the home starts on an agent computer', () => {
     } finally {
       disk.close();
     }
+  }, 30_000);
+});
+
+describe('a mark a turn here raises itself', () => {
+  const { sessionId } = turnStartOf(ulid()).run;
+  const underWay = async () => {
+    const runId = ulid();
+    await home.putCopy(runId);
+    await home.start(runId, agentHome);
+    await vi.waitFor(() => expect(kinds(runId)).toContain('delivered'), 10_000);
+    return runId;
+  };
+
+  it('holds at once and through a copy signed without it, while its home has yet to hear', async () => {
+    home.holdRecords = true;
+    const runId = await underWay();
+    expect(turnRulesOf(sessionId, runId)?.marks.outsider).toBe(false);
+    reportOutsideRead(sessionId, { kind: 'web' });
+    const marked = {
+      marks: { outsider: true },
+      outsideText: { letThrough: true, chatRead: true },
+    };
+    expect(turnRulesOf(sessionId, runId)).toMatchObject(marked);
+    await home.putCopy(runId, { version: 2 });
+    expect(turnRulesOf(sessionId, runId)).toMatchObject(marked);
+    expect(runtime.interruptQuery).not.toHaveBeenCalled();
+  }, 30_000);
+
+  it('refuses the read when it cannot be saved, and marks nothing', async () => {
+    const runId = await underWay();
+    const { $client: disk } = openComputerDb(join(root, 'dork', 'dork.db'));
+    disk.exec(`CREATE TRIGGER no_room BEFORE INSERT ON computer_outbox
+      WHEN NEW.body LIKE '%"mark_raised"%' BEGIN SELECT RAISE(FAIL, 'disk is full'); END`);
+    disk.close();
+    expect(() => reportOutsideRead(sessionId, { kind: 'web' })).toThrow();
+    expect(turnRulesOf(sessionId, runId)?.marks.outsider).toBe(false);
+  }, 30_000);
+
+  it('starts the chat’s next turn marked, when what an ended turn left running raised it', async () => {
+    const first = await underWay();
+    finish();
+    await vi.waitFor(() => expect(home.status()).toMatchObject({ held: [], owed: [] }), 10_000);
+    const starts: unknown[] = [];
+    runtime.sendMessage.mockImplementation(async function* () {
+      const run = home.status()?.held[0]?.runId ?? '';
+      starts.push(turnRulesOf(sessionId, run)?.marks.outsider);
+      yield { type: 'done', data: {} };
+    });
+    // With nothing owed the next one starts as its copy says.
+    await underWay();
+    await vi.waitFor(() => expect(home.status()).toMatchObject({ held: [], owed: [] }), 10_000);
+    home.holdRecords = true;
+    reportOutsideRead(sessionId, { kind: 'web' });
+    await underWay();
+    expect(starts).toEqual([false, true]);
+    expect(first).toBeDefined();
+    // Carried, not raised: only the late read itself is told to the home, however long it waits.
+    await vi.waitFor(() => expect(home.status()?.held).toEqual([]), 10_000);
+    const { $client: disk } = openComputerDb(join(root, 'dork', 'dork.db'));
+    const marks = disk
+      .prepare(`SELECT id FROM computer_outbox WHERE body LIKE '%"mark_raised"%'`)
+      .all();
+    disk.close();
+    expect(marks).toHaveLength(1);
   }, 30_000);
 });
 

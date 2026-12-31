@@ -223,6 +223,14 @@ interface WireRunReads {
    */
   leaving(agentId: string): boolean;
   /**
+   * Whether the home still lets this item of an ended run go on: the background
+   * copy it signed at the turn's end lives and names the item (W17).
+   *
+   * @param runId - The run.
+   * @param backgroundWorkId - The runtime's id for the item.
+   */
+  letsGoOn(runId: string, backgroundWorkId: string): boolean;
+  /**
    * Whether the run is owned by exactly this computer's boot (`remoteRunOwner`'s
    * one comparison).
    *
