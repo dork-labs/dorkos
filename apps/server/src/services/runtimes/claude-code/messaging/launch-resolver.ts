@@ -81,7 +81,7 @@ import { classifierContextMatcher, isClassifierContextEnabled } from './classifi
 import { buildSystemPromptAppend } from './context-builder.js';
 import { toolDocGates } from './tool-doc-gates.js';
 import { createCanUseTool, handleElicitation } from './interactive-handlers.js';
-import { stagedLaunch, turnIsMarked } from '../../shared/policy/turn-marks-held.js';
+import { rulesOfTurn, stagedLaunch, turnIsMarked } from '../../shared/policy/turn-marks-held.js';
 import { turnShownTools } from '../../shared/policy/turn-tools-held.js';
 import { prepareClaudeLaunchPermission } from '../tool-turn/launch-permission.js';
 import { resolveThinkingOptions } from './thinking-config.js';
@@ -283,7 +283,8 @@ export async function resolveLaunch(args: {
   // preserve prompt cache hits on the static prefix. The user's `content` is
   // NEVER mutated: the prepend produces a separate `enrichedContent` and the
   // tags are stripped on render (ADR-0273).
-  const enrichedContent = launchPrompt(content, messageOpts, isCommandDispatch, untrustedText);
+  const asTyped = messageOpts?.asTyped === true && rulesOfTurn(heldTurn) !== undefined;
+  const enrichedContent = launchPrompt(content, messageOpts, isCommandDispatch, asTyped);
 
   // Mint this session's agent identity token (spec `agent-trust` §3.1). It
   // rides the process env — NOT the context-builder's prompt block — so it

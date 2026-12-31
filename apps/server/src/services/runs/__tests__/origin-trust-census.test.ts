@@ -127,7 +127,7 @@ const BASELINE: Record<string, number> = {
   'server/services/session/message-dispatcher/join-chat-rows.ts': 2,
   'server/services/session/message-dispatcher/slot-hold.ts': 4,
   'server/startup/steps/permissions/local-browser-outside-turn.ts': 3,
-  'server/services/session/origin/turn-origin.ts': 50, // + wordsFromOrigin (Security 12-23/24), turnStarterForOrigin
+  'server/services/session/origin/turn-origin.ts': 51, // + wordsFromOrigin (Security 12-23/24), wordsFromSender, turnStarterForOrigin
   'server/services/session/package-commands/package-command-turn.ts': 1,
   'server/services/session/turn-port/chat-box-launch.ts': 2,
   'server/services/session/turn-port/chat-message-launch.ts': 2,

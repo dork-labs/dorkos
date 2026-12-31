@@ -944,7 +944,7 @@ export class PersistentDispatch {
     if (!bundle.windows.steerOpenWindow(opts.messageId)) {
       return { delivered: false, reason: 'no-open-turn' };
     }
-    const enriched = enrichDeliveredContent(content, opts.additionalContext);
+    const enriched = enrichDeliveredContent(content, opts);
     const outcome = bundle.pump.steer(enriched, opts.messageId, joinedOrigin(bundle, opts, key));
     // A push that fails after the tag (the amnesiac stream-closed race) leaves
     // the id on the window with nothing sent under it — harmless: the window
@@ -1009,7 +1009,7 @@ export class PersistentDispatch {
     senderOpts: MessageSenderOpts
   ): Promise<RuntimeDeliveryResult> {
     const key = this.sessionKeyOf(sessionId);
-    const enriched = enrichDeliveredContent(content, opts.additionalContext);
+    const enriched = enrichDeliveredContent(content, opts);
     const existing = this.bundles.get(key);
     // A bundle the registry still backs holds a live (warm or running) process.
     // A bundle it no longer backs — an idle reap or a warm-ceiling reclaim this
