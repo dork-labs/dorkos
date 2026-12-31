@@ -518,12 +518,13 @@ export function remoteTargetsNow(): RemoteTargetSources | undefined {
  * a turn. A chat its runtime renamed is found by any id it has answered to.
  *
  * @param sessionId - The chat, by any of its ids.
+ * @param agentId - The agent the message is for, when known; else the chat's own.
  */
-export function chatStaysOnNow(sessionId: string): SessionStaysOn | undefined {
+export function chatStaysOnNow(sessionId: string, agentId?: string): SessionStaysOn | undefined {
   const sources = targets;
   if (!sources) return undefined;
   for (const id of new Set([...everyIdOf(sessionId), followChatRekey(sessionId)])) {
-    const staysOn = chatStaysOn(sources, computerNameOfRef, id);
+    const staysOn = chatStaysOn(sources, computerNameOfRef, id, agentId);
     if (staysOn) return staysOn;
   }
   return undefined;

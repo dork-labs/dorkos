@@ -46,3 +46,21 @@ export function deadLetterPayload(
     ...(agentId ? { agentId } : {}),
   };
 }
+
+/**
+ * Build the payload for a message whose chat takes no more turns, because its
+ * agent left the computer the chat is on. It files under that agent.
+ *
+ * @param notice - The arrival notice `DeadLetterQueue.reject` raised.
+ * @param agent - The agent the message was for, and its name, when known.
+ */
+export function chatLeftPayload(
+  notice: DeadLetterNotice,
+  agent: { id?: string; name?: string }
+): NotificationPayload<'dead-letter.created'> {
+  return {
+    deadLetterId: notice.messageId,
+    reason: `${agent.name ?? 'The agent'} moved to another computer. Its old chat takes no messages.`,
+    ...(agent.id ? { agentId: agent.id } : {}),
+  };
+}

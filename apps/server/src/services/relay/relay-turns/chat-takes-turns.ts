@@ -13,7 +13,7 @@
 /** Where chats and agents run, as startup hands it in. */
 export interface RelayPlaces {
   /** Where a chat stays after its agent left, or `undefined` when it can take a turn. */
-  staysOn: (sessionId: string) => object | undefined;
+  staysOn: (sessionId: string, agentId?: string) => object | undefined;
   /** Whether an agent runs on another computer now. */
   agentRunsElsewhere: (agentId: string) => boolean;
   /** Tell the owner that a connection's messages are refused. */
@@ -32,6 +32,26 @@ let places: RelayPlaces = ONE_COMPUTER;
 /** The connections whose owner has been told, since this process started. */
 const told = new Set<string>();
 
+/** A message refused because its chat takes no turn: the chat, and the agent it was for. */
+export interface ChatRefusal {
+  readonly sessionId: string;
+  readonly agentId?: string;
+}
+
+/** How many refusals, and how many told chats and senders, are remembered; the oldest go first. */
+const REMEMBERED = 1_000;
+
+/** The refused messages whose undelivered notice has not come yet, by message id. */
+const refusals = new Map<string, ChatRefusal>();
+
+/** Each chat and sender the owner has been told about, since this process started. */
+const toldSenders = new Set<string>();
+
+/** Drop the oldest entry of a collection past its bound. */
+function bound(kept: Map<string, unknown> | Set<string>): void {
+  if (kept.size > REMEMBERED) kept.delete(kept.keys().next().value!);
+}
+
 /**
  * Wire where chats and agents run. Startup calls it once, beside the turn port.
  *
@@ -40,15 +60,18 @@ const told = new Set<string>();
 export function setRelayPlaces(reads: RelayPlaces | undefined): void {
   places = reads ?? ONE_COMPUTER;
   told.clear();
+  refusals.clear();
+  toldSenders.clear();
 }
 
 /**
  * Whether a chat can take a turn: it does not stay on a computer its agent left.
  *
  * @param sessionId - The chat, by any of its ids.
+ * @param agentId - The agent the message is for, when known: a chat may have no agent on record.
  */
-export function keptChatTakesTurns(sessionId: string): boolean {
-  return places.staysOn(sessionId) === undefined;
+export function keptChatTakesTurns(sessionId: string, agentId?: string): boolean {
+  return places.staysOn(sessionId, agentId) === undefined;
 }
 
 /**
@@ -58,7 +81,7 @@ export function keptChatTakesTurns(sessionId: string): boolean {
  * @param keptChat - The chat the connection keeps for this conversation, when it has one.
  */
 export function chatTakesTurns(agentId: string, keptChat: string | undefined): boolean {
-  if (keptChat !== undefined) return keptChatTakesTurns(keptChat);
+  if (keptChat !== undefined) return keptChatTakesTurns(keptChat, agentId);
   return !places.agentRunsElsewhere(agentId);
 }
 
@@ -72,4 +95,37 @@ export function tellOwnerOnce(connectionId: string, agentId: string): void {
   if (told.has(connectionId)) return;
   told.add(connectionId);
   places.tellOwner({ connectionId, agentId });
+}
+
+/**
+ * Note that a message was refused because its chat takes no turn, for the
+ * notice its dead letter raises.
+ *
+ * @param messageId - The message.
+ * @param refusal - The chat, and the agent the message was for.
+ */
+export function noteChatRefusal(messageId: string, refusal: ChatRefusal): void {
+  refusals.set(messageId, refusal);
+  bound(refusals);
+}
+
+/**
+ * What an undelivered message's notice should say. Read once per dead letter.
+ * Only this refusal is told once for each chat and sender: any other message
+ * keeps its own notice, and every refused one stays in the dead letters.
+ *
+ * @param messageId - The message.
+ * @param from - Who sent it.
+ * @returns The refusal, `'told'` when the owner already heard of this chat and
+ *   sender, or `undefined` for a message that failed for any other reason.
+ */
+export function takeChatRefusal(messageId: string, from: string): ChatRefusal | 'told' | undefined {
+  const refusal = refusals.get(messageId);
+  if (!refusal) return undefined;
+  refusals.delete(messageId);
+  const key = `${refusal.sessionId}\n${from}`;
+  if (toldSenders.has(key)) return 'told';
+  toldSenders.add(key);
+  bound(toldSenders);
+  return refusal;
 }
