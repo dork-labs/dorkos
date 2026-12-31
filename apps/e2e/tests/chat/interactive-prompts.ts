@@ -187,7 +187,7 @@ export function registerInteractivePromptTests(deps: InteractivePromptsDeps): vo
       // the card hides that today (the batch bar lives in the composer), but the
       // comment would have been a lie and the guard would evaporate the moment
       // anyone reused this selector page-wide.
-      await card.getByRole('button', { name: /^Allow(?!\s+all)/ }).click();
+      await pressAnswer(card.getByRole('button', { name: /^Allow(?!\s+all)/ }));
 
       // The tool RAN — the branch only an approval reaches, and the result it
       // produced, both in the transcript.
@@ -258,7 +258,7 @@ export function registerInteractivePromptTests(deps: InteractivePromptsDeps): vo
 
       const card = page.getByTestId('tool-approval');
       await expect(card).toBeVisible({ timeout: SERVER_ROUND_TRIP_MS });
-      await card.getByRole('button', { name: /^Allow(?!\s+all)/ }).click();
+      await pressAnswer(card.getByRole('button', { name: /^Allow(?!\s+all)/ }));
       await expect(transcript(page)).toContainText('APPROVED-BRANCH', {
         timeout: SERVER_ROUND_TRIP_MS,
       });
@@ -400,7 +400,7 @@ export function registerInteractivePromptTests(deps: InteractivePromptsDeps): vo
       await expect(card).toContainText('notes/release.md');
       await expect(transcript(page)).not.toContainText('APPROVED-BRANCH');
 
-      await card.getByRole('button', { name: /^Allow(?!\s+all)/ }).click();
+      await pressAnswer(card.getByRole('button', { name: /^Allow(?!\s+all)/ }));
       await expect(transcript(page)).toContainText('APPROVED-BRANCH', {
         timeout: SERVER_ROUND_TRIP_MS,
       });

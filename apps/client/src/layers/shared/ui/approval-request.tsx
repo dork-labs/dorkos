@@ -51,11 +51,14 @@ export function ApprovalRequestText({ text }: { text: string }) {
  */
 export function ApprovalRequestBox({
   label,
+  count,
   className,
   children,
 }: {
   /** What the box holds, for a screen reader. */
   label: string;
+  /** How many requests it holds, said with its length when it holds several. */
+  count?: number;
   /** Height cap and spacing. */
   className?: string;
   children: ReactNode;
@@ -72,6 +75,13 @@ export function ApprovalRequestBox({
     const lineHeight = Number.parseFloat(getComputedStyle(box).lineHeight);
     if (lineHeight > 0) setLines(Math.round(box.scrollHeight / lineHeight));
   });
+
+  const size = [
+    count !== undefined && `${count} requests`,
+    lines > 0 && `${lines.toLocaleString('en-US')} lines`,
+  ]
+    .filter(Boolean)
+    .join(', ');
 
   return (
     <div className="min-w-0">
@@ -104,9 +114,8 @@ export function ApprovalRequestBox({
           data-slot="approval-request-more"
           className={cn('text-muted-foreground mt-1 text-xs', !end && 'invisible')}
         >
-          {lines > 0
-            ? `${lines.toLocaleString('en-US')} lines. Scroll for more.`
-            : 'Scroll for more.'}
+          {size && `${size}. `}
+          Scroll for more.
         </p>
       )}
     </div>

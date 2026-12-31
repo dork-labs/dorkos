@@ -15,7 +15,10 @@ import type { ChatRun } from '@dorkos/shared/run-schemas';
 import { createMockTransport } from '@dorkos/test-utils/mock-factories';
 import { TransportProvider } from '@/layers/shared/model';
 import { useSessionStreamStore } from '@/layers/entities/session';
+import { settleCardsAtOnce } from '@/test-helpers/settled-yes';
 import { ApprovalPrompt, type ApprovalPromptHandle } from '../ui/ApprovalPrompt';
+
+settleCardsAtOnce();
 
 const SID = 'chat-1';
 

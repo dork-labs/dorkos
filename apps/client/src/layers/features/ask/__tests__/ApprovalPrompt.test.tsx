@@ -2,7 +2,10 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, cleanup, waitFor, act, fireEvent } from '@testing-library/react';
 import { createRef } from 'react';
+import { settleCardsAtOnce } from '@/test-helpers/settled-yes';
 import { ApprovalPrompt, type ApprovalPromptHandle } from '../ui/ApprovalPrompt';
+
+settleCardsAtOnce();
 
 const network = vi.hoisted(() => ({ on: false, remote: false }));
 vi.mock('@/layers/entities/config', () => ({
@@ -21,10 +24,7 @@ vi.mock('@/layers/entities/config', () => ({
 const mockApproveTool = vi.fn().mockResolvedValue(undefined);
 const mockDenyTool = vi.fn().mockResolvedValue(undefined);
 vi.mock('@/layers/shared/model/TransportContext', () => ({
-  useTransport: () => ({
-    approveTool: mockApproveTool,
-    denyTool: mockDenyTool,
-  }),
+  useTransport: () => ({ approveTool: mockApproveTool, denyTool: mockDenyTool }),
 }));
 
 afterEach(() => {

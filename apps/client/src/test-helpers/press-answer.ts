@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 
 /**
  * Answer an approval card with Enter. A tap or click counts only once the answers have been still
- * for a moment (`useStillAnswers`), and a test presses at once; the keyboard always counts.
+ * for a moment (`useStillAnswers`), and a test presses at once; there the keyboard always counts.
  *
  * @param answer - The answer button to press.
  */

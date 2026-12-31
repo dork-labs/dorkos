@@ -41,6 +41,9 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+/** Nothing to group. */
+const ONE_CARD = { grouped: false, start: vi.fn(), keep: vi.fn(), seeAll: vi.fn() };
+
 const questionInteraction: ToolCallState = {
   toolCallId: 'tc-1',
   toolName: 'AskUserQuestion',
@@ -73,6 +76,7 @@ describe('SessionAsks', () => {
         sessionId="session-1"
         activeInteraction={questionInteraction}
         pendingApprovals={[]}
+        oneByOne={ONE_CARD}
         focusedOptionIndex={-1}
         onToolRef={() => {}}
         onToolDecided={onToolDecided}
@@ -93,6 +97,7 @@ describe('SessionAsks', () => {
         sessionId="session-1"
         activeInteraction={approvalInteraction}
         pendingApprovals={[]}
+        oneByOne={ONE_CARD}
         focusedOptionIndex={-1}
         onToolRef={() => {}}
         onToolDecided={onToolDecided}
@@ -114,6 +119,7 @@ describe('SessionAsks', () => {
           sessionId="session-1"
           activeInteraction={approvalInteraction}
           pendingApprovals={[]}
+          oneByOne={ONE_CARD}
           focusedOptionIndex={-1}
           onToolRef={() => {}}
           onToolDecided={vi.fn()}
@@ -158,6 +164,7 @@ describe('SessionAsks', () => {
           sessionId="session-1"
           activeInteraction={approvalInteraction}
           pendingApprovals={[]}
+          oneByOne={ONE_CARD}
           focusedOptionIndex={0}
           onToolRef={() => {}}
           keysReady={keysReady}
@@ -207,6 +214,7 @@ describe('SessionAsks', () => {
           sessionId="session-1"
           activeInteraction={approvalInteraction}
           pendingApprovals={[]}
+          oneByOne={ONE_CARD}
           focusedOptionIndex={0}
           onToolRef={() => {}}
           onToolDecided={() => {}}
