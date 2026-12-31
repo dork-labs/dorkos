@@ -28,6 +28,7 @@ import {
 import { WithheldExtensionsNotice } from '@/layers/entities/extension';
 import { requestInbox } from '@/layers/entities/notifications';
 import { GroupDmMemberPicker, useDirectMessagePanel } from '@/layers/features/direct-message';
+import { useSavePdfTarget } from '@/layers/features/save-pdf';
 import { PanelErrorBoundary } from './PanelErrorBoundary';
 import { usePanelViews } from '../model/use-panel-views';
 import { PanelViewsMenu } from './PanelViewsMenu';
@@ -275,6 +276,19 @@ export function RightPanelContainer({
   const ActiveComponent = activeContribution?.component;
   const ActiveHeaderActions = activeContribution?.headerActions;
 
+  const activeView = views.allViews.find((view) => view.id === views.activeId);
+  const pdfTarget = useSavePdfTarget(
+    activeView
+      ? {
+          title: activeView.title,
+          isMiniApp: Boolean(activeView.extensionId),
+          ...(activeView.resource === 'document' && {
+            documentId: activeView.id.replace(/^resource\//, ''),
+          }),
+        }
+      : null
+  );
+
   // Header + active content — rendered identically on desktop and mobile. The
   // container owns the shared header so the tab strip and close button can
   // never be lost, regardless of which panel is active.
@@ -317,6 +331,7 @@ export function RightPanelContainer({
                 hidden={hiddenMiniAppTabs}
                 here={hereState.here}
                 saved={savedByTab}
+                pdf={pdfTarget}
               />
             )}
           </>

@@ -49,6 +49,7 @@ import { setupCloseTab } from './close-tab';
 import { setupAdminActions } from './admin';
 import { setupAppViewCapture } from './capture';
 import { setupCertificateFilePicker } from './certificate-file-picker';
+import { setupSavePdf } from './save-pdf';
 import { setupTerminalCommand } from './terminal-command';
 import { registerShellLogExcerptHandler } from './shell-log-excerpt';
 import { clearHttpCacheOnVersionChange } from './cache-hygiene';
@@ -389,6 +390,8 @@ if (refusedSwitch !== null) {
   // has a real window to photograph, where the browser has to redraw the page
   // from its own DOM and guess (see `capture/`).
   setupAppViewCapture({ getRendererUrl });
+  // The right panel's "Save as PDF…": prints one frame of the asking window.
+  setupSavePdf({ getRendererUrl });
   // Settings' "Choose…" for company certificates: the native file dialog.
   setupCertificateFilePicker({ getRendererUrl });
   // Settings' Terminal command: `dorkos` in the person's Terminal (DOR-3105).
