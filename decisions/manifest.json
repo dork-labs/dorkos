@@ -8496,6 +8496,81 @@
       "supersedes": null,
       "amends": ["260819-234830"],
       "affects": ["apps/desktop/src/main/notifications/*.ts"]
+    },
+    {
+      "id": "261231-025236",
+      "slug": "spaces-on-our-site-take-only-the-dorkos-account",
+      "title": "Spaces on our site take only the DorkOS account",
+      "status": "accepted",
+      "created": "2026-12-30",
+      "extractedFrom": null,
+      "specSlug": null,
+      "supersedes": null,
+      "amends": [],
+      "affects": [
+        "apps/server/src/services/spaces/**",
+        "apps/client/src/space/**",
+        "packages/cloud-api/**"
+      ]
+    },
+    {
+      "id": "261231-025237",
+      "slug": "the-account-says-who-the-mac-says-yes-once",
+      "title": "Another device reaches your Mac when the account says who and the Mac says yes once",
+      "status": "accepted",
+      "created": "2026-12-30",
+      "extractedFrom": null,
+      "specSlug": null,
+      "supersedes": null,
+      "amends": ["261015-125850", 320],
+      "affects": [
+        "apps/server/src/services/core/auth/**",
+        "apps/desktop/**",
+        "packages/cloud-api/**"
+      ]
+    },
+    {
+      "id": "261231-025238",
+      "slug": "one-app-a-spaces-only-build-replaces-the-space-pages",
+      "title": "One app; a spaces-only build of the main app replaces the Space's own web pages",
+      "status": "accepted",
+      "created": "2026-12-30",
+      "extractedFrom": null,
+      "specSlug": null,
+      "supersedes": null,
+      "amends": ["261122-173853"],
+      "affects": [
+        "apps/client/src/**",
+        "packages/shared/src/transport.ts",
+        "packages/shared/src/community-adapter.ts"
+      ]
+    },
+    {
+      "id": "261231-025239",
+      "slug": "your-own-sign-in-service-stays-free",
+      "title": "Signing in with your own sign-in service stays free for people who run their own server",
+      "status": "accepted",
+      "created": "2026-12-30",
+      "extractedFrom": null,
+      "specSlug": null,
+      "supersedes": null,
+      "amends": [],
+      "affects": [
+        "apps/server/src/services/spaces/oidc.ts",
+        "apps/server/src/services/spaces/sign-in/**"
+      ]
+    },
+    {
+      "id": "261231-025240",
+      "slug": "a-team-space-belongs-to-an-organization",
+      "title": "A team space belongs to an organization",
+      "status": "accepted",
+      "created": "2026-12-30",
+      "extractedFrom": null,
+      "specSlug": null,
+      "supersedes": null,
+      "amends": [],
+      "affects": ["apps/server/src/services/spaces/**", "packages/cloud-api/**"]
     }
   ]
 }
