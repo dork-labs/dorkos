@@ -60,6 +60,7 @@ import {
 import { awaitSidecarAck } from './bounded-abort.js';
 import { resolveGrantVerdict } from './directory-grants.js';
 import { installedPackageReadGrants } from './package-grants.js';
+import { confirmEarlySearch } from './search/early-search.js';
 import { editNeedsPerson, protectedFileVerdict } from './protected-files.js';
 import { turnProtectedRoots } from '../../shared/policy/turn-protected-roots.js';
 import type { ProtectedPathRoots } from '../../../core/protected-paths/protected-path-check.js';
@@ -611,11 +612,14 @@ async function* decideApproval(
     const roots = turn.protectedRoots ?? turnProtectedRoots(cwd);
     // A resumed session can run in a stored directory different from the launch folder.
     // Resolve native requests there as well, preserving denials under either spelling.
-    const launchVerdict = protectedFileVerdict(approval, roots);
+    const checked = turn.permissions.earlySearch?.has(approval.toolCallId)
+      ? await confirmEarlySearch(turn, approval, askedIn)
+      : approval;
+    const launchVerdict = protectedFileVerdict(checked, roots);
     const fileVerdict =
       launchVerdict === 'deny' || !turn.directory || turn.directory === roots.cwd
         ? launchVerdict
-        : protectedFileVerdict(approval, {
+        : protectedFileVerdict(checked, {
             ...roots,
             cwd: turn.directory,
             agentFolders: [...roots.agentFolders, turn.directory],

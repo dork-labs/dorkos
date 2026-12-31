@@ -1,6 +1,7 @@
 ---
 covers:
   - 'fix(opencode): verify search requests and automatic permission replies (DOR-3782, DOR-3414)'
+  - 'fix(opencode): confirm a search before the running event arrives'
 ---
 
 ### Fixed

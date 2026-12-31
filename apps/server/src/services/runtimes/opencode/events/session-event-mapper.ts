@@ -208,6 +208,8 @@ export interface OpenCodePermissionState {
   readonly pendingPermissionSessions: Map<string, string>;
   /** Latest native tool input, keyed by session and call id, including children. */
   readonly nativeToolInputs?: Map<string, NativeToolInput>;
+  /** Search asks delivered before the running tool snapshot, keyed by permission. */
+  earlySearch?: Map<string, { messageID: string; callID: string }>;
   /**
    * Permission id → the tool call it gates, when the ask names one: how a heavy `bash` call's
    * slot finds its call's end (`messaging/load-gate-hold.ts`, DOR-4209).
@@ -268,6 +270,10 @@ export function mapPermissionAsked(
   const tool = parsed.data.tool;
   if (tool) state.permissionCallIds?.set(id, tool.callID);
   const part = tool && state.nativeToolInputs?.get(JSON.stringify([sessionID, tool.callID]));
+  state.earlySearch?.delete(id);
+  if (!part && tool?.messageID && tool.callID && (permission === 'grep' || permission === 'glob')) {
+    (state.earlySearch ??= new Map()).set(id, tool);
+  }
   const call = part && part.messageID === tool?.messageID ? part : undefined;
   const nativeInput = call?.input;
   const inputComplete = nativeInput !== undefined;
@@ -350,6 +356,7 @@ export function mapPermissionReplied(
     return [];
   }
   state.pendingPermissionSessions.delete(parsed.data.requestID);
+  state.earlySearch?.delete(parsed.data.requestID);
   const reason = APPROVAL_REASON_BY_REPLY[parsed.data.reply];
   return [
     {
@@ -388,6 +395,7 @@ export function* closeOpenPermissions(state: OpenCodePermissionState): Generator
     yield { type: 'interaction_cancelled', data: { interactionId: permissionId } };
   }
   state.pendingPermissionSessions.clear();
+  state.earlySearch?.clear();
 }
 
 /**

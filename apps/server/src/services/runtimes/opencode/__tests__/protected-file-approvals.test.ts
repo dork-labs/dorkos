@@ -5,6 +5,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { enforceApprovals, PendingApprovalStore } from '../messaging/approvals.js';
 import { OpenCodeSessionRegistry } from '../sessions/session-registry.js';
 import type { ApprovalRouting } from '../messaging/approvals.js';
+import { ApprovalEventSchema } from '@dorkos/shared/schemas';
+import type { OpencodeClient } from '@opencode-ai/sdk';
 import type { StreamEvent } from '@dorkos/shared/types';
 import type { OpenCodeClientProvider } from '../sessions/session-mapper.js';
 import { makeContext } from './event-mapper/event-mapper.fixtures.js';
@@ -15,6 +17,7 @@ import {
   toolStatePending,
   toolStateRunning,
 } from './opencode-sse-fixtures.js';
+import { confirmEarlySearch } from '../messaging/search/early-search.js';
 import { mapPermissionAsked } from '../events/session-event-mapper.js';
 
 const roots = {
@@ -85,6 +88,61 @@ describe('OpenCode native file refusals', () => {
     expect(root()).toBeUndefined();
     record('oc-child', toolStateRunning({ pattern: 'needle' }));
     expect(root()).toBe('.');
+  });
+
+  it('confirms only an exact live search when the ask precedes its running event', async () => {
+    const ctx = makeContext();
+    const sessionID = 'oc-child';
+    const tool = { messageID: 'msg_0001', callID: 'call' };
+    const metadata = { pattern: 'needle', path: 'public' };
+    const [ask] = mapPermissionAsked(
+      { id: 'ask', sessionID, permission: 'grep', metadata, tool },
+      ctx
+    );
+    if (ask?.type !== 'approval_required') throw new Error('Missing search ask');
+    const info = { role: 'assistant', sessionID, id: tool.messageID };
+    const part = toolPart(sessionID, tool.callID, 'grep', toolStateRunning(metadata));
+    const message = vi.fn();
+    const owner = {
+      client: { session: { message } } as unknown as OpencodeClient,
+      ownsSession: () => true,
+      stop: vi.fn(),
+    };
+    const read = async () => {
+      const checked = await confirmEarlySearch(
+        { ...turn, permissions: ctx, automaticReply: owner },
+        ApprovalEventSchema.parse(ask.data),
+        sessionID
+      );
+      return JSON.parse(checked.input).dorkosSearchRoot;
+    };
+    message.mockResolvedValue({ data: { info, parts: [part] } });
+    expect(await read()).toBe('public');
+    expect(message).toHaveBeenCalledWith(
+      expect.objectContaining({
+        path: { id: sessionID, messageID: tool.messageID },
+        query: { directory: turn.directory },
+      })
+    );
+    for (const data of [
+      { info: { ...info, role: 'user' }, parts: [part] },
+      { info: { ...info, id: 'other' }, parts: [part] },
+      { info, parts: [part, part] },
+      { info, parts: [{ ...part, sessionID: 'parent' }] },
+      { info, parts: [{ ...part, callID: 'other' }] },
+      { info, parts: [{ ...part, state: toolStatePending(metadata) }] },
+      { info, parts: [{ ...part, state: toolStateRunning({ ...metadata, path: 'other' }) }] },
+    ]) {
+      message.mockResolvedValue({ data });
+      expect(await read()).toBeUndefined();
+    }
+    message.mockRejectedValueOnce(new Error('unavailable'));
+    expect(await read()).toBeUndefined();
+    message.mockImplementationOnce(async () => {
+      ctx.pendingPermissionSessions.delete('ask');
+      return { data: { info, parts: [part] } };
+    });
+    expect(await read()).toBeUndefined();
   });
 
   it('also scans the native session folder on a resumed search', async () => {
