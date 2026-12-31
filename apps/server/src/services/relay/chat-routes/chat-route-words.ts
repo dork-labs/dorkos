@@ -50,6 +50,11 @@ export const CHAT_ROUTE_TOOL_REFUSALS: Readonly<Record<string, ChatRouteRefusal>
     code: 'invalid_request',
     detail: 'Pick one chat before turning this route into a channel.',
   },
+  RELAY_CHAT_ROUTE_KIND: {
+    code: 'invalid_request',
+    detail:
+      '`channelType` can’t be `channel` or `thread`: no messages arrive as either. Use `group` instead.',
+  },
   RELAY_CHAT_ROUTE_DOES_NOT_FIT: {
     code: 'invalid_request',
     detail: 'That change doesn’t fit this chat route. Check it, then try again.',

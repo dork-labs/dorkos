@@ -45,3 +45,20 @@ export function createServerPrincipal(claims: ServerPrincipalClaims): ServerPrin
 export function isServerPrincipal(value: unknown): value is ServerPrincipalProof {
   return typeof value === 'object' && value !== null && authenticPrincipals.has(value);
 }
+
+/**
+ * The chat and agent a turn-bound runtime principal names, as the spread the permission resolver
+ * takes, so a call that arrives with the principal alone (the connector loopback) is read as the
+ * turn it belongs to. Empty for any other caller.
+ *
+ * @param principal - The server principal the surface verified, if any.
+ */
+export function principalTurnOf(principal: ServerPrincipalProof | undefined): {
+  principalTurn?: { sessionId: string; agentPath: string };
+} {
+  if (!principal || !isServerPrincipal(principal) || principal.claims.kind !== 'runtime') {
+    return {};
+  }
+  const { canonicalSessionId, agentPath } = principal.claims;
+  return { principalTurn: { sessionId: canonicalSessionId, agentPath } };
+}

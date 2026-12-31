@@ -6,8 +6,8 @@
  * ## A person and an agent get different answers (`callerSplit`)
  *
  * A link runs a folder's code, unreviewed, on every edit. A person waits for "Confirm it's you"
- * (DOR-4355). An agent is decided as `marketplace.link`, which always asks, on a card that shows
- * the folder in full.
+ * (DOR-4355). An agent is decided as `marketplace.link` and always asked at this door, which names
+ * no chat, on a card that shows the folder in full.
  *
  * ## Both are bound to what the folder says it runs
  *
@@ -120,7 +120,7 @@ export const marketplaceCreateDevLinkCapability = defineCapability({
     'installed copy of the same package is set aside only with `replaceInstalled: true`.',
   tier: 'destructive',
   area: null,
-  areaNote: 'decided as `marketplace.link`, which always asks',
+  areaNote: 'decided as `marketplace.link`, which asks every time at this door',
   approvalDisplayFields: ['path', 'projectPath', 'replaceInstalled'],
   input: CreateDevLinkInputSchema,
   output: DevLinkStatusSchema,

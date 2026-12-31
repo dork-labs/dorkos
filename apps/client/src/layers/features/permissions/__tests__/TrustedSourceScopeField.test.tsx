@@ -34,7 +34,11 @@ const ACCOUNTS = [
 
 function renderForm(trustedSources: TrustedSource[] = [], accountId?: string) {
   const transport = createMockTransport();
-  vi.mocked(transport.listTrustedSources).mockResolvedValue({ trustedSources, nextCursor: null });
+  vi.mocked(transport.listTrustedSources).mockResolvedValue({
+    trustedSources,
+    trustEnded: [],
+    nextCursor: null,
+  });
   vi.mocked(transport.getConnectorConnections).mockResolvedValue({
     connections: ACCOUNTS,
   } as never);

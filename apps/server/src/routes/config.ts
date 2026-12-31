@@ -305,19 +305,16 @@ async function describeSettings(caller: SettingsCaller): Promise<ServerConfig> {
         rateLimit: mcpConfig?.rateLimit ?? { enabled: true, maxPerWindow: 60, windowSecs: 60 },
       };
     })(),
-    // Fallback mirrors the schema defaults: every channel off until a person
-    // says otherwise (ADR 260727-181825). Absence is never read as consent.
+    // Fallback mirrors the schema defaults: no channel stored, so every one off
+    // until a person says otherwise (ADR 260727-181825). Absence is never read as consent.
     // An unanswered file's stored "on" flags read as off here too, so Privacy
     // never shows a switch on for a channel that sends nothing (DOR-4400).
     // Where usage data goes is read from its own doors (`/api/telemetry-destinations`), never here.
     telemetry: effectiveTelemetryHere(
       withoutDestinations(configManager.get('telemetry')) ?? {
         userHasDecided: false,
-        install: false,
-        heartbeat: false,
         errorReporting: false,
         lastPromptedVersion: null,
-        usage: false,
         aiMetadata: false,
         channelNotice: null,
       }

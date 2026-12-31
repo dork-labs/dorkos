@@ -122,7 +122,11 @@ import { resetConfigSection, restoreProtectedState } from './config/protected/pr
 import { backupConfigFile } from './config/backups.js';
 import { readStoredConfigForSalvage } from './config/salvage-read.js';
 import { loadConfigStore } from './config/load-store.js';
-import { assertSupportedConfigUpgrade } from './config/upgrade-floor.js';
+import {
+  assertSupportedConfigUpgrade,
+  firstOpenChannelsOf,
+  keepingFirstOpenChannels,
+} from './config/upgrade-floor.js';
 import {
   tolerateLegacyClaudeAccountEncoding,
   tolerateRetiredSidebarKeys,
@@ -466,7 +470,9 @@ export class ConfigManager {
     const configDir = dorkHome;
     const configPath = path.join(configDir, 'config.json');
     this._isFirstRun = !fs.existsSync(configPath);
-    if (!this._isFirstRun) assertSupportedConfigUpgrade(configPath, SERVER_VERSION, retryDelaysMs);
+    const asFound = this._isFirstRun
+      ? null
+      : assertSupportedConfigUpgrade(configPath, SERVER_VERSION, retryDelaysMs);
 
     // Share migrations and projectVersion between normal boot and recovery.
     const confOptions = {
@@ -481,7 +487,7 @@ export class ConfigManager {
       // package.json dev fallback in that order. Migration keys in
       // CONFIG_MIGRATIONS must be semver strings matching real releases.
       projectVersion: SERVER_VERSION,
-      migrations: CONFIG_MIGRATIONS,
+      migrations: keepingFirstOpenChannels(CONFIG_MIGRATIONS, firstOpenChannelsOf(asFound)),
     } satisfies ConstructorParameters<typeof Conf<UserConfig>>[0];
 
     // Only a failure the file itself caused reaches the recovery branch. An
@@ -544,7 +550,12 @@ export class ConfigManager {
       // here SAYS: the original is gone by now, so the message has to send the
       // person to the backup rather than to a path that no longer holds their
       // settings.
-      const recovered = loadConfigStore(confOptions, configPath, retryDelaysMs, backupPath);
+      const recovered = loadConfigStore(
+        { ...confOptions, migrations: keepingFirstOpenChannels(CONFIG_MIGRATIONS, {}) },
+        configPath,
+        retryDelaysMs,
+        backupPath
+      );
       if (!('store' in recovered)) {
         // Defaults that `conf` itself condemns are a defect in the defaults,
         // not in anything the person did, and there is nothing further to
@@ -907,7 +918,8 @@ export class ConfigManager {
    *
    * Resetting one key is the escape hatch and stays literal, because naming the section IS
    * the explicit act the blanket reset lacks. One exception: `reset('telemetry')` keeps a
-   * stored account-link "no", which only the owner's door turns back on (DOR-5723).
+   * stored account-link "no", which only the owner's door turns back on (DOR-5723), and any
+   * anonymous channel the file turned off.
    *
    * Reset is also the one write that does NOT carry another build's keys across
    * ({@link ConfigManager.write}), for the same reason: "put this back to the

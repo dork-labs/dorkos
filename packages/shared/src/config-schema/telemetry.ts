@@ -16,7 +16,8 @@ import { TelemetryDestinationsConfigSchema } from '../telemetry-destinations.js'
  * into two tiers (ADR 260713-143958):
  *
  * - **Tier 1 — anonymous, opt-IN:** `install`, `heartbeat` and `usage` default
- *   to `false`. They are genuinely anonymous aggregate signals (no IP, no
+ *   to off: nothing is stored until a person answers, or an official build's
+ *   informing notice stores them (ADR 261122-133041). They are genuinely anonymous aggregate signals (no IP, no
  *   fingerprint, no content, no paths — only a random per-machine id), which
  *   is what once justified collecting them by default. They no longer are:
  *   ADR 260727-181825 holds that a default lands on the option protecting the
@@ -42,22 +43,23 @@ export const TelemetryConfigSchema = z
     /**
      * Tier 1 channel (anonymous, opt-in): send anonymous marketplace install
      * events to dorkos.ai so we can rank packages and spot install failures.
-     * Defaults `false` — sharing starts when a person says so (ADR
-     * 260727-181825). The notice-before-first-send gate (`hasTier1SendGate`)
+     * No stored value is off — sharing starts when a person says so (ADR
+     * 260727-181825), or as `@dorkos/shared/telemetry-notice` says on an
+     * official build. A stored `false` is always off. The notice-before-first-send gate (`hasTier1SendGate`)
      * still applies. Formerly `telemetry.enabled`. Privacy contract:
      * https://dorkos.ai/marketplace/privacy
      */
-    install: z.boolean().default(false),
+    install: z.boolean().optional(),
     /**
      * Tier 1 channel (anonymous, opt-in): send a daily anonymous heartbeat to
      * dorkos.ai (instance id, version, OS/arch, configured runtimes, tunnel +
      * cloud-link flags, and rough counts — never prompts, code, paths, or
-     * session content). Defaults `false` — sharing starts when a person says
-     * so (ADR 260727-181825). The notice-before-first-send gate
+     * session content). No stored value is off, and a stored `false` always is;
+     * see `install` (ADR 260727-181825). The notice-before-first-send gate
      * (`hasTier1SendGate`) still applies. Payload documented verbatim at
      * https://dorkos.ai/telemetry.
      */
-    heartbeat: z.boolean().default(false),
+    heartbeat: z.boolean().optional(),
     /**
      * Tier 2 channel (opt-in): send scrubbed crash reports to DorkOS's own
      * ingest at dorkos.ai (which forwards to PostHog Error Tracking), never to
@@ -84,13 +86,13 @@ export const TelemetryConfigSchema = z
      * autocaptured, never prompts, code, paths, or session content; the exact
      * catalog lives in `@dorkos/shared/telemetry-events`.
      *
-     * Tier 1 posture: defaults to `false` — sharing starts when a person says
-     * so (ADR 260727-181825, superseding 260713-143958 Phase 3). Like
+     * Tier 1 posture: no stored value is off, and a stored `false` always is;
+     * see `install` (ADR 260727-181825, superseding 260713-143958 Phase 3). Like
      * `heartbeat`/`install` it also never sends until the first-run notice
      * gate is satisfied. Payload documented verbatim at
      * https://dorkos.ai/telemetry.
      */
-    usage: z.boolean().default(false),
+    usage: z.boolean().optional(),
     /**
      * Whether this install's anonymous id may be tied to its DorkOS account
      * (DOR-320; ADR 261122-133041 "Account link"). Read only through
@@ -139,6 +141,9 @@ export const TelemetryConfigSchema = z
         version: z.string().min(1),
         informed: z.boolean(),
         cardShown: z.boolean(),
+        // Set with the channel values an informing showing stores. A record
+        // without it, from an older version, stands in for nothing.
+        valuesStored: z.literal(true).optional(),
       })
       .nullable()
       .default(null),
@@ -154,11 +159,8 @@ export const TelemetryConfigSchema = z
   })
   .default(() => ({
     userHasDecided: false,
-    install: false,
-    heartbeat: false,
     errorReporting: false,
     lastPromptedVersion: null,
-    usage: false,
     aiMetadata: false,
     channelNotice: null,
     destinations: { alsoSendToDorkos: true, list: [] },

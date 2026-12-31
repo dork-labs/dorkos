@@ -40,8 +40,13 @@ export function useTelemetryMomentDescriptor(): MomentDescriptor | null {
   const variant = telemetryCardVariant(telemetry, browser);
   const owedNow = telemetryCardOwed(telemetry, variant);
   const [owedThisLaunch, setOwedThisLaunch] = useState(false);
+  // Held from when the card was found owed: its own render settles the record.
+  const [cardFacts, setCardFacts] = useState(telemetry?.sharingCard);
   // Adjusting state during render, the same shape `MomentHost` uses; it runs once.
-  if (owedNow && !owedThisLaunch) setOwedThisLaunch(true);
+  if (owedNow && !owedThisLaunch) {
+    setOwedThisLaunch(true);
+    setCardFacts(telemetry?.sharingCard);
+  }
   if (telemetry?.userHasDecided || !(owedNow || owedThisLaunch)) return null;
   const linkTurnedOff = accountLinkTurnedOff(telemetry);
   return {
@@ -52,7 +57,7 @@ export function useTelemetryMomentDescriptor(): MomentDescriptor | null {
     // the dialog down. The informing card's "Got it" closes it with `onClose`.
     render: ({ onClose }) =>
       variant === 'inform' ? (
-        <TelemetryInformMoment onClose={onClose} linkTurnedOff={linkTurnedOff} />
+        <TelemetryInformMoment onClose={onClose} linkTurnedOff={linkTurnedOff} facts={cardFacts} />
       ) : variant === 'choice' ? (
         <TelemetryChoiceMoment linkTurnedOff={linkTurnedOff} />
       ) : (

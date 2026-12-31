@@ -183,7 +183,7 @@ export const writeRuntimeToolCall: NonNullable<RecordPorts['toolCall']> = (
   // already recorded as finished is never said to be running after it, whatever the order.
   if (isDorkosTool(call.runtime, call.name)) return;
   const helper = phase === 'helper_started';
-  if (!helper && isFinished(call.sessionId, call.toolCallId)) return;
+  if (!helper && isFinished(call)) return;
   recordAudit({
     actor,
     source: {

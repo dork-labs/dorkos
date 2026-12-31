@@ -1,10 +1,13 @@
 /** Immutable connector execution intents and append-only terminal receipts. */
 import { ulid } from 'ulidx';
 import {
+  and,
   connectorUsageAttempts,
   connectorUsageTerminalReceipts,
   eq,
   isNull,
+  or,
+  sql,
   type Db,
 } from '@dorkos/db';
 import type { ConnectorOwnerAuthority } from '../../core/connections-lease/index.js';
@@ -101,6 +104,28 @@ function ownerColumns(owner: ConnectorOwnerAuthority): {
   return owner.kind === 'user'
     ? { ownerKind: owner.kind, ownerId: owner.userId }
     : { ownerKind: owner.kind, ownerId: owner.installationId };
+}
+
+/**
+ * How the `argumentsHash` of a read DorkOS made for itself starts, as the checked query's
+ * authorization writes it. Only server code picks it.
+ */
+export const OWN_CHECK_KIND = 'dorkos-check:';
+
+/**
+ * The attempts somebody made on one owner's accounts: every row but DorkOS's own checks, which
+ * run under an agent's access and are not something that agent did.
+ *
+ * @param owner - Whose accounts.
+ */
+export function attemptsMadeFor(owner: ConnectorOwnerAuthority) {
+  const { ownerKind, ownerId } = ownerColumns(owner);
+  const { argumentsHash } = connectorUsageAttempts;
+  return and(
+    eq(connectorUsageAttempts.ownerKind, ownerKind),
+    eq(connectorUsageAttempts.ownerId, ownerId),
+    or(isNull(argumentsHash), sql`${argumentsHash} NOT LIKE ${`${OWN_CHECK_KIND}%`}`)
+  );
 }
 
 /** Synchronous SQLite store for immutable execution evidence. */

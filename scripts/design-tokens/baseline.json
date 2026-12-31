@@ -68,7 +68,6 @@
       "apps/client/src/layers/features/app-tabs/ui/AppTabStrip.tsx": 1,
       "apps/client/src/layers/features/app-tabs/ui/TabHistoryControls.tsx": 1,
       "apps/client/src/layers/features/app-tabs/ui/TabIdentityIcon.tsx": 2,
-      "apps/client/src/layers/features/approvals/ui/ApprovalCard.tsx": 1,
       "apps/client/src/layers/features/approvals/ui/ApprovalMarketplaceSummary.tsx": 1,
       "apps/client/src/layers/features/approvals/ui/ApprovalSubject.tsx": 1,
       "apps/client/src/layers/features/ask/ui/ApprovalPrompt.tsx": 1,

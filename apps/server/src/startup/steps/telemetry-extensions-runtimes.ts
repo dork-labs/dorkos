@@ -33,6 +33,8 @@ import {
   decideTier1Boot,
   noticeReachesPerson,
   printTier1Notice,
+  startedInAgentShell,
+  telemetryAfterNotice,
 } from '../../services/telemetry/reporters/telemetry-first-run.js';
 import { SERVER_VERSION } from '../../lib/version.js';
 import { registerDorkosCommunityTelemetry } from '../../services/marketplace/telemetry/telemetry-reporter.js';
@@ -185,8 +187,11 @@ export async function startTelemetryExtensionsAndRuntimes(
     channelDefault,
     noticeReachesPerson: noticeReachesPerson(
       channelFacts.installKind,
-      process.stdout.isTTY === true
+      process.stdout.isTTY === true,
+      // eslint-disable-next-line no-restricted-syntax -- DORKOS_SESSION_ID and DORKOS_AGENT_TOKEN mark an agent's shell; they are not server config
+      startedInAgentShell(process.env)
     ),
+    docker: channelFacts.installKind === 'docker',
     killSwitch: isTelemetryDisabledByEnv(telemetryEnv),
   });
   const tier1SendGate = tier1Boot.sendGate;
@@ -245,15 +250,7 @@ export async function startTelemetryExtensionsAndRuntimes(
   if (tier1Boot.showNotice) {
     printTier1Notice(tier1Boot);
     const current = configManager.get('telemetry');
-    configManager.set('telemetry', {
-      ...current,
-      ...(tier1Boot.lastPromptedVersionToWrite !== null && {
-        lastPromptedVersion: tier1Boot.lastPromptedVersionToWrite,
-      }),
-      ...(tier1Boot.channelNoticeToWrite !== null && {
-        channelNotice: tier1Boot.channelNoticeToWrite,
-      }),
-    });
+    configManager.set('telemetry', telemetryAfterNotice(current, tier1Boot));
     logConfigWrite(
       'the first-run telemetry notice',
       'telemetry',

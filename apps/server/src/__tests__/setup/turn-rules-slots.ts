@@ -7,7 +7,9 @@
 /** Every module the wiring hands something to, by the end of its path. */
 export const SLOTS = [
   'services/core/runtime-seam/attach-turn-rules',
+  'services/core/turn-power/chain-origin/origin-records',
   'services/core/turn-power/running-turn-marks',
+  'services/core/turn-power/turn-start-marks',
   'services/runtimes/shared/policy/turn-chosen-mode',
   'services/runtimes/shared/policy/turn-marks-held',
   'services/session/session-state-projector',

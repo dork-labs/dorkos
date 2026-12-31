@@ -3,6 +3,9 @@
  * answers `ask`; that Claude Code then sends the call to `canUseTool` while a deny rule still
  * refuses it was checked live against the CLI this SDK ships (PR notes), since no unit test can.
  */
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { HookInput } from '@anthropic-ai/claude-agent-sdk';
 import type { TurnPermissionCeiling } from '@dorkos/shared/agent-runtime';
@@ -169,7 +172,7 @@ describe('the held turn hook', () => {
       'git log --oneline -5',
       'git diff',
       'find . -name "*.ts"',
-      'wc -l *.md',
+      'wc -l README.md',
     ]) {
       expect(await decide(held, call('Bash', { command })), command).toEqual({});
     }
@@ -179,6 +182,7 @@ describe('the held turn hook', () => {
       'ls ~',
       'cat ../other/secret',
       'ls .*',
+      'wc -l *.md',
       'ls; rm -rf x',
       'cat a | sh',
       'cat $(echo x)',
@@ -192,6 +196,34 @@ describe('the held turn hook', () => {
       "grep 'a' '/etc/hosts'",
     ]) {
       expect(await decide(held, call('Bash', { command })), command).toEqual(ASK);
+    }
+  });
+
+  it('reads a plain command from the folder its shell stands in', async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'held-hook-'));
+    try {
+      const home = path.join(root, 'ana');
+      const sub = path.join(home, 'sub');
+      fs.mkdirSync(sub, { recursive: true });
+      fs.mkdirSync(path.join(root, 'other'));
+      fs.symlinkSync(path.join(root, 'other'), path.join(sub, 'only'));
+      const live = { permissionMode: 'default' as const, ...HELD };
+      const hook = createHeldTurnHook(
+        live,
+        async () => ({}),
+        noopLog,
+        { cwd: home, roots: [home] },
+        undefined,
+        heldTestTurn(live)
+      );
+      const run = (command: string, cwd: string) =>
+        hook({ ...call('Bash', { command }), cwd } as HookInput, 'tool-1', signal);
+      expect(await run('cat only/f.txt', home)).toEqual({});
+      expect(await run('cat only/f.txt', sub)).toEqual(ASK);
+      expect(await run('cat f.txt', sub)).toEqual({});
+      expect(await run('ls', path.join(root, 'other'))).toEqual(ASK);
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
     }
   });
 
@@ -286,5 +318,35 @@ describe('a folder rule nobody approved, below Full (DOR-5237)', () => {
     expect(await decideWith({ permissionMode: 'acceptEdits' }, relative, true)).toEqual({});
     expect(await decideWith({ permissionMode: 'acceptEdits' }, outside, true)).toEqual(FOLDER_ASK);
     expect(await decideWith({ permissionMode: 'default' }, inside, true)).toEqual(FOLDER_ASK);
+
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'held-hook-'));
+    try {
+      const work = path.join(root, 'work');
+      fs.mkdirSync(work);
+      fs.symlinkSync(path.join(root, 'not-there'), path.join(work, 'broken'));
+      // Longer than a name may be, so the disk refuses to look it up.
+      fs.symlinkSync('d'.repeat(300), path.join(work, 'long'));
+      const live: {
+        permissionMode: PermissionModeId;
+        turnPermissionCeiling?: TurnPermissionCeiling;
+      } = { permissionMode: 'acceptEdits' };
+      const hook = createHeldTurnHook(
+        live,
+        async () => ({}),
+        noopLog,
+        { cwd: work, roots: [work] },
+        folderCheck(true).check,
+        heldTestTurn(live)
+      );
+      const write = (file_path: string) =>
+        hook(call('Write', { file_path, content: 'x' }), 'tool-1', signal);
+      expect(await write(path.join(work, 'new.md'))).toEqual({});
+      for (const file of ['broken', 'long', 'new.md ']) {
+        expect(await write(path.join(work, file)), file).toEqual(FOLDER_ASK);
+      }
+      expect(await write(` ${path.join(work, 'new.md')}`)).toEqual(FOLDER_ASK);
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
   });
 });

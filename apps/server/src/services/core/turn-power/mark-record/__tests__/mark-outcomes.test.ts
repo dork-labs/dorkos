@@ -224,6 +224,27 @@ describe('a card a mark raised', () => {
     expect(rowsOf('turn.mark_card')).toEqual([]);
   });
 
+  it('says what is behind a connected-app write’s card, marked or not, and holds only names', () => {
+    const cause = {
+      startedBy: 'unknown',
+      unknownForHistory: true,
+      startedAs: 'schedule',
+      app: 'linear',
+      operation: 'LINEAR_UPDATE_ISSUE',
+    } as const;
+    const chat = { sessionId: fresh() };
+    recordMarkCard(chat, 'connectors.execute_write', 'apr-6', cause, false);
+    recordMarkCard(chat, 'connectors.execute_write', 'apr-7', { ...cause, operation: 'a b' });
+    recordMarkCard(chat, 'operator.update_agent', 'apr-8', null, false);
+
+    const [unmarked, marked, ...rest] = rowsOf('turn.mark_card');
+    expect(unmarked!.after).toMatchObject({ ...cause, marked: false });
+    expect(unmarked!.summary).toBe('A turn asked a person about connectors.execute_write.');
+    expect(marked!.after).not.toHaveProperty('marked');
+    expect(marked!.after).not.toHaveProperty('operation');
+    expect(rest).toEqual([]);
+  });
+
   it('carries why a write back to the one app still asked (§5.4, gap 7)', async () => {
     const chat = await markedChat();
     const facts = {

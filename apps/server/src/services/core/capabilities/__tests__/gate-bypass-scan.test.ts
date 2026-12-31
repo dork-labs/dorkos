@@ -138,6 +138,8 @@ const PROTECTED_EFFECTS: ProtectedEffect[] = [
         'writes only telemetry.channelNotice, the record that the first-run sharing card rendered (ADR 261122-133041), behind refusedNotAPerson and isOwnOriginJsonWrite, and only what channelNoticeAfterCard decides, and only with the computer owner\'s session or the desktop card key; a record never beats a stored answer or a kill switch, and stands in for an answer only on an `inform` build (logConfigWrite: "the first-run card")',
       'startup/steps/search-relay-mesh.ts':
         "the boot-time permission upgrade sweep's settings write (spec `agent-permissions` D13), merged onto the stored `permissions` section so a field the sweep does not know is kept. Moved out of index.ts unchanged",
+      'startup/steps/session-services.ts':
+        "the boot-time upgrade that sets everyone's old Allowed on six fixed actions to Ask, once, before the permission gate reads them; no request reaches it, it only ever narrows, and it is merged onto the stored `permissions` section (`askForOldDefaultAllows`)",
       'startup/marketplace.ts':
         'the dev-link approvals writer: records what a person approved on the link card for a linked folder, behind the link flow (logConfigWrite: "linking a folder"). Moved out of index.ts unchanged (DOR-2821)',
       'routes/config.ts':

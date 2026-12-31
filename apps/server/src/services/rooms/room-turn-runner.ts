@@ -306,7 +306,7 @@ export function createSessionRoomTurnRunner(
     // A stamp, not a limit (`outside-words.ts`): a stranger's or a mini app's words (DOR-4023).
     // A clean turn clears it once accepted. Its chain's origin goes beside it (DOR-5645).
     if (request.externalAuthor || request.outsideWords) power.noteRoomTurnWords(sessionId, true);
-    power.noteRoomChainOrigin(canvasTurnId, request.chainOrigin ?? 'unknown');
+    power.noteRoomChainOrigin(canvasTurnId, request.savedOrigin, request.chainOrigin ?? 'unknown');
     // Whether its outside words were all this room's own, for the same-room reply rule (§8.2.1).
     if (request.ownRoomWords) power.noteRoomOwnWords(canvasTurnId, request.room.id);
     // Stop landed before the hand-over (in an await above): nothing is handed over, so

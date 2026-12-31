@@ -28,6 +28,13 @@ import type { TurnMarks } from './turn-marks.js';
 export { recordMarkCard, recordMarkRefused } from './mark-record/mark-outcomes.js';
 // What a kept gate's marks are held by (`keptMarksOf`), beside it for the gates that ask it.
 export { marksHold } from './turn-marks.js';
+// Whether the whole chat is clean, not only its running turn, for a saved Allowed.
+export { wholeChatIsClean } from './chat-outside-words.js';
+// The API key's limit the chat's latest turn ran under, for the same choice.
+export { chatKeyLimit } from './chat-row/chat-key-limit.js';
+export type { ReadMarkSource } from './live-outsider-turns.js';
+// The level the chat's latest turn ran at, and the mark a read adds to its running one.
+export { lastTurnLevelOf, markRunningTurnOutsider } from './turn-levels.js';
 
 /**
  * Whether the turn read words from outside the team: its outsider mark, or the outside-words

@@ -300,6 +300,7 @@ export function createFileRefusalRecorder(options: AuditToolHookOptions): FileRe
  * @param turn - The turn's session, folder and agent, which name who the call was for.
  * @param call - The refused call.
  * @param call.toolCallId - Its id.
+ * @param call.helperId - The native helper session that made the call, if any.
  * @param call.toolName - Its tool.
  * @param call.input - Its input, as the runtime gave it.
  * @param reason - The fixed line the record carries.
@@ -308,7 +309,7 @@ export function createFileRefusalRecorder(options: AuditToolHookOptions): FileRe
 export function recordRuntimeRefusal(
   runtime: string,
   turn: { sessionId: string } & Pick<MessageOpts, 'cwd' | 'forAgent' | 'roomTurn'>,
-  call: { toolCallId: string; toolName: string; input: unknown },
+  call: { toolCallId: string; toolName: string; input: unknown; helperId?: string },
   reason: string,
   heldBy?: FolderHold
 ): void {
@@ -321,6 +322,7 @@ export function recordRuntimeRefusal(
         runtime,
         sessionId: turn.sessionId,
         toolCallId: call.toolCallId,
+        ...(call.helperId ? { helperId: call.helperId } : {}),
         name: call.toolName,
         input: inputText(call.input),
         actor,

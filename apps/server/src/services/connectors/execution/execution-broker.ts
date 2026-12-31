@@ -148,8 +148,9 @@ export class ConnectorExecutionBroker {
 
   /**
    * Dispatch one checked Linear query (DOR-5645): the same dispatch, re-checked through the
-   * query's own preparer. Only the query capability calls this (`linear-query-seam.ts`), and a
-   * preparer the query authorization did not mint is refused before anything runs.
+   * query's own preparer. Only the query capability and the sync check before a team write call
+   * this (`linear-query-seam.ts`), and a preparer the query authorization did not mint is refused
+   * before anything runs.
    *
    * @param input - The parsed invocation, after tier enforcement, classed as a read.
    * @param call - The query's preparer and the limit on its answer.

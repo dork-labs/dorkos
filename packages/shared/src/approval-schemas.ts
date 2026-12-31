@@ -703,6 +703,12 @@ export const PendingApprovalSchema = z
      */
     markReason: ApprovalMarkReasonSchema.optional(),
     /**
+     * True only while a yes to this card would also cover the agent's other issue and comment
+     * changes in this app for the rest of its turn. Read live, so it goes once the turn ends or
+     * another message arrives. For the card's words alone; nothing decides on it.
+     */
+    coversTurn: z.literal(true).optional(),
+    /**
      * With `markReason`: the lasting changes that would have kept this card from being raised
      * (spec `fewer-asks` §8.4), judged again each time the card is read. Only on the person's own
      * read of what waits: never on the live event, a chat's stream or an agent's read. Absent when

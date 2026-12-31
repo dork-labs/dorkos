@@ -1,5 +1,11 @@
-/** Refuse unsupported config upgrades before Conf can write defaults. */
+/**
+ * What DorkOS settles about a settings file before Conf opens it: refuse an
+ * unsupported upgrade before Conf can write defaults, and keep what the file
+ * said about the anonymous telemetry channels through a first open.
+ */
 import semver from 'semver';
+import { TIER1_CHANNELS } from '@dorkos/shared/telemetry-consent';
+import type { CONFIG_MIGRATIONS } from '../config-migrations/index.js';
 import {
   ConfigBootError,
   ConfigRetiredSettingsError,
@@ -91,24 +97,26 @@ function preFloorKeys(config: Record<string, unknown>): string[] {
  * @param configPath - Existing config file to inspect, without changing it.
  * @param projectVersion - The version Conf will use for migration selection.
  * @param retryDelaysMs - The normal config-read retry staircase.
+ * @returns The parsed file, so nothing has to read it again; `undefined` when
+ *   it was not read or is not JSON.
  */
 export function assertSupportedConfigUpgrade(
   configPath: string,
   projectVersion: string,
   retryDelaysMs: readonly number[]
-): void {
-  if (!semver.gt(projectVersion, MINIMUM_CONFIG_UPGRADE_VERSION)) return;
+): unknown {
+  if (!semver.gt(projectVersion, MINIMUM_CONFIG_UPGRADE_VERSION)) return undefined;
   const stored = readStoredConfigForSalvage(configPath, retryDelaysMs);
   if (!stored.read) throw new ConfigUnreadableError(configPath, stored.error);
   const value = stored.value;
-  if (!isRecord(value)) return;
+  if (!isRecord(value)) return value;
   const internal = (value as { __internal__?: { migrations?: { version?: unknown } } })
     .__internal__;
   const version = internal?.migrations?.version;
   if (version === undefined) {
     const keys = preFloorKeys(value);
     if (keys.length > 0) throw new ConfigRetiredSettingsError(configPath, keys);
-    return;
+    return value;
   }
   if (typeof version !== 'string' || semver.valid(version) === null) {
     throw new ConfigVersionUnreadableError(configPath);
@@ -116,4 +124,73 @@ export function assertSupportedConfigUpgrade(
   if (semver.lt(version, MINIMUM_CONFIG_UPGRADE_VERSION)) {
     throw new ConfigUpgradeRequiredError(configPath);
   }
+  return value;
+}
+
+/**
+ * The version of the shipped body that stores `false` for all three channels.
+ *
+ * Conf runs every migration on a file with no stored version: a brand-new one,
+ * and one somebody prepared before the first start. This body then stores
+ * `false` for all three channels on any file nobody answered in. That was
+ * harmless while such a `false` was ignored. Now it means no
+ * (`@dorkos/shared/telemetry-notice`), so a new install would look like a person
+ * had turned everything off, and a prepared `usage: false` would turn off the
+ * other two. A shipped body can never change, so the values are put back below.
+ */
+const SEEDING_KEY = '0.57.0';
+
+/** The channel values a file held before its first open; empty for a new file. */
+export type FirstOpenChannels = Readonly<Record<string, unknown>>;
+
+/** The store `conf` hands the seeding body. */
+type MigrationStore = Parameters<(typeof CONFIG_MIGRATIONS)[typeof SEEDING_KEY]>[0];
+
+/** A table with the seeding body in it. */
+type SeedingTable = { readonly [SEEDING_KEY]: (store: MigrationStore) => void };
+
+/** A plain object, or an empty one for anything else. */
+const recordOrEmpty = (value: unknown) => (isRecord(value) ? value : {});
+
+/**
+ * The channel values a file held before `conf` opened it.
+ *
+ * @param stored - The parsed file, or `null` when there is none yet.
+ * @returns The values, or `null` when a version already ran on this file, or it
+ *   could not be read: then the migrations' result stands.
+ */
+export function firstOpenChannelsOf(stored: unknown): FirstOpenChannels | null {
+  if (stored === null) return {};
+  if (stored === undefined) return null;
+  const file = recordOrEmpty(stored);
+  if (recordOrEmpty(recordOrEmpty(file.__internal__).migrations).version !== undefined) return null;
+  const telemetry = recordOrEmpty(file.telemetry);
+  if (telemetry.userHasDecided === true || telemetry.lastPromptedVersion != null) return null;
+  return Object.fromEntries(
+    TIER1_CHANNELS.filter((channel) => channel in telemetry).map((c) => [c, telemetry[c]])
+  );
+}
+
+/**
+ * The migration table to open a file with: the same one, except that on a
+ * file's first open the channel values are put back right after the body that
+ * overwrites them, in the same run.
+ *
+ * @param migrations - The shipped table, which is never changed.
+ * @param channels - What {@link firstOpenChannelsOf} found.
+ */
+export function keepingFirstOpenChannels<Table extends SeedingTable>(
+  migrations: Table,
+  channels: FirstOpenChannels | null
+): Table {
+  if (channels === null) return migrations;
+  return {
+    ...migrations,
+    [SEEDING_KEY]: (store: MigrationStore) => {
+      migrations[SEEDING_KEY](store);
+      const telemetry = { ...recordOrEmpty(store.get('telemetry')) };
+      for (const channel of TIER1_CHANNELS) delete telemetry[channel];
+      store.set('telemetry', { ...telemetry, ...channels });
+    },
+  };
 }

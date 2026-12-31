@@ -132,7 +132,8 @@ function sameNotice(a: ChannelNotice | null, b: ChannelNotice): boolean {
     a !== null &&
     a.version === b.version &&
     a.informed === b.informed &&
-    a.cardShown === b.cardShown
+    a.cardShown === b.cardShown &&
+    a.valuesStored === b.valuesStored
   );
 }
 
@@ -174,7 +175,7 @@ export function createTelemetryCardRoutes(
     // The one writer of `channelNotice` outside boot: straight to the store,
     // never through a config door, which would refuse it.
     const before = configManager.get('telemetry');
-    const channelNotice = channelNoticeAfterCard({
+    const shown = channelNoticeAfterCard({
       stored: before,
       channelDefault: deps.channelDefault(),
       browser: { timeZone: parsed.data.timeZone ?? null, locale: parsed.data.locale ?? null },
@@ -184,7 +185,7 @@ export function createTelemetryCardRoutes(
       },
       version: SERVER_VERSION,
     });
-    if (channelNotice === null) {
+    if (shown === null) {
       const nothing: CardShownResult = {
         recorded: false,
         reason: 'nothing_to_record',
@@ -192,10 +193,11 @@ export function createTelemetryCardRoutes(
       };
       return c.json(nothing);
     }
+    const { channelNotice, values } = shown;
     // Every launch reports again; an unchanged record is not a change, so it
     // writes nothing and leaves no audit line.
     if (!sameNotice(readChannelNotice(before.channelNotice), channelNotice)) {
-      configManager.set('telemetry', { ...before, channelNotice });
+      configManager.set('telemetry', { ...before, ...values, channelNotice });
       logConfigWrite('the first-run card', 'telemetry', before, configManager.get('telemetry'));
     }
     const recorded: CardShownResult = { recorded: true, channelNotice };

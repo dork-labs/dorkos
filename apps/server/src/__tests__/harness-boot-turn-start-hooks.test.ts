@@ -45,6 +45,12 @@ describe('bootInProcessTestServer', () => {
         'spin-off-observer',
       ]);
       expect(turnStartersIdleListenerCount()).toBeGreaterThan(0);
+      // Who started each chat's chain is kept: a note through the seam lands in the record.
+      const { noteChatMinted } = await import('../services/core/turn-power/turn-start-marks.js');
+      const { originRecordOf } =
+        await import('../services/core/turn-power/chain-origin/origin-records.js');
+      noteChatMinted('boot-chat');
+      expect(originRecordOf('boot-chat')).toMatchObject({ history: 'born' });
     } finally {
       server.dispose();
     }

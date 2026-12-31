@@ -53,6 +53,7 @@ import { runtimeRegistry } from './services/core/runtime-registry.js';
 import { setChatTurnRecordDb } from './services/core/turn-power/chat-row/chat-turn-record.js';
 import { setOutsideWordsDb } from './services/core/turn-power/outside-words.js';
 import { setSwitchReadsDb } from './services/core/turn-power/mark-record/switch-reads.js';
+import { wireChainOrigins } from './services/core/turn-power/chain-origin/origin-seam.js';
 import {
   createChatRiseFacts,
   setChatRiseFacts,
@@ -157,6 +158,8 @@ export async function bootInProcessTestServer(dorkHome: string): Promise<InProce
   setOutsideWordsDb(db);
   // Reads the "Outside text" switch let through, so a restart cannot clear them (fewer asks §7.1).
   setSwitchReadsDb(db);
+  // Who started the chain each chat's latest turn belongs to, so a restart keeps it (DOR-5645).
+  wireChainOrigins(db);
   // Whether each chat may follow its agent's level up at a turn's start (DOR-3175).
   setChatRiseFacts(createChatRiseFacts(db));
 

@@ -27,8 +27,16 @@ export interface NativeNotificationSpec {
    * `sessionLabelFor`, and ADR 260819-234830's implementation notes for why.
    */
   title: string;
-  /** The second line. Never transcript content or tool input. */
+  /** A line of its own under the title. macOS only: ignored where {@link NotificationHost.hasSubtitle} is false. */
+  subtitle?: string;
+  /** The last line. Never transcript content or tool input. */
   body?: string;
+  /** The fixed id it is posted under, so it can be found again after a restart. macOS only. */
+  id?: string;
+  /**
+   * The client route a click opens. macOS stacks banners that share one.
+   */
+  route?: string;
   /**
    * macOS action buttons, in the order they should appear. `onAction` names
    * the one clicked by its index into this array — Electron's own callback
@@ -53,6 +61,14 @@ export interface NativeNotificationHandle {
   close(): void;
 }
 
+/** A notification still in Notification Center, usually from before a restart. */
+export interface DeliveredNotification extends NativeNotificationHandle {
+  /** The id it was posted under. */
+  id: string;
+  /** Run `listener` when it is clicked. */
+  onClick(listener: () => void): void;
+}
+
 /**
  * Where native notifications are shown. Swapped for a fake in tests; the real
  * implementation ({@link electronNotificationHost}) is the only place in this
@@ -61,8 +77,15 @@ export interface NativeNotificationHandle {
 export interface NotificationHost {
   /** Whether this platform can show a native notification at all. */
   isSupported(): boolean;
+  /** Whether a banner has a subtitle line. */
+  readonly hasSubtitle: boolean;
   /** Show one native notification and return a handle to it. */
   show(spec: NativeNotificationSpec): NativeNotificationHandle;
+  /**
+   * Everything still in Notification Center. Empty where the platform cannot
+   * say (anything but macOS) and in an unsigned build.
+   */
+  delivered(): Promise<DeliveredNotification[]>;
 }
 
 /**
@@ -74,13 +97,33 @@ export interface NotificationHost {
  */
 const SILENT = true;
 
+/**
+ * Whether this is macOS, the one platform that can list and remove delivered
+ * notifications. Windows takes an id and a group too, but has no way to read
+ * them back, so it keeps the random ids Electron gives.
+ */
+const onMac = (): boolean => process.platform === 'darwin';
+
 /** The real Electron-backed host. Used everywhere `notifications/index.ts` isn't under test. */
 export const electronNotificationHost: NotificationHost = {
   isSupported: () => Notification.isSupported(),
+  get hasSubtitle() {
+    return onMac();
+  },
+  async delivered(): Promise<DeliveredNotification[]> {
+    if (!onMac()) return [];
+    const history = await Notification.getHistory();
+    return history.map((notification) => ({
+      id: notification.id,
+      onClick: (listener) => void notification.on('click', listener),
+      close: () => Notification.remove(notification.id),
+    }));
+  },
   show(spec: NativeNotificationSpec): NativeNotificationHandle {
     const notification = new Notification({
       title: spec.title,
       body: spec.body,
+      ...(onMac() ? { id: spec.id, groupId: spec.route, subtitle: spec.subtitle } : {}),
       silent: SILENT,
       hasReply: spec.hasReply,
       replyPlaceholder: spec.replyPlaceholder,

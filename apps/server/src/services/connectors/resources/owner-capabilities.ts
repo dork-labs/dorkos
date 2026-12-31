@@ -34,6 +34,7 @@ import {
   ConnectorConnectionPatchSchema,
   ConnectorDisconnectImpactSchema,
   ConnectorLifecycleResultSchema,
+  type ConnectorTeamWritesOffer,
 } from '@dorkos/shared/connector-resource-schemas';
 
 import {
@@ -104,6 +105,10 @@ export interface ConnectionOwnerDeps extends ConnectionManagementDeps {
   readonly pullRequestStates?: Pick<PullRequestStateReader, 'read'>;
   /** A connection's notifications (`events/owner-event-capabilities.ts`); absent, a fault. */
   readonly events?: ConnectionEventDoorDeps;
+  /** The accounts waiting for an answer on team writes (`access/team-writes-store.ts`). */
+  readonly teamWritesOffers?: (
+    owner: ConnectorOwnerAuthority
+  ) => ReadonlyMap<string, ConnectorTeamWritesOffer>;
 }
 
 /** The services the composition root holds, under the names it holds them by. */

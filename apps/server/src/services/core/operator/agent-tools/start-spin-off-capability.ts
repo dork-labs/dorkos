@@ -193,6 +193,7 @@ function callerOf(context: CapabilityHandlerContext) {
   const facts = context.mcpServer === 'in-session' ? context.sessionTurnFacts : undefined;
   return {
     agentPath: identity.agentPath,
+    ...(identity.chatId ? { tokenChat: identity.chatId } : {}),
     // The gate's own view: a call that came through a card passes no Full on unnamed.
     raisedCard: context.permissionAsked === true,
     ...(facts

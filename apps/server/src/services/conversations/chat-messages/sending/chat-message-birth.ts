@@ -34,6 +34,7 @@ export function insertChatReceipt(
     seatAuthorId: input.seatAuthorId ?? null,
     seatJoinedAt: input.seatJoinedAt ?? null,
     seatSessionId: input.seatSessionId ?? null,
+    chainOrigin: input.chainOrigin ?? null,
     failureReason: null,
     createdAt: at,
     updatedAt: at,

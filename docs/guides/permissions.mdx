@@ -57,13 +57,13 @@ Putting a room away (archiving) is not deleting: the room and everything said in
 
 Talking in a room is not part of any area. An agent in a room can always post and react there, whatever you set here, because nothing should be able to mute an agent in the middle of a conversation.
 
-Two areas can't be Allowed: **Safety limits** and **Reach & secrets**. Their switches offer **Block** and **Ask**, and the open row says **"This can be Block or Ask."**
+Two areas can't be Allowed as a whole: **Safety limits** and **Reach & secrets**. Their switches offer **Block** and **Ask**. Open one, and each action in it also offers **Allow**.
 
 **Own chat** holds one action: an agent asking for its own conversation to be summarized when it fills up. It is Allowed in every preset, and setting another area, like Other agents, never changes it. See [When the agent asks for it](/docs/guides/slash-commands#when-the-agent-asks-for-it).
 
 **To-dos** holds every one of an agent's to-do tools: making a to-do, changing one, and reading the team's list. It is Allowed in every preset. Set it to Blocked and the agent's to-do tools refuse. It still sees its own open promises on its heartbeat, and the team's list stays readable to everyone in the space. Set it to Ask and it asks before making or changing one; reading the list still runs.
 
-**Extension tools** holds the tools an installed extension gives your agents. They show up only while the extension is running, and each one's row names the extension it came from. Blocking the area blocks all of them at once. An extension tool that deletes or removes something asks every time, even if you set it to Allowed, and its card never offers **Always allow**.
+**Extension tools** holds the tools an installed extension gives your agents. They show up only while the extension is running, and each one's row names the extension it came from. Blocking the area blocks all of them at once. An extension tool that deletes or removes something asks every time, even when the area is Allowed, and its card never offers **Always allow**. Its row offers **Block** and **Ask**.
 
 ### Single actions
 
@@ -73,9 +73,9 @@ A single action you set on its own beats its area. When one action ends up diffe
 
 To find one action, type in **Find an action** at the top of the list. It also looks in area names and what each area covers, so "telegram" finds Chat connections. Areas with a match open and show only the actions that match. Type an area's name to see all of it.
 
-Some actions show the change before and after, such as changing which model an agent runs on. Their switches offer **Block** and **Ask**, and their cards never offer **Always allow**. Some person-only changes are refused in a chat set to Full autonomy, rather than opening a card. See [Action Approvals](/docs/guides/action-approvals#settings-only-you-decide).
+Some actions show the change before and after, such as changing which model an agent runs on. They ask even when their area is Allowed, and their cards never offer **Always allow**. If you'd rather not be asked, set that one action to **Allow**. The row then says it runs without asking you first. Only you can make that choice, an agent can't. Moving an agent to another account still asks, because that changes what is billed. A few actions, like switching to a Shape, stay at **Block** and **Ask**. An action you set to Allow can still ask in a chat that has taken in outside text: a message from someone outside your team, or something the agent read that DorkOS can't vouch for. A new chat starts clean. Your choice also doesn't count in a turn that an API key below **Full autonomy** started. It counts again once you send a message in that chat yourself. Some person-only changes are refused in a chat set to Full autonomy, rather than opening a card. See [Action Approvals](/docs/guides/action-approvals#settings-only-you-decide).
 
-An Allowed area covers ordinary removals too. Some actions still need a separate decision, including actions that run code from an outside folder or arm unattended work. For those actions, an area-level Allowed is not enough. The **Why?** link explains which rule applies. A caller DorkOS cannot identify, or a turn started by someone else's message in a room, Telegram or Slack, can face extra checks too. Text an agent reads through tools or connected apps doesn't count yet.
+An Allowed area covers ordinary removals too. Some actions still need a separate decision, including actions that run code from an outside folder or arm unattended work. For those actions, an area-level Allowed is not enough. The **Why?** link explains which rule applies. A caller DorkOS cannot identify, or a turn started by someone else's message in a room, Telegram or Slack, can face extra checks too.
 
 Ask never stops an action that only reads, like listing schedules. Only Blocked does. When an area set to Ask holds an action like that, the open row says **"Reads don't ask."**
 
@@ -115,7 +115,7 @@ A preset sets every area and Files & commands at once. DorkOS starts on Trusted,
 | Reach & secrets   | Ask           | Blocked   |
 | Files & commands  | Full autonomy | Ask first |
 
-On **Trusted**, your agents do routine work on their own, with a record you can check afterwards. Safety limits and Reach & secrets cannot be Allowed. Some changes in those areas need a card; person-only changes at Full can be refused instead. On **Careful**, agents ask before making changes in areas set to Ask. Reads still go through unless blocked.
+On **Trusted**, your agents do routine work on their own, with a record you can check afterwards. Safety limits and Reach & secrets can't be Allowed as a whole. Some changes in those areas need a card; person-only changes at Full can be refused instead. On **Careful**, agents ask before making changes in areas set to Ask. Reads still go through unless blocked.
 
 A fresh install starts on Trusted. Anything you change on top of a preset counts as a change, so the picker reads, for example, **"Trusted, 2 changes"**. **Show changes** narrows the list to just those, and **Show everything** brings the rest back. **Reset to Trusted** takes the changes away. Choosing a preset replaces those changes; agents you set differently keep their own settings unless you tick them in the question DorkOS asks.
 
@@ -220,7 +220,7 @@ Every change in the history has an **Undo**. It puts things back the way they we
 - **If something changed since**, Undo asks before it overwrites it, with the value it would put back: "This has changed since. Set it back to Ask anyway?" Choose **Set it back** to go ahead, or **Cancel** to leave it.
 - **A change that reached several agents** at once (a new default, with the agents you chose to bring along) puts back everything that still matches and tells you what it left alone: "Undid 3 changes. 1 had changed since and was left alone."
 - **Undoing a preset switch** puts back the old preset, the changes you had on top of it, and its Files & commands position, together.
-- **Undo never makes a locked area Allowed**, or anything that always asks. If putting something back would do that, Undo leaves it alone and says so.
+- **Undo never makes a locked area Allowed**, or an extension tool that deletes things. If putting something back would do that, Undo leaves it alone and says so.
 - **The line saying DorkOS didn't apply a new agent's own settings has no Undo.** Those settings were never chosen in DorkOS; set any you want on the agent's page.
 
 An answer on a request card has no Undo, because the action already happened. An **Always allow** answer also records the setting it created, and that line does have an Undo.

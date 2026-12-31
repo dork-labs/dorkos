@@ -77,16 +77,18 @@ describe('a saved Allow that leaves the action asking or refused', () => {
   it.each(['team, below Full', 'team, Full'] as const)('for our own turn (%s)', (turn) => {
     expect(ignoredAllows(turn)).toEqual(
       perPlace(
+        ['agent.send', 'permissions.change', 'runs.halt', 'shapes.apply'],
         [
-          'agent.send',
+          'marketplace.link',
+          'mcp.add',
+          'mcp.update',
           'operator.update_agent_boundaries',
+          'operator.update_agent_config',
           'operator.update_agent_execution',
-          'permissions.change',
-          'runs.halt',
+          'runtimes.set_max_agent_chats',
           'work-queue.configure',
           'work-queue.read_agent',
-        ],
-        ['mcp.add', 'mcp.update', 'operator.update_agent_config', 'runtimes.set_max_agent_chats']
+        ]
       )
     );
   });
@@ -101,6 +103,7 @@ describe('a saved Allow that leaves the action asking or refused', () => {
           'connectors.narrow_agent_access',
           'connectors.undo_access_change',
           'marketplace.install',
+          'marketplace.link',
           'marketplace.update',
           'mcp.add',
           'mcp.disable',
@@ -126,6 +129,7 @@ describe('a saved Allow that leaves the action asking or refused', () => {
           'rooms.update',
           'runs.halt',
           'runtimes.set_max_agent_chats',
+          'shapes.apply',
           'work-queue.configure',
           'work-queue.read_agent',
         ],
@@ -139,6 +143,7 @@ describe('a saved Allow that leaves the action asking or refused', () => {
       perPlace(
         [
           'agent.send',
+          'marketplace.link',
           'operator.update_agent_boundaries',
           'operator.update_agent_config',
           'operator.update_agent_execution',
@@ -148,6 +153,7 @@ describe('a saved Allow that leaves the action asking or refused', () => {
           'rooms.update',
           'runs.halt',
           'runtimes.set_max_agent_chats',
+          'shapes.apply',
           'work-queue.configure',
           'work-queue.read_agent',
         ],
@@ -197,7 +203,6 @@ const NO_ROW: Record<string, string[]> = {
     'marketplace.install_package',
     'marketplace.uninstall_package',
   ],
-  'it always asks, whatever is saved': ['shapes.apply'],
   'talking in a room it belongs to': [
     'rooms.change_canvas_document',
     'rooms.close_canvas_document',
@@ -265,7 +270,7 @@ const NO_ROW: Record<string, string[]> = {
     'connectors.execute_destructive',
     'connectors.execute_write',
   ],
-  'it asks, or waits for a person to confirm': ['marketplace.link', 'relay.turn_on_connection'],
+  'it waits for a person to confirm': ['relay.turn_on_connection'],
   'its own rules decide, setting by setting': [
     'config.update',
     'mesh.update_agent',
@@ -482,7 +487,6 @@ const PAGE_DIFFERS: Record<string, string[]> = {
   'the answer depends on what the call would change; its row shows the area’s state': [
     'permissions.change',
   ],
-  'it always asks; its row shows the area’s state': ['work-queue.read_agent'],
   'the Full preset refuses it; its row shows Ask': ['operator.update_agent_boundaries'],
   'it must know who is calling, and a call inside the server names nobody': [
     'agent.send',

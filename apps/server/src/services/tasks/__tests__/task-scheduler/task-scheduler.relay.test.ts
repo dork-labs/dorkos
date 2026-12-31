@@ -118,6 +118,7 @@ describe('TaskSchedulerService — the relay path', () => {
     it('runs only on Claude Code or records its absence', () => check('claude-code', 'codex'));
     it('runs a scheduled task only on OpenCode or records its absence', () => check('opencode'));
     it('runs a scheduled task only on Doe or records its absence', () => check('doe'));
+    it('runs a scheduled task only on Test Mode or records its absence', () => check('test-mode'));
   });
 
   /** The n-th task_dispatch payload published (stop requests excluded). */

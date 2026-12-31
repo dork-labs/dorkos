@@ -28,6 +28,7 @@ import { canStageIpv6OnlyLocalhost } from './ipv6-loopback';
  * here needs a deadline.
  */
 class NoopNotificationHost implements NotificationHost {
+  readonly hasSubtitle = false;
   shownCount = 0;
   private waiters: { at: number; resolve: () => void }[] = [];
   isSupported(): boolean {
@@ -39,6 +40,9 @@ class NoopNotificationHost implements NotificationHost {
     this.waiters = this.waiters.filter((waiter) => waiter.at > this.shownCount);
     for (const waiter of reached) waiter.resolve();
     return { close: () => {} };
+  }
+  async delivered(): Promise<[]> {
+    return [];
   }
   /**
    * Resolve once `count` notifications have been shown in total.

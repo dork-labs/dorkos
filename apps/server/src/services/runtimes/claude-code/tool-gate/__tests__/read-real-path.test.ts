@@ -76,10 +76,13 @@ describe('a file read and the card (DOR-3300)', () => {
     expect(await skipsCard('Read', { file_path: path.join(grant, 'x.md') })).toBe(true);
   });
 
-  it('skips it for a relative path, and for a search with no path', async () => {
-    expect(await skipsCard('Read', { file_path: 'notes.md' })).toBe(true);
-    expect(await skipsCard('Grep', { pattern: 'x' })).toBe(true);
-    expect(await skipsCard('Glob', { pattern: '**/*.ts' })).toBe(true);
+  it('skips it for a search in a full path, and needs one', async () => {
+    expect(await skipsCard('Grep', { pattern: 'x', path: cwd })).toBe(true);
+    expect(await skipsCard('Glob', { pattern: '**/*.ts', path: cwd })).toBe(true);
+    // Where the shell stands is not known here, so a relative path is not read as inside.
+    expect(await skipsCard('Read', { file_path: 'notes.md' })).toBe(false);
+    expect(await skipsCard('Grep', { pattern: 'x' })).toBe(false);
+    expect(await skipsCard('Glob', { pattern: '**/*.ts' })).toBe(false);
   });
 
   it.each(['default', 'acceptEdits', 'plan', 'auto'])('asks outside at %s', async (mode) => {

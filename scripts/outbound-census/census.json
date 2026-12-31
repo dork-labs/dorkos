@@ -232,6 +232,13 @@
     "offSwitch": "Never leaves the computer"
   },
   {
+    "file": "apps/desktop/src/main/notifications/waiting.ts",
+    "destination": "This computer's own DorkOS server",
+    "class": "feature",
+    "reason": "Asks the local server what still waits on a person, to clear finished notifications and name waiting chats in the menu bar.",
+    "offSwitch": "Never leaves the computer"
+  },
+  {
     "file": "apps/desktop/src/main/sign-in/window-sign-in.ts",
     "destination": "This computer's own DorkOS server",
     "class": "feature",

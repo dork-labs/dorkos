@@ -59,10 +59,12 @@ export const PermissionActionEntrySchema = z
     title: z.string(),
     tier: z.enum(CAPABILITY_TIERS),
     /**
-     * Never Allowed: its card shows the change it would make, so a person sees
-     * every one. Offers Blocked and Ask only, like a floor area.
+     * Asks whatever its area says, because its card shows the change it would make.
+     * Only a person setting this exact action to Allowed lifts that.
      */
     alwaysAsks: z.literal(true).optional(),
+    /** Asks whatever is saved, so it offers Blocked and Ask only. */
+    neverAllowed: z.literal(true).optional(),
     /** A read that asks for some calls, so Ask means something for it. */
     readMayAsk: z.literal(true).optional(),
     /** What this action resolves to at the layer being viewed. */
@@ -356,8 +358,8 @@ export type UndoPermissionChangeBody = z.infer<typeof UndoPermissionChangeBodySc
  *
  * - `changed-since` — the setting holds something other than what the change
  *   wrote, so setting it back would undo a later change too.
- * - `floor` — setting it back would make a locked area, or an action that
- *   always shows what it would change, Allowed, which nothing may do.
+ * - `floor` — setting it back would make a locked area Allowed, which nothing
+ *   may do, or an action that asks by default, which only a person may do.
  * - `gone` — the agent (or runtime) it was about no longer exists.
  */
 export const PermissionUndoSkipReasonSchema = z

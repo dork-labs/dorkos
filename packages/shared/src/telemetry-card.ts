@@ -33,7 +33,7 @@ export type CardShownBody = z.infer<typeof CardShownBodySchema>;
  * - `not_proved_here`: the request carried neither a signed-in person's
  *   sign-in nor the desktop app's key, so it could be any program.
  * - `nothing_to_record`: the per-build default is off, a kill switch is on,
- *   or the person already answered.
+ *   the settings file turns all three channels off, or the person already answered.
  */
 export const CardShownUnrecordedReasonSchema = z.enum(['not_proved_here', 'nothing_to_record']);
 
@@ -45,7 +45,12 @@ export const CardShownResultSchema = z.object({
   recorded: z.boolean(),
   reason: CardShownUnrecordedReasonSchema.optional(),
   channelNotice: z
-    .object({ version: z.string(), informed: z.boolean(), cardShown: z.boolean() })
+    .object({
+      version: z.string(),
+      informed: z.boolean(),
+      cardShown: z.boolean(),
+      valuesStored: z.literal(true).optional(),
+    })
     .nullable(),
 });
 

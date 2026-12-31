@@ -92,6 +92,9 @@ import { setEntryMarksStore } from '../../services/core/turn-power/turn-levels.j
 import { createEntryMarksStore } from '../../services/rooms/limits/entry-marks-store.js';
 import { setPostSourcesStore } from '../../services/rooms/limits/chain-origin.js';
 import { createPostSourcesStore } from '../../services/rooms/limits/post-sources-store.js';
+import { createPostOriginStore } from '../../services/rooms/limits/post-origin-store.js';
+import { setPostOriginStore } from '../../services/rooms/limits/post-origins.js';
+import { setOlderSeatReader } from '../../services/core/turn-power/chain-origin/saved-origins.js';
 import { setRoomAttachmentReadSources } from '../../services/core/turn-power/mark-record/own-room-words.js';
 import { attachmentReadSourcesFor } from '../../services/rooms/attachments/attachment-read-sources.js';
 import { requireMemberDirectory } from '../member-directory.js';
@@ -199,6 +202,9 @@ export async function wireRooms(refs: ServerRefs, built: WireRoomsInput) {
   setEntryMarksStore(createEntryMarksStore(db));
   // And where its writers' words came from, so a reader after a restart still gets them (§8.2.1).
   setPostSourcesStore(createPostSourcesStore(db));
+  // And who started the chain it belongs to, with the look a seat older than that record gets.
+  setPostOriginStore(createPostOriginStore(db));
+  setOlderSeatReader(roomService.handoffs.reports.olderSeatReader());
   // A read of a room's file passes on its post's sources while it is still the posted bytes.
   setRoomAttachmentReadSources(attachmentReadSourcesFor(db, roomStore, roomService));
   // A parked schedule's card names the teammate and the space room a mark came from (DOR-3036).

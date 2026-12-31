@@ -551,8 +551,7 @@ export function autoAllowedByCall(
   return (
     (READ_ONLY_TOOLS.has(toolName) || DORKOS_AGENT_TOOLS.has(toolName)) &&
     (!isFileReadTool(toolName) ||
-      (folders !== undefined &&
-        fileReadStaysInside(toolName, input, folders.cwd, folders.roots))) &&
+      (folders !== undefined && fileReadStaysInside(toolName, input, folders))) &&
     // The name says "a DorkOS tool"; only the provenance can say the call is
     // served by the server DorkOS registered. A configured server that named
     // itself `dorkos` presents the same `mcp__dorkos__…` names.

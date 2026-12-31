@@ -48,6 +48,7 @@ import {
   type SessionGrantOverride,
 } from './agent-grant-scope.js';
 import { managedAgentAccess } from './managed-agent-access.js';
+import { attemptsMadeFor } from './usage-store.js';
 
 /** Bounded cursor input shared by agent and operator usage views. */
 export interface ConnectorUsageQuery {
@@ -661,12 +662,10 @@ export class ConnectorAccessQueryService {
     owner: ConnectorOwnerAuthority,
     query: ConnectorOperatorUsageQuery & { agentId?: string }
   ): ConnectorUsagePage {
-    const ownerKey = ownerColumns(owner);
     const limit = query.limit ?? 50;
     const cursor = query.cursor ? decodeUsageCursor(query.cursor) : undefined;
     const conditions = [
-      eq(connectorUsageAttempts.ownerKind, ownerKey.ownerKind),
-      eq(connectorUsageAttempts.ownerId, ownerKey.ownerId),
+      attemptsMadeFor(owner),
       ...(query.agentId ? [eq(connectorUsageAttempts.agentId, query.agentId)] : []),
       ...(query.connectionId ? [eq(connectorUsageAttempts.connectionId, query.connectionId)] : []),
       ...(cursor

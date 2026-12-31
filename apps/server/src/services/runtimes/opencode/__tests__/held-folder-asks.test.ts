@@ -16,7 +16,10 @@ import type { AgentRuntime, MessageOpts } from '@dorkos/shared/agent-runtime';
 import type { StreamEvent } from '@dorkos/shared/types';
 import { CARRIED_OUTSIDER_LEVEL } from '@dorkos/shared/permission-semantics';
 import { DEV_LINKS_FILE } from '@dorkos/shared/marketplace-schemas';
-import { setUpScopedAuditTrail } from '../../../record/audit/__tests__/tool-use-harness.js';
+import {
+  setUpScopedAuditTrail,
+  toolRows,
+} from '../../../record/audit/__tests__/tool-use-harness.js';
 import { recordRuntimeToolCall } from '../../../runtimes/shared/tools/record-tool-use.js';
 import { toolActorOf } from '../../../record/audit/tool-call-row.js';
 import { initConfigManager } from '../../../core/config-manager.js';
@@ -126,7 +129,8 @@ describe('a held OpenCode turn and the held-only folders', () => {
     mode: string,
     tool: 'edit' | 'bash',
     input: Record<string, unknown>,
-    ceiling?: typeof CEILING
+    ceiling?: typeof CEILING,
+    helperId?: string
   ) {
     const runId = testRunOpts().runId!;
     holdTestTurnRules({ sessionId, runId, ...(ceiling ? { permissionCeiling: ceiling } : {}) });
@@ -137,7 +141,7 @@ describe('a held OpenCode turn and the held-only folders', () => {
       cwd: home,
       directory: home,
       permissions: {
-        pendingPermissionSessions: new Map(),
+        pendingPermissionSessions: new Map(helperId ? [[`ask-${sessionId}`, helperId]] : []),
         permissionCallIds: new Map([[`ask-${sessionId}`, `call-${sessionId}`]]),
       },
       protectedRoots: {
@@ -182,36 +186,47 @@ describe('a held OpenCode turn and the held-only folders', () => {
     }),
   ];
 
-  it('refuses a ceilinged turn’s edit into a dev-linked folder, and records the hold', async () => {
-    const db = setUpScopedAuditTrail();
-    const events = await ask(
-      'held-1',
-      'default',
-      'edit',
-      { filepath: path.join(work, 'index.ts') },
-      CEILING
-    );
-    expect(events).toEqual(refusal(devLinkReadOnlyMessage()));
-    // The stream then reports the call ended with an error: it is still recorded once.
-    recordRuntimeToolCall(
-      {
-        runtime: 'opencode',
-        sessionId: 'held-1',
-        toolCallId: 'call-held-1',
-        name: 'edit',
-        input: '{}',
-        actor: toolActorOf('opencode', { cwd: home })!,
-      },
-      'failed'
-    );
-    expect(db.select().from(auditEvents).all()).toEqual([
-      expect.objectContaining({
-        outcome: 'refused',
-        error: heldRefusalReason('limit'),
-        targetName: 'index.ts',
-      }),
-    ]);
-  });
+  it.each([undefined, 'ses_child'])(
+    'records one held edit refusal even after the native error (helper %s)',
+    async (helperId) => {
+      const db = setUpScopedAuditTrail();
+      const events = await ask(
+        'held-1',
+        'default',
+        'edit',
+        { filepath: path.join(work, 'index.ts') },
+        CEILING,
+        helperId
+      );
+      expect(events).toEqual(refusal(devLinkReadOnlyMessage()));
+      // The stream then reports the call ended with an error: it is still recorded once.
+      recordRuntimeToolCall(
+        {
+          runtime: 'opencode',
+          sessionId: 'held-1',
+          toolCallId: 'call-held-1',
+          ...(helperId ? { helperId } : {}),
+          name: 'edit',
+          input: '{}',
+          actor: toolActorOf('opencode', { cwd: home })!,
+        },
+        'failed'
+      );
+      expect(toolRows(db)).toMatchObject([
+        {
+          source: { toolCallId: 'call-held-1' },
+          links: helperId ? { causedBy: `helper:${helperId}` } : null,
+        },
+      ]);
+      expect(db.select().from(auditEvents).all()).toEqual([
+        expect.objectContaining({
+          outcome: 'refused',
+          error: heldRefusalReason('limit'),
+          targetName: 'index.ts',
+        }),
+      ]);
+    }
+  );
 
   it('refuses a marked turn’s edit into its own mini apps at Full', async () => {
     await ran('held-2', { permissionCeiling: CARRIED_OUTSIDER_LEVEL });

@@ -1,5 +1,6 @@
 /** Completed-work reports share the hand-off outbox's database and the worker's lease. */
 import { createHash } from 'node:crypto';
+import { strictestOrigin } from '@dorkos/shared/turn-start-carries';
 import {
   and,
   asc,
@@ -39,6 +40,16 @@ export const REPORT_NOT_AFTER_MS = 24 * 60 * 60_000;
 const SCOPE_GONE = 'The original report scope or deadline is no longer valid.';
 const MAY_HAVE_STARTED = 'Delivery may have started before the server stopped.';
 const NOT_CARRIED_OUT = 'The report could not be delivered after the server restarted.';
+
+/** What one report carries when it speaks for two. An origin nobody kept is `unknown`. */
+function joined(a: ReportCarry, b: ReportCarry): ReportCarry {
+  return {
+    marks: mergeMarks(a.marks, b.marks),
+    outsideWords: a.outsideWords || b.outsideWords,
+    chainOrigin: strictestOrigin([a.chainOrigin ?? 'unknown', b.chainOrigin ?? 'unknown']),
+    keyLimit: joinCeilings(a.keyLimit, b.keyLimit),
+  };
+}
 
 /**
  * Which boot may carry a report out is the worker's lease on its effect (`outbox-leases.ts`): a
@@ -122,9 +133,7 @@ export class ReportOutboxStore {
           const old = this.decode(row);
           saved = {
             ...saved,
-            marks: mergeMarks(saved.marks, old.marks),
-            outsideWords: saved.outsideWords || old.outsideWords,
-            keyLimit: joinCeilings(saved.keyLimit, old.keyLimit),
+            ...joined(saved, old),
             earliestFrom: old.earliestFrom ?? old.window.from ?? saved.earliestFrom,
             since: Math.min(saved.since, old.since),
           };
@@ -186,15 +195,11 @@ export class ReportOutboxStore {
   dropWaits(sourceSessionId: string, now: number, into?: string): ReportCarry {
     return this.db.transaction(
       () => {
-        let carry: ReportCarry = { marks: {}, outsideWords: false };
+        let carry: ReportCarry = { marks: {}, outsideWords: false, chainOrigin: 'team' };
         for (const row of this.unsent(sourceSessionId)) {
           const saved = this.decode(row);
           if (row.id === into || saved.kind !== 'waiting') continue;
-          carry = {
-            marks: mergeMarks(carry.marks, saved.marks),
-            outsideWords: carry.outsideWords || saved.outsideWords,
-            keyLimit: joinCeilings(carry.keyLimit, saved.keyLimit),
-          };
+          carry = joined(carry, saved);
           this.set(row.id, { state: 'superseded', settledAt: now });
           settleLease(KIND, row.id);
         }
@@ -345,12 +350,7 @@ export class ReportOutboxStore {
     const row = this.get(id);
     if (row?.state !== 'collecting' && row?.state !== 'deferred') return;
     const saved = this.decode(row);
-    this.update(id, row.state, {
-      ...saved,
-      marks: mergeMarks(saved.marks, more.marks),
-      outsideWords: saved.outsideWords || more.outsideWords,
-      keyLimit: joinCeilings(saved.keyLimit, more.keyLimit),
-    });
+    this.update(id, row.state, { ...saved, ...joined(saved, more) });
   }
 
   /** Whether {@link claim} would take it now. Changes nothing. */

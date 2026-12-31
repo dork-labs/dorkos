@@ -27,7 +27,7 @@ import {
   type LateMarks,
 } from '../running-turn-marks.js';
 import { mergeMarks } from '../turn-marks.js';
-import { allowOwnRoomReply, markNotFrom, unmarkedOrMarkedOnlyFrom } from '../marks-from.js';
+import { allowOwnRoomReply, unmarkedOrMarkedOnlyFrom, writeBackHold } from '../marks-from.js';
 import { ownRoomSource } from '../mark-record/own-room-words.js';
 import { keptGateHolds } from '../outsider-turn.js';
 import { marksOf, recordTurnLevels } from '../turn-levels.js';
@@ -133,7 +133,7 @@ describe('a call decided as marked', () => {
     expect(read()).toEqual({ writeBack: true, ownRoom: true, sources: 1 });
     await runAsMarkedCall(CALLER, async () => {
       expect(read()).toEqual({ writeBack: false, ownRoom: false, sources: undefined });
-      expect(markNotFrom(CALLER.sessionId, 'conn-1')).toBe('start-not-clean');
+      expect(writeBackHold(CALLER.sessionId, 'conn-1', CALLER.agentPath)).toBe('start-not-clean');
     });
   });
 });

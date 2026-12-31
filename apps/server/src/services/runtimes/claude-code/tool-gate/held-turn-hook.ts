@@ -44,6 +44,7 @@ import { failClosed } from './mcp-tool-guards.js';
 import {
   fileReadStaysInside,
   isPlainReadCommand,
+  locate,
   realLocation,
   type ReadFolders,
 } from './held-turn-reads.js';
@@ -121,11 +122,12 @@ export function createHeldTurnHook(
     ) {
       return {};
     }
-    if (fileReadStaysInside(toolName, input, folders.cwd, folders.roots)) return {};
+    const here: ReadFolders = { ...folders, shellCwd: hookInput.cwd };
+    if (fileReadStaysInside(toolName, input, here)) return {};
     if (
       toolName === 'Bash' &&
       typeof input.command === 'string' &&
-      isPlainReadCommand(input.command, folders.cwd, folders.roots)
+      isPlainReadCommand(input.command, here)
     ) {
       return {};
     }
@@ -137,7 +139,7 @@ export function createHeldTurnHook(
         hookInput.mcp_server,
         resolveIdentity,
         log,
-        folders
+        here
       )
     ) {
       return {};
@@ -166,7 +168,8 @@ const EDIT_PATHS: Readonly<Record<string, string>> = {
 
 /**
  * Whether the turn's mode is Accept edits and the call edits a file inside the working folder, by
- * real path: the mode runs that with no card, so asking adds nothing.
+ * real path: the mode runs that with no card, so asking adds nothing. A path that can't be placed
+ * is not inside, nor is one with white space at an end, which the CLI trims.
  */
 function acceptEditsRunsIt(
   session: CeilingedMode<PermissionModeId>,
@@ -179,10 +182,9 @@ function acceptEditsRunsIt(
   if (gatePermissionMode(session) !== 'acceptEdits' || typeof target !== 'string' || !target) {
     return false;
   }
-  const rel = path.relative(
-    realLocation(path.resolve(cwd)),
-    realLocation(path.resolve(cwd, target))
-  );
+  const { at, known } = locate(path.resolve(cwd, target));
+  if (!known || target !== target.trim()) return false;
+  const rel = path.relative(realLocation(path.resolve(cwd)), at);
   return rel !== '' && rel !== '..' && !rel.startsWith(`..${path.sep}`) && !path.isAbsolute(rel);
 }
 

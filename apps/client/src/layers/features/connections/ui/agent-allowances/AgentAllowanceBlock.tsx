@@ -98,7 +98,7 @@ function AgentAllowanceSection({ detail, appName }: AgentAllowanceBlockProps) {
           <p className="text-muted-foreground text-sm">
             {candidates.length === 0
               ? 'No agent can use this account yet.'
-              : 'Every agent asks first.'}
+              : 'No agents chosen yet.'}
           </p>
         )
       ) : (

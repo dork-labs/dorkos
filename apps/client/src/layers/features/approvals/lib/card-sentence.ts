@@ -4,8 +4,9 @@
  * @module features/approvals/lib/card-sentence
  */
 import { redactSecretsInText, type RequestField } from '@dorkos/shared/approval-request';
-import { OUTSIDE_WORDS_SUMMARY_NOTE, type PendingApproval } from '@dorkos/shared/approval-schemas';
+import type { PendingApproval } from '@dorkos/shared/approval-schemas';
 import type { RequestText } from '../model/use-request-text';
+import { cardSummary } from './answer-words';
 
 /** A string as the server writes it in a sentence: quoted and escaped. */
 const QUOTED = '"(?:[^"\\\\]|\\\\.)*"';
@@ -110,12 +111,8 @@ function argumentsOfSentence(
  * @returns The sentence, or `undefined` when the card already says all of it.
  */
 export function cardSentence(approval: PendingApproval, text: RequestText): string | undefined {
-  const { subject, serviceAction, markReason, otherArguments } = approval;
-  // A card that says why it asks says it once: the note a package card's summary opens with goes.
-  const summary =
-    markReason && approval.summary.startsWith(OUTSIDE_WORDS_SUMMARY_NOTE)
-      ? approval.summary.slice(OUTSIDE_WORDS_SUMMARY_NOTE.length)
-      : approval.summary;
+  const { subject, serviceAction, otherArguments } = approval;
+  const summary = cardSummary(approval);
   const whole = approval.answerNeedsStepUp || !(serviceAction || subject);
   if (!whole && serviceAction) return undefined;
   const sentence = whole ? summary : otherArguments;

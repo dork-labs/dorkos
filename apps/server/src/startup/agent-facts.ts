@@ -52,7 +52,9 @@ import { buildTaskAppend } from '../services/tasks/task-append.js';
 import { unmarkedTurnClause } from '../services/core/untrusted-text/marked-turn-copy.js';
 import { isTasksEnabled } from '../services/tasks/task-state.js';
 import { packageFacts } from '../services/marketplace/package-facts.js';
+import { setRunningChats } from '../services/core/turn-power/chat-row/chat-key-limit.js';
 import type { ServerRefs } from './server-refs.js';
+import { runningChatsOf } from './reads/running-chats.js';
 import { fillAgentFacts } from './compose/computer.js';
 
 /**
@@ -154,6 +156,7 @@ export function wireAgentHomes(refs: ServerRefs, db: Db, dorkHome: string): void
   // A chat bound without an agent is its folder's agent's; the folder its own
   // runtime runs it in now is one place that folder is known (DOR-5035).
   setSessionAgentSources({ db, liveCwd: (sessionId) => liveRuntimeCwd(db, sessionId) });
+  setRunningChats(runningChatsOf);
   setAgentFactSources({
     agents: () =>
       refs.meshCore?.listWithPaths().map(({ id, projectPath }) => ({ id, projectPath })) ?? [],

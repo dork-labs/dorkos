@@ -134,6 +134,7 @@ export const AGENT_ID_REKEY: readonly AgentIdTable[] = [
     columns: [id('agent_id'), id('requester_id', "requester_kind = 'agent'")],
   },
   { table: 'connector_runtime_bindings', columns: [id('agent_id')] },
+  { table: 'connector_unasked_writes', columns: [id('agent_id')] },
   { table: 'extension_agent_chats', columns: [id('agent_id')] },
   { table: 'extension_agent_sends', columns: [id('agent_id')] },
   { table: 'heartbeat_beats', columns: [id('agent_id')] },
@@ -226,6 +227,11 @@ export const AGENT_ID_KEPT: readonly KeptAgentIdColumn[] = [
     table: 'connector_managed_authority_outbox',
     column: 'subject_id',
     why: 'a command already hashed and sent as written; the next sync writes the new id',
+  },
+  {
+    table: 'connector_sync_results',
+    column: 'subject_id',
+    why: "a connected app's own id for an issue or a team",
   },
   {
     table: 'pulse_schedules',

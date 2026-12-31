@@ -340,7 +340,8 @@ export async function sendToAgent(
   const send = depsOf(deps);
   const agent =
     identity.kind === 'agent' && !context.identity?.inactive ? context.identity : undefined;
-  const agentHold = agent && send.agentTurnHold(agent.agentPath, await send.callingChat(context));
+  const agentHold =
+    agent && send.agentTurnHold(agent.agentPath, await send.callingChat(context), agent.chatId);
   const caller = sendCallerOf(
     identity,
     {

@@ -304,6 +304,7 @@ describe('CONFIG_WRITE_POLICY drift guard', () => {
       'telemetry.aiMetadata',
       'telemetry.channelNotice.cardShown',
       'telemetry.channelNotice.informed',
+      'telemetry.channelNotice.valuesStored',
       'telemetry.channelNotice.version',
       'telemetry.destinations.alsoSendToDorkos',
       'telemetry.destinations.list[].enabled',

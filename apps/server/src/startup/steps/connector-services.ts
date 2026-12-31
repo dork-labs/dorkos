@@ -18,6 +18,7 @@ import { AccessNarrowingService } from '../../services/connectors/access/access-
 import { AccessApprovalService } from '../../services/connectors/access/access-approval.js';
 import { createApprovalRequests } from '../../services/connectors/access/approval-requests.js';
 import { createAccessChangeEvents } from '../../services/connectors/access/access-change-events.js';
+import { setQuietSyncChecks } from '../../services/connectors/access/team-writes/team-write-run.js';
 import { configManager } from '../../services/core/config-manager.js';
 import { ConnectorAuthenticationFlowService } from '../../services/connectors/resources/authentication-flow-service.js';
 import { logger } from '../../lib/logger.js';
@@ -215,6 +216,7 @@ export async function wireConnectorServices(refs: ServerRefs, built: WireConnect
   refs.stopConnectorFreshness = () => {
     stopSignInFreshness?.();
     connectorLevels.stop();
+    setQuietSyncChecks(undefined);
   };
   // The Trusted defaults that live outside config.json, once per install
   // (spec `trusted-by-default-flip` §5.3, §5.6): our agents may message each

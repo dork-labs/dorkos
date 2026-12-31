@@ -26,11 +26,6 @@ vi.mock('@/layers/features/relay', () => ({
   },
 }));
 
-// Mock buildPreviewSentence (now in entities/binding) to return deterministic text.
-vi.mock('@/layers/entities/binding', () => ({
-  buildPreviewSentence: vi.fn(() => 'One thread for each conversation'),
-}));
-
 // Mock formatRelativeTime so tests are time-independent. A hoisted handle lets
 // the tick test change the relative label across the 60s interval.
 const { mockFormatRelativeTime } = vi.hoisted(() => ({
@@ -115,7 +110,14 @@ describe('IntegrationBindingCard', () => {
 
   it('renders preview sentence from buildPreviewSentence', () => {
     const { view } = renderCard();
-    expect(view.getByText('One thread for each conversation')).toBeInTheDocument();
+    expect(view.getByText('One shared chat per group or channel')).toBeInTheDocument();
+  });
+
+  it('says a saved chat type gets no messages, and what to choose', () => {
+    renderCard({ binding: makeBinding({ channelType: 'channel' }) });
+    expect(
+      screen.getByText(/gets no messages\. Edit it and set Chat type to Group/)
+    ).toBeInTheDocument();
   });
 
   it('never renders raw sessionStrategy text', () => {
@@ -160,7 +162,7 @@ describe('IntegrationBindingCard', () => {
         errorMessage: 'Connection refused',
       });
       expect(view.getByText('Connection refused')).toBeInTheDocument();
-      expect(view.queryByText('One thread for each conversation')).not.toBeInTheDocument();
+      expect(view.queryByText('One shared chat per group or channel')).not.toBeInTheDocument();
     });
 
     it('does not show error message when adapter is connected', () => {
@@ -317,7 +319,7 @@ describe('IntegrationBindingCard', () => {
 
     it('does not show preview sentence when paused (shows paused subtitle instead)', () => {
       const { view } = renderCard({ binding: makeBinding({ enabled: false }) });
-      expect(view.queryByText('One thread for each conversation')).not.toBeInTheDocument();
+      expect(view.queryByText('One shared chat per group or channel')).not.toBeInTheDocument();
       expect(view.getByText('Paused: no messages delivered')).toBeInTheDocument();
     });
   });

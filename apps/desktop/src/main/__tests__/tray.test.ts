@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 vi.mock('electron', () => import('./electron-mock'));
 vi.mock('../diagnostics', () => ({ saveDiagnosticReportInteractive: vi.fn() }));
 
-import { hasTray, resetTray, setTrayActivity, setupTray } from '../tray';
+import { hasTray, resetTray, setTrayActivity, setTrayWaitingChats, setupTray } from '../tray';
 import { saveDiagnosticReportInteractive } from '../diagnostics';
 import { showMessageBox } from '../message-box';
 import { app, BaseWindow, Tray, nativeImage, resetElectronMock } from './electron-mock';
@@ -38,7 +38,7 @@ function clickItem(label: string): void {
   item.click({} as never, undefined, {} as never);
 }
 
-const options = { showWindow: vi.fn(), openActivity: vi.fn() };
+const options = { showWindow: vi.fn(), openActivity: vi.fn(), openChat: vi.fn() };
 
 describe('message boxes with no window', () => {
   it('get a hidden parent on macOS once the tray exists, and not before', async () => {
@@ -223,5 +223,55 @@ describe('setTrayActivity', () => {
 
     setTrayActivity({ streaming: 1, blocked: 0 });
     expect(app.dock?.setBadge).toHaveBeenLastCalledWith('');
+  });
+});
+
+describe('setTrayWaitingChats', () => {
+  /** `count` waiting chats, named and routed by number. */
+  const chats = (count: number) =>
+    Array.from({ length: count }, (_, i) => ({
+      sessionId: `chat-${i}`,
+      label: `ana: Chat ${i}`,
+      route: `/session?session=chat-${i}`,
+    }));
+
+  beforeEach(() => {
+    options.showWindow = vi.fn();
+    options.openChat = vi.fn();
+    onPlatform('darwin');
+    setupTray(options);
+  });
+
+  it('names each waiting chat, opens the one clicked, and goes away when none wait', () => {
+    setTrayWaitingChats(chats(2));
+
+    expect(menuLabels().slice(0, 5)).toEqual([
+      '2 waiting',
+      undefined,
+      'Waiting on you',
+      'ana: Chat 0',
+      'ana: Chat 1',
+    ]);
+    clickItem('ana: Chat 1');
+    expect(options.openChat).toHaveBeenCalledWith('/session?session=chat-1');
+
+    setTrayWaitingChats([]);
+    expect(menuLabels()).not.toContain('Waiting on you');
+    expect(menuLabels()[0]).toBe('No agents working');
+  });
+
+  it('sums up a long list, and the summary opens the app', () => {
+    setTrayWaitingChats(chats(10));
+
+    expect(menuLabels()).not.toContain('ana: Chat 8');
+    clickItem('2 more waiting');
+    expect(options.showWindow).toHaveBeenCalledOnce();
+  });
+
+  it('cuts a long title and keeps an ampersand readable', () => {
+    const [chat] = chats(1);
+    setTrayWaitingChats([{ ...chat!, label: `Q&A ${'x'.repeat(80)}` }]);
+
+    expect(menuLabels()[3]).toBe(`Q&&A ${'x'.repeat(55)}…`);
   });
 });
