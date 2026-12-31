@@ -680,7 +680,7 @@ export class SessionPump {
     // (DOR-1238). The registry asks again a window later.
     //
     // Held to the whole quiet predicate rather than to the subagent count this
-    // used to read: a Monitor, an unknown task type and an owed delivery are all
+    // used to read: a shell, an unknown task type and an owed delivery are all
     // work somebody would be upset to lose, and every one of them was reaped
     // through this line before (DOR-2064, DOR-2065).
     const quietness = this.quiet.quietness();
@@ -689,7 +689,7 @@ export class SessionPump {
         declined('[SessionPump] declined to reap a session that is still working', {
           sessionId: this.sessionId,
           because: quietness.because,
-          holding: quietness.holding,
+          holding: { ...quietness.holding, shells: quietness.shells },
         });
         return false;
       }
@@ -698,7 +698,7 @@ export class SessionPump {
       logger.warn('[SessionPump] background work hit its ceiling; taking the process back', {
         sessionId: this.sessionId,
         because: quietness.because,
-        holding: quietness.holding,
+        holding: { ...quietness.holding, shells: quietness.shells },
         busyForMs: Date.now() - quietness.busySince,
       });
     }
@@ -717,7 +717,7 @@ export class SessionPump {
    *
    * The warm ceiling's last resort, for when every slot is held and nothing is
    * quiet. Only a process holding for nothing but shells and timers qualifies
-   * (see {@link isHoldingOnlyReclaimable}); one with a helper, a Monitor, an
+   * (see {@link isHoldingOnlyReclaimable}); one with a helper, a Workflow, an
    * owed delivery or a person waited on is refused as {@link reap} refuses it.
    *
    * @returns True when the process was closed, false when the pump declined

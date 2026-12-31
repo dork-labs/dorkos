@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import type { MessageOpts } from '@dorkos/shared/agent-runtime';
 
+import type { AgentSession } from '../../../agent-types.js';
+import { noteGatedShell } from '../gated-shells.js';
 import { waitsBehindReclaimGrace, warmPoolOptions } from '../warm-pool-options.js';
 
 describe('waitsBehindReclaimGrace (DOR-4498)', () => {
@@ -38,11 +40,13 @@ describe('waitsBehindReclaimGrace (DOR-4498)', () => {
 });
 
 describe('warmPoolOptions', () => {
+  const session = {} as AgentSession;
+
   // Purpose: the closures read the turn that is opening NOW, not the one the
   // session was first warmed for.
   it('reads the opening turn at call time', () => {
     const bundle: { slotWait?: { notify: () => void; personTurn: boolean } } = {};
-    const options = warmPoolOptions(bundle);
+    const options = warmPoolOptions(bundle, session);
     let told = 0;
 
     bundle.slotWait = { notify: () => (told += 1), personTurn: false };
@@ -57,6 +61,15 @@ describe('warmPoolOptions', () => {
   // `PersistentDispatch.stage()` warming a cold chat for a person's staged
   // message. A person never waits behind the grace, so neither does it.
   it('a staged warm-up skips the grace', () => {
-    expect(warmPoolOptions({}).skipReclaimGrace()).toBe(true);
+    expect(warmPoolOptions({}, session).skipReclaimGrace()).toBe(true);
+  });
+
+  // Purpose: without this wire every chat reads as having no gate job, and its
+  // program is closed under the job again. The option is optional, so only a
+  // test notices it gone.
+  it('says when the session has a job in the load gate', () => {
+    const busy = {} as AgentSession;
+    noteGatedShell(busy, { backgroundTaskId: 'shell-1' });
+    expect(warmPoolOptions({}, busy).gateJobJoinedAt(['shell-1'])).toBe(0);
   });
 });

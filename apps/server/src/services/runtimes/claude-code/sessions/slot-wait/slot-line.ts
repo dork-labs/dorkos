@@ -55,8 +55,8 @@ export interface SlotLineDeps {
   occupied(): number;
   /** Whether a process is closing now, so its slot is seconds away. */
   isClosing(): boolean;
-  /** Close one idle warm process for `key`. False when none could be. */
-  reclaim(key: string, skipsGrace: boolean): Promise<boolean>;
+  /** Close one warm process for `key`, which has waited `waitedMs`. False when none could be. */
+  reclaim(key: string, skipsGrace: boolean, waitedMs: number): Promise<boolean>;
 }
 
 /** One wait for a slot. */
@@ -162,7 +162,9 @@ export class SlotLine {
    * @throws Whatever {@link SlotAsk.isWanted} throws
    */
   async take(ask: SlotAsk): Promise<boolean> {
-    const since = ask.since ?? Date.now();
+    // From now, not from `since`: words sent before a restart have not waited here yet.
+    const askedAt = Date.now();
+    const since = ask.since ?? askedAt;
     const { era } = this;
     let place: Place | undefined;
     try {
@@ -180,7 +182,7 @@ export class SlotLine {
           // wakes this wait. Reclaiming meanwhile would take a second chat's
           // process for one turn.
           if (!this.deps.isClosing()) {
-            const reclaimed = await this.reclaim(ask.key, goesFirst);
+            const reclaimed = await this.reclaim(ask.key, goesFirst, Date.now() - askedAt);
             if (!ask.isWanted() || this.closed || era !== this.era) return false;
             if (this.grant(ask)) return true;
             // It freed a slot somebody else took: look again, do not sleep.
@@ -289,9 +291,9 @@ export class SlotLine {
   }
 
   /** Close an idle process, or none: a failed try waits like any other, never loops. */
-  private async reclaim(key: string, skipsGrace: boolean): Promise<boolean> {
+  private async reclaim(key: string, skipsGrace: boolean, waitedMs: number): Promise<boolean> {
     try {
-      return await this.deps.reclaim(key, skipsGrace);
+      return await this.deps.reclaim(key, skipsGrace, waitedMs);
     } catch (err) {
       logger.warn('[SlotLine] could not close an idle program', {
         session: key,

@@ -667,8 +667,8 @@ describe('a helper still working is reported on both paths', () => {
     process.reportTasks([{ task_id: 'helper-1', task_type: 'local_agent' }]);
     await vi.waitFor(() => expect(runtime.isHelperWorking(sessionId)).toBe(true));
 
-    // A Monitor is as silent between its steps as a helper (DOR-2717).
-    process.reportTasks([{ task_id: 'monitor-1', task_type: 'monitor' }]);
+    // A Workflow is as silent between its steps as a helper (DOR-2717).
+    process.reportTasks([{ task_id: 'workflow-1', task_type: 'local_workflow' }]);
     await vi.waitFor(() => expect(runtime.isHelperWorking(sessionId)).toBe(true));
 
     process.reportTasks([]);

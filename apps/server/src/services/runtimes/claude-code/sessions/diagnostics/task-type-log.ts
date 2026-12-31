@@ -11,10 +11,10 @@ import { logger } from '../../../../../lib/logger.js';
  * Log each background `task_type` the first time this process reports it
  * (spec `warm-process-lifecycle` D1, DOR-2064).
  *
- * Only `local_agent` is known to hold a process today, and whether a Monitor
- * appears on the level frame, and under what type, has never been watched. So
- * nothing here decides anything: it records what a real CLI actually sends,
- * once per type per process, so the next real session answers the question.
+ * Nothing here decides anything: it records what a real CLI actually sends,
+ * once per type per process, so a type a newer CLI adds is noticed. Which type a
+ * shell and a Monitor carry is pinned by
+ * `sessions/__tests__/background-shell-types.binary.test.ts`.
  * Defensive for the same reason `turn-liveness.ts` is: this runs inside the
  * pump's message loop, where a throw would read as the process dying.
  *

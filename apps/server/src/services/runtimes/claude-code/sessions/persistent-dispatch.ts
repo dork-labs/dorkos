@@ -620,7 +620,7 @@ export class PersistentDispatch {
     // four-hour ceiling: a dev server never ends and a chat in use is never
     // idle-reaped, so past the ceiling a process whose ONLY work is the
     // last-resort reclaimable kind (shells, timers) relaunches for the new
-    // list. Helpers and Monitors keep it (see below).
+    // list. Helpers keep it (see below).
     const holding =
       live !== undefined &&
       busy !== undefined &&
@@ -638,7 +638,7 @@ export class PersistentDispatch {
         }
       );
     }
-    // Deliberately NO ceiling on this hold while a helper, Monitor or delivery
+    // Deliberately NO ceiling on this hold while a helper or a delivery
     // is in it: tearing down a process whose helper is still working is
     // exactly the DOR-2705 bug, and a stale tool list costs far less than lost
     // work (the gate still refuses any call a person blocked). So past the
@@ -1174,7 +1174,7 @@ export class PersistentDispatch {
     } as unknown as SessionBundle;
 
     bundle.pump = this.registry.acquire(key, {
-      ...warmPoolOptions(bundle),
+      ...warmPoolOptions(bundle, session),
       // Mirrored into a durable record so a server that goes away while the
       // work runs can wake the chat at its next boot (DOR-2065).
       onBackgroundWorkChange: (holding) => {
