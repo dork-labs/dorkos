@@ -28,6 +28,7 @@ export function prepareDoeChoice(
   };
   function check() {
     turn.controller.signal.throwIfAborted();
+    choice.verify();
     if (!choice.fresh && !snapshot?.attempt) return;
     if (!current() || snapshot?.isCurrent?.() === false) throw changed();
   }
@@ -62,14 +63,16 @@ export function prepareDoeChoice(
     resolved: string,
     discovered?: { inference: JsonValue; replacement?: string; announce: () => void }
   ): DoeConfig['beforeModelRequest'] {
-    if (temporary || !snapshot?.attempt) return;
-    const attempt = snapshot.attempt;
+    const attempt = temporary ? undefined : snapshot?.attempt;
     let establish: (() => void) | undefined;
     let complete = false;
     return (request) => {
-      if (complete) return;
+      // The payer still has to own each retry, even without a pending model choice.
+      if (complete || !attempt || !snapshot) {
+        choice.verify();
+        return;
+      }
       check();
-      choice.verify();
       // Credentials and protocol setup can yield to a newer selection. Only the
       // first guarded handoff may narrow the picker to the discovered format.
       const replacement = discovered?.replacement;
