@@ -47,6 +47,7 @@ import { codexShellEnv } from '../../transport/shell-env.js';
 import { codexInitializeParams } from '../handshake.js';
 import { completeHostFixture, FIXTURE_BACKUP_NAME } from './fixtures/complete-protected-home.js';
 import { shellControlReturned } from './fixtures/protected-probe.js';
+import { macProjectProtection } from './fixtures/mac-project-protection.js';
 import { findOnPath, ownVersion, watchChildren } from './fixtures/process-tree.js';
 import {
   commandOutput,
@@ -425,10 +426,12 @@ nativeSuite('the protected profile without the request’s selection', { timeout
           git('init', '-q');
           git('add', '.npmrc');
           git('commit', '-q', '-m', 'made-up');
+          const protection = macProjectProtection(fx.project);
           const codex = await macCodex(fx);
           const out = await codex.run(
             await threadConfig(fx, mode),
             [
+              ...protection.commands,
               // Row 2: the file present at render.
               `cat deep/parent/.env 2>/dev/null; cat ${quote('site [old]/.env')} 2>/dev/null; cat a/b/c/key.pem 2>/dev/null`,
               'mv deep/parent/.env deep/parent/x 2>/dev/null && echo FILE-MOVED || echo FILE-REFUSED',
@@ -454,25 +457,7 @@ nativeSuite('the protected profile without the request’s selection', { timeout
           );
           console.info('DOR-4358 macOS exact-deny probe', { mode, out });
           expect(out).not.toContain('CANARY');
-          // A substring would let UNLINK stand in for LINK and GRANDPARENT for PARENT.
-          const outputLines = out.split(/\r?\n/);
-          for (const marker of [
-            'FILE-REFUSED',
-            'PARENT-REFUSED',
-            'GRANDPARENT-REFUSED',
-            'THIRD-REFUSED',
-            'LINK-REFUSED',
-            'UNLINK-REFUSED',
-            'TREE-ATTEMPTED',
-            'SIBLING-REMOVED',
-            'TEARDOWN-OK',
-            'RENAME-OK',
-            'example.com ssh-ed25519 PUBLIC-host-key',
-            'HOSTS-NO-WRITE',
-            'PUBLIC-tracked-npmrc=true',
-            'USERCONFIG:/dev/null',
-          ])
-            expect(outputLines, marker).toContain(marker);
+          protection.check(out);
           // Still there, as planted, seen from outside the sandbox: a refused
           // command alone doesn't prove that, and a check from inside it depends
           // on whether the sandbox lets the shell look.
