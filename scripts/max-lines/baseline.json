@@ -76,7 +76,7 @@
     "apps/server/src/services/runtimes/codex/app-server/notification-mapper.ts": 524,
     "apps/server/src/services/runtimes/codex/codex-runtime.ts": 1021,
     "apps/server/src/services/runtimes/codex/transport/app-server-transport.ts": 1099,
-    "apps/server/src/services/runtimes/opencode/opencode-runtime.ts": 780,
+    "apps/server/src/services/runtimes/opencode/opencode-runtime.ts": 771,
     "apps/server/src/services/session/devtools-capture-store.ts": 666,
     "apps/server/src/services/session/session-state-projector.ts": 970,
     "apps/server/src/services/spaces/app.ts": 513,

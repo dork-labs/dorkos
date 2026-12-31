@@ -44,6 +44,7 @@ import type { ModelOption, StreamEvent } from '@dorkos/shared/types';
 import { resolveDorkHome } from '../../../lib/dork-home.js';
 import { logger } from '../../../lib/logger.js';
 import { creditsKilled } from './credits-availability.js';
+import { baseModelId } from '../../../lib/credits/model-match.js';
 import { CreditsUnavailableError, creditsFormatOf } from './credits-protocols.js';
 import {
   captureCloudV1Context,
@@ -384,18 +385,6 @@ function serves(models: readonly ModelOption[], ids: readonly (string | undefine
   return models.some((option) => wanted.includes(baseModelId(option.value)));
 }
 
-/**
- * A model id without the bracketed variant marker a runtime's catalog may
- * append (`claude-opus-5-5[1m]`, the one-million-token context variant of
- * `claude-opus-5-5`). The marker selects a context window, not a model, so
- * credits that serve the model serve it.
- *
- * @param id - A model id as a catalog or the service names it.
- */
-export function baseModelId(id: string): string {
-  return id.replace(/(?:\[[^\]]*\])+$/, '');
-}
-
 /** What {@link resolveCreditsLaunchModel} answers. */
 export type CreditsLaunchModel =
   /** The service says nothing about protocols, or the model is served: as named. */
@@ -404,40 +393,41 @@ export type CreditsLaunchModel =
   | { kind: 'suggested'; model: string }
   /** The named model is not served: the suggestion runs instead, and both are named. */
   | { kind: 'replaced'; model: string; from: string; toName: string }
-  /** The service says which protocols its models are on, and none is on this one. */
+  /** A saved model is absent and the service offers no replacement. */
+  | { kind: 'choose-model' }
+  /** Stale or missing format information cannot disprove a saved choice. */
+  | { kind: 'unverified' }
+  /** The service lists formats but none for this runtime. */
   | { kind: 'none-served' };
 
 /**
- * The model a launch on credits runs (spec `dorkos-account-by-default` §1,
- * DOR-2636).
- *
- * Only once the service says which protocols its models are on: a session
- * with no model starts on the service's suggestion, and one whose model
- * credits do not serve (pinned on an agent, a schedule or the runtime's
- * default before it ran on credits) runs on the suggestion instead. A model is
- * served when its own id or the id it resolves to (`resolvedModel`, for a
- * Claude Code alias such as `sonnet`) is on the list, so an alias that names a
- * served model is never replaced. When the list names no model at all on the
- * runtime's protocol, the answer is `none-served`, which the launch refuses
- * plainly rather than sending a request that cannot succeed.
- *
- * @param capabilities - The launching runtime's declared capabilities.
- * @param model - The model the session names, if any.
- * @param resolvedModel - The id that model expands to, when the runtime knows.
+ * Resolve a credits launch from one catalog snapshot. Only a fresh service
+ * recommendation may replace a named model (DOR-2636, DOR-1692). A chat
+ * without a choice keeps its existing first-row bootstrap.
  */
 export async function resolveCreditsLaunchModel(
   capabilities: Pick<RuntimeCapabilities, 'credits'>,
   model: string | undefined,
   resolvedModel?: string
 ): Promise<CreditsLaunchModel> {
-  const menu = await creditsMenuFor(capabilities);
-  if (menu.kind !== 'filtered') return { kind: 'as-named', model };
-  if (menu.models.length === 0) return { kind: 'none-served' };
-  if (model !== undefined && serves(menu.models, [model, resolvedModel])) {
-    return { kind: 'as-named', model };
+  const protocol = capabilities.credits?.protocol;
+  const read = protocol && (await readCreditsCatalog());
+  if (!protocol || !read || !saysProtocols(read.models)) return { kind: 'as-named', model };
+  const offered = creditsModelOptions(read.models, protocol);
+  const ids = [model, resolvedModel];
+  if (model !== undefined) {
+    if (serves(offered, ids)) return { kind: 'as-named', model };
+    const unknown = read.models.some(
+      (row) =>
+        row.protocols === undefined &&
+        ids.some((id) => id !== undefined && baseModelId(id) === baseModelId(row.id))
+    );
+    if (!read.fresh || unknown) return { kind: 'unverified' };
   }
-  const pick = menu.models.find((option) => option.isDefault) ?? menu.models[0]!;
+  const pick = offered[0];
+  if (!pick) return { kind: 'none-served' };
   if (model === undefined) return { kind: 'suggested', model: pick.value };
+  if (!pick.isDefault) return { kind: 'choose-model' };
   return { kind: 'replaced', model: pick.value, from: model, toName: pick.displayName };
 }
 
@@ -508,13 +498,8 @@ export interface CreditsModelDecision {
 }
 
 /**
- * The model one launch on credits runs (DOR-2636), the same decision for every
- * runtime that declares credits: the session's model when credits serve it
- * (by its id or the id it expands to, context marker aside), the service's
- * suggestion when it names none, the suggestion in place of one credits do not
- * serve (with a notice naming both), and a plain refusal when the service
- * lists formats but none for this runtime. While the service says nothing
- * about formats, the session's model stands, exactly as before.
+ * Turn a credits launch choice into a refusal, a model or a swap with a
+ * durable notice. Refusals leave the saved choice and notice history alone.
  *
  * @param opts - What the launch knows.
  * @param opts.capabilities - The launching runtime's declared capabilities.
@@ -525,7 +510,7 @@ export interface CreditsModelDecision {
  * @param opts.nameOf - That model's name for a person, read only when it is
  *   replaced (a runtime's catalog read can cost a request).
  * @param opts.remember - Make a model the session's own (taken by the commit).
- * @throws {CreditsUnavailableError} `no-models` when the service lists formats but none for this runtime.
+ * @throws {CreditsUnavailableError} When no model is served or a choice needs confirmation.
  */
 export async function decideCreditsLaunchModel(opts: {
   capabilities: Pick<RuntimeCapabilities, 'credits'>;
@@ -542,6 +527,10 @@ export async function decideCreditsLaunchModel(opts: {
     opts.resolvedModel
   );
   switch (decided.kind) {
+    case 'choose-model':
+      throw new CreditsUnavailableError('choose-model', opts.runtimeLabel);
+    case 'unverified':
+      throw new CreditsUnavailableError('model-unverified', opts.runtimeLabel);
     case 'none-served':
       throw new CreditsUnavailableError('no-models', opts.runtimeLabel);
     case 'as-named':

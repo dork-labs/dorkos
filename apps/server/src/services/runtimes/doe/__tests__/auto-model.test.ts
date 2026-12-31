@@ -247,6 +247,22 @@ describe('DorkOS picks the model', () => {
     ).rejects.toMatchObject({ reason: 'no-models' });
   });
 
+  it.each(['unverified', 'as-named'] as const)(
+    'preserves a missing %s choice ahead of lower defaults',
+    async (kind) => {
+      await expect(
+        chooseDoeCreditsInference(['missing', 'a-best'], {
+          token: async () => everyFormat,
+          models: asyncInFormat(CATALOG),
+          launchModel: async (_, requested) =>
+            requested === 'missing' && kind === 'unverified'
+              ? { kind }
+              : { kind: 'as-named', model: requested },
+        })
+      ).rejects.toMatchObject({ reason: 'model-unverified' });
+    }
+  );
+
   it('peeks the same pick from held state without any request', () => {
     const models = vi.fn(inFormat(CATALOG));
     expect(

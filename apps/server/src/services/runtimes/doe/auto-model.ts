@@ -43,7 +43,8 @@ import {
 } from '../../core/cloud/credits-protocols.js';
 import { CREDITS_PROVIDER_ID } from '../shared/credits/environment.js';
 import { isCloudLinked } from '../../core/cloud/v1-client.js';
-import { DOE_CREDITS_SUPPORT, findDoeCreditsModel } from './credentials.js';
+import { findCreditsModel } from '../../../lib/credits/model-match.js';
+import { DOE_CREDITS_SUPPORT } from './credentials.js';
 
 /** The request formats DorkOS tries, best first, when it picks a chat's model. */
 export const DOE_CREDITS_PREFERENCE: readonly RuntimeCreditsProtocol[] = [
@@ -204,14 +205,23 @@ export async function chooseDoeCreditsInference(
   const launchModel = deps.launchModel ?? resolveCreditsLaunchModel;
   const protocols = servedProtocols(token);
   const from = candidates[0];
+  let needsChoice = false;
   for (const [index, requested] of candidates.entries()) {
+    let unverified = false;
     const pick = await findPick(requested, protocols, async (protocol) => {
       const verdict = await launchModel(
         { credits: { ...DOE_CREDITS_SUPPORT, protocol } },
         requested
       );
+      // A legacy list or a changed second read may also fail to supply a
+      // model previously allowed as named. Neither proves exclusion.
+      if (verdict.kind === 'unverified' || verdict.kind === 'as-named') unverified = true;
+      if (verdict.kind === 'choose-model') needsChoice = true;
       return verdict.kind === 'as-named' ? modelsFor(protocol) : [];
     });
+    // A different format may serve this model. Check those before stopping,
+    // but never replace an unverified choice with a lower-priority candidate.
+    if (!pick && unverified) throw new CreditsUnavailableError('model-unverified', RUNTIME_LABEL);
     if (!pick) continue;
     const inference = frozenFor(token, pick.protocol, pick.model);
     // A later candidate standing in for the chat's own model is a swap too.
@@ -230,7 +240,7 @@ export async function chooseDoeCreditsInference(
       replaced: { from, fromName: await nameOf(from, modelsFor), toName: model.displayName },
     };
   }
-  throw new CreditsUnavailableError('no-models', RUNTIME_LABEL);
+  throw new CreditsUnavailableError(needsChoice ? 'choose-model' : 'no-models', RUNTIME_LABEL);
 }
 
 /** Keep the first compatible variant only if no eligible format lists the exact id. */
@@ -241,7 +251,7 @@ async function findPick(
 ): Promise<DoeCreditsPick | undefined> {
   let fallback: DoeCreditsPick | undefined;
   for (const protocol of protocols) {
-    const model = findDoeCreditsModel(await modelsFor(protocol), id);
+    const model = findCreditsModel(await modelsFor(protocol), id);
     if (!model) continue;
     if (model.id === id) return { protocol, model };
     fallback ??= { protocol, model };
