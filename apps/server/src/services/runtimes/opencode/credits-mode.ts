@@ -29,6 +29,7 @@ import {
   OPENCODE_LABEL,
   OPENCODE_OWN_PLAN,
   creditsModelFor,
+  creditsModelIdOf,
   openCodeCreditsFingerprint,
   openCodeRunsOnCredits,
   type OpenCodeSidecarPlan,
@@ -63,18 +64,6 @@ export async function planOpenCodeTurn(): Promise<OpenCodeSidecarPlan> {
   const available = await creditsModelsFor('openai-chat-completions');
   if (available.length === 0) throw new CreditsUnavailableError('unreachable', OPENCODE_LABEL);
   return { mode: 'credits', fingerprint: openCodeCreditsFingerprint(available), models: available };
-}
-
-/**
- * The credits model id a session's OpenCode selection names: the id after the
- * credits provider's prefix, or the selection as stored when it names another
- * provider (which credits never serve), or `undefined` for none.
- *
- * @param selected - The session's model setting (`provider/model`), if any.
- */
-function creditsModelIdOf(selected: string | undefined): string | undefined {
-  const prefix = `${CREDITS_PROVIDER_ID}/`;
-  return selected?.startsWith(prefix) ? selected.slice(prefix.length) : selected;
 }
 
 /**
