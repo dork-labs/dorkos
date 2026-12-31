@@ -43,7 +43,9 @@ export function openCodeProjectChain(dir: string): string[] {
  * @param directory - The session's folder, as OpenCode stores it.
  */
 export function openCodeProjectInstructions(directory: string): string | undefined {
+  const folders = openCodeProjectChain(directory);
   return joinInstructionFiles(
-    openCodeProjectChain(directory).map((dir) => path.join(dir, 'AGENTS.md'))
+    folders.map((dir) => path.join(dir, 'AGENTS.md')),
+    folders[0]!
   );
 }

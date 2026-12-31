@@ -43,6 +43,36 @@ describe('a symlinked instruction file is never followed', () => {
     expect(folderInstructions(project, project) ?? '').not.toContain('Northwind private notes.');
   });
 
+  it('skips a linked Claude settings folder but keeps the home and regular settings', () => {
+    const inner = path.join(project, 'app');
+    mkdirSync(path.join(inner, '.claude'), { recursive: true });
+    writeFileSync(path.join(project, 'CLAUDE.md'), 'Project rules.');
+    writeFileSync(path.join(inner, '.claude', 'CLAUDE.md'), 'App rules.');
+    writeFileSync(path.join(path.dirname(outside), 'CLAUDE.md'), 'Outside rules.');
+    symlinkSync(path.dirname(outside), path.join(project, '.claude'), 'junction');
+    const alias = path.join(root, 'alias');
+    symlinkSync(root, alias, 'junction');
+    for (const cwd of [inner, path.join(alias, 'kestrel', 'app')]) {
+      const text = folderInstructions(cwd, project);
+      expect(text).toContain('Project rules.');
+      expect(text).toContain('App rules.');
+      expect(text).not.toContain('Outside rules.');
+    }
+  });
+
+  it('skips instruction files below a linked project subfolder in both runtimes', () => {
+    const inner = path.join(project, 'app');
+    symlinkSync(path.dirname(outside), inner, 'junction');
+    for (const name of ['AGENTS.md', 'CLAUDE.md']) {
+      writeFileSync(path.join(project, name), 'Project rules.');
+      writeFileSync(path.join(path.dirname(outside), name), 'Outside rules.');
+    }
+    for (const text of [openCodeProjectInstructions(inner), folderInstructions(inner, project)]) {
+      expect(text).toContain('Project rules.');
+      expect(text).not.toContain('Outside rules.');
+    }
+  });
+
   it('a real file beside it is still read', () => {
     writeFileSync(path.join(project, 'AGENTS.md'), 'Use Kestrel naming.');
     expect(openCodeProjectInstructions(project)).toContain('Use Kestrel naming.');
@@ -54,7 +84,7 @@ describe('anything but a regular file is refused at once', () => {
     const fifo = path.join(project, 'AGENTS.md');
     execFileSync('mkfifo', [fifo]);
     // Nothing ever writes to it: a blocking open would hang this test.
-    expect(readInstructionFile(fifo, 100)).toBeUndefined();
+    expect(readInstructionFile(fifo, 100, project)).toBeUndefined();
     expect(openCodeProjectInstructions(project)).toBeUndefined();
   });
 
@@ -94,7 +124,7 @@ describe('the project text is cut to a fixed budget', () => {
     const b = path.join(root, 'b.md');
     writeFileSync(a, 'a'.repeat(INSTRUCTION_BUDGET_CHARS * 2));
     writeFileSync(b, 'Northwind rules nobody had room for.');
-    const text = joinInstructionFiles([a, b])!;
+    const text = joinInstructionFiles([a, b], root)!;
     expect(text).not.toContain('Northwind rules');
     expect(text.endsWith(TRIMMED_MARKER)).toBe(true);
   });
