@@ -8,10 +8,10 @@
  *   computer that reported it, else the line is DorkOS's. Its chat is named
  *   only when every run of it here is that agent's. File names are held to the
  *   same rule the computer holds them to; one that fails is only counted.
- * - **A launch at Full loaded settings nobody approved.** Always written. The
+ * - **A launch at Full loaded settings nobody approved.** Past the hourly cap it is counted. The
  *   agent is named by the same rule, and the repository's folder only when its
  *   name is plain.
- * - **A Codex home holds a Claude account.** Always written, by DorkOS.
+ * - **A Codex home holds a Claude account.** By DorkOS; past the hourly cap it is counted.
  * - **A package's commands ran, or were held back, because of Full.** Always
  *   written, by DorkOS. The package's name was picked by whoever made it, so
  *   it is shown only when it reads as a name.
@@ -243,12 +243,18 @@ function writeFullLoad(
   const line = portOf(ports, 'fullAction', kind);
   const agent = placedAgent(record, ports, hostId);
   const did = fullLoadDid(parts, folder === undefined ? undefined : folderWord(folder));
+  const where = computerWord(ports, hostId);
   const write = (more?: number) =>
     line({
       actionId,
-      did: `${did} on ${computerWord(ports, hostId)}${more === undefined ? '' : andMore(more)}`,
+      did: `${did} on ${where}`,
       limit: FULL_LOAD_LIMIT,
-      ...(agent ? { agentPath: agent.path, agentName: agent.displayName ?? agent.name } : {}),
+      // The rest may be other agents' launches, so the line that counts them names none.
+      ...(more !== undefined
+        ? { agentName: 'DorkOS', summary: `A launch at Full ${did} on ${where}${andMore(more)}` }
+        : agent
+          ? { agentPath: agent.path, agentName: agent.displayName ?? agent.name }
+          : {}),
       facts: {
         parts,
         ...(more !== undefined ? { more } : {}),

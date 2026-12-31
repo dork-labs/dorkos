@@ -5,7 +5,7 @@
  *
  * Past the cap a line is counted, never dropped in silence: when the hour ends,
  * or DorkOS stops, one line says how many more there were, in the words of the
- * newest. The cap is on lines alone. A mark a record carries is always kept.
+ * newest.
  *
  * @module services/runs/records/hourly-cap
  */

@@ -257,4 +257,15 @@ describe('an account folder on another computer', () => {
     flushCountedLines();
     expect(emit.mock.calls.map(([one]) => one.summary)).toEqual([line]);
   });
+
+  it('with changed sign-ins without end has a line each past the cap on notices', async () => {
+    const notice = vi.fn<NonNullable<RecordPorts['notice']>>();
+    setRecordPorts({ notice });
+    const say = accountSigninsHome(() => 'default');
+    for (let n = 0; n < LINES_PER_HOUR + 2; n += 1)
+      say({ accountRoot: tmp, change: 'changed', fingerprint: n.toString(16).padStart(16, '0') });
+    await both.homeIsHere();
+    expect(notice).toHaveBeenCalledTimes(LINES_PER_HOUR);
+    expect(emit).toHaveBeenCalledTimes(LINES_PER_HOUR + 2);
+  });
 });

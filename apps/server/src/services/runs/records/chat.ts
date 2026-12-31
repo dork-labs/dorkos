@@ -219,11 +219,15 @@ function writeSignin(
         reportedBy,
       },
     });
-  const limit = isNew ? LINES_PER_HOUR : NOTABLE_LINES_PER_HOUR;
-  // Past the cap there is no notice: the line that counts them says so in Activity.
-  if (!lineAllowed({ hostId, kind: `account.signin_review ${change}` }, limit, line)) return true;
-  notice(record, undefined, { hostId, name: isNew ? where : place });
-  if (!isNew) line();
+  const raise = () => notice(record, undefined, { hostId, name: isNew ? where : place });
+  // Past the cap a new one has no notice, and Activity counts it. A changed one has its own line
+  // up to a higher cap, so its notice needs no count.
+  if (isNew) {
+    if (lineAllowed({ hostId, kind: 'new sign-in' }, LINES_PER_HOUR, line)) raise();
+    return true;
+  }
+  if (lineAllowed({ hostId, kind: 'changed sign-in notice' }, LINES_PER_HOUR, () => {})) raise();
+  if (lineAllowed({ hostId, kind: 'changed sign-in' }, NOTABLE_LINES_PER_HOUR, line)) line();
   return true;
 }
 
