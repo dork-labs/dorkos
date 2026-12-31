@@ -110,7 +110,7 @@ function managedStartDomain(): CapabilityDomain {
       surfaces: http('starts/{leaseId}/' + path),
       invoke: async (deps, input, context) => {
         const { owner, starts } = caller(deps, context);
-        const state = await starts[operation](owner, input);
+        const state = await starts[operation](owner, input, context.signal);
         if (state.state === 'missing') throw missing();
         return {
           v: 1 as const,
