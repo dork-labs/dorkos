@@ -178,7 +178,7 @@ function DownloadHero() {
         Download for Mac
       </a>
       <p className="text-warm-gray-light mt-3 font-mono text-xs tracking-[0.02em]">
-        Apple Silicon · no terminal needed
+        Apple Silicon · macOS 13 or later · no terminal needed
       </p>
       <Link
         href="/docs/getting-started/desktop-app"

@@ -24,6 +24,7 @@ vi.mock('electron', () => {
       id: number;
       on: (name: string, listener: (event: unknown, size: { height: number }) => void) => void;
       setWindowOpenHandler: () => void;
+      setBackgroundThrottling: () => void;
     };
     contentSize: [number, number] = [420, 308];
     needs: (height: number) => void = () => undefined;
@@ -35,6 +36,7 @@ vi.mock('electron', () => {
           if (name === 'preferred-size-changed') this.needs = (height) => listener({}, { height });
         },
         setWindowOpenHandler: () => undefined,
+        setBackgroundThrottling: () => undefined,
       };
       electron.windows.push(this);
     }

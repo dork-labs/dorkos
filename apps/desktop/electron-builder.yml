@@ -14,6 +14,11 @@ afterPack: ./scripts/windows-opencode-owner.mjs
 
 mac:
   category: public.app-category.developer-tools
+  # Electron 44 dropped macOS 12, so an older Mac can't open this app. This sets
+  # LSMinimumSystemVersion. The updater reads latest-mac.yml instead, where
+  # scripts/refresh-dmg-update-info.ts writes the same minimum as a Darwin
+  # version; its unit test holds the two together.
+  minimumSystemVersion: '13.0'
   # zip must accompany dmg: electron-updater (Squirrel.Mac) can only install
   # updates from the zip artifact; the dmg is the human-facing installer.
   #

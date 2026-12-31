@@ -69,7 +69,7 @@ export default function InstallPage() {
               Download for Mac
             </DownloadButton>
             <p className="text-warm-gray-light mt-3 font-mono text-xs tracking-[0.02em]">
-              Apple Silicon · no terminal needed
+              Apple Silicon · macOS 13 or later · no terminal needed
             </p>
             <MacInstallSteps />
             <p className="text-warm-gray mt-6 text-sm">

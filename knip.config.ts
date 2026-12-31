@@ -283,14 +283,18 @@ const config: KnipConfig = {
         'scripts/{build-server,check-renderer-defines}.ts!',
         // The `pack` and `dist` scripts, and desktop-smoke, desktop-release and windows-custody-witness.
         'scripts/rebuild-natives.ts!',
-        // desktop-smoke.yml runs both; smoke-packaged reaches the rest of the smoke checks.
-        'scripts/{smoke-packaged,smoke-public-chrome}.ts!',
+        // desktop-smoke.yml runs all three; smoke-packaged reaches the rest of the smoke checks.
+        'scripts/{smoke-packaged,smoke-public-chrome,smoke-update}.ts!',
+        // desktop-windows-package-dry-run.yml runs it.
+        'scripts/update-proof/windows.ts!',
         // desktop-smoke.yml's data-update check runs seed.ts, then run.ts; they reach the rest.
         'scripts/smoke-data-update/{seed,run}.ts!',
         // desktop-release.yml rewrites the DMG's update info with it.
         'scripts/refresh-dmg-update-info.ts!',
         // electron-builder.yml names it as the beforePack and afterPack hook.
         'scripts/windows-opencode-owner.mjs!',
+        // smoke-isolation/index.ts bundles it with esbuild and runs it on the packaged helper.
+        'scripts/smoke-isolation/host.ts!',
         // smoke-public-chrome.ts starts public-chrome.mts with tsx; smoke-local-browser.ts
         // bundles the rest with esbuild by name (`witness(...)`).
         'scripts/local-browser-ci/public-chrome.mts!',

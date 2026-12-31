@@ -11,6 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { readDesktopEnv } from '../env';
 import { applyContextMenu } from './context-menu';
 import { forwardFullscreenState } from './fullscreen';
+import { loadAtNormalPriority } from './loading-priority';
 import { applyPermissionPolicy } from './permissions';
 import { setupCameraArm } from './permissions/camera-arm';
 import { forwardFocusState } from './window-focus';
@@ -431,6 +432,7 @@ export function createWindow(options: CreateWindowOptions = {}): BrowserWindow {
   // load goes straight to the one in front.
   bindTabSession(win, options.restoredTabs ?? null, isPrimary);
   loadRenderer(win, options);
+  loadAtNormalPriority(win);
   forwardFullscreenState(win);
   forwardFocusState(win);
   if (isPrimary) attachWindowStatePersistence(win);

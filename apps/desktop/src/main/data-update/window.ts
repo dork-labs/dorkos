@@ -43,6 +43,7 @@ import {
   failedTitle,
   type DataUpdateView,
 } from '../../shared/data-update-page';
+import { loadAtNormalPriority } from '../loading-priority';
 import { isQuitting } from '../quit-guard';
 import { shellBackgroundColor } from '../window-manager';
 
@@ -117,9 +118,9 @@ function registerIpc(): void {
     for (const waiter of [...tryAgainWaiters]) waiter();
     tryAgainWaiters.clear();
   });
-  ipcMain.handle(DATA_UPDATE_COPY_DETAILS_CHANNEL, (event) => {
+  ipcMain.handle(DATA_UPDATE_COPY_DETAILS_CHANNEL, async (event) => {
     if (fromOwnPage(event) && current?.state === 'failed') {
-      clipboard.writeText(dataUpdateDetails(current));
+      await clipboard.writeText(dataUpdateDetails(current));
     }
   });
   ipcMain.handle(DATA_UPDATE_QUIT_CHANNEL, (event) => {
@@ -164,6 +165,7 @@ function createWindow(): BrowserWindow {
   });
   created.once('ready-to-show', () => created.show());
   void created.loadFile(join(__dirname, DATA_UPDATE_PAGE_FILE));
+  loadAtNormalPriority(created);
   return created;
 }
 

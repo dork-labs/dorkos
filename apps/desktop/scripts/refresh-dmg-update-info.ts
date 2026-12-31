@@ -11,9 +11,12 @@
  *
  * This rebuilds the blockmap with electron-builder's own block-map builder
  * (the one `dmg-builder` called), so the format is exactly what it wrote,
- * and replaces the DMG's entry in `latest-mac.yml`. Nothing else in the
- * manifest changes: its top-level `path` and `sha512` name the `.zip`, which
- * is what the updater installs from.
+ * and replaces the DMG's entry in `latest-mac.yml`. Its top-level `path` and
+ * `sha512` stay: they name the `.zip`, which is what the updater installs from.
+ *
+ * It also writes the oldest macOS the app opens on ({@link MINIMUM_DARWIN_VERSION}),
+ * so a Mac below it is never offered an update it can't open. electron-builder
+ * has no setting for that field and refuses unknown ones.
  *
  * @module scripts/refresh-dmg-update-info
  */
@@ -39,6 +42,15 @@ const BLOCK_MAP_SUFFIX = '.blockmap';
 
 /** The update manifest electron-builder writes for macOS. */
 const MAC_MANIFEST = 'latest-mac.yml';
+
+/**
+ * The oldest macOS an update may be offered to, as a Darwin version: 22 is
+ * macOS 13. electron-updater compares it with `os.release()`, which is Darwin's
+ * number, and it must be full semver: it treats one it can't parse as no
+ * minimum at all. Keep in step with `mac.minimumSystemVersion` in
+ * `electron-builder.yml`.
+ */
+export const MINIMUM_DARWIN_VERSION = '22.0.0';
 
 /**
  * electron-builder's own block-map builder, from the installed app-builder-lib.
@@ -103,8 +115,21 @@ export function rewriteManifestEntry(
 }
 
 /**
- * Re-hash the one DMG in a release folder and update its blockmap and
- * manifest entry.
+ * Set the oldest macOS a `latest-mac.yml` may be offered to.
+ *
+ * @param manifest - The manifest's text.
+ * @param darwinVersion - The Darwin version, as full semver.
+ * @returns The manifest with `minimumSystemVersion` set.
+ */
+export function setMinimumSystemVersion(manifest: string, darwinVersion: string): string {
+  const doc = parseDocument(manifest);
+  doc.set('minimumSystemVersion', darwinVersion);
+  return doc.toString();
+}
+
+/**
+ * Re-hash the one DMG in a release folder, update its blockmap and manifest
+ * entry, and set the manifest's minimum macOS.
  *
  * @param releaseDir - electron-builder's output folder.
  * @param buildBlockMap - The block-map builder (injected in tests).
@@ -125,7 +150,8 @@ export async function refreshDmgUpdateInfo(
   // Read before anything is written, so a missing manifest leaves the blockmap alone.
   const manifest = readFileSync(manifestPath, 'utf8');
   const info = await buildBlockMap(dmg, `${dmg}${BLOCK_MAP_SUFFIX}`);
-  writeFileSync(manifestPath, rewriteManifestEntry(manifest, dmgName, info));
+  const rehashed = rewriteManifestEntry(manifest, dmgName, info);
+  writeFileSync(manifestPath, setMinimumSystemVersion(rehashed, MINIMUM_DARWIN_VERSION));
   return { dmg, info };
 }
 

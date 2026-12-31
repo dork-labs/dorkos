@@ -1,5 +1,6 @@
-import { describe, it, expect, afterEach } from 'vitest';
+import { describe, it, expect, afterEach, vi } from 'vitest';
 import { createHash } from 'node:crypto';
+import { createRequire } from 'node:module';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -7,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { parse } from 'yaml';
 
 import {
+  MINIMUM_DARWIN_VERSION,
   loadBlockMapBuilder,
   refreshDmgUpdateInfo,
   rewriteManifestEntry,
@@ -40,6 +42,7 @@ function releaseDir(files: Record<string, string>): string {
 }
 
 afterEach(() => {
+  vi.restoreAllMocks();
   for (const dir of created.splice(0)) rmSync(dir, { recursive: true, force: true });
 });
 
@@ -104,8 +107,46 @@ describe('refreshDmgUpdateInfo', () => {
 
     const dmg = path.join(dir, 'DorkOS-9.9.9-arm64.dmg');
     expect(calls).toEqual([[dmg, `${dmg}.blockmap`]]);
-    const files = parse(readFileSync(path.join(dir, 'latest-mac.yml'), 'utf8')).files;
-    expect(files[1]).toEqual({ url: 'DorkOS-9.9.9-arm64.dmg', sha512: 'STAPLED==', size: 13 });
+    const manifest = parse(readFileSync(path.join(dir, 'latest-mac.yml'), 'utf8'));
+    expect(manifest.files[1]).toEqual({
+      url: 'DorkOS-9.9.9-arm64.dmg',
+      sha512: 'STAPLED==',
+      size: 13,
+    });
+    expect(manifest.minimumSystemVersion).toBe(MINIMUM_DARWIN_VERSION);
+  });
+
+  // The packaged app and the update manifest name one minimum in two numberings:
+  // macOS 13 is Darwin 22. If they drift, an older Mac installs an update it can't open.
+  it('names the same oldest macOS as electron-builder.yml', () => {
+    const config = parse(readFileSync(path.join(DESKTOP_DIR, 'electron-builder.yml'), 'utf8'));
+    const macos = Number(String(config.mac.minimumSystemVersion).split('.')[0]);
+    expect(MINIMUM_DARWIN_VERSION).toBe(`${macos + 9}.0.0`);
+  });
+
+  // Asks the updater the shipped app runs, because that is what decides. It reads
+  // Darwin's number, so a macOS number here would let macOS 12 through (21 > 13).
+  it.each([
+    { mac: 'macOS 12', darwin: '21.6.0', offered: false },
+    { mac: 'macOS 13', darwin: '22.0.0', offered: true },
+    { mac: 'macOS 27', darwin: '27.3.0', offered: true },
+  ])('$mac is offered the update: $offered', async ({ darwin, offered }) => {
+    const dir = releaseDir({ 'DorkOS-9.9.9-arm64.dmg': 'x', 'latest-mac.yml': MANIFEST });
+    await refreshDmgUpdateInfo(dir, async () => ({ sha512: 'X', size: 1 }));
+    const manifest = parse(readFileSync(path.join(dir, 'latest-mac.yml'), 'utf8'));
+
+    const requireHere = createRequire(import.meta.url);
+    vi.spyOn(requireHere('os') as typeof import('node:os'), 'release').mockReturnValue(darwin);
+    const { AppUpdater } = requireHere('electron-updater/out/AppUpdater.js');
+    const logger = { info: vi.fn(), warn: vi.fn() };
+    const supported = AppUpdater.prototype.checkIfUpdateSupported.call(
+      { _logger: logger },
+      manifest
+    );
+
+    expect(supported).toBe(offered);
+    // A version it can't read is only a warning, and then every Mac is offered it.
+    expect(logger.warn).not.toHaveBeenCalled();
   });
 
   it('refuses a folder with no DMG, before building anything', async () => {

@@ -61,6 +61,24 @@ describe('createWindow — first paint (M5)', () => {
     expect(win.show).toHaveBeenCalledTimes(1);
   });
 
+  it('keeps the page out of the background from its first load until it paints', async () => {
+    const win = createWindow() as unknown as MockBrowserWindow;
+    const throttling = win.webContents.setBackgroundThrottling;
+
+    // Before the load there is no page process yet, so an earlier call does nothing.
+    expect(throttling.mock.calls).toEqual([[false]]);
+    expect(win.loadFile.mock.invocationCallOrder[0]).toBeLessThan(
+      throttling.mock.invocationCallOrder[0]!
+    );
+
+    await win.emit('ready-to-show');
+    expect(throttling.mock.calls).toEqual([[false], [true]]);
+    // On screen first: giving throttling back to a hidden window hides its page.
+    expect(win.show.mock.invocationCallOrder[0]).toBeLessThan(
+      throttling.mock.invocationCallOrder[1]!
+    );
+  });
+
   it('re-maximizes on show when the persisted state was maximized', async () => {
     mockedReadFileSync.mockReturnValue(
       JSON.stringify({ x: 100, y: 100, width: 1000, height: 700, isMaximized: true })

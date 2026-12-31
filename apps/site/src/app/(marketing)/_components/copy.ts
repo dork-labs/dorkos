@@ -143,7 +143,7 @@ export const CLOSE = {
 /** What the download button offers, and what it costs. */
 export const DOWNLOAD = {
   label: 'Download for Mac',
-  terms: 'free · mit license · apple silicon',
+  terms: 'free · mit license · apple silicon · macos 13 or later',
 } as const;
 
 /** Introduces the terminal install, wherever the download button appears. */

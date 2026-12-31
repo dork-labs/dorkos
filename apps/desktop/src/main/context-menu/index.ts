@@ -91,7 +91,7 @@ function linkItems(
   if (!target.linkURL || !isWebLink(target.linkURL)) return EMPTY_MENU;
   return [
     { label: 'Open Link in Browser', click: () => void shell.openExternal(target.linkURL) },
-    { label: 'Copy Link Address', click: () => clipboard.writeText(target.linkURL) },
+    { label: 'Copy Link Address', click: () => void clipboard.writeText(target.linkURL) },
   ];
 }
 
