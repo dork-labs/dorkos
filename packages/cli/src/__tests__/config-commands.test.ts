@@ -108,6 +108,13 @@ describe('handleConfigGet', () => {
     spy.mockRestore();
     exitSpy.mockRestore();
   });
+
+  it('says a usage-data channel with no stored value is not set, instead of unknown', () => {
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+    handleConfigGet(createMockStore(), 'telemetry.usage');
+    expect(log).toHaveBeenCalledWith(expect.stringMatching(/^not set/));
+    log.mockRestore();
+  });
 });
 
 describe('handleConfigSet', () => {

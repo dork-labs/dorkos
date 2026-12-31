@@ -15,6 +15,7 @@ import type {
 } from '@dorkos/shared/agent-runtime';
 import type { TriggerTurnDeps } from '../trigger-turn.js';
 import type { CarriedHoldRead } from '@dorkos/shared/computer-records';
+import type { ChainOrigin } from '@dorkos/shared/turn-start-carries';
 import { isExtensionClientId } from '@dorkos/shared/extension-id';
 import { isChatClientId } from '@dorkos/shared/chat-client-id';
 import { limitsKeyOf } from '../turn-port/launch-gate.js';
@@ -231,6 +232,92 @@ export function launchCarriesWords(clientId: string, messageId: string): boolean
   if (!isChatClientId(clientId)) return beatFileCarry?.words(messageId) ?? false;
   const key = limitsKeyOf(messageId);
   return key === null || queuedChatWords?.(key) === true;
+}
+
+/**
+ * Who started the chain of the chats behind a chat-sent queue row, from the origin each sender's
+ * record held when it sent; `undefined` for a row no chat sent.
+ */
+export type QueuedChatOriginResolver = (messageId: string) => ChainOrigin | undefined;
+
+let queuedChatOrigin: QueuedChatOriginResolver | undefined;
+
+/**
+ * Wire (or clear) how a chat-sent queue row's chain origin is read.
+ *
+ * @param resolver - Reads a row's origin; `undefined` clears it.
+ */
+export function setQueuedChatOriginResolver(resolver: QueuedChatOriginResolver | undefined): void {
+  queuedChatOrigin = resolver;
+}
+
+/**
+ * Notes, for the turn seam, who started the chain of a message on its way into a chat, by the id
+ * the runtime gets; `undefined` drops the note. Wired by the space side (`message-origins.ts`);
+ * unwired, nothing is noted and the message's chain is not known.
+ */
+export type MessageOriginNote = (
+  runtimeMessageId: string,
+  sessionId: string,
+  origin: ChainOrigin | undefined
+) => void;
+
+let messageOriginNote: MessageOriginNote | undefined;
+
+/**
+ * Wire (or clear) where a message's chain origin is noted.
+ *
+ * @param note - Notes a message's origin; `undefined` clears it.
+ */
+export function setMessageOriginNote(note: MessageOriginNote | undefined): void {
+  messageOriginNote = note;
+}
+
+/**
+ * Note a message's chain origin through the wired {@link MessageOriginNote}.
+ *
+ * @param runtimeMessageId - The id the runtime is handed the message with.
+ * @param sessionId - The chat it goes to.
+ * @param origin - Who started its chain; `undefined` when nothing recorded one.
+ */
+export function noteChainOriginOf(
+  runtimeMessageId: string,
+  sessionId: string,
+  origin: ChainOrigin | undefined
+): void {
+  messageOriginNote?.(runtimeMessageId, sessionId, origin);
+}
+
+/**
+ * Note, for the turn seam, who started the chain of a launching message, by the id the runtime
+ * gets: read afresh from the senders' rows at every launch, so a joined row and one adopted after
+ * a restart count. `unknown` when they cannot be found or read.
+ *
+ * @param runtimeMessageId - The id the launching turn is sent with.
+ * @param plan - The launching message.
+ */
+export function noteLaunchChainOrigin(
+  runtimeMessageId: string,
+  plan: Pick<DispatchPlan, 'clientId' | 'messageId' | 'sessionId'>
+): void {
+  noteChainOriginOf(runtimeMessageId, plan.sessionId, launchChainOrigin(plan));
+}
+
+function launchChainOrigin(
+  plan: Pick<DispatchPlan, 'clientId' | 'messageId'>
+): ChainOrigin | undefined {
+  try {
+    const key = limitsKeyOf(plan.messageId);
+    const found = key === null ? 'unknown' : queuedChatOrigin?.(key);
+    // A chat sent it, but no row says so: its chain is not known.
+    return found ?? (isChatClientId(plan.clientId) ? 'unknown' : undefined);
+  } catch (err) {
+    logger.warn('[MessageDispatcher] could not read who started a message’s chain', {
+      messageId: plan.messageId,
+      error: err instanceof Error ? err.message : String(err),
+    });
+    return 'unknown';
+  }
 }
 
 /**

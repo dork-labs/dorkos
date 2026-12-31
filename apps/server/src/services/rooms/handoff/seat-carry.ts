@@ -7,7 +7,7 @@
  */
 import type { TurnPermissionBound, TurnPermissionCeiling } from '@dorkos/shared/agent-runtime';
 import type { Room, RoomEntry } from '@dorkos/shared/room-schemas';
-import { marksOf } from '../../core/turn-power/turn-levels.js';
+import { marksOf, originHandedOn } from '../../core/turn-power/turn-levels.js';
 import {
   chatCarriesOutsideWords,
   turnLetOutsideTextThrough,
@@ -26,8 +26,12 @@ import {
 } from '../limits/turn-ceiling.js';
 import { env } from '../../../env.js';
 import { STALE_POST_SHOWN_MAX } from '../messages/room-freshness.js';
+import { savedOriginOfShown } from '../limits/context-entries.js';
 import type { AsideCarry } from '../room-trigger/aside.js';
 import type { RoomCore } from '../service/room-core.js';
+
+// A report's chain origin, handed on beside the marks it carries.
+export { originHandedOn };
 
 /**
  * A chat's marks joined with the room's own (Security, DOR-3397), for a seat turn that re-reads
@@ -79,6 +83,12 @@ export function withRoomMarks(
     ...(teammate ? { teammate: true } : {}),
     ...(carried.outsider || strangerRead ? { outsider: true } : {}),
     ...(carried.outsideWords ? { outsideWords: true } : {}),
+    // Who started its chain, over the same posts, when what it came from recorded one (DOR-5645).
+    ...(carried.chainOrigin !== undefined
+      ? {
+          chainOrigin: savedOriginOfShown(core.triggers.deps, room.id, carried.chainOrigin, read),
+        }
+      : {}),
   };
 }
 

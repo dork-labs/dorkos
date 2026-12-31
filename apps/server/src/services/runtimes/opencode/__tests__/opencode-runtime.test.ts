@@ -8,6 +8,7 @@ import type {
 } from '@dorkos/shared/agent-runtime';
 import type { StreamEvent } from '@dorkos/shared/types';
 import { wrapKickoff, filterKickoffHistory } from '@dorkos/shared/kickoff';
+import { auditEvents } from '@dorkos/db';
 import { createTestDb } from '@dorkos/test-utils/db';
 import {
   SCOUT,
@@ -51,11 +52,7 @@ import {
   partUpdated,
   partDelta,
   textPart,
-  toolPart,
-  toolStatePending,
   toolStateRunning,
-  toolStateCompleted,
-  toolStateError,
   permissionAsked,
   permissionRequest,
   permissionReplied,
@@ -67,7 +64,7 @@ import {
   assistantMessage,
   messageUpdated,
 } from './opencode-sse-fixtures.js';
-import { pushToolCall } from './tool-call-events.js';
+import { pushHelperCalls, pushToolCall } from './tool-call-events.js';
 import {
   clearTestHomes,
   registerEveryFolderAsHome,
@@ -380,85 +377,70 @@ describe('OpenCodeRuntime', () => {
       expect(events.some((e) => e.type === 'error')).toBe(false);
     });
 
-    it.each(['ok', 'failed'])('audits the live task’s own child once (%s)', async (outcome) => {
-      const db = setUpScopedAuditTrail();
-      const harness = makeRuntime(openCodeHelperTools);
-      const { runtime } = harness;
-      const sessionId = nextSessionId();
-      runtime.ensureSession(sessionId, { permissionMode: 'default', cwd: DIRECTORY });
+    it.each(['ok', 'failed', 'stale'] as const)(
+      'audits only live OpenCode helper calls once (%s)',
+      async (outcome) => {
+        const db = setUpScopedAuditTrail();
+        const harness = makeRuntime(openCodeHelperTools);
+        const sessionId = nextSessionId();
+        const place =
+          outcome === 'ok' ? { cwd: SCOUT.home } : { cwd: DIRECTORY, forAgent: SCOUT.home };
+        const stream = harness.runtime.sendMessage(sessionId, 'delegate this', place);
+        const first = stream.next();
+        const connection = await openTurn(harness);
+        // Hold the consumer at the assistant's first event while the hub gets the
+        // entire burst. The parent task metadata is still in the queue (DOR-3609).
+        connection.push(globalEvent(DIRECTORY, messageUpdated(assistantMessage(OC_SESSION_A))));
+        await first;
+        pushHelperCalls(connection, outcome === 'failed' ? 'failed' : 'ok');
+        connection.push(
+          globalEvent(DIRECTORY, partUpdated(textPart(OC_SESSION_A, 'prt_a', 'Done.')))
+        );
+        connection.push(globalEvent(DIRECTORY, sessionIdle(OC_SESSION_A)));
+        // Let the hub finish queuing the burst before the consumer resumes.
+        await new Promise<void>((resolve) => setImmediate(resolve));
+        if (outcome === 'stale') harness.provider.peekClient.mockReturnValue(null);
 
-      const { events, finished } = consume(
-        runtime.sendMessage(sessionId, 'delegate this', { cwd: DIRECTORY, forAgent: SCOUT.home })
-      );
-      const connection = await openTurn(harness);
-      const input = taskToolInput();
-      const metadata = taskToolMetadata(OC_CHILD_SESSION, OC_SESSION_A);
-      const pushPart = (part: Parameters<typeof partUpdated>[0]) =>
-        connection.push(globalEvent(DIRECTORY, partUpdated(part)));
-
-      // 0. The assistant message announces itself, as the wire always does
-      //    before publishing any of its parts — the mapper attributes parts by
-      //    `messageID` and drops what it cannot place on the assistant.
-      connection.push(globalEvent(DIRECTORY, messageUpdated(assistantMessage(OC_SESSION_A))));
-
-      // 1. The task part opens, then reveals its child session.
-      pushPart(taskToolPart(OC_SESSION_A, 'call_task', toolStateRunning(input)));
-      pushPart(taskToolPart(OC_SESSION_A, 'call_task', toolStateRunning(input), metadata));
-      await vi.waitFor(() =>
-        expect(events.some((e) => e.type === 'background_task_started')).toBe(true)
-      );
-
-      // 2. Only now can the child session's own events be admitted.
-      const query = { pattern: '*.ts' };
-      pushPart(toolPart(OC_CHILD_SESSION, 'child_1', 'glob', toolStateRunning(query)));
-      pushPart(textPart(OC_CHILD_SESSION, 'prt_c', 'inner'));
-      await vi.waitFor(() =>
-        expect(events.some((e) => e.type === 'background_task_progress')).toBe(true)
-      );
-      expect(toolRows(db)).toEqual([]);
-      const finish = outcome === 'ok' ? toolStateCompleted : toolStateError;
-      const result = finish(query, 'helper output');
-      pushPart(toolPart(OC_SESSION_B, 'unrelated', 'glob', result));
-      pushPart(toolPart(OC_CHILD_SESSION, 'child_1', 'glob', result));
-      pushPart(toolPart(OC_CHILD_SESSION, 'child_1', 'glob', result));
-
-      // 3. The subagent finishes; the parent answers and the turn ends.
-      pushPart(taskToolPart(OC_SESSION_A, 'call_task', toolStateCompleted(input, 'ok'), metadata));
-      pushPart(toolPart(OC_CHILD_SESSION, 'late', 'glob', result));
-      pushPart(textPart(OC_SESSION_A, 'prt_a', 'Done.', { end: true }));
-      connection.push(
-        globalEvent(DIRECTORY, messageUpdated(assistantMessage(OC_SESSION_A, { completed: true })))
-      );
-      connection.push(globalEvent(DIRECTORY, sessionIdle(OC_SESSION_A)));
-
-      const settled = await finished;
-      expect(toolRows(db)).toMatchObject([
-        {
-          actorId: SCOUT.id,
-          source: { runtime: 'opencode', sessionId, toolCallId: 'child_1' },
-          links: { causedBy: `helper:${OC_CHILD_SESSION}` },
-          targetId: '*.ts',
-          outcome,
-        },
-      ]);
-      expect(JSON.stringify([settled, toolRows(db)])).not.toContain('helper output');
-      expect(settled.filter((e) => e.type === 'background_task_progress')).toHaveLength(1);
-      expect(settled.find((e) => e.type === 'background_task_progress')!.data).toMatchObject({
-        taskId: 'call_task',
-        lastToolName: 'glob',
-      });
-      expect(settled.find((e) => e.type === 'background_task_done')!.data).toMatchObject({
-        status: 'completed',
-        toolUses: 1,
-      });
-      // The child's text never reached the transcript, and the turn ended once.
-      const text = settled
-        .filter((e) => e.type === 'text_delta')
-        .map((e) => (e.data as { text: string }).text)
-        .join('');
-      expect(text).toBe('Done.');
-      expect(settled.filter((e) => e.type === 'done')).toHaveLength(1);
-    });
+        const settled = await consume(stream).finished;
+        const rows = toolRows(db);
+        const audit = db.select().from(auditEvents).all();
+        expect(JSON.stringify([settled, audit])).not.toContain('helper-confidential');
+        expect(settled.filter((e) => e.type === 'done')).toHaveLength(1);
+        if (outcome === 'stale') {
+          expect(rows).toEqual([]);
+          expect(settled.some((e) => e.type === 'background_task_progress')).toBe(false);
+          return;
+        }
+        expect(settled.some((e) => e.type === 'background_task_started')).toBe(true);
+        const source = { runtime: 'opencode', sessionId, toolCallId: 'shared' };
+        const row = { actorId: SCOUT.id, source, outcome, targetType: 'file' };
+        expect(rows).toMatchObject([
+          {
+            ...row,
+            links: { causedBy: `helper:${OC_CHILD_SESSION}` },
+            operation: 'access',
+            targetId: 'notes.md',
+          },
+          {
+            ...row,
+            links: { causedBy: `helper:${OC_SESSION_B}` },
+            operation: 'execute',
+            targetId: 'draft.md',
+          },
+        ]);
+        expect(settled.filter((e) => e.type === 'background_task_progress')).toMatchObject([
+          { data: { taskId: 'task_a', lastToolName: 'read', toolUses: 1 } },
+          { data: { taskId: 'task_b', lastToolName: 'write', toolUses: 1 } },
+        ]);
+        expect(settled.find((e) => e.type === 'background_task_done')!.data).toMatchObject({
+          status: 'completed',
+          toolUses: 1,
+        });
+        expect(settled.filter((e) => e.type === 'text_delta')).toMatchObject([
+          { data: { text: 'Done.' } },
+        ]);
+      }
+    );
 
     it('demuxes on the OpenCode-stored directory, not the DorkOS cwd', async () => {
       const harness = makeRuntime();

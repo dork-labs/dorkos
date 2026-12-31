@@ -64,7 +64,7 @@ describe('sessionLabelFor', () => {
 const WHOLE_LINE = { hasSubtitle: false };
 
 describe('askCopy', () => {
-  it('gives the agent a line of its own where there is one', () => {
+  it('makes the agent the title where there is a line for the rest', () => {
     const copy = askCopy(
       {
         ...ask(approvalInteraction({ displayName: 'Delete a directory' })),
@@ -73,8 +73,8 @@ describe('askCopy', () => {
       { hasSubtitle: true }
     );
     expect(copy).toEqual({
-      title: 'Waiting on your answer',
-      subtitle: 'ana',
+      title: 'ana',
+      subtitle: 'Waiting on your answer',
       body: 'Delete a directory',
     });
   });

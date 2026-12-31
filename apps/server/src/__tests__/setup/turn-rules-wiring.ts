@@ -22,6 +22,7 @@ import type { TurnRulesTools } from '@dorkos/shared/turn-rules';
 import type { RuntimeRegistry } from '../../services/core/runtime-registry.js';
 import { homeOf, resolveAgentHome } from '../../services/core/agent-identity/agent-home.js';
 import { attachTurnRules } from '../../services/core/runtime-seam/attach-turn-rules.js';
+import { wireChainOrigins } from '../../services/core/turn-power/chain-origin/origin-seam.js';
 import { setAccountProjects } from '@dorkos/shared/account-projects';
 import { projectRegistry } from '../../services/projects/project-registry.js';
 import { registerEarlyFileChecks } from '../../startup/runtimes/early-file-checks.js';
@@ -34,6 +35,8 @@ const { hold } = wireTurnRules();
 wireSpaceTurns();
 registerEarlyFileChecks();
 setAccountProjects(projectRegistry);
+// And who started each chat's chain, kept as boot keeps it; a test hands in its own database.
+wireChainOrigins(undefined);
 
 let made = 0;
 

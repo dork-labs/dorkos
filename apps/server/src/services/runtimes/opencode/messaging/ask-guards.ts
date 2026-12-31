@@ -61,14 +61,15 @@ export function recordHeldRefusal(
   approval: Pick<ApprovalEvent, 'toolCallId' | 'toolName' | 'input'>,
   heldBy: FolderHold
 ): void {
-  // Filed under the tool call's own id, as the stream later reports it, so the call is recorded
-  // once: the ask's id is OpenCode's permission id. A child session's ask keeps the ask's id.
+  // Match the later native result on both session and call. An ask without
+  // a native call ID still deserves its own refusal under the permission ID.
   const askedIn = turn.permissions.pendingPermissionSessions.get(approval.toolCallId);
-  const callId =
-    askedIn === undefined || askedIn === turn.ocSessionId
-      ? turn.permissions.permissionCallIds?.get(approval.toolCallId)
-      : undefined;
-  const call = { ...approval, toolCallId: callId ?? approval.toolCallId };
+  const call = {
+    toolName: approval.toolName,
+    input: approval.input,
+    toolCallId: turn.permissions.permissionCallIds?.get(approval.toolCallId) || approval.toolCallId,
+    ...(askedIn && askedIn !== turn.ocSessionId ? { helperId: askedIn } : {}),
+  };
   recordRuntimeRefusal('opencode', turn, call, heldRefusalReason(heldBy), heldBy);
 }
 

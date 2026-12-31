@@ -7,6 +7,7 @@
 import { describe, it, expect } from 'vitest';
 import type { PermissionChangedMetadata } from '@dorkos/shared/permissions';
 
+import { defaultsPatchRaises } from '../../auth/sessions/network-raise-guard.js';
 import { PermissionError } from '../permission-service.js';
 import { personWriter, UPGRADE_WRITER } from '../permission-history.js';
 import { TWO_AGENTS, createPermissionWorld } from './permission-fixtures.js';
@@ -87,7 +88,7 @@ describe('PermissionService.setDefaults', () => {
     expect(world.events[0]!.resourceId).toBeNull();
   });
 
-  it('refuses Allowed on Safety limits and Reach & secrets, and on an action in either', async () => {
+  it('refuses Allowed on Safety limits and Reach & secrets as whole areas', async () => {
     const world = createPermissionWorld();
     for (const area of ['safety', 'reach'] as const) {
       await expect(
@@ -98,16 +99,19 @@ describe('PermissionService.setDefaults', () => {
         message: 'Safety limits and Reach & secrets are never Allowed. Choose Ask or Blocked.',
       });
     }
-    await expect(
-      world.service.setDefaults(
-        { actions: { 'operator.update_agent_boundaries': 'allowed' }, surface: 'settings' },
-        LOCAL
-      )
-    ).rejects.toMatchObject({
-      code: 'FLOOR_NEVER_ALLOWED',
-      message: expect.stringContaining('is in Safety limits, which is never Allowed'),
-    });
     expect(world.events).toEqual([]);
+  });
+
+  it('lets a person set one action in Safety limits to Allowed, and counts it as a raise', async () => {
+    const world = createPermissionWorld();
+    const patch = { actions: { 'operator.update_agent_boundaries': 'allowed' as const } };
+    expect(defaultsPatchRaises(patch, await world.service.getOverview())).toBe(true);
+
+    await world.service.setDefaults({ ...patch, surface: 'settings' }, LOCAL);
+
+    const safety = (await world.service.getOverview()).areas.find((a) => a.id === 'safety')!;
+    expect(safety.resolved.state).toBe('ask');
+    expect(safety.actions[0]!.resolved).toMatchObject({ state: 'allowed' });
   });
 
   it('lets a person set Permissions to Allowed, area and action alike', async () => {

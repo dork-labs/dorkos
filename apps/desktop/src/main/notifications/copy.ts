@@ -65,7 +65,7 @@ function summarizeAsk(interaction: PendingInteractionDTO): string {
 /** Title and body of a native banner. */
 export interface NotificationCopy {
   title: string;
-  /** Who it is about, where the platform has a line for that. */
+  /** What it wants, where the platform has a line for that. */
   subtitle?: string;
   body?: string;
 }
@@ -86,7 +86,8 @@ export function askerName(ask: InteractionPendingEvent): string {
  * The banner for a live, pending Ask, named by {@link askerName}.
  *
  * @param ask - The interaction, as `interaction_pending` broadcast it.
- * @param options - `hasSubtitle` puts the name on a line of its own.
+ * @param options - `hasSubtitle` makes the name the whole title, so several
+ *   waiting agents can be told apart, and moves the rest to the line under it.
  */
 export function askCopy(
   ask: InteractionPendingEvent,
@@ -94,7 +95,7 @@ export function askCopy(
 ): NotificationCopy {
   const who = askerName(ask);
   const body = summarizeAsk(ask.interaction);
-  if (options.hasSubtitle) return { title: 'Waiting on your answer', subtitle: who, body };
+  if (options.hasSubtitle) return { title: who, subtitle: 'Waiting on your answer', body };
   return { title: `${who} is waiting on your answer`, body };
 }
 

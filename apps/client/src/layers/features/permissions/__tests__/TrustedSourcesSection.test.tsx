@@ -76,10 +76,15 @@ const HTTP_CANDIDATE: McpTrustCandidate = {
   unpinned: false,
 };
 
-function renderSection(list: unknown[], candidates: McpTrustCandidate[] = []) {
+function renderSection(
+  list: unknown[],
+  candidates: McpTrustCandidate[] = [],
+  trustEnded: string[] = []
+) {
   const transport = createMockTransport();
   vi.mocked(transport.listTrustedSources).mockResolvedValue({
     trustedSources: list as TrustedSource[],
+    trustEnded,
     nextCursor: null,
   });
   // A server that broke its word and sent a value would still be caught by the DOM check.
@@ -120,6 +125,21 @@ describe('TrustedSourcesSection', () => {
     expect(folder).toHaveTextContent('The acme folder');
     expect(folder).not.toHaveTextContent('accept text from anyone');
     expect(screen.getAllByRole('button', { name: /^Stop trusting/ })).toHaveLength(2);
+  });
+
+  it('says which entries count as outside text again, and only those', async () => {
+    const said =
+      'Counts as outside text since agents were allowed to update Linear without asking.';
+    const tracker: TrustedSource = {
+      id: 'ts_dddddddddd',
+      kind: 'connection',
+      connectionId: 'conn-acme',
+      toolkit: 'linear',
+      addedAt: '2026-12-04T00:00:00.000Z',
+    };
+    renderSection([DOCS, tracker], [], [tracker.id]);
+    expect(await screen.findByTestId(`trusted-source-${tracker.id}`)).toHaveTextContent(said);
+    expect(screen.getByTestId(`trusted-source-${DOCS.id}`)).not.toHaveTextContent(said);
   });
 
   it('sends the host a person typed, normalized, and checks it first', async () => {

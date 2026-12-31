@@ -120,6 +120,8 @@ beforeEach(() => {
   registerTestHomes([WREN.agentPath]);
   setOutsideTextPort({ stopAt: () => stop });
   setTrustedSourcesPort({
+    appOf: () => undefined,
+    unaskedWritesIn: () => false,
     list: () => trusted,
     ownerMadeAt: () => true,
     outsideTextOff: () => stop === 'off',

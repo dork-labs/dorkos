@@ -73,7 +73,6 @@ export { fullPersonSettingRefusal, FULL_PERSON_SETTING_REFUSAL } from './person-
 // The id a stored permission is keyed by, for a capability gated by an old one (C9a).
 export { gateViewOf } from './declarations/gate-action.js';
 import type { CapabilitySource } from '@dorkos/shared/capabilities';
-import type { TeamWriteWhy } from '@dorkos/shared/approval-schemas';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
@@ -89,12 +88,18 @@ import {
   type ResolvedPermission,
 } from '@dorkos/shared/permissions';
 
-import { turnReadOutsideWords, keptGateHolds } from '../turn-power/outsider-turn.js';
+import {
+  turnReadOutsideWords,
+  keptGateHolds,
+  wholeChatIsClean,
+} from '../turn-power/outsider-turn.js';
 import {
   choseFullAutonomy,
   recordMarkedFullAction,
   turnHasNobodyToAsk,
 } from '../turn-power/full-autonomy.js';
+import { liftsSavedAllow } from './approval-card/permission-lift.js';
+export { neverTakesAllow } from './approval-card/permission-lift.js';
 import {
   HELD_IN_A_MARKED_TURN,
   markedTurnAsksInArea,
@@ -102,16 +107,22 @@ import {
   mayAskInMarkedTurn,
   mayReachOutside,
 } from './marked-turn-holds.js';
-import { connectorWriteAnswer, type ConnectorGateFacts } from '../prompts/should-ask.js';
-export { connectorGateFacts } from '../prompts/connector-gate-facts.js';
+import type { ConnectorGateFacts } from '../prompts/should-ask.js';
+import {
+  connectorGateFacts,
+  connectorWriteCard,
+  type ConnectorWriteCard,
+} from '../prompts/connector-write-gate.js';
 import type { PermissionStop } from '@dorkos/shared/agent-runtime';
 import type { AgentIdentity } from '../agent-identity/agent-identity-service.js';
 import type { GatedAction } from './tier-enforcement.js';
 import { logger } from '../../../lib/logger.js';
 import type { KeyWrites } from '../../../lib/program-reach/key-writes.js';
 
+export { connectorGateFacts };
+
 /** A resolved permission, as the gate receives it. */
-export interface CallPermission extends ResolvedPermission {
+export interface CallPermission extends ResolvedPermission, ConnectorWriteCard {
   /** Set when the agent's manifest could not be read: Blocked, and not approvable. */
   unreadable?: true;
   /**
@@ -119,17 +130,6 @@ export interface CallPermission extends ResolvedPermission {
    * card may be shown (DOR-3417): Blocked, not approvable, and refused with this plain reason.
    */
   keeperRefusal?: string;
-  /** Set when the call asks because its turn read words from outside the team (DOR-3969). */
-  forOutsideWords?: true;
-  /** With `forOutsideWords`, for a change to team work: which rule asked, for the card's words. */
-  teamWriteWhy?: TeamWriteWhy;
-  /**
-   * Set with `forOutsideWords` when the mark is the only reason the call asks: unmarked, it would
-   * have run. It says which kind of gate asked, as this call was decided: `kept`, one the Outside
-   * text switch never lifts, or `switch`, one that follows it. For what the card may offer
-   * (spec `fewer-asks` §8.4); no gate reads it.
-   */
-  markAlone?: 'kept' | 'switch';
 }
 
 /**
@@ -199,6 +199,10 @@ export interface PermissionListedAction {
   toolName?: string;
   /** It runs someone else's code, so an area-level Allowed still asks. */
   consent?: GatedAction['consent'];
+  /** It asks until a person sets Allowed on this exact action. */
+  alwaysAsks?: true;
+  /** It never takes Allowed: see {@link neverTakesAllow}. */
+  neverAllowed?: true;
 }
 
 /**
@@ -293,6 +297,10 @@ export type PermissionGatedAction = Pick<
 > & {
   /** Whether one call always asks a person, from its input (DOR-3107). */
   alwaysAsksForInput?: (input: unknown) => boolean;
+  /** The action asks by default whatever its area says (`CapabilityDefinition.asksByDefault`). */
+  asksByDefault?: true;
+  /** Whether one call asks even when this action is Allowed, from its input. */
+  asksWhenAllowedForInput?: (input: unknown) => boolean;
   /** An exact, state-checked directional control. */
   permissionDirectionForInput?: (input: unknown) => 'narrow' | 'widen' | undefined;
   /** The person-only settings one call raises, named (DOR-3426, `config_patch`). */
@@ -301,12 +309,12 @@ export type PermissionGatedAction = Pick<
   area: PermissionAreaId | null;
   /**
    * Present on an action whose card shows the change it would make (DOR-2328):
-   * such an action is never Allowed, whatever is stored (`alwaysAsks`).
+   * it asks unless a person set this exact action to Allowed (`alwaysAsks`).
    */
   describeApprovalChange?: unknown;
   /**
-   * Present on a tool a running extension contributed. A destructive one is
-   * never Allowed either (`isAlwaysAskingExtensionTool`, DOR-2685).
+   * Present on a tool a running extension contributed. A destructive one asks
+   * the same way (`isAlwaysAskingExtensionTool`, DOR-2685).
    */
   source?: CapabilitySource;
 };
@@ -474,12 +482,19 @@ export async function resolveCallPermission(
    */
   const noteIfUnasked = (state: CallPermission['state'] | null): void => {
     if (!marked || !full || !HELD_IN_A_MARKED_TURN.has(action.id)) return;
-    if (identity?.inactive === 'revoked' || (state !== null && state !== 'allowed')) return;
+    if (identity?.inactive === 'revoked') return;
+    if (state === null || state === 'allowed') recordFullAction({});
+  };
+  /** One Activity line for a call at Full, naming the action, the agent and the chat. */
+  const recordFullAction = (
+    how: Pick<Parameters<typeof recordMarkedFullAction>[0], 'refused' | 'tightened' | 'marked'>
+  ): void => {
     const chat = request.sessionId ?? principalTurn?.sessionId;
     const title = (action as { title?: unknown }).title;
     recordMarkedFullAction({
       actionId: action.id,
       title: typeof title === 'string' ? title : action.id,
+      ...how,
       ...(identity ? { agentPath: identity.agentPath } : {}),
       ...(identity?.displayName ? { agentName: identity.displayName } : {}),
       ...(chat ? { sessionId: chat } : {}),
@@ -495,17 +510,7 @@ export async function resolveCallPermission(
   // with a plain reason and one Activity line.
   /** The refusal every level keeps, at Full: no card, one Activity line (DOR-3417, DOR-3426). */
   const keeperRefused = (keeperRefusal: string): CallPermission => {
-    const chat = request.sessionId ?? principalTurn?.sessionId;
-    const title = (action as { title?: unknown }).title;
-    recordMarkedFullAction({
-      actionId: action.id,
-      title: typeof title === 'string' ? title : action.id,
-      refused: true,
-      marked,
-      ...(identity ? { agentPath: identity.agentPath } : {}),
-      ...(identity?.displayName ? { agentName: identity.displayName } : {}),
-      ...(chat ? { sessionId: chat } : {}),
-    });
+    recordFullAction({ refused: true, marked });
     return {
       area: action.area ?? 'permissions',
       state: 'blocked',
@@ -514,23 +519,18 @@ export async function resolveCallPermission(
       keeperRefusal,
     };
   };
-  /** The Activity line for a call at Full that only turned a person's settings down (DOR-3426). */
-  const noteFullTightening = (): void => {
-    const chat = request.sessionId ?? principalTurn?.sessionId;
-    const title = (action as { title?: unknown }).title;
-    recordMarkedFullAction({
-      actionId: action.id,
-      title: typeof title === 'string' ? title : action.id,
-      tightened: true,
-      marked,
-      ...(identity ? { agentPath: identity.agentPath } : {}),
-      ...(identity?.displayName ? { agentName: identity.displayName } : {}),
-      ...(chat ? { sessionId: chat } : {}),
-    });
-  };
+  // An Allowed a person saved on this exact action runs it, only for our own agent in a clean chat.
+  const callerChat = request.sessionId ?? principalTurn?.sessionId;
+  const ownTurn =
+    action.asksWhenAllowedForInput?.(request.input) !== true &&
+    liftsSavedAllow(action, identity, callerChat);
+  const olderWords = ownTurn && !marked && !wholeChatIsClean(callerChat, identity?.agentPath);
+  const lifts = ownTurn && !marked && !olderWords;
+  const asksPerson = action.alwaysAsksForInput?.(request.input) === true;
   // A person's setting (`config_patch` reaching past its own area) is decided below, so its
-  // refusal names the setting (DOR-3426). Marked or not (DOR-3440): Full asks nobody.
-  if (full && action.alwaysAsksForInput?.(request.input) === true) {
+  // refusal names the setting (DOR-3426). Marked or not (DOR-3440): Full asks nobody. A call a
+  // saved Allowed may still run is refused below, once that setting has been read.
+  if (full && asksPerson && !lifts) {
     return keeperRefused(FULL_PERMISSION_REFUSAL);
   }
   if (areas.length === 0) {
@@ -538,17 +538,17 @@ export async function resolveCallPermission(
     // Full, only one that reaches outside the team or can't be undone.
     const cardArea =
       strangerTurn || outwardAtFull ? markedTurnCardArea(action.id, request) : undefined;
-    // A write back to the app the turn read (DOR-4794), or one an agent's yes covers (DOR-5645).
-    const ask = cardArea && connectorWriteAnswer(request);
-    if (cardArea !== undefined && ask !== 'allow') {
+    // The three kinds that let a write through, asked in every turn (`connector-write-gate.ts`).
+    // Unmarked, the tier alone decides, and it lets an `act` call run.
+    const alone = action.tier === 'act' ? markAlone : undefined;
+    const card = connectorWriteCard(request, cardArea !== undefined, alone);
+    if (card) {
       return {
-        area: cardArea,
+        area: cardArea ?? 'connections',
         state: 'ask',
         source: 'always-asks',
         layer: 'floor',
-        forOutsideWords: true,
-        // Unmarked, the tier alone decides, and it lets an `act` call run.
-        ...(action.tier === 'act' ? { markAlone } : {}),
+        ...card,
       };
     }
     // No area: the tier decides, and an `act` call runs unasked (`execute_write`), with one line.
@@ -576,7 +576,7 @@ export async function resolveCallPermission(
   }
 
   // The Full preset asks nobody either (`full` above is a chat set to Full).
-  if (config.preset === 'full' && action.alwaysAsksForInput?.(request.input) === true) {
+  if (config.preset === 'full' && asksPerson && !lifts) {
     return keeperRefused(FULL_PERMISSION_REFUSAL);
   }
   // DOR-3426: a setting only a person may change (an area past the action's own, `config_patch`
@@ -596,7 +596,7 @@ export async function resolveCallPermission(
     if (raised === undefined || raised.length > 0) {
       return keeperRefused(fullPersonSettingRefusal(raised ?? []));
     }
-    if (identity?.inactive !== 'revoked') noteFullTightening();
+    if (identity?.inactive !== 'revoked') recordFullAction({ tightened: true, marked });
     return { area: areas[0]!, state: 'allowed', source: 'floor', layer: 'floor' };
   }
 
@@ -622,7 +622,7 @@ export async function resolveCallPermission(
 
   // Held in a marked turn, or for these arguments (a merge into a room with a guest).
   const heldWhenMarked = markedTurnAsksInArea(action.id, request, { strangerTurn, outwardAtFull });
-  const decide = (stranger: boolean, held: boolean): CallPermission => {
+  const decide = (stranger: boolean, held: boolean, lift: boolean): CallPermission => {
     const [own, ...reached] = areas.map((area, index) =>
       resolvePermission({
         area,
@@ -637,11 +637,13 @@ export async function resolveCallPermission(
             (action.describeApprovalChange &&
               action.permissionDirectionForInput?.(request.input) !== 'narrow') ||
             isAlwaysAskingExtensionTool(action) ||
-            action.alwaysAsksForInput?.(request.input) === true ||
+            action.asksByDefault === true ||
+            asksPerson ||
             held)) ||
         index > 0
           ? { alwaysAsks: true }
           : {}),
+        ...(lift && index === 0 ? { liftsAlwaysAsks: true } : {}),
         tier: action.tier,
         ...(action.consent ? { consent: action.consent } : {}),
         // No identity: the defaults decide (spec D11), but a destructive action
@@ -657,13 +659,17 @@ export async function resolveCallPermission(
     );
     return reached.reduce(stricter, own!);
   };
-  const resolved = decide(strangerTurn, heldWhenMarked);
+  const resolved = decide(strangerTurn, heldWhenMarked, lifts);
+  if (asksPerson && (full || config.preset === 'full') && resolved.state !== 'allowed') {
+    return keeperRefused(FULL_PERMISSION_REFUSAL);
+  }
   // The mark asked: it holds this action, or, with the turn unmarked, the call would have run (a
   // destructive action the settings allow).
-  const runsUnmarked = resolved.state === 'ask' && decide(false, false).state === 'allowed';
-  if (resolved.state === 'ask' && (heldWhenMarked || (strangerTurn && runsUnmarked))) {
+  const runsUnmarked =
+    resolved.state === 'ask' && decide(false, false, ownTurn).state === 'allowed';
+  if (resolved.state === 'ask' && (heldWhenMarked || ((marked || olderWords) && runsUnmarked))) {
     resolved.forOutsideWords = true;
-    if (runsUnmarked) resolved.markAlone = markAlone;
+    if (runsUnmarked && marked) resolved.markAlone = markAlone;
   }
   if (resolved.state === 'ask' && action.permissionDirectionForInput?.(request.input) === 'narrow')
     resolved.state = 'allowed';

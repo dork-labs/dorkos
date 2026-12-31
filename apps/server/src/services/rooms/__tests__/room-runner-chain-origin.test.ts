@@ -11,6 +11,7 @@ import type { RoomTurnDoor } from '../turn-door/door.js';
 import type { ChainOrigin } from '@dorkos/shared/turn-start-carries';
 import {
   chainOriginOf,
+  liveChainOriginOf,
   noteSeatBornHere,
   resetChainOrigins,
 } from '../../core/turn-power/turn-start-marks.js';
@@ -37,7 +38,12 @@ const seam = recordTurnLevels(
 function door(): RoomTurnDoor {
   return {
     handOver: vi.fn<RoomTurnDoor['handOver']>(async (input, { runId }) => {
-      const roomTurn = { roomId: 'room', authorId: 'ana', turnId: input.room!.turnId };
+      const roomTurn = {
+        roomId: 'room',
+        authorId: 'ana',
+        turnId: input.room!.turnId,
+        firstTurn: true as const,
+      };
       for await (const _event of seam.sendMessage(input.sessionId!, 'hi', { roomTurn })) {
         // drain
       }
@@ -52,8 +58,8 @@ function door(): RoomTurnDoor {
 
 let rooms = 0;
 
-/** One room turn's request on a seat chat, carrying the origin the room worked out. */
-function request(sessionId: string, chainOrigin?: ChainOrigin) {
+/** One room turn's request on a seat chat, carrying the origins the room worked out. */
+function request(sessionId: string, savedOrigin?: ChainOrigin, chainOrigin = savedOrigin) {
   const h = createRoomHarness({
     db: world.db,
     agents: agentLookupFor({ [ANA.home]: { name: 'ana', displayName: 'Ana' } }),
@@ -74,6 +80,7 @@ function request(sessionId: string, chainOrigin?: ChainOrigin) {
     sessionId,
     entry,
     externalAuthor: false,
+    ...(savedOrigin !== undefined ? { savedOrigin } : {}),
     ...(chainOrigin !== undefined ? { chainOrigin } : {}),
     prompt: 'ship it',
     roomContext: { room: { id: room.id, kind: 'channel', name: 'Backend' } } as never,
@@ -105,6 +112,7 @@ describe('the room runner and who started the chain', () => {
       .catch(refused);
     expect(port.handOver).toHaveBeenCalled();
     expect(chainOriginOf('seat-chat')).toBe(origin ?? 'unknown');
+    expect(liveChainOriginOf('seat-chat')).toBe(origin ?? 'unknown');
   });
 
   it("a later turn the room said nothing about does not inherit an earlier one's team", async () => {
@@ -113,5 +121,15 @@ describe('the room runner and who started the chain', () => {
     await runner.run(request('seat-chat-2', 'team')).catch(refused);
     await runner.run(request('seat-chat-2')).catch(refused);
     expect(chainOriginOf('seat-chat-2')).toBe('unknown');
+    expect(liveChainOriginOf('seat-chat-2')).toBe('unknown');
+  });
+
+  it('keeps what the room saved apart from what this process alone kept', async () => {
+    noteSeatBornHere('seat-chat-3');
+    await createSessionRoomTurnRunner({}, () => door())
+      .run(request('seat-chat-3', 'team', 'unknown'))
+      .catch(refused);
+    expect(chainOriginOf('seat-chat-3')).toBe('team');
+    expect(liveChainOriginOf('seat-chat-3')).toBe('unknown');
   });
 });

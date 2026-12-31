@@ -194,9 +194,13 @@ function checkedQuery(input: LinearQueryInput): CheckedLinearQuery {
 
 /**
  * An answer over the cap becomes an error before it is recorded or returned: no part of it
- * reaches the turn, and the usage row says so.
+ * reaches the caller, and the usage row says so.
+ *
+ * @param result - The provider's answer.
  */
-function capResult(result: ConnectorProviderExecuteResult): ConnectorProviderExecuteResult {
+export function capLinearQueryResult(
+  result: ConnectorProviderExecuteResult
+): ConnectorProviderExecuteResult {
   if (result.status !== 'success') return result;
   const bytes = Buffer.byteLength(JSON.stringify(result.data ?? null), 'utf8');
   if (bytes <= LINEAR_QUERY_MAX_RESPONSE_BYTES) return result;
@@ -287,7 +291,7 @@ export function linearQueryCapabilitySpec(
           },
           {
             preparer: authorization.preparerFor({ connectionId, checked }),
-            limitResult: capResult,
+            limitResult: capLinearQueryResult,
             onDispatch: () => {
               dispatched = true;
             },

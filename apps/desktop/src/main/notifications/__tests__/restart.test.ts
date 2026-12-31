@@ -155,8 +155,8 @@ describe('banners on a Mac', () => {
     expect(groups[0]).toBe(groups[1]);
     expect(groups[2]).not.toBe(groups[0]);
     expect(Notification.instances[0]?.options).toMatchObject({
-      title: 'Waiting on your answer',
-      subtitle: 'ana',
+      title: 'ana',
+      subtitle: 'Waiting on your answer',
     });
   });
 });

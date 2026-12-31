@@ -281,6 +281,7 @@ export const OPERATOR_ONLY_STAKES: readonly OperatorOnlyStakeGroup[] = [
       'telemetry.channelNotice.version',
       'telemetry.channelNotice.informed',
       'telemetry.channelNotice.cardShown',
+      'telemetry.channelNotice.valuesStored',
       // Whether consented data also goes to dorkos.ai (DOR-5000).
       'telemetry.destinations.alsoSendToDorkos',
       // How much one published page may copy off this machine (DOR-5405).

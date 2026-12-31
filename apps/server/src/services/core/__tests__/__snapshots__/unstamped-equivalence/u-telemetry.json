@@ -310,9 +310,9 @@
     "agentModeControl": true
   },
   "telemetry": {
-    "heartbeat": false,
-    "install": false,
-    "usage": false,
+    "heartbeat": true,
+    "install": true,
+    "usage": true,
     "userHasDecided": false
   },
   "tours": {

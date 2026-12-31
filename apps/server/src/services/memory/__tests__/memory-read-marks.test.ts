@@ -108,6 +108,8 @@ describe('opening a note marks the turn when the note was saved while reading ou
     // A stamp names no source a trusted entry could match, so it stays unknown for good.
     const trustTheConnection = () =>
       setTrustedSourcesPort({
+        appOf: () => undefined,
+        unaskedWritesIn: () => false,
         list: () => [
           {
             kind: 'connection',

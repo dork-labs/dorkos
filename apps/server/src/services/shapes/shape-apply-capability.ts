@@ -139,8 +139,9 @@ export const applyShapeCapability = defineCapability({
     '(`428`); an agent waits for a person to approve the card (202), then sends the same call ' +
     'with the `X-DorkOS-Approval` header.',
   tier: 'destructive',
-  area: null,
-  areaNote: 'always asks: it writes files, rewires extensions and sets up scheduled work',
+  area: 'packages',
+  // It writes files, rewires extensions and sets up scheduled work.
+  asksByDefault: true,
   // The Shape's name is the whole decision: it names the manifest whose schedules, permission
   // modes and extensions are about to be applied.
   approvalDisplayFields: ['name'],

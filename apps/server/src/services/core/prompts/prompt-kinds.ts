@@ -2,9 +2,11 @@
  * The registry of prompt kinds: each kind of moment where DorkOS may ask a person before an agent
  * acts, with its default answer, where a person changes it, and the switch that changes it.
  *
- * Two entries today: a connected-app write back to the one app a marked turn read (DOR-4794), and a
- * Linear write by an agent a person let change issues there without asking (DOR-5645). The server
- * decides each kind in one place (`apps/server/src/services/core/prompts/should-ask.ts`).
+ * Three entries today: a connected-app write back to the one app a marked turn read (DOR-4794), a
+ * Linear write by an agent a person let change issues there without asking (DOR-5645), and an issue
+ * or comment write by any agent the owner made, in an app the owner confirmed. The server decides
+ * the first two in `apps/server/src/services/core/prompts/should-ask.ts` and the third in
+ * `team-write-decision.ts` beside it.
  *
  * ## Floors carry no switch
  *
@@ -112,6 +114,16 @@ export const PROMPT_KINDS = {
     switch: { store: 'agent-allowance' },
     auditKind: 'agent.allowance_write',
     rowCopy: 'An agent you allowed changes Linear issues in chosen teams without asking.',
+  },
+  'connector.write.team-issue': {
+    key: 'connector.write.team-issue',
+    engine: 'capability',
+    default: 'ask',
+    floor: false,
+    settingsHome: { page: 'permissions', group: 'sending-outside' },
+    switch: { store: 'connection', field: 'team_writes_confirmed_at' },
+    auditKind: 'agent.team_issue_write',
+    rowCopy: 'Agents you made change issues and comments in Linear without asking.',
   },
 } as const satisfies Record<string, PromptKind>;
 

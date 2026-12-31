@@ -558,9 +558,11 @@ export const SAFE_DEFAULTS: Readonly<Record<string, unknown>> = {
   'mcp.rateLimit.windowSecs': 60,
   // ALL telemetry is opt-in (ADR 260727-181825, superseding 260713-143958's
   // Tier 1 posture), and the notice gate starts un-shown on top of that.
-  'telemetry.install': false,
-  'telemetry.heartbeat': false,
-  'telemetry.usage': false,
+  // Nothing is seeded for the three anonymous channels, so a `false` in the file
+  // is always a person's: no stored value is off (`telemetry-notice.ts`).
+  'telemetry.install': undefined,
+  'telemetry.heartbeat': undefined,
+  'telemetry.usage': undefined,
   // The person hears about every update, security fixes included (DOR-3069).
   'marketplace.updateNotices': 'all',
   'telemetry.userHasDecided': false,
@@ -575,6 +577,7 @@ export const SAFE_DEFAULTS: Readonly<Record<string, unknown>> = {
   'telemetry.channelNotice.version': undefined,
   'telemetry.channelNotice.informed': undefined,
   'telemetry.channelNotice.cardShown': undefined,
+  'telemetry.channelNotice.valuesStored': undefined,
   // Consented data still goes to dorkos.ai only while a channel is on; this
   // only lets an owner stop it going there (DOR-5000).
   'telemetry.destinations.alsoSendToDorkos': true,

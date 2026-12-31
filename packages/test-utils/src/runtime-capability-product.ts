@@ -42,8 +42,16 @@ function tested(tier: 'U' | 'E', file: string, ...titles: string[]): MatrixCell 
   };
 }
 
+const SCRIPTED_CONFORMANCE =
+  'apps/server/src/services/runtimes/test-mode/__tests__/conformance.test.ts';
+const SCRIPTED_RESTART = tested(
+  'U',
+  'apps/server/src/services/runtimes/test-mode/__tests__/test-mode-runtime.test.ts',
+  'continues a scripted chat under the same ID after rebuilding from the event store'
+);
+
 /** The scripted tool waits for an answer and covers both outcomes. */
-export const SCRIPTED_TOOL_APPROVAL: MatrixCell = {
+const scriptedToolApproval: MatrixCell = {
   ...tested(
     'U',
     'apps/server/src/services/runtimes/test-mode/__tests__/interactive-scenarios.test.ts',
@@ -55,6 +63,35 @@ export const SCRIPTED_TOOL_APPROVAL: MatrixCell = {
     'The scripted scenario waits for approval and honors a refusal. The scenario chooses when to ask, so it does not test permission mode selection.',
 };
 
+/** The scripted runtime can exercise host behavior even when a model would have to do the rest. */
+export const SCRIPTED = {
+  approval: scriptedToolApproval,
+  resume: {
+    ...SCRIPTED_RESTART,
+    status: 'partial',
+    reason:
+      'A fresh runtime restores the chat history from the event store. The script answers each message independently.',
+  },
+  sessionId: {
+    ...SCRIPTED_RESTART,
+    status: 'partial',
+    reason:
+      'The same ID appears in the list after each send. A fresh runtime starts with an empty list.',
+  },
+  fork: { status: 'not-supported', reason: 'Test Mode always returns null from forkSession.' },
+  instructions: { status: 'n/a', reason: 'The script runs without a model or a system prompt.' },
+  grants: {
+    ...tested(
+      'U',
+      SCRIPTED_CONFORMANCE,
+      'uses the room copy for a scripted diff only while the turn has a write grant'
+    ),
+    status: 'partial',
+    reason:
+      'A scripted diff uses the room copy only with a write grant. The script has no file tools to enforce access.',
+  },
+} satisfies Record<string, MatrixCell>;
+
 const CODEX_RESTART = '[offline Linux ARM64 test](../../apps/e2e/codex-native/host-restart.ts)';
 
 /** The resumed Codex turn receives the earlier exchange after the server restarts. */
@@ -65,8 +102,13 @@ export const CODEX_RESUME_EVIDENCE: MatrixCell = {
 
 /** The same chat and native thread IDs survive a server restart and another send. */
 export const CODEX_SESSION_ID_EVIDENCE: MatrixCell = {
+  ...tested(
+    'U',
+    'apps/server/src/services/runtimes/codex/__tests__/codex-runtime.test.ts',
+    'hydrateSessions restores the session list with title and preview after a simulated restart'
+  ),
   status: 'partial',
-  reason: `In an ${CODEX_RESTART}, reopening the chat and sending another message preserves the DorkOS chat ID and Codex thread ID. Session listing remains unverified.`,
+  reason: `A simulated restart restores the original chat ID in the list. The ${CODEX_RESTART} also checks listing before the next send and the native thread ID after it. That run still needs verification on the current build.`,
 };
 
 /** The OpenCode session restores native history from a reopened binding. */
@@ -120,13 +162,9 @@ export const DORKOS_TOOL_CAPABILITY: RuntimeCapability = {
       'OpenCode lists and calls DorkOS tools through its generated MCP entry'
     ),
     doe: tested('U', TOOL_CALLS, 'Doe discovers and executes the real host tool over the listener'),
-    'test-mode': { status: 'n/a', reason: 'The scripted runtime does not call tools.' },
+    'test-mode': { status: 'n/a', reason: 'Room scripts call capabilities directly without MCP.' },
   },
 };
-
-function unverified(reason: string): MatrixCell {
-  return { status: 'unverified', reason };
-}
 
 // All five runtimes enter the same registry decorator before a streamed turn.
 const SHARED_CHAT_HOLD = tested(
@@ -155,7 +193,16 @@ export const PRODUCT_RUNTIME_CAPABILITIES: readonly RuntimeCapability[] = [
         'apps/server/src/services/runtimes/doe/__tests__/context.test.ts',
         'carries neutral $kind context through its shared formatter'
       ),
-      'test-mode': unverified('The browser room cases check delivery after the scripted turn.'),
+      'test-mode': {
+        ...tested(
+          'U',
+          SCRIPTED_CONFORMANCE,
+          'hands the scripted room turn the member’s message as room context'
+        ),
+        status: 'partial',
+        reason:
+          'The script receives the member’s message as structured room context. It builds no prompt for a model.',
+      },
     },
   },
   {
@@ -214,7 +261,11 @@ export const PRODUCT_RUNTIME_CAPABILITIES: readonly RuntimeCapability[] = [
         'runs a scheduled task only on OpenCode or records its absence'
       ),
       doe: tested('U', SCHEDULED_RUN, 'runs a scheduled task only on Doe or records its absence'),
-      'test-mode': unverified('The named task cases cover the four product runtimes.'),
+      'test-mode': tested(
+        'U',
+        SCHEDULED_RUN,
+        'runs a scheduled task only on Test Mode or records its absence'
+      ),
     },
   },
   {
@@ -240,7 +291,10 @@ export const PRODUCT_RUNTIME_CAPABILITIES: readonly RuntimeCapability[] = [
         RELAY_DELIVERY,
         'answers a doe agent on doe despite the Claude Code default'
       ),
-      'test-mode': unverified('The target-manifest delivery cases do not register Test Mode.'),
+      'test-mode': {
+        status: 'n/a',
+        reason: 'An agent manifest cannot name Test Mode as its runtime.',
+      },
     },
   },
   {
@@ -270,7 +324,7 @@ export const PRODUCT_RUNTIME_CAPABILITIES: readonly RuntimeCapability[] = [
         DOE_EXTENSION_LIST,
         'keeps Doe built-ins and discovers only accepted extension tools until unregistration'
       ),
-      'test-mode': unverified('Extension listing tests cover the native runtimes.'),
+      'test-mode': { status: 'n/a', reason: 'The script has no extension tool list.' },
     },
   },
   {

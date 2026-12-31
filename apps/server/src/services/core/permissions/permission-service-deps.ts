@@ -29,8 +29,10 @@ export interface PermissionActionInfo {
   area: PermissionAreaId | null;
   /** The MCP tool name the action is listed under, when it has one. */
   toolName?: string;
-  /** Its card shows the change it would make, so it is never Allowed (DOR-2328). */
+  /** It asks unless a person set this exact action to Allowed (DOR-2328). */
   alwaysAsks?: true;
+  /** It asks whatever is saved, so it takes Block and Ask only (`permissionActions`). */
+  neverAllowed?: true;
   /** A read that some calls turn into an action that asks (`escalate`). */
   readMayAsk?: true;
   /** It runs someone else's code, so an area-level Allowed still asks. */

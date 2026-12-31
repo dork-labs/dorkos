@@ -70,7 +70,8 @@ const listConnectionsCapability = defineCapability({
   description:
     'The owner’s connected accounts, newest connected first, a page at a time: pass ' +
     '`nextCursor` back as `cursor` for the next. An account connected or removed while paging ' +
-    'can repeat or be missed. Only the owner of this DorkOS.',
+    'can repeat or be missed. `teamWritesOffer` marks an account whose team writes the owner may ' +
+    'now turn on and has not answered about. Only the owner of this DorkOS.',
   tier: 'observe',
   area: null,
   areaNote: PERSON_ONLY_NOTE,
@@ -99,7 +100,13 @@ const listConnectionsCapability = defineCapability({
       query,
       invalidCursor
     );
-    return { connections: page.items, nextCursor: page.nextCursor };
+    // What waits under Needs you, on an account agents can use right now.
+    const offers = doors.teamWritesOffers?.(owner);
+    const items = page.items.map((row) => {
+      const teamWritesOffer = offers?.get(row.connectionId);
+      return teamWritesOffer && row.readiness.state === 'ready' ? { ...row, teamWritesOffer } : row;
+    });
+    return { connections: items, nextCursor: page.nextCursor };
   },
 });
 

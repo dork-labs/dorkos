@@ -89,6 +89,7 @@ import {
   connectionOwnerDepsFor,
   type ConnectionOwnerServices,
 } from '../../services/connectors/resources/owner-capabilities.js';
+import { readTeamWritesOffers } from '../../services/connectors/access/team-writes-store.js';
 import { enrichTopology } from '../../routes/mesh-topology.js';
 import { agentUpdatePort } from '../../routes/mesh-agent-patch-http.js';
 import { sessionRelayDoorDeps } from '../../routes/session-relay.js';
@@ -219,7 +220,13 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
   const mcpDeps = mcpCapabilityDepsOf(refs);
   const ownerReads = { authorization: connectorAuthorization, broker: connectorBroker, db };
   // Every gate asks an agent's allowance through the tool's own preflight (DOR-5645).
-  const allowanceReads = wireAllowanceGate(connectorAuthorization, connectorBroker, db);
+  const allowanceReads = wireAllowanceGate(
+    connectorAuthorization,
+    connectorBroker,
+    db,
+    linearQueryAuthorization,
+    activityService
+  );
   registerNotifyUserHold(() => refs.mcpToolDeps);
   refs.capabilityRegistry = composeDorkOsCapabilityRegistry(
     {
@@ -308,6 +315,7 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
         ),
         pullRequestStates: pullRequestStatesFor(ownerReads, () => refs.meshCore), // DOR-5458
         events: connectorRoutes.events, // a connection's notifications (DOR-5520)
+        teamWritesOffers: (owner) => readTeamWritesOffers(db, owner),
         // The notifications an agent may receive, as a program reads them by its API key.
         eventAccess: new ConnectorEventAccessQueryService(
           connectorEventSubscriptions,

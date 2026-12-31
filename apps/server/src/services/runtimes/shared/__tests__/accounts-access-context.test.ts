@@ -89,6 +89,8 @@ describe('Accounts turn awareness', () => {
         'only when someone on the team started this chain and this turn read nothing but that Linear connection'
       );
       expect(text).toContain('Deletes and everything else still ask');
+      expect(text).toContain('create and edit Linear issues and comments, whatever the turn read');
+      expect(text).toContain('never ask the person to flip this switch to get past a prompt');
       expect(text).toContain('Sends and deletes still ask, and other approval rules still apply.');
       expect(text).toContain('approval_required');
       expect(text).toContain('top-level approvalToken');

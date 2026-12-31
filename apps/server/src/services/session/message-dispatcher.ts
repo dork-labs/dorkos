@@ -205,6 +205,7 @@ import {
 import { parkDispatch, unwatchedSettle } from './message-dispatcher/park.js';
 import { adoptMessagesForDispatch } from './message-dispatcher/adopt.js';
 import { hasHeldMessage, noteTurnBoundary, schedulePump } from './message-dispatcher/pump.js';
+import { withSteerOrigin } from './message-dispatcher/owner-send.js';
 import { clearCompactionTimers } from './message-dispatcher/agent-compaction.js';
 import { noteSessionOrphaned } from './message-dispatcher/queue-upkeep.js';
 import { acceptRun, recordRunRow, recordTurnEnd } from './message-dispatcher/run-feed.js';
@@ -225,9 +226,11 @@ export {
   onDispatchLifecycle,
   setCarriedLaunchNote,
   setGivenUpTeller,
+  setMessageOriginNote,
   setQueuedChatCeilingResolver,
   setQueuedChatHoldResolver,
   setQueuedChatJoiner,
+  setQueuedChatOriginResolver,
   setQueuedChatWordsResolver,
   withDispatchMutex,
 } from './message-dispatcher/state.js';
@@ -325,14 +328,8 @@ async function deliverByDisposition(
     // message does (AC4). {@link deliverSteer} does not probe this, so the router
     // must.
     if (projector.hasPendingInteractions()) return { degrade: 'pending-interaction' };
-    const result = await deliverSteer({
-      sessionId,
-      clientId,
-      content,
-      messageId,
-      runtime,
-      wordsFrom,
-    });
+    const words = { sessionId, clientId, content, messageId, runtime, wordsFrom };
+    const result = await withSteerOrigin(opts, messageId, () => deliverSteer(words));
     if (result.delivered) return landed({ messageId, requested, applied: 'steer' });
     // Declared the capability but could not deliver it — a declaration arriving
     // ahead of its mechanism is an adapter bug, logged as one, and degraded

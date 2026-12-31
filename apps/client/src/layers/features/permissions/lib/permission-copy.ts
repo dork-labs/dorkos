@@ -66,6 +66,28 @@ export const FILES_DESCRIPTION = 'Editing files and running commands';
 /** Said on a row that offers Block and Ask only. */
 export const BLOCK_OR_ASK = 'This can be Block or Ask.';
 
+/** Said in place of {@link BLOCK_OR_ASK} on an area with actions: those take all three. */
+export const ACTIONS_CAN_BE_ALLOWED =
+  'The whole area can be Block or Ask. Each action can also be Allow.';
+
+/** Said on an extension's delete tool, which takes no Allow. */
+export const EXTENSION_CANT_BE_ALLOWED =
+  'Can’t be Allow, because an extension update can change what it does.';
+
+/** Said on any other action that takes no Allow: no chat has it as a tool. */
+export const UNPLACED_CANT_BE_ALLOWED =
+  'Can’t be Allow, because DorkOS can’t tell which chat is asking.';
+
+/** What else to say under one action while it is Allowed, by action id. */
+export const ALLOWED_NOTES: Readonly<Record<string, string>> = {
+  'operator.update_agent_execution':
+    'This can change what an agent costs to run. Changing its account still asks.',
+};
+
+/** Said under an action that asks by default, once a person set it to Allowed. */
+export const RUNS_WITHOUT_ASKING =
+  'Runs without asking you first. A chat that read outside text can still ask.';
+
 /** Said where a row shows Ask and holds a read, or is one: Ask never stops a read. */
 export const READS_DONT_ASK = 'Reads don’t ask.';
 

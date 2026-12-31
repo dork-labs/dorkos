@@ -51,7 +51,7 @@ import { everySourcePasses, trustedEntryNow } from './mark-record/source-blocks.
 import { UNKNOWN_READ_SOURCE } from './mark-record/mark-source.js';
 import { primaryOf } from '../../session/resolution/session-key-registry.js';
 import { outsideWordsDbReady, readRoomTurnWords } from './outside-words.js';
-import { marksOf } from './turn-levels.js';
+import { lastTurnLevelOf, marksOf } from './turn-levels.js';
 import { callIsMarked } from './running-turn-marks.js';
 
 // What a mark cost, on the record (spec `fewer-asks` §5.3): a gate that reads the mark here
@@ -249,17 +249,22 @@ export function chatHoldsOutsideText(chatId: string): boolean {
  * @param levelKnown - Whether the sender's latest turn has a recorded level.
  * @param agentPath - The sending agent's home, from its verified identity, to judge trust for;
  *   absent, every read holds.
+ * @param trustedOnly - Count only trusted sources as passing, whatever the agent's switch.
  */
 export function sendingChatHolds(
   sessionId: string,
   levelKnown: boolean,
-  agentPath?: string
+  agentPath?: string,
+  trustedOnly = false
 ): boolean {
   const first = primaryOf(sessionId);
   if (marksOf(sessionId, undefined).outsider === true) return true;
   if (first !== sessionId && marksOf(first, undefined).outsider === true) return true;
   if (lastTurnHeld(sessionId)) return true;
-  if (chatEverReadOutsideText(first) && !everySourcePasses(everSourcesOf(first), agentPath)) {
+  if (
+    chatEverReadOutsideText(first) &&
+    !everySourcePasses(everSourcesOf(first), agentPath, trustedOnly)
+  ) {
     return true;
   }
   if (connectionWordsHold(sessionId)) return true;
@@ -270,6 +275,31 @@ export function sendingChatHolds(
 function connectionWordsHold(sessionId: string): boolean {
   if (chatLaunchedByBinding(sessionId) && chatHeldStrangerWords(sessionId)) return true;
   return chatContinuesOutsideWords(sessionId) !== false;
+}
+
+/**
+ * Whether the whole chat is clean, not only its running turn: a mark lasts one turn, while the
+ * words it stood for stay in the chat. Counts what the chat read and what started a turn of it,
+ * less the sources the owner trusts for this agent now. The agent's "Outside text" switch makes no
+ * chat clean: it says what asks in a turn, not where the words came from. A chat DorkOS cannot
+ * place is not clean.
+ *
+ * @param sessionId - The calling chat, from the verified caller.
+ * @param agentPath - The calling agent's home, from its verified identity, to judge trust for.
+ */
+export function wholeChatIsClean(
+  sessionId: string | undefined,
+  agentPath: string | undefined
+): boolean {
+  if (!sessionId) return false;
+  const first = primaryOf(sessionId);
+  if (
+    chatEverTookOutsideWords(first) &&
+    !everySourcePasses(everSourcesOf(first), agentPath, true)
+  ) {
+    return false;
+  }
+  return !sendingChatHolds(sessionId, lastTurnLevelOf(sessionId) !== undefined, agentPath, true);
 }
 
 /**

@@ -58,7 +58,12 @@ afterAll(() => fs.rmSync(binRoot, { recursive: true, force: true }));
 beforeEach(() => {
   resetMcpEndpointCaptures();
   list = [];
-  setTrustedSourcesPort({ list: () => list, ownerMadeAt: () => true });
+  setTrustedSourcesPort({
+    appOf: () => undefined,
+    unaskedWritesIn: () => false,
+    list: () => list,
+    ownerMadeAt: () => true,
+  });
   id = `mcp-endpoint-${(chat += 1)}`;
 });
 afterEach(() => {

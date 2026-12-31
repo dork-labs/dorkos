@@ -16,7 +16,6 @@
 import {
   PERMISSION_AREAS,
   PERMISSION_AREA_IDS,
-  getPermissionArea,
   isFloorArea,
   resolvePermission,
   type AgentPermissions,
@@ -65,6 +64,8 @@ import {
   EXTENSION_REMOVAL_WRITER,
   extensionRemovedNote,
   PermissionError,
+  askFlags,
+  mayNotAllow,
   presetMoveChangesConfig,
   refuseStalePresetMove,
   compact,
@@ -148,7 +149,11 @@ export class PermissionService {
    * @throws {PermissionError} `UNKNOWN_AREA`, `UNKNOWN_ACTION`, `ACTION_HAS_NO_AREA`,
    *   `INVALID_STATE` or `FLOOR_NEVER_ALLOWED`.
    */
-  private validate(patch: PermissionPatch, actions: Map<string, PermissionActionInfo>): void {
+  private validate(
+    patch: PermissionPatch,
+    actions: Map<string, PermissionActionInfo>,
+    writer: PermissionWriter
+  ): void {
     for (const [area, state] of Object.entries(patch.areas ?? {})) {
       if (!(PERMISSION_AREA_IDS as readonly string[]).includes(area)) {
         throw new PermissionError('UNKNOWN_AREA', `There is no permission area called "${area}".`);
@@ -177,17 +182,10 @@ export class PermissionService {
       if (state !== null && !isState(state)) {
         throw new PermissionError('INVALID_STATE', `"${String(state)}" is not a permission state.`);
       }
-      if (state === 'allowed' && isFloorArea(action.area)) {
-        throw new PermissionError(
-          'FLOOR_NEVER_ALLOWED',
-          `"${action.title}" is in ${getPermissionArea(action.area)?.label ?? action.area}, ` +
-            'which is never Allowed. Choose Ask or Blocked.'
-        );
-      }
-      if (state === 'allowed' && action.alwaysAsks) {
+      if (state === 'allowed' && mayNotAllow(action, writer)) {
         throw new PermissionError(
           'ALWAYS_ASKS',
-          `"${action.title}" always shows you what it would change, so it is never Allowed. Choose Ask or Blocked.`
+          `You can't set "${action.title}" to Allowed. Choose Ask or Blocked.`
         );
       }
     }
@@ -377,7 +375,7 @@ export class PermissionService {
   ): Promise<PermissionChange[]> {
     return this.exclusive(async () => {
       const actions = this.actionIndex();
-      this.validate(input, actions);
+      this.validate(input, actions, writer);
       const selected = this.agentsById(input.applyToAgents ?? []);
       const config = this.deps.config.get();
       const { next, changes } = this.applyPatch(
@@ -533,7 +531,7 @@ export class PermissionService {
   ): Promise<PermissionChange[]> {
     return this.exclusive(async () => {
       const actions = this.actionIndex();
-      this.validate(input, actions);
+      this.validate(input, actions, writer);
       const files = input.filesAndCommands;
       if (files !== undefined && files !== null && !PERMISSION_STOPS.includes(files)) {
         throw new PermissionError(
@@ -711,7 +709,7 @@ export class PermissionService {
     actionId: string,
     tier: CapabilityTier,
     agent?: AgentPermissions,
-    action?: Pick<PermissionActionInfo, 'alwaysAsks' | 'consent'>
+    action?: Pick<PermissionActionInfo, 'alwaysAsks' | 'consent' | 'neverAllowed'>
   ): ResolvedPermission {
     return resolvePermission({
       area,
@@ -720,6 +718,7 @@ export class PermissionService {
       config,
       ...(agent ? { agent } : {}),
       ...(action?.alwaysAsks ? { alwaysAsks: true } : {}),
+      liftsAlwaysAsks: !action?.neverAllowed,
       ...(action?.consent ? { consent: action.consent } : {}),
     });
   }
@@ -758,8 +757,7 @@ export class PermissionService {
                   id: a.id,
                   title: a.title,
                   tier: a.tier,
-                  ...(a.alwaysAsks ? { alwaysAsks: true as const } : {}),
-                  ...(a.readMayAsk ? { readMayAsk: true as const } : {}),
+                  ...askFlags(a),
                   ...(a.source ? { source: { ...a.source } } : {}),
                   resolved: actionResolved,
                 },

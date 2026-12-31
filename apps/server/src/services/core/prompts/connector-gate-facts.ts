@@ -2,12 +2,14 @@
  * What the connector preflight hands the permission gate about one connected-app call: whether
  * it reaches people outside the team (DOR-3683), and the class, connection and person's
  * writes-back switch a same-source write is decided on (DOR-4794, `should-ask.ts`), and what an
- * agent's allowance is decided on (DOR-5645, `agent-allowance.ts`).
+ * agent's allowance is decided on (DOR-5645, `agent-allowance.ts`), and what the owner's team-writes
+ * rule is decided on (`team-write-decision.ts`).
  *
  * @module services/core/prompts/connector-gate-facts
  */
 import type { CapabilityPreflightResult } from '../capabilities/registry.js';
 import type { AgentAllowanceGateFacts, AgentAllowanceWrite } from './agent-allowance.js';
+import type { TeamWriteGateFacts, TeamWriteRead } from './team-write-decision.js';
 
 /** What the connector preflight read about one call, for the same-source prompt kind. */
 interface SameSourceWrite {
@@ -29,6 +31,8 @@ declare module '../capabilities/registry.js' {
     readonly sameSource?: Omit<SameSourceWrite, 'connectionId'>;
     /** What an agent's allowance is decided on, read by the preflight (DOR-5645). */
     readonly allowance?: AgentAllowanceWrite;
+    /** What the owner's team-writes rule is decided on, read by the preflight. */
+    readonly teamWrite?: TeamWriteRead;
   }
 }
 
@@ -43,6 +47,8 @@ export interface ConnectorGateFacts {
   sameSource?: SameSourceWrite;
   /** What an agent's allowance is decided on, with the binding's agent, chat and digest. */
   allowance?: AgentAllowanceGateFacts;
+  /** What the owner's team-writes rule is decided on, with the same binding. */
+  teamWrite?: TeamWriteGateFacts;
 }
 
 /**
@@ -57,30 +63,23 @@ export function connectorGateFacts(
   preflight: CapabilityPreflightResult | undefined
 ): ConnectorGateFacts {
   if (!preflight) return {};
-  const { sameSource, allowance } = preflight;
+  const { sameSource, allowance, teamWrite } = preflight;
   const scope = preflight.authorityBinding.approvalScope;
+  const { connectionId, agentId, sessionId, digest } = scope;
+  const bound = { connectionId, agentId, sessionId, digest };
   return {
     ...(preflight.outward === false ? { outward: false } : {}),
     ...(sameSource
       ? {
           sameSource: {
-            connectionId: preflight.authorityBinding.approvalScope.connectionId,
+            connectionId,
             toolkit: sameSource.toolkit,
             classification: sameSource.classification,
             writesBackUnasked: sameSource.writesBackUnasked,
           },
         }
       : {}),
-    ...(allowance
-      ? {
-          allowance: {
-            ...allowance,
-            connectionId: scope.connectionId,
-            agentId: scope.agentId,
-            sessionId: scope.sessionId,
-            digest: scope.digest,
-          },
-        }
-      : {}),
+    ...(allowance ? { allowance: { ...allowance, ...bound } } : {}),
+    ...(teamWrite ? { teamWrite: { ...teamWrite, ...bound } } : {}),
   };
 }

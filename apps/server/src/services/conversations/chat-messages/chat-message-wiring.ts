@@ -16,7 +16,7 @@ import type { HistoryMessage, PendingInteractionDTO } from '@dorkos/shared/types
 import { runtimeRegistry } from '../../core/runtime-registry.js';
 import { stopWithRecord } from './sending/recorded-stop.js';
 import { sessionAgentById, sessionAgentNow } from '../../core/agent-identity/session-agent.js';
-import { marksOf, passedOnLevelOf } from '../../core/turn-power/turn-levels.js';
+import { marksOf, noteMessageOrigin, passedOnLevelOf } from './sending/turn-origins.js';
 import { handedKeyLimit } from '../../core/turn-power/chat-row/chat-key-limit.js';
 import {
   describeSessionFor,
@@ -29,9 +29,11 @@ import {
   deliverSteer,
   setCarriedLaunchNote,
   setGivenUpTeller,
+  setMessageOriginNote,
   setQueuedChatCeilingResolver,
   setQueuedChatHoldResolver,
   setQueuedChatJoiner,
+  setQueuedChatOriginResolver,
   setQueuedChatWordsResolver,
   waitingMessagesOf,
 } from '../../session/message-dispatcher.js';
@@ -53,6 +55,7 @@ import {
   peekProjector,
 } from '../../session/session-state-projector.js';
 import { logError, logger } from '../../../lib/logger.js';
+import { rowsChainOrigin } from './sending/chat-message-origin.js';
 import type { ChatCaller } from './chat-message-service.js';
 import { ChatMessageService, type ChatMessageServiceDeps } from './chat-message-service.js';
 import {
@@ -152,11 +155,14 @@ export async function steerChatTurn(
   const lockKey = runtime.getInternalSessionId(sessionId) ?? sessionId;
   const holder = runtime.getLockInfo(lockKey)?.clientId;
   if (!holder) return false;
+  const rows = getChatMessageStore()?.listByQueueMessage(messageId) ?? [];
+  // Whose chain the words belong to, which the running turn takes as they join it.
+  noteMessageOrigin(messageId, sessionId, rowsChainOrigin(rows));
   const result = await deliverSteer({ sessionId, clientId: holder, content, messageId, runtime });
   const landed = result.authorized && result.delivered;
   // What the steering rows carried joins the running chat's sources (Fewer asks §8.2).
-  const rows = landed ? (getChatMessageStore()?.listByQueueMessage(messageId) ?? []) : [];
   if (landed) noteRowsJoinedTurn(sessionId, rows);
+  else noteMessageOrigin(messageId, sessionId, undefined);
   return landed;
 }
 
@@ -344,6 +350,11 @@ export function wireChatMessaging(deps: WireChatMessagingDeps): {
       deps.store.update(row.id, { queueMessageId: toRowId });
     }
   });
+  // Who started each message's chain, for the turn seam.
+  setMessageOriginNote(noteMessageOrigin);
+  setQueuedChatOriginResolver((messageId) =>
+    rowsChainOrigin(deps.store.listByQueueMessage(messageId))
+  );
   setQueuedChatWordsResolver((messageId) =>
     rowsCarryWords(deps.store.listByQueueMessage(messageId))
   );

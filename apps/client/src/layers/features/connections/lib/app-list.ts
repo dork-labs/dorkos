@@ -145,6 +145,20 @@ export function accountNames(connection: ConnectorConnectionSummary): {
   return { account: connection.label, identity };
 }
 
+/**
+ * An account's name on one line, for a yes that covers this account alone: its name, with its
+ * address when it has both ("Work · you@acme.com"). With neither, "Your Linear account".
+ *
+ * @param connection - The connection summary.
+ */
+export function accountOnOneLine(connection: ConnectorConnectionSummary): string {
+  const { account, identity } = accountNames(connection);
+  if (account.toLowerCase() === connection.toolkit.toLowerCase()) {
+    return `Your ${serviceNameFromToolkit(connection.toolkit)} account`;
+  }
+  return identity ? `${account} · ${identity}` : account;
+}
+
 /** What the catalog says about the app's logo, as a row field. */
 function logoOf(
   toolkit: string,

@@ -20,10 +20,10 @@ import { recordDispatchStart } from '../../telemetry/dispatch-buffers.js';
 import { agentKey, type ClaimOutcome } from '../room-claims.js';
 import { isLiveAuthor } from '../handles/author-handles.js';
 import { buildRoomContext } from '../room-context.js';
-import { marksForShown } from '../limits/context-entries.js';
+import { marksForShown, savedOriginForAside } from '../limits/context-entries.js';
 import { env } from '../../../env.js';
 import { roomLaunchStepFor } from '../repo/room-launch-step.js';
-import type { ProtectedHandoffCarry } from '@dorkos/shared/turn-start-carries';
+import type { ChainOrigin, ProtectedHandoffCarry } from '@dorkos/shared/turn-start-carries';
 import { pendingSeatLaunch, settleSeatLaunch } from './reseat.js';
 import { followTurnChat, noteTurnChat, type SeatedTurn } from './turn-seat.js';
 import type { TurnFailure } from '../turn-guards/turn-waits.js';
@@ -35,7 +35,13 @@ import { refusePausedRoomTurn, pausedRefusalOf } from '../turn-guards/paused-tur
  * What a room hand-off's turn carries from the chat that wrote the draft (DOR-3397): the marks
  * that chat's turn held, so words a stranger reached are held the same way in the seat.
  */
-export type AsideCarry = ProtectedHandoffCarry;
+export type AsideCarry = ProtectedHandoffCarry & {
+  /**
+   * Who started the chain of the chat the turn came from, when its message or report recorded one
+   * (DOR-5645). A hand-off records none.
+   */
+  chainOrigin?: ChainOrigin;
+};
 
 /** One aside: the agent, the room, the entry it is about, and what it is asked. */
 export interface AsideInput {
@@ -315,6 +321,14 @@ export async function runAsideInDispatch(
       ...(carried?.outsider || shown.carriedOutsider ? { carriedOutsider: true as const } : {}),
       ...(carried?.outsideWords || shown.outsideWords ? { outsideWords: true as const } : {}),
       ...(input.untrustedText ? { untrustedText: true as const } : {}),
+      // Who started its chain: what it carried, and every post it is shown (DOR-5645).
+      savedOrigin: savedOriginForAside(
+        self.deps,
+        room.id,
+        carried?.chainOrigin,
+        turnContext.context,
+        authorId
+      ),
       prompt: input.prompt,
       roomContext: turnContext.context,
       attachmentProjection: turnContext.projection,

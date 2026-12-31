@@ -214,6 +214,12 @@ export interface RoomTurnRequest {
    */
   chainOrigin?: ChainOrigin;
   /**
+   * The same, as the posts' own rows say (`limits/post-origins.ts`), joined with what an aside
+   * carries from the chat it came from. The runner notes it for the chat's saved record; absent
+   * reads as `unknown`.
+   */
+  savedOrigin?: ChainOrigin;
+  /**
    * Set when every outside word the turn answers or was shown is this room's own, with no post
    * carrying a mark from elsewhere and no moved seat (`limits/context-entries.ts`). The runner
    * notes it for the level seam, which alone decides what it explains (spec `fewer-asks` §8.2.1).

@@ -44,6 +44,8 @@ export const payload = z
       .strict(),
     marks,
     outsideWords: z.boolean(),
+    // Who started the chain of every turn it speaks for; a report saved before it was kept has none.
+    chainOrigin: z.enum(['team', 'stranger', 'unknown']).optional(),
     /** The limit of the API key whose work the turn did, when a key's was behind it. */
     keyLimit: TurnPermissionCeilingSchema.optional(),
     // An unbound startup can only leave a notice, never authorize a delivery.
@@ -85,5 +87,8 @@ export const payload = z
   );
 /** A saved report. */
 export type SavedReport = z.infer<typeof payload>;
-/** What a report's words may hold: the marks they were written under, outside words, a key's limit. */
-export type ReportCarry = Pick<SavedReport, 'marks' | 'outsideWords' | 'keyLimit'>;
+/**
+ * What a report's words may hold: the marks they were written under, outside words, who started
+ * the chain they come from, and a key's limit.
+ */
+export type ReportCarry = Pick<SavedReport, 'marks' | 'outsideWords' | 'chainOrigin' | 'keyLimit'>;

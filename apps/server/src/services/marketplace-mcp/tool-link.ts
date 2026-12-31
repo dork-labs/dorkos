@@ -2,11 +2,11 @@
  * `marketplace_link` — run a plugin or skill pack from a folder on this
  * computer, as a dev link (DOR-2696, spec `marketplace-dev-link`).
  *
- * The approval lives OUTSIDE this handler: the capability is `destructive` with
- * no permission area, so `registry.invoke` asks a person on every call, binds
- * the approval to this exact input (the folder's real path among it), and no
- * setting or "Always allow" can pre-approve it. By the time this runs, a person
- * said yes to this folder, or the caller is the person.
+ * The approval lives OUTSIDE this handler: the capability asks by default
+ * whatever its area says, so `registry.invoke` asks a person and binds the
+ * approval to this exact input (the folder's real path among it). By the time
+ * this runs, a person said yes to this folder, a person set this exact action to
+ * Allowed, or the caller is the person.
  *
  * @module services/marketplace-mcp/tool-link
  */
