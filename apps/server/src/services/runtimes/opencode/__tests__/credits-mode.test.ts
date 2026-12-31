@@ -11,6 +11,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { createTestDb } from '@dorkos/test-utils/db';
+import { eq, sessionMetadata } from '@dorkos/db';
 import type { InferenceModel, InferenceToken } from '@dork-labs/cloud-api';
 import tokenFixture from '@dork-labs/cloud-api/fixtures/v1/inference/token.json' with { type: 'json' };
 
@@ -33,7 +34,7 @@ import { planOpenCodeSidecar, planOpenCodeTurn } from '../credits-mode.js';
 import { RuntimeRegistry } from '../../../core/runtime-registry.js';
 import { OpenCodeRuntime } from '../opencode-runtime.js';
 import { OpenCodeSessionMap } from '../sessions/session-map.js';
-import { sessionIdle } from './opencode-sse-fixtures.js';
+import { assistantMessage, messageUpdated, sessionIdle } from './opencode-sse-fixtures.js';
 import { scriptedSidecar } from './tool-turn/sidecar.js';
 import {
   OPENCODE_OWN_PLAN,
@@ -77,6 +78,7 @@ describe('saving an OpenCode credits suggestion', () => {
     __setCreditsCatalogForTests([
       { ...model('suggested', true), protocols: ['openaiChat'], recommendedOn: ['openaiChat'] },
       { ...model('other', true), protocols: ['openaiChat'] },
+      { ...model('maker/other', true), protocols: ['openaiChat'] },
     ]);
     const cwd = await mkdtemp(join(tmpdir(), 'oc-choice-'));
     const db = createTestDb();
@@ -110,8 +112,49 @@ describe('saving an OpenCode credits suggestion', () => {
       await sessions.persistSessionRuntime(id, 'opencode', { kind: 'interactive' }, cwd);
       await runtime.updateSession(id, { model: saved });
     } else runtime.ensureSession(id, { permissionMode: 'default', model: saved });
-    return { id, cwd, runtime, prompt, sessions, sidecar };
+    return { id, cwd, runtime, prompt, sessions, sidecar, db };
   }
+
+  it.each([
+    ['other', 'other'],
+    ['maker/other', 'maker/other'],
+    [other, 'other'],
+  ])(
+    'sends and confirms the covered choice %s without replacing the saved value',
+    async (saved, modelID) => {
+      const { id, cwd, runtime, prompt, sidecar, db } = await chat(saved);
+      const chatRow = eq(sessionMetadata.sessionId, id);
+      db.update(sessionMetadata).set({ modelLaunchState: 'pending-v1' }).where(chatRow).run();
+      const model = { providerID: CREDITS_PROVIDER_ID, modelID };
+      prompt.mockImplementationOnce(
+        async (input?: { path: { id: string }; body: { messageID: string } }) => {
+          if (!input) throw new Error('Missing prompt');
+          sidecar.emit(
+            messageUpdated({
+              ...assistantMessage(input.path.id, { completed: true }),
+              ...model,
+              parentID: input.body.messageID,
+              finish: 'stop',
+            })
+          );
+          sidecar.emit(sessionIdle(input.path.id));
+          return { response: new Response(null, { status: 204 }) };
+        }
+      );
+      const events = [];
+      for await (const event of runtime.sendMessage(id, 'Hello', { cwd })) events.push(event.type);
+      expect(events).not.toContain('model_substituted');
+      expect(prompt).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({
+          body: expect.objectContaining({ model }),
+        })
+      );
+      expect(db.select().from(sessionMetadata).where(chatRow).get()).toMatchObject({
+        model: saved,
+        modelLaunchState: 'established-v1',
+      });
+    }
+  );
 
   it.each(['before the notice', 'after the notice'])(
     'keeps a new choice made %s and sends nothing',

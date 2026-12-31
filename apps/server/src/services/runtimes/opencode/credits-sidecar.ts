@@ -111,10 +111,19 @@ export interface OpenCodeRelayGrant {
 }
 
 /**
+ * The credits picker saves catalog ids directly. OpenCode also stores choices
+ * with its credits prefix. Keep any slashes inside the catalog id intact.
+ */
+export function creditsModelIdOf(selected: string | undefined): string | undefined {
+  const prefix = `${CREDITS_PROVIDER_ID}/`;
+  return selected?.startsWith(prefix) ? selected.slice(prefix.length) : selected;
+}
+
+/**
  * The model a credits turn runs on: the session's when it names one of the
  * credits models, else the first that can call tools, else the first.
  *
- * @param selected - The session's model setting (`provider/model`), if any.
+ * @param selected - The session's catalog id or OpenCode selection, if any.
  * @param available - The credits models.
  * @returns The model id, or `null` when there are none.
  */
@@ -122,11 +131,8 @@ export function creditsModelFor(
   selected: string | undefined,
   available: readonly InferenceModel[]
 ): string | null {
-  const prefix = `${CREDITS_PROVIDER_ID}/`;
-  if (selected?.startsWith(prefix)) {
-    const id = selected.slice(prefix.length);
-    if (available.some((model) => model.id === id)) return id;
-  }
+  const id = creditsModelIdOf(selected);
+  if (id !== undefined && available.some((model) => model.id === id)) return id;
   return (available.find((model) => model.supports.tools) ?? available[0])?.id ?? null;
 }
 
