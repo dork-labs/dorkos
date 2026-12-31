@@ -495,7 +495,8 @@ export async function resolveCreditsLaunch(
 
 /**
  * The environment a launch that CHOSE credits runs with, or the refusal: the
- * {@link creditsEnvFor} of {@link resolveCreditsLaunch}.
+ * {@link creditsEnvFor} of {@link resolveCreditsLaunch}. A direct SDK launch must still
+ * hold this exact token at handoff. After dispatch a refresh on the same link is fine.
  *
  * @param capabilities - The launching runtime's declared capabilities.
  * @param runtimeLabel - The runtime's display name, for the refusal sentence.
@@ -506,8 +507,18 @@ export async function resolveCreditsLaunchEnv(
   capabilities: Pick<RuntimeCapabilities, 'credits'>,
   runtimeLabel: string,
   waitMs: number = CREDITS_LAUNCH_WAIT_MS
-): Promise<Record<string, string>> {
-  return creditsEnvFor(await resolveCreditsLaunch(capabilities, runtimeLabel, waitMs));
+) {
+  const launch = await resolveCreditsLaunch(capabilities, runtimeLabel, waitMs);
+  const { tokenId } = launch;
+  const linked = captureCreditsLaunchLink(tokenId);
+  return {
+    env: creditsEnvFor(launch),
+    linked,
+    check() {
+      if (!linked() || live()?.tokenId !== tokenId)
+        throw new CreditsUnavailableError('unreachable', runtimeLabel);
+    },
+  };
 }
 
 /** Whether a runtime declares credits in a protocol the given token's service serves. */

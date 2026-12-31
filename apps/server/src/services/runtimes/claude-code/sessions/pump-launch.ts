@@ -82,6 +82,8 @@ export interface PumpLaunchPlan {
   statusEvents: StreamEvent[];
   /** The save a credits swap owes once its notice is delivered (DOR-2636). */
   substitution?: NonNullable<ResolvedLaunch['substitution']>;
+  /** Carry the launch's credits checks through a warm dispatch too. */
+  credits?: ResolvedLaunch['credits'];
   /** Exactly the options a launch for this dispatch would use. */
   sdkOptions: Options;
   /** What such a launch would be pinned to. */
@@ -109,6 +111,7 @@ export function pumpLaunchPlanOf(
     meshAgentId: resolved.meshAgentId,
     statusEvents: resolved.statusEvents,
     ...(resolved.substitution ? { substitution: resolved.substitution } : {}),
+    ...(resolved.credits && { credits: resolved.credits }),
     sdkOptions: resolved.sdkOptions,
     fingerprint: captureLaunchFingerprint(resolved.launch),
   };
@@ -280,8 +283,9 @@ export function createPumpLaunchOptions(
   opts: MessageSenderOpts,
   currentPlan: () => PumpLaunchPlan,
   slot: LiveProcessSlot
-): Pick<SessionPumpOptions, 'launch' | 'credentialAccountRoot' | 'accountRoot'> {
+): Pick<SessionPumpOptions, 'launch' | 'credentialAccountRoot' | 'accountRoot' | 'validateLaunch'> {
   return {
+    validateLaunch: () => currentPlan().credits?.checkCredential(),
     launch: createPumpLauncher(session, opts, currentPlan, pumpLaunchCallbacks(slot)),
     credentialAccountRoot: () =>
       session.launchedPerToken ? undefined : session.launchedAccountRoot,

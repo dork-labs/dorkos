@@ -319,7 +319,7 @@ describe('who pays for a Claude Code turn', () => {
         },
       ],
     };
-    creditsChoiceCases(() => (service.list = SAYS_PROTOCOLS));
+    creditsChoiceCases(() => (service.list = SAYS_PROTOCOLS), token, liveClock);
     /** A service older than the `protocols` field. */
     const SAYS_NOTHING = {
       catalogVersion: 'cv_0',

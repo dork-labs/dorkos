@@ -343,11 +343,11 @@ export async function resolveLaunch(args: {
   // session gets no credits variable from here at all, and keeps its own
   // stored key below.
   const onCredits = isCreditsClaudeRoot(accountRoot);
-  let creditsEnv: Record<string, string> = {};
+  let direct: Awaited<ReturnType<typeof resolveCreditsLaunchEnv>> | undefined;
   let creditsSettings: Record<string, string> | undefined;
   if (onCredits) {
     ensureCreditsClaudeRoot();
-    creditsEnv = await resolveCreditsLaunchEnv(CLAUDE_CODE_CAPABILITIES, 'Claude Code');
+    direct = await resolveCreditsLaunchEnv(CLAUDE_CODE_CAPABILITIES, 'Claude Code');
   }
   // Resolve a stored Claude credential REFERENCE into ANTHROPIC_API_KEY at the
   // env seam (ADR-0315). Injected below ONLY when configured; a missing or
@@ -362,13 +362,13 @@ export async function resolveLaunch(args: {
     meshAgentId: meshAgent?.id,
     turnAgentPath,
     accountRoot,
-    creditsEnv: onCredits ? creditsEnv : undefined,
+    creditsEnv: direct?.env,
     accountEnv,
     claudeCredentialEnv,
     agentTokenEnv,
     claudeCliPath: opts.claudeCliPath,
   });
-  if (onCredits) {
+  if (direct) {
     // The endpoint pinned ABOVE a folder's own `.claude/settings*.json`, which
     // outrank the process environment inside the CLI, with the server's own
     // `PATH`, proxy and certificates put back over a folder's; refuses a folder
@@ -376,7 +376,7 @@ export async function resolveLaunch(args: {
     // session is stamped below, so a refused launch changes nothing.
     creditsSettings = creditsSettingsEnv(
       effectiveCwd,
-      creditsEnv.ANTHROPIC_BASE_URL ?? '',
+      direct.env.ANTHROPIC_BASE_URL ?? '',
       sdkOptions.env ?? {}
     );
   }
@@ -479,10 +479,25 @@ export async function resolveLaunch(args: {
   let swappedTo: { row: ModelOption | undefined } | undefined;
   /** The save a credits swap owes, taken once its notice is delivered. */
   let commitSubstitution: ResolvedLaunch['substitution'];
-  if (onCredits) {
+  let credits: ResolvedLaunch['credits'];
+  if (direct) {
     const named = opts.lookupModel?.(launchModel);
     // Only an ordinary saved choice can owe a write after its notice.
-    const choice = override === undefined ? opts.creditsChoice?.() : undefined;
+    const choice = override === undefined ? opts.creditsChoice?.(opts.modelAttempt) : undefined;
+    const { linked, check } = direct;
+    credits = {
+      linked,
+      checkCredential: check,
+      checkRetry() {
+        // A refreshed token is fine. A different account cannot inherit the retry.
+        if (!linked()) check();
+        choice?.check?.();
+      },
+      check() {
+        check();
+        choice?.check?.();
+      },
+    };
     const decided = await decideCreditsLaunchModel({
       capabilities: CLAUDE_CODE_CAPABILITIES,
       runtimeLabel: 'Claude Code',
@@ -501,10 +516,7 @@ export async function resolveLaunch(args: {
     }
     if (decided.swap) {
       if (decided.swap.notice) statusEvents.push(decided.swap.notice);
-      commitSubstitution = {
-        commit: decided.swap.commit,
-        ...(choice?.check && { check: choice.check }),
-      };
+      commitSubstitution = { commit: decided.swap.commit };
     }
   }
 
@@ -850,6 +862,7 @@ export async function resolveLaunch(args: {
     meshAgentId,
     statusEvents,
     ...(commitSubstitution ? { substitution: commitSubstitution } : {}),
+    ...(credits && { credits }),
     launch: {
       accountRoot,
       options: sdkOptions,

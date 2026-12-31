@@ -176,7 +176,6 @@ import { resolveDorkHome } from '../../../../lib/dork-home.js';
 import { observePumpToolTurnState, publishPumpToolTurn } from '../tool-turn/pump-tool-turn.js';
 import { reconcileQueryMode } from '../tool-turn/query-mode.js';
 import { createPumpLaunchOptions, pumpLaunchPlanOf, waitingOnFor } from './pump-launch.js';
-import type { PumpLaunchPlan } from './pump-launch.js';
 import { recordPumpTurnContext } from '../messaging/turn-context/turn-context-record.js';
 import { noteServersStarting } from '../sdk/launch-query.js';
 import { carryCeiling, ceilingMissed, decideCeilingedReuse } from '../warm-ceiling.js';
@@ -1057,8 +1056,9 @@ export class PersistentDispatch {
         if (creditsRefusalEvent(err) === null) throw err;
         return { delivered: false };
       }
-      const plan: PumpLaunchPlan = {
+      const plan = {
         effectiveCwd,
+        credits: resolved.credits,
         // `enrichedContent` is unused on the stage path: `warm()` boots with the
         // IDLE prompt (no first message), and the staged text arrives separately
         // via the `shouldQuery: false` append below — not through the launch. The
