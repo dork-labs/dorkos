@@ -1,7 +1,7 @@
 import { useNavigate } from '@tanstack/react-router';
 import { Button, TableRow, TableCell } from '@/layers/shared/ui';
 import { cn, internalRoutePath } from '@/layers/shared/lib';
-import { ActorBadge } from '@/layers/entities/activity';
+import { ActorBadge, readableSummary } from '@/layers/entities/activity';
 import type { ActivityRowItem } from '@/layers/entities/activity';
 
 // ---------------------------------------------------------------------------
@@ -53,6 +53,9 @@ export function formatActivityTime(iso: string, now: Date = new Date()): string 
 // ---------------------------------------------------------------------------
 // ActivityRow
 // ---------------------------------------------------------------------------
+
+/** Two lines on a phone, one cut line from `sm` up, where the row is a table row. */
+const SUMMARY_LINES = 'max-sm:line-clamp-2 max-sm:whitespace-normal sm:block sm:truncate';
 
 export interface ActivityRowProps {
   /** The row to render: an activity event, or an audit event read as one. */
@@ -127,8 +130,19 @@ export function ActivityRow({ item, compact = false, className }: ActivityRowPro
       )}
 
       {/* Summary — on mobile or compact, shows actor label inline */}
-      <TableCell className={cn('max-w-0 py-1.5', compact ? 'pl-2' : 'max-sm:pl-2')}>
-        <span className="text-foreground/80 block truncate text-sm">
+      <TableCell
+        // Nothing to open: the sentence takes the button's column too.
+        colSpan={linkPath ? undefined : 2}
+        className={cn('max-w-0 py-1.5', compact ? 'pl-2' : 'max-sm:pl-2')}
+      >
+        {/* A narrow row wraps to two lines: one line cut most sentences in half. */}
+        <span
+          className={cn(
+            // A long word or path breaks rather than being cut mid-letter.
+            'text-foreground/80 text-sm [overflow-wrap:anywhere]',
+            compact ? 'line-clamp-2 whitespace-normal' : SUMMARY_LINES
+          )}
+        >
           <span
             className={cn(
               'text-muted-foreground mr-1 text-xs font-medium',
@@ -137,13 +151,13 @@ export function ActivityRow({ item, compact = false, className }: ActivityRowPro
           >
             {item.actorLabel}
           </span>
-          {item.summary}
+          {readableSummary(item)}
         </span>
       </TableCell>
 
       {/* Link button */}
-      <TableCell className={cn('py-1.5 pr-2 text-right', compact ? 'w-10' : 'w-16 max-sm:w-10')}>
-        {linkPath && (
+      {linkPath && (
+        <TableCell className={cn('py-1.5 pr-2 text-right', compact ? 'w-10' : 'w-16 max-sm:w-10')}>
           <Button
             variant="ghost"
             size="sm"
@@ -152,8 +166,8 @@ export function ActivityRow({ item, compact = false, className }: ActivityRowPro
           >
             Open →
           </Button>
-        )}
-      </TableCell>
+        </TableCell>
+      )}
     </TableRow>
   );
 }

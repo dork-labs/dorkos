@@ -24,9 +24,23 @@ function countOf(value: number | null): number | null {
   return typeof value === 'number' && Number.isInteger(value) && value >= 0 ? value : null;
 }
 
-/** One count as a person reads it. */
-function words(value: number | null, one: string, many: string): string {
-  return value === null ? `an unknown number of ${many}` : `${value} ${value === 1 ? one : many}`;
+/**
+ * The row's sentence: what the turn's memory held that a person may care about,
+ * nothing when it held none, and plainly when a count could not be read.
+ *
+ * @param notes - Memory lines stamped as outside words.
+ * @param edits - Memory edits waiting on a decision.
+ */
+function summaryOf(notes: number | null, edits: number | null): string {
+  const held = [
+    ...(notes ? [`${notes} memory ${notes === 1 ? 'note' : 'notes'} DorkOS can’t vouch for`] : []),
+    ...(edits ? [`${edits} memory ${edits === 1 ? 'edit' : 'edits'} waiting`] : []),
+  ];
+  const started =
+    held.length > 0 ? `Started a turn with ${held.join(' and ')}.` : 'Started a turn.';
+  return notes === null || edits === null
+    ? `${started} Some of its memory couldn’t be counted.`
+    : started;
 }
 
 /**
@@ -68,8 +82,6 @@ export function writeMemoryContextRow(
     target: { type: 'turn', id: turn.turnId ?? turn.sessionId },
     outcome: 'ok',
     change: [{ field: 'memoryContext', after }],
-    summary:
-      `A turn started with ${words(after.stampedLines, 'memory line', 'memory lines')} stamped as ` +
-      `outside words and ${words(after.pendingEdits, 'pending edit', 'pending edits')}.`,
+    summary: summaryOf(after.stampedLines, after.pendingEdits),
   })?.id;
 }

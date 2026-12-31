@@ -6,7 +6,7 @@ import { PRIMARY_RUNTIME_TYPES } from '../config/runtime-descriptors';
  *
  * "Ready" is a fingerprint check — it cannot see a stale API key or an expired
  * host login — so a ready runtime with a connect flow keeps a small, calm way
- * to fix its sign-in without leaving the settled Ready look. Two shapes:
+ * to sign in again without leaving the settled Ready look. Two shapes:
  * - **OpenCode** (`change`): re-pick the model source. Only offered when a
  *   DorkOS provider is set — a runtime signed in via the OpenCode CLI has
  *   nothing for the picker to change.
@@ -51,7 +51,7 @@ export function selectReadyReconnect(
   if (!(PRIMARY_RUNTIME_TYPES as readonly string[]).includes(type)) return null;
   return {
     idPrefix: 'reconnect',
-    triggerLabel: 'Fix sign-in',
+    triggerLabel: 'Sign in again',
     cancelLabel: 'Keep current sign-in',
     connect: { kind: 'login', label: `Reconnect ${runtimeDisplayName(type)}` },
   };

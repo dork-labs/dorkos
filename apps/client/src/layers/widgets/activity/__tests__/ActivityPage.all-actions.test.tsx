@@ -116,19 +116,19 @@ describe('ActivityPage — All actions', () => {
   it('opens on the Activity feed and never reads the audit log', async () => {
     const { transport } = renderPage('/activity');
 
-    expect(await screen.findByText('Scout finished a run')).toBeInTheDocument();
+    expect(await screen.findByText('Finished a run')).toBeInTheDocument();
     expect(transport.listActivityEvents).toHaveBeenCalled();
     expect(transport.listAuditEvents).not.toHaveBeenCalled();
   });
 
   it('switches to every recorded action, and keeps the choice in the URL', async () => {
     const { transport, router } = renderPage('/activity');
-    await screen.findByText('Scout finished a run');
+    await screen.findByText('Finished a run');
 
     await userEvent.click(screen.getByRole('radio', { name: 'All actions' }));
 
-    expect(await screen.findByText('Dalton changed the default model')).toBeInTheDocument();
-    expect(screen.queryByText('Scout finished a run')).not.toBeInTheDocument();
+    expect(await screen.findByText('Changed the default model')).toBeInTheDocument();
+    expect(screen.queryByText('Finished a run')).not.toBeInTheDocument();
     expect(transport.listAuditEvents).toHaveBeenCalledWith(expect.objectContaining({ limit: 50 }));
     expect((router.state.location.search as { view?: string }).view).toBe('all');
     // The audit log has no categories, so the category chips go with the feed.
@@ -140,7 +140,7 @@ describe('ActivityPage — All actions', () => {
   it('lands on All actions from a link, without fetching the feed', async () => {
     const { transport } = renderPage('/activity?view=all');
 
-    expect(await screen.findByText('Dalton changed the default model')).toBeInTheDocument();
+    expect(await screen.findByText('Changed the default model')).toBeInTheDocument();
     await waitFor(() => expect(transport.listAuditEvents).toHaveBeenCalled());
     expect(transport.listActivityEvents).not.toHaveBeenCalled();
   });

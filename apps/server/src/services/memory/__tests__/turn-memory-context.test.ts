@@ -146,6 +146,9 @@ describe('turn.memory_context', () => {
       pendingEdits: 1,
     });
     expect(JSON.stringify(row)).not.toContain('build server');
+    expect(row!.summary).toBe(
+      'Started a turn with 2 memory notes DorkOS can’t vouch for and 1 memory edit waiting.'
+    );
   });
 
   it('on another memory backend, both counts are null', async () => {
@@ -164,6 +167,14 @@ describe('turn.memory_context', () => {
     await turn();
 
     expect(rows()[0]!.after).toMatchObject({ stampedLines: null, pendingEdits: null });
+    expect(rows()[0]!.summary).toBe('Started a turn. Some of its memory couldn’t be counted.');
+  });
+
+  it('a turn whose memory holds neither says only that it started', async () => {
+    await turn();
+
+    expect(rows()[0]!.after).toMatchObject({ stampedLines: 0, pendingEdits: 0 });
+    expect(rows()[0]!.summary).toBe('Started a turn.');
   });
 
   it('a mark written while the counts are still being read joins its own turn by startedAt', async () => {

@@ -11,11 +11,12 @@ import { TransportProvider } from '@/layers/shared/model';
 import { PublishedPagesList, type PagesScope } from '../ui/PublishedPagesList';
 
 let currentSearch: Record<string, string | undefined> = {};
+const navigate = vi.fn();
 
 // The Pages screen keeps its filters in the address.
 vi.mock('@tanstack/react-router', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@tanstack/react-router')>()),
-  useNavigate: () => () => {},
+  useNavigate: () => navigate,
   useSearch: () => currentSearch,
   useRouter: () => ({ state: { location: { search: currentSearch } } }),
 }));
@@ -69,6 +70,7 @@ async function rowOf(title: string) {
 
 afterEach(() => {
   cleanup();
+  navigate.mockReset();
   currentSearch = {};
 });
 
@@ -263,5 +265,80 @@ describe('PublishedPagesList', () => {
     });
     expect(await screen.findByText('Your DorkOS Publish key doesn’t work.')).toBeInTheDocument();
     expect(screen.queryByText(/Check it in Settings/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+  });
+
+  /** The list refused for `reason`, on a computer that is linked, not linked, or not known yet. */
+  function unavailable(reason: string, linked: boolean | null) {
+    const listPages = vi
+      .fn()
+      .mockRejectedValue(refusal('publishing_unavailable', 'No.', { reason }));
+    const status = { linked: linked === true, accountLabel: null, lastHeartbeatAt: null };
+    const getCloudStatus =
+      linked === null
+        ? vi.fn().mockReturnValue(new Promise(() => {}))
+        : vi.fn().mockResolvedValue(status);
+    setup([], { listPages, getCloudStatus });
+    return { listPages };
+  }
+
+  it('offers to link an account when none is linked, and opens the account screen', async () => {
+    const user = userEvent.setup();
+    unavailable('no_account', false);
+    expect(
+      await screen.findByText('Publishing needs a linked DorkOS account with an active plan.')
+    ).toBeInTheDocument();
+    await user.click(await screen.findByRole('button', { name: 'Link a DorkOS account' }));
+    expect(JSON.stringify(navigate.mock.calls[0]?.[0].search({}))).toContain('account');
+  });
+
+  it('never offers linking on a linked computer: names the email check, and tries again', async () => {
+    const user = userEvent.setup();
+    const { listPages } = unavailable('no_account', true);
+    expect(
+      await screen.findByText(
+        'Couldn’t turn on publishing. Try again in 10 minutes, or check your email is confirmed.'
+      )
+    ).toBeInTheDocument();
+    await user.click(await screen.findByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(listPages).toHaveBeenCalledTimes(2));
+    expect(screen.queryByRole('button', { name: 'Link a DorkOS account' })).toBeNull();
+  });
+
+  it('keeps the message and shows the button working while it tries again', async () => {
+    const user = userEvent.setup();
+    unavailable('no_account', true);
+    await user.click(await screen.findByRole('button', { name: 'Try again' }));
+    // The refusal comes straight back, and the press still shows.
+    expect(screen.getByRole('button', { name: /Try again/ })).toBeDisabled();
+    expect(screen.getByText(/^Couldn’t turn on publishing\./)).toBeInTheDocument();
+    expect(screen.queryByLabelText('Loading published pages')).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Try again' })).toBeEnabled(), {
+      timeout: 2000,
+    });
+    expect(screen.getByText(/^Couldn’t turn on publishing\./)).toBeInTheDocument();
+  });
+
+  it('shows the pages as soon as trying again works', async () => {
+    const user = userEvent.setup();
+    const { listPages } = unavailable('no_account', true);
+    const button = await screen.findByRole('button', { name: 'Try again' });
+    listPages.mockResolvedValue({ items: [Q3], nextCursor: null });
+    await user.click(button);
+    expect(await screen.findByText('Q3 deck')).toBeInTheDocument();
+  });
+
+  it('offers nothing until it knows whether an account is linked', async () => {
+    unavailable('no_account', null);
+    expect(await screen.findByText('Can’t show published pages')).toBeInTheDocument();
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+  });
+
+  it('says a linked account needs a plan, and opens the account screen', async () => {
+    const user = userEvent.setup();
+    unavailable('plan_required', true);
+    expect(await screen.findByText(/^Publishing needs an active plan\./)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Open DorkOS account' }));
+    expect(JSON.stringify(navigate.mock.calls[0]?.[0].search({}))).toContain('account');
   });
 });

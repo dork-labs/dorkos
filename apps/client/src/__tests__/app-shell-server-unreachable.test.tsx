@@ -226,15 +226,7 @@ vi.mock('@/layers/entities/tunnel', async (importOriginal) => ({
 // dead (`widgets/app-banner`, DOR-1680).
 vi.mock('@/layers/entities/notifications', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/layers/entities/notifications')>()),
-  useNotifications: () => ({
-    notifications: [],
-    unreadCount: 0,
-    isLoading: false,
-    isError: true,
-    hasMore: false,
-    loadMore: () => {},
-    isLoadingMore: false,
-  }),
+  useDeadSignins: () => [],
 }));
 
 vi.mock('@/layers/widgets/pulse', async (importOriginal) => ({
