@@ -26,6 +26,8 @@ export interface BlintzCanvasProps extends Pick<
   editable: boolean;
   /** Called with the new markdown on each edit (edit mode only). */
   onChange?: (markdown: string) => void;
+  /** Draw in this theme rather than the app's, for a copy that prints. */
+  theme?: 'light' | 'dark';
   /** Extra class on the editor host element. */
   className?: string;
 }
@@ -47,6 +49,7 @@ export function BlintzCanvas({
   value,
   editable,
   onChange,
+  theme,
   className,
   sourceRevision,
   onSourceReady,
@@ -54,10 +57,11 @@ export function BlintzCanvas({
   onTaskToggleRequest,
   wikiLinks,
 }: BlintzCanvasProps) {
-  const resolvedTheme = useResolvedTheme();
+  const appTheme = useResolvedTheme();
+  const resolvedTheme = theme ?? appTheme;
   return (
     // The ancestor supplies inherited theme tokens without adding another inset.
-    <div data-theme={resolvedTheme} className="dorkos-markdown contents">
+    <div data-theme={resolvedTheme} data-print-source className="dorkos-markdown contents">
       <MarkdownEditor
         value={value}
         theme={resolvedTheme}

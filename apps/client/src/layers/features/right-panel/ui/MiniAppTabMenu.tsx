@@ -1,7 +1,7 @@
 /**
- * The right panel's mini-app menu (spec `mini-app-placement`): open the active
- * mini app's full page, hide its tab here, change where it shows, and bring
- * back a mini-app tab that is hidden here.
+ * The right panel's "…" menu: save the open tab as a PDF, and for mini apps
+ * (spec `mini-app-placement`) open the active one's full page, hide its tab
+ * here, change where it shows, and bring back a tab that is hidden here.
  *
  * One button rather than three, because the header already holds the tab strip
  * and the close button, and a 375px panel has no room for more.
@@ -18,6 +18,7 @@ import {
   type SavedPlacement,
 } from '@dorkos/shared/mini-app-placement';
 import { useSetPanelTabPlacement } from '@/layers/entities/config';
+import { SavePdfMenuItem, type SavePdfTarget } from '@/layers/features/save-pdf';
 import { extensionPageHref } from '@/layers/shared/lib';
 import {
   useAppStore,
@@ -48,6 +49,8 @@ export interface MiniAppTabMenuProps {
   here: PlacementHere;
   /** The saved choices, for the tabs this menu changes. */
   saved: ReadonlyMap<string, SavedPlacement>;
+  /** What "Save as PDF…" would save, when it is offered. */
+  pdf: SavePdfTarget | null;
 }
 
 /**
@@ -55,7 +58,7 @@ export interface MiniAppTabMenuProps {
  *
  * @param props - See {@link MiniAppTabMenuProps}.
  */
-export function MiniAppTabMenu({ active, hidden, here, saved }: MiniAppTabMenuProps) {
+export function MiniAppTabMenu({ active, hidden, here, saved, pdf }: MiniAppTabMenuProps) {
   const { setPlacement } = useSetPanelTabPlacement();
   const setActiveTab = useAppStore((s) => s.setActiveRightPanelTab);
   const settings = useSettingsDeepLink();
@@ -78,7 +81,7 @@ export function MiniAppTabMenu({ active, hidden, here, saved }: MiniAppTabMenuPr
       : null;
   const showable = canPlaceHere ? hidden : [];
 
-  if (!active && showable.length === 0) return null;
+  if (!active && !pdf && showable.length === 0) return null;
 
   return (
     <DropdownMenu>
@@ -86,7 +89,7 @@ export function MiniAppTabMenu({ active, hidden, here, saved }: MiniAppTabMenuPr
         <Button
           variant="ghost"
           size="icon-md"
-          aria-label="Add-on tab options"
+          aria-label="Tab options"
           className="size-11 shrink-0 lg:size-7"
           data-testid="mini-app-tab-menu"
         >
@@ -110,6 +113,7 @@ export function MiniAppTabMenu({ active, hidden, here, saved }: MiniAppTabMenuPr
                 Open full page
               </DropdownMenuItem>
             )}
+            {pdf && <SavePdfMenuItem target={pdf} />}
             {canPlaceHere && (
               <DropdownMenuItem
                 onSelect={() => setPlacement(active.id, hideHere(placementOf(active), here))}
@@ -124,7 +128,8 @@ export function MiniAppTabMenu({ active, hidden, here, saved }: MiniAppTabMenuPr
             </DropdownMenuItem>
           </>
         )}
-        {active && showable.length > 0 && <DropdownMenuSeparator />}
+        {!active && pdf && <SavePdfMenuItem target={pdf} />}
+        {(active || pdf) && showable.length > 0 && <DropdownMenuSeparator />}
         {showable.length > 0 && (
           <>
             <DropdownMenuLabel className="text-muted-foreground text-xs font-normal">

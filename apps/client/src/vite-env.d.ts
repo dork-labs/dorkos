@@ -74,6 +74,19 @@ declare global {
    */
   type DesktopCaptureResult = { ok: true; dataUrl: string } | { ok: false; message: string };
 
+  /** Which frame of this page to print, by its place in `window.frames` (`main/save-pdf`). */
+  interface DesktopSavePdfRequest {
+    frameIndex: number;
+    frameCount: number;
+    title: string;
+  }
+
+  /** What the desktop shell answers "Save as PDF" with (`SavePdfResult` in `main/save-pdf`). */
+  type DesktopSavePdfResult =
+    | { status: 'saved'; fileName: string; id: string }
+    | { status: 'cancelled' }
+    | { status: 'failed' };
+
   /** What the desktop file dialog answers: the picked path (`null` when cancelled), or why not. */
   type DesktopFilePickResult = { ok: true; path: string | null } | { ok: false; message: string };
 
@@ -241,6 +254,10 @@ declare global {
      * that is done, and is where the browser fallback lives.
      */
     captureAppView?(): Promise<DesktopCaptureResult>;
+    /** Print one `<iframe>` of this page to a PDF the person places. Never rejects. */
+    savePdf?(request: DesktopSavePdfRequest): Promise<DesktopSavePdfResult>;
+    /** Show a PDF {@link savePdf} saved, by its id, in its folder. */
+    revealSavedPdf?(id: string): Promise<void>;
     /**
      * Arm the camera for one photo (DOR-4220). Call inside the person's click
      * on the composer's Camera row, then `getUserMedia` at once; the shell
