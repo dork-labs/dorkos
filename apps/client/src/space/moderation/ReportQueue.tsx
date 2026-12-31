@@ -7,6 +7,7 @@ import type {
 } from '@dorkos/shared/community-wire';
 import { describeError, request } from '../api.js';
 import { BanDialog } from '../components/members/BanDialogs.js';
+import { MessageId } from './MessageId.js';
 import { MuteDialog } from './MuteDialog.js';
 import type { Perform } from '../components/members/SpaceMembers.js';
 import { announceReportsChanged, OpenReportCount } from './OpenReportBadge.js';
@@ -168,6 +169,7 @@ export function ReportQueue({ busy, perform }: { busy: boolean; perform: Perform
               ))}
             </ul>
           )}
+          <MessageId entryId={report.entryId} />
           {report.status === 'open' && (
             <div className="row">
               <Button
