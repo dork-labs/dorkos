@@ -1,6 +1,7 @@
 import { childEnvironment } from '@dorkos/shared/child-environment';
 import { USER_CONFIG_DEFAULTS } from '@dorkos/shared/config-schema';
 import type { UserConfig } from '@dorkos/shared/config-schema';
+import { TIER1_CHANNELS } from '@dorkos/shared/telemetry-consent';
 import { execFileSync } from 'child_process';
 import {
   recordSettingsChange,
@@ -112,6 +113,11 @@ export function handleConfigDefault(store: ConfigStore): void {
  */
 export function handleConfigGet(store: ConfigStore, key: string): void {
   const value = store.getDot(key);
+  // An anonymous channel has no stored value until DorkOS has told the person about it.
+  if (value === undefined && TIER1_CHANNELS.some((channel) => key === `telemetry.${channel}`)) {
+    console.log('not set (run `dorkos telemetry status` to see what is shared)');
+    return;
+  }
   if (value === undefined) {
     console.error(`Unknown config key: ${key}`);
     process.exit(1);
@@ -332,7 +338,8 @@ export async function handleConfigReset(
   if (key) {
     await recordSettingsChange(writer, store, command, () => store.reset(key));
     const defaultVal = getDefault(key);
-    console.log(`Reset ${key} to default (${defaultVal === null ? 'null' : String(defaultVal)})`);
+    const shown = defaultVal === undefined ? 'not set' : String(defaultVal);
+    console.log(`Reset ${key} to default (${shown})`);
   } else {
     await recordSettingsChange(writer, store, command, () => store.reset());
     console.log('Reset all settings to defaults');

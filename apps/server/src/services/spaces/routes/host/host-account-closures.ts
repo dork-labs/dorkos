@@ -16,8 +16,10 @@ import type { CommunityConfig } from '../../config.js';
 import { transaction } from '../../data.js';
 import {
   accountClosureLogLine,
+  accountLookupLogLine,
   cancelAccountClosure,
   closeAccount,
+  findAccountByMembership,
   findAccountBySignOn,
   readAccountClosure,
 } from '../../host/account-closures.js';
@@ -70,11 +72,19 @@ export function registerHostAccountClosureRoutes(
     return findAccountBySignOn(pool, OIDC_PROVIDER_ID, body.subject);
   }
 
-  // A POST, so the person's sign-in identity never lands in a URL or an access log.
+  // A POST, so the person's sign-in identity never lands in a URL or an access log. Each
+  // lookup logs one warning line, without the account it found or the identity asked about.
   app.post('/host/accounts/lookup', async (c) => {
-    await authority.require(c, 'accounts:close');
+    const actor = await authority.require(c, 'accounts:close');
     const body = await readJson(c, CommunityAdminAccountLookupRequestSchema);
+    if ('memberId' in body) {
+      const accountId = await findAccountByMembership(pool, body.communityId, body.memberId);
+      warn(accountLookupLogLine({ membership: body, found: accountId !== null, actor }));
+      if (!accountId) throw new ApiError(404, 'NOT_FOUND', 'No account here has that membership.');
+      return json(c, CommunityAdminAccountLookupResponseSchema, { accountId });
+    }
     const accountId = await accountBySignOn(body);
+    warn(accountLookupLogLine({ found: accountId !== null, actor }));
     if (!accountId)
       throw new ApiError(404, 'NOT_FOUND', 'No account here signs in with that identity.');
     return json(c, CommunityAdminAccountLookupResponseSchema, { accountId });

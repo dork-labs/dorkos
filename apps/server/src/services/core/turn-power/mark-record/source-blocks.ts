@@ -70,11 +70,17 @@ export function sourceBlocksWriteTo(
  *
  * @param sources - The set, or `undefined` when it was not recorded.
  * @param agentPath - The agent judged, from its verified identity.
+ * @param trustedOnly - Count only sources on the owner's trusted list, whatever the agent's switch.
  */
 export function everySourcePasses(
   sources: readonly ReadMarkSource[] | undefined,
-  agentPath: string | undefined
+  agentPath: string | undefined,
+  trustedOnly = false
 ): boolean {
   if (sources === undefined || sources.length === 0) return false;
-  return sources.every((source) => sourcePasses(source, agentPath));
+  return sources.every((source) =>
+    trustedOnly
+      ? source.kind !== 'unknown' && trustedEntryNow(source, agentPath) !== undefined
+      : sourcePasses(source, agentPath)
+  );
 }

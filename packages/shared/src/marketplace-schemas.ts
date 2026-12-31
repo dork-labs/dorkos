@@ -2172,7 +2172,10 @@ export const DevLinkPackageNameSchema = z
 /** The package types a dev link can run. Agents, adapters and shapes load elsewhere. */
 export const DevLinkPackageTypeSchema = z.enum(['plugin', 'skill-pack']);
 
-/** Where a dev link was made from, kept for the record and the listing. */
+/**
+ * Where a dev link was made from, kept for the record and the listing. `agent-card` is an agent's
+ * link, approved on a card or by the owner setting that action to Allowed.
+ */
 export const DevLinkViaSchema = z.enum(['app', 'terminal', 'agent-card']);
 
 /** One dev link, as DorkOS recorded it when a person said yes. */

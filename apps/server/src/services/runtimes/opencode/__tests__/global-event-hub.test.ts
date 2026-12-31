@@ -1,10 +1,24 @@
 import { describe, it, expect, vi } from 'vitest';
 import type { OpencodeClient, GlobalEvent } from '@opencode-ai/sdk';
 import { OpenCodeGlobalEventHub, TurnEventQueue } from '../events/global-event-hub.js';
+import { mapOpenCodeTurn } from '../events/event-mapper.js';
+import { subscribeOpenCodeTurn } from '../tool-turn/subscription.js';
+import { pushHelperCalls } from './tool-call-events.js';
 import type { OpenCodeClientProvider } from '../sessions/session-mapper.js';
 import {
   DIRECTORY,
   OC_SESSION_A,
+  OC_SESSION_B,
+  OC_CHILD_SESSION,
+  assistantMessage,
+  messageUpdated,
+  partUpdated,
+  taskToolInput,
+  taskToolPart,
+  taskToolMetadata,
+  toolPart,
+  toolStateCompleted,
+  toolStateRunning,
   globalEvent,
   serverConnected,
   sessionIdle,
@@ -133,5 +147,55 @@ describe('OpenCodeGlobalEventHub', () => {
     // With the listener still attached, the hub resubscribes (fresh client).
     await vi.waitFor(() => expect(source.impl).toHaveBeenCalledTimes(2));
     subscription.unsubscribe();
+  });
+});
+
+describe('OpenCode helper tools', () => {
+  it('keeps reporting after Stop while the turn runs, excluding another root and compacted history', async () => {
+    const { hub, source } = makeHub();
+    const controller = new AbortController();
+    const activeTurns = new Map([['another-chat', { ocSessionId: OC_SESSION_B }]]);
+    const tap = subscribeOpenCodeTurn(
+      hub,
+      'parent-chat',
+      DIRECTORY,
+      DIRECTORY,
+      OC_SESSION_A,
+      () => undefined,
+      () => false,
+      { signal: controller.signal, activeTurns },
+      () => true
+    );
+    const tools: string[] = [];
+    tap.ctx.onHelperTool = ({ helperId, toolCallId }) => tools.push(`${helperId}:${toolCallId}`);
+    try {
+      await vi.waitFor(() => expect(source.impl).toHaveBeenCalledOnce());
+      const connection = source.latest();
+      connection.push(globalEvent(DIRECTORY, messageUpdated(assistantMessage(OC_SESSION_A))));
+      await tap.subscription.live;
+      // Abort is only a request. No idle or client change has confirmed it.
+      controller.abort();
+      pushHelperCalls(connection, 'ok');
+      const push = (part: Parameters<typeof partUpdated>[0]) =>
+        connection.push(globalEvent(DIRECTORY, partUpdated(part)));
+      const running = toolStateRunning(taskToolInput());
+      push(taskToolPart(OC_SESSION_A, 'resumed', running, taskToolMetadata()));
+      const old = toolStateCompleted({}, 'old');
+      if (old.status === 'completed') old.time.compacted = old.time.end;
+      push(toolPart(OC_CHILD_SESSION, 'history', 'read', old));
+      push(toolPart(OC_CHILD_SESSION, 'fresh', 'read', toolStateCompleted({}, 'new')));
+      connection.push(globalEvent(DIRECTORY, sessionIdle(OC_SESSION_A)));
+      const progress = [];
+      for await (const event of mapOpenCodeTurn(tap.queue, tap.ctx)) {
+        if (event.type === 'background_task_progress') progress.push(event.data);
+      }
+      expect(tools).toEqual([`${OC_CHILD_SESSION}:shared`, `${OC_CHILD_SESSION}:fresh`]);
+      expect(progress).toMatchObject([
+        { taskId: 'task_a', toolUses: 1 },
+        { taskId: 'resumed', toolUses: 1 },
+      ]);
+    } finally {
+      tap.subscription.unsubscribe();
+    }
   });
 });

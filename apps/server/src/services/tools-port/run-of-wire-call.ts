@@ -22,7 +22,8 @@
  * - a call from background work does not pass the background rules of
  *   `run-of-call.ts`: the item registered, inside the deadline the home
  *   counts from its own end time, the agent not paused, its level still
- *   admitting the run's (G10).
+ *   admitting the run's (G10); or, once the run ended, the home no longer lets
+ *   that item go on (its signed background copy ended, or stopped naming it).
  *
  * Every refusal is the one `not_your_run` code (M4); the words here are for
  * the log line only.
@@ -77,7 +78,12 @@ export async function runOfWireCall(
     // A helper the computer saw spawn is never taken on its word: only a registered item counts.
     const helper = { agentId: run.agentId, sessionId: run.sessionId };
     const named = { runId: run.id, backgroundWorkId: ctx.backgroundWorkId };
-    return runOfBackgroundCall(reads, reads.background, helper, named, now);
+    const decided = await runOfBackgroundCall(reads, reads.background, helper, named, now);
+    if ('refused' in decided || !decided.endedRunWork) return decided;
+    // Read last, after the waits above: a stop or a pause may have ended the copy meanwhile.
+    return wire.letsGoOn(run.id, ctx.backgroundWorkId)
+      ? decided
+      : { refused: 'background work the home no longer lets go on' };
   }
   const live = reads.liveRunOf(run.sessionId);
   if (live?.id !== run.id) return { refused: 'a run that is not live' };

@@ -63,6 +63,7 @@ import { openConfigAndDatabase } from './startup/steps/config-and-database.js';
 import { bootProgress } from './startup/boot-watch/boot-progress.js';
 import { raiseExistingChatsOnBoot } from './startup/steps/boot-upgrades/raise-existing-chats.js';
 import { recordKeptFromAutoMovesOnBoot } from './startup/steps/boot-upgrades/record-kept-from-auto-moves.js';
+import { recordOldAllowsOnBoot } from './startup/steps/boot-upgrades/record-old-allows.js';
 import { finishAgentIdFoldOnBoot } from './startup/steps/boot-upgrades/fold-agent-ids.js';
 import { openSettings } from './startup/compose/infra.js';
 import * as space from './startup/compose/space.js';
@@ -269,6 +270,14 @@ async function start() {
   await mountLateRoutes(refs, upToCoreRoutes);
   await composeCapabilities(refs, upToCoreRoutes);
   await upToCoreRoutes.seedPersonSet();
+  // The Allows this start set to Ask, one history line.
+  await recordOldAllowsOnBoot(refs, {
+    asked: {
+      everyone: upToCoreRoutes.oldDefaultAllows,
+      agents: upToCoreRoutes.personSetPermissions.oldAllows().asked,
+    },
+    activity: upToCoreRoutes.activityService,
+  });
   // Existing chats rise to their agent's level, once, after the floor it reads (DOR-3107).
   await raiseExistingChatsOnBoot(refs, {
     db,

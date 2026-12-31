@@ -11,7 +11,7 @@
  */
 import type { TeammateOrigin, TurnPermissionCeiling } from '@dorkos/shared/agent-runtime';
 import { mergeTeammateOrigins } from '@dorkos/shared/permission-semantics';
-import type { RunStore } from '../run-store.js';
+import type { RunStore, TurnRun } from '../run-store.js';
 
 /** The run store's own column reads and writes (`RunStore.frozen`). */
 type FrozenRunQueries = RunStore['frozen'];
@@ -129,4 +129,20 @@ export function runMarksOf(
 ): StoredMarks | undefined {
   const row = columns.remoteOf(runId);
   return row ? storedMarks(row.marks) : undefined;
+}
+
+/**
+ * Whether a run may have been sent: it has an owner, or kept what a send
+ * writes (its bounds, a signed rules copy) after it went back in line.
+ *
+ * @param columns - The run store's own columns.
+ * @param run - The run.
+ */
+export function maybeSent(
+  columns: Pick<FrozenRunQueries, 'remoteOf'>,
+  run: Pick<TurnRun, 'id' | 'ownerEpoch'>
+): boolean {
+  if (run.ownerEpoch !== null) return true;
+  const row = columns.remoteOf(run.id);
+  return row === undefined || row.bounds !== null || row.rulesVersion > 0;
 }

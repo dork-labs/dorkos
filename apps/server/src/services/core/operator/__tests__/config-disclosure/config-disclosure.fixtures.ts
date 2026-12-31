@@ -173,7 +173,10 @@ export function fullyPopulatedConfig(): Record<string, unknown> {
     // The per-build default's shown marker is null by default; populated so its leaves are walked.
     telemetry: {
       ...(base.telemetry as Record<string, unknown>),
-      channelNotice: { version: '0.146.0', informed: true, cardShown: false },
+      install: true,
+      heartbeat: true,
+      usage: true,
+      channelNotice: { version: '0.169.0', informed: true, cardShown: false, valuesStored: true },
       linkAnalyticsToAccount: false,
     },
     workbench: { defaultViewers: { csv: 'file' }, terminalGraceTtlMinutes: 10, autoOpenDiff: true },

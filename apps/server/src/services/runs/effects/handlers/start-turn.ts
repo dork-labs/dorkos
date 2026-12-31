@@ -530,7 +530,8 @@ export function requestOf(
   // A saved start with no key record gets it here, from who the start says sent it.
   const byKey =
     start.launcher?.kind === 'program' ||
-    (origin.kind === 'direct-send' && origin.caller === 'program');
+    start.launcher?.kind === 'unidentified' ||
+    (origin.kind === 'direct-send' && (origin.caller === 'program' || origin.caller === 'peer'));
   if (byKey && options.permissionCeiling !== undefined) {
     options.permissionCeiling = withKeyRecord(options.permissionCeiling);
   }

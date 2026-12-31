@@ -52,6 +52,8 @@ import { teammateTurnRefusal } from './teammate-mark.js';
 // What a mark cost, on the record (spec `fewer-asks` §5.3): a gate that reads the mark here
 // writes its refusal through this.
 export { recordMarkRefused } from './mark-record/mark-outcomes.js';
+// Where a to-do's words came from, for the to-dos.
+export { addWorkWords, carryWorkWords, noteWorkWriter } from './mark-record/work-words.js';
 
 /**
  * Every kind of mark, each a field of `TurnPermissionLevel`.

@@ -68,14 +68,18 @@ describe('alwaysAllowBreadthOf', () => {
 });
 
 describe('narrowToTool', () => {
-  it('swaps the bare server rule for the tool’s, once, and keeps the rest', () => {
+  it('swaps the bare server rule for the tool’s, once, and writes nothing else', () => {
     const both: PermissionUpdate = {
       ...SERVER_RULE,
       rules: [{ toolName: 'mcp__made-up' }, { toolName: TOOL }, { toolName: 'Read' }],
     };
-    expect(narrowToTool(TOOL, [both])).toEqual([
-      { ...SERVER_RULE, rules: [{ toolName: TOOL }, { toolName: 'Read' }] },
-    ]);
+    expect(narrowToTool(TOOL, [both])).toEqual([TOOL_RULE]);
+  });
+
+  it('passes on suggestions with no server rule as they were', () => {
+    const mode: PermissionUpdate = { type: 'setMode', mode: 'acceptEdits', destination: 'session' };
+    expect(narrowToTool(TOOL, [SERVER_RULE, mode])).toEqual([TOOL_RULE]);
+    expect(narrowToTool(TOOL, [TOOL_RULE, mode])).toEqual([TOOL_RULE, mode]);
   });
 });
 

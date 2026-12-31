@@ -13,11 +13,13 @@ import {
   readSourcesOf,
   sessionReadOutsideText,
 } from '../../../../core/turn-power/live-outsider-turns.js';
+import { ConnectorAccessQueryService } from '../../access-query-service.js';
 import {
   ISSUE_QUERY,
   LINEAR_A,
   LINEAR_B,
   MAIL,
+  OWNER,
   chatDecides,
   excludeAgent,
   freshSession,
@@ -64,6 +66,15 @@ describe('a checked Linear query', () => {
     const [usage] = usageRows(h.db);
     expect(usage).toMatchObject({ surface: 'cli', outcome: 'success' });
     expect(usage!.argumentsHash).toMatch(/^checked-query:sha256:[0-9a-f]{64}$/);
+    // An agent's own query is on the usage page; only DorkOS's own checks are left out of it.
+    const reads = new ConnectorAccessQueryService(
+      h.db,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never
+    );
+    expect(reads.listOperatorUsage(OWNER, {}).items).toHaveLength(1);
   });
 
   it('classes the call read, reaching nobody, whatever the raw action is classed', async () => {

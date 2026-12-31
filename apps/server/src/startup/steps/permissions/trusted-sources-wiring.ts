@@ -32,7 +32,10 @@ import {
   accountName,
   serviceName,
 } from '../../../services/connectors/execution/approval-card/service-action.js';
-import { connectionIsNarrowed } from '../../../services/core/turn-power/mark-record/trusted-sources.js';
+import {
+  connectionIsNarrowed,
+  trustEndedIds,
+} from '../../../services/core/turn-power/mark-record/trusted-sources.js';
 import {
   readScopeProver,
   type ReadScopeDeps,
@@ -109,5 +112,6 @@ export function wireTrustedSourceWrites(db: Db, activity: Pick<ActivityService, 
     activity,
     audit: recordAudit,
     connectionToolkit,
+    trustEnded: trustEndedIds,
   });
 }

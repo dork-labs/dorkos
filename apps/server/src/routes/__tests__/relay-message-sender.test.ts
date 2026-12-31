@@ -261,7 +261,7 @@ describe('a relay message from someone other than the person', () => {
     expect(words).toEqual({ content: 'hello' });
     // A caller DorkOS cannot name runs at the lowest level, marked (DOR-5325).
     expect(stamp).toEqual({
-      permissionCeiling: { asks: 'always', reach: 'read' },
+      permissionCeiling: { asks: 'always', reach: 'read', byKey: true },
       carriedMarks: { outsider: true },
       seal: expect.any(String),
     });
@@ -269,13 +269,13 @@ describe('a relay message from someone other than the person', () => {
 
   it('spells out the outsider mark on a message from the outside address (DOR-5201)', async () => {
     await send({ subject: OUTSIDE_SUBJECT, from: 'relay.agent.default.someone' });
-    const stamp = (published()[0]!.payload as Record<string, unknown>).__carriedTurnLimits as {
-      carriedMarks?: unknown;
-    };
-    expect(stamp.carriedMarks).toEqual({ outsider: true });
+    const sent = published()[0]!.payload as { __carriedTurnLimits: { carriedMarks?: unknown } };
+    expect(sent.__carriedTurnLimits.carriedMarks).toEqual({ outsider: true });
     const { opts } = await runPublishedTurn();
     expect(opts.carriedMarks).toEqual({ outsider: true });
-    expect(opts.permissionCeiling).toEqual(['runtime-default', { asks: 'always', reach: 'read' }]);
+    // The turn it starts keeps the record too.
+    const lowest = { asks: 'always', reach: 'read', byKey: true };
+    expect(opts.permissionCeiling).toEqual(['runtime-default', lowest]);
   });
 
   it('seals the limits it stamps for the address it sends from, and only that one', async () => {

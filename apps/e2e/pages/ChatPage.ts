@@ -78,6 +78,24 @@ export class ChatPage {
   }
 
   /**
+   * Send `text` and return once `sign` shows, for a turn whose cards can fill the window.
+   *
+   * The transcript draws only the rows near its bottom, so with no room left it draws none, and
+   * `sendAndLand` waits for a reply that is not on the page. Here the card is the proof instead.
+   *
+   * @param text - The message to send.
+   * @param sign - What only this turn can put on screen.
+   * @param timeoutMs - Ceiling for each wait.
+   */
+  async sendUntil(text: string, sign: Locator, timeoutMs = 30_000) {
+    await expect(this.input).toBeEnabled({ timeout: timeoutMs });
+    await this.input.fill(text);
+    await expect(this.sendButton).toBeEnabled({ timeout: timeoutMs });
+    await this.sendButton.click();
+    await expect(sign).toBeVisible({ timeout: timeoutMs });
+  }
+
+  /**
    * Send `text` and only return once a turn has really started on it.
    *
    * `goto` waits for the app shell and the chat panel, and neither proves a send

@@ -30,6 +30,35 @@ export function reachesFiles(toolName: string): boolean {
 }
 
 /**
+ * Whether a tool runs a shell command.
+ *
+ * @param toolName - The tool the call names.
+ */
+export function runsShell(toolName: string): boolean {
+  return SHELL_TOOLS.has(toolName.toLowerCase());
+}
+
+/** The file-edit tools, and the field each names its file in. */
+const EDIT_PATHS: Readonly<Record<string, string>> = {
+  Edit: 'file_path',
+  Write: 'file_path',
+  MultiEdit: 'file_path',
+  NotebookEdit: 'notebook_path',
+};
+
+/**
+ * The file an edit call names, or `undefined` when the call is no edit or names none.
+ *
+ * @param toolName - The tool the call names.
+ * @param input - The call's arguments.
+ */
+export function editTargetOf(toolName: string, input: Record<string, unknown>): string | undefined {
+  const field = EDIT_PATHS[toolName];
+  const target = field === undefined ? undefined : input[field];
+  return typeof target === 'string' && target ? target : undefined;
+}
+
+/**
  * A shell command with nothing but words in it: letters, digits, spaces and the punctuation a
  * plain argument uses. No quotes, expansions, redirections, separators or new lines.
  */
@@ -70,6 +99,34 @@ export function ruleMayAllow(rule: string, toolName: string): boolean {
   if (want.startsWith('mcp__')) return call.startsWith(`${want}__`);
   const family = familyOf(want);
   return family !== undefined && (family.has(call) || SHELL_TOOLS.has(call));
+}
+
+/** The first word of a shell rule's pattern, when it is plain text and stands on its own. */
+const FIRST_WORD = /^[\w./-]+(?=$|[\s:*])/;
+
+/**
+ * Whether `rule` might let this exact call run: {@link ruleMayAllow}, except that a shell rule
+ * whose first word is nowhere in a plain command can't be about that command. Anything this
+ * reading does not understand might allow it.
+ *
+ * @param rule - An allow rule.
+ * @param toolName - The tool the call names.
+ * @param input - The call's arguments.
+ */
+export function ruleMayAllowCall(
+  rule: string,
+  toolName: string,
+  input: Record<string, unknown>
+): boolean {
+  if (!ruleMayAllow(rule, toolName)) return false;
+  const { tool, pattern } = splitRule(rule);
+  const { command } = input;
+  if (pattern === undefined || !SHELL_TOOLS.has(tool.toLowerCase())) return true;
+  if (typeof command !== 'string' || !PLAIN_COMMAND.test(command)) return true;
+  // `prompt:` starts a rule written in words, not a command.
+  if (pattern.trim().toLowerCase().startsWith('prompt:')) return true;
+  const first = FIRST_WORD.exec(pattern.trim())?.[0].toLowerCase();
+  return first === undefined || command.toLowerCase().includes(first);
 }
 
 /** The host a web fetch names, or `undefined` when its address does not parse. */

@@ -41,7 +41,7 @@ import {
 } from '@dorkos/shared/turn-rules';
 import { SESSIONS } from '../../../../config/constants.js';
 import { logger } from '../../../../lib/logger.js';
-import { isHomePausedHere } from '../pause/pause-set.js';
+import { isAgentPausedHere } from '../pause/pause-set.js';
 
 /** How many chats the holder remembers, oldest dropped first. */
 const MEMORY = 10_000;
@@ -179,7 +179,7 @@ export function turnRulesOf(
   }
   const { rules } = held;
   const renamed = rules.sessionId !== sessionId;
-  const paused = rules.paused !== true && isHomePausedHere(rules.agentId);
+  const paused = rules.paused !== true && isAgentPausedHere(rules.agentId);
   if (!renamed && !paused) return rules;
   return deepFreeze({
     ...structuredClone(rules),

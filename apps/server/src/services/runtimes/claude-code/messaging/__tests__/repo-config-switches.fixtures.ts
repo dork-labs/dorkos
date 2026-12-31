@@ -1,6 +1,6 @@
 /**
  * The fake model stream the repo settings switches test serves the real CLI:
- * one `touch probe` tool call, or plain text.
+ * one tool call (by default `touch probe`), or plain text.
  *
  * @module services/runtimes/claude-code/messaging/__tests__/repo-config-switches.fixtures
  */
@@ -11,11 +11,18 @@ function sse(event: string, data: unknown): string {
 }
 
 /**
- * A streamed reply: one `touch probe` when `toolUse`, plain text otherwise.
+ * A streamed reply: one tool call when `toolUse`, plain text otherwise.
  *
  * @param toolUse - Whether the reply calls the tool.
+ * @param call - The scripted tool and arguments for this turn.
  */
-export function reply(toolUse: boolean): string {
+export function reply(
+  toolUse: boolean,
+  call: { name: string; input: Record<string, unknown> } = {
+    name: 'Bash',
+    input: { command: 'touch probe' },
+  }
+): string {
   const message = {
     id: `msg_${toolUse ? 1 : 2}`,
     type: 'message',
@@ -27,10 +34,10 @@ export function reply(toolUse: boolean): string {
     usage: { input_tokens: 1, output_tokens: 1 },
   };
   const block = toolUse
-    ? { type: 'tool_use', id: 'toolu_probe', name: 'Bash', input: {} }
+    ? { type: 'tool_use', id: 'toolu_probe', name: call.name, input: {} }
     : { type: 'text', text: '' };
   const delta = toolUse
-    ? { type: 'input_json_delta', partial_json: JSON.stringify({ command: 'touch probe' }) }
+    ? { type: 'input_json_delta', partial_json: JSON.stringify(call.input) }
     : { type: 'text_delta', text: 'done' };
   return [
     sse('message_start', { type: 'message_start', message }),

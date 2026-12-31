@@ -2072,11 +2072,21 @@ export const AlwaysAllowScopeSchema = z
 
 export type AlwaysAllowScope = z.infer<typeof AlwaysAllowScopeSchema>;
 
+/** Whether a program's key started the work a card asks about, so each answer covers one call. */
+export const StartedByProgramSchema = z
+  .boolean()
+  .optional()
+  .describe("True when a program's key started this work, so each answer covers one call.");
+
 export const ApprovalEventSchema = z
   .object({
     toolCallId: z.string(),
     toolName: z.string(),
     input: z.string(),
+    inputComplete: z
+      .boolean()
+      .optional()
+      .describe("True when the runtime received the call's arguments."),
     requestCode: z
       .string()
       .optional()
@@ -2096,6 +2106,11 @@ export const ApprovalEventSchema = z
     alwaysAllowBreadth: AlwaysAllowBreadthSchema.optional().describe(
       'Whether "Always Allow" on an MCP tool covers that tool or every tool from its server'
     ),
+    alwaysAllowAdds: z
+      .array(z.string())
+      .optional()
+      .describe('What Always allow adds, one entry per change.'),
+    startedByProgram: StartedByProgramSchema,
     remainingMs: z
       .number()
       .optional()
@@ -2160,6 +2175,10 @@ export const PendingInteractionDTOSchema = z
       parked: z.boolean().optional(),
       toolName: z.string(),
       input: z.string(),
+      inputComplete: z
+        .boolean()
+        .optional()
+        .describe("True when the runtime received the call's arguments."),
       requestCode: z
         .string()
         .optional()
@@ -2174,6 +2193,11 @@ export const PendingInteractionDTOSchema = z
       alwaysAllowScope: AlwaysAllowScopeSchema.optional(),
       /** See {@link AlwaysAllowBreadthSchema} — so a recovered card still asks which. */
       alwaysAllowBreadth: AlwaysAllowBreadthSchema.optional(),
+      alwaysAllowAdds: z
+        .array(z.string())
+        .optional()
+        .describe('What Always allow adds, one entry per change.'),
+      startedByProgram: StartedByProgramSchema,
     }),
     z.object({
       type: z.literal('question'),
@@ -3556,6 +3580,15 @@ export const ToolCallPartSchema = z
     approvalAlwaysAllowBreadth: AlwaysAllowBreadthSchema.optional().describe(
       'Whether "Always Allow" covers this MCP tool or every tool from its server'
     ),
+    approvalAlwaysAllowAdds: z
+      .array(z.string())
+      .optional()
+      .describe('What Always allow adds, one entry per change.'),
+    approvalStartedByProgram: StartedByProgramSchema,
+    approvalInputComplete: z
+      .boolean()
+      .optional()
+      .describe("True when the runtime received the call's arguments."),
     /**
      * How an approval interaction was ANSWERED, folded from the resolving
      * `interaction_resolved` event. This is what gives an answered approval an
@@ -5584,12 +5617,27 @@ export const ServerConfigSchema = z
             "This build's per-build sharing default (ADR 261122-133041): `off` (a source build, the operator's default off, or a kill switch) shows the opt-in card; `inform` and `choice` pick the first-run card's variant",
         }),
         channelNotice: z
-          .object({ version: z.string(), informed: z.boolean(), cardShown: z.boolean() })
+          .object({
+            version: z.string(),
+            informed: z.boolean(),
+            cardShown: z.boolean(),
+            valuesStored: z.literal(true).optional(),
+          })
           .nullable()
           .optional()
           .openapi({
             description:
               'The server-written record that the per-build notice or card was shown, or null',
+          }),
+        sharingCard: z
+          .object({
+            repeated: z.boolean(),
+            keptOff: z.array(z.enum(['install', 'heartbeat', 'usage'])),
+          })
+          .optional()
+          .openapi({
+            description:
+              'What the informing first-run card must add: `repeated` when an older version already ran here, so an earlier `false` in the file no longer counts, and `keptOff`, the channels the file turns off',
           }),
       })
       .optional()

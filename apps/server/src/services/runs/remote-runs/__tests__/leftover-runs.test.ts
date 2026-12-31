@@ -108,6 +108,24 @@ describe('O21: the way out of a cut owed list', () => {
 });
 
 describe('R4: a person’s stop never waits on owed facts', () => {
+  it('decides the other runs when one run’s chat cannot be marked, and that one later', () => {
+    const [stuck, other] = [remoteRun('running'), remoteRun('running')];
+    for (const run of [stuck, other]) {
+      record.store.annotate(run.id, {
+        endingDetail: { stopRequests: [{ via: 'stop', at: 'x', outcome: 'unconfirmed' }] as never },
+      });
+    }
+    let busy = true;
+    const markChat = (sessionId: string) => {
+      if (busy && sessionId === stuck.sessionId) throw new Error('database is locked');
+    };
+    const decide = () => decideEarlierBoots({ ...deps(), markChat }, HOST, statusOf());
+    expect(decide()).toEqual([{ runId: other.id, decision: 'stopped' }]);
+    expect(record.store.get(stuck.id)!.status).toBe('running');
+    busy = false;
+    expect(decide()).toEqual([{ runId: stuck.id, decision: 'stopped' }]);
+  });
+
   it('ends a running run stopped, and cancels a starting one, while facts are still owed', () => {
     const running = remoteRun('running');
     const starting = remoteRun('starting');

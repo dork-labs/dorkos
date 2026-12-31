@@ -55,6 +55,8 @@ export type TodoPromiseActor =
       level?: Pick<TurnPermissionLevel, 'asks' | 'reach' | 'auto'>;
       /** The marks of that turn. */
       marks?: TurnMarks;
+      /** The chat it acts from, from the verified caller, when known. */
+      sessionId?: string;
     }
   | {
       kind: 'person';

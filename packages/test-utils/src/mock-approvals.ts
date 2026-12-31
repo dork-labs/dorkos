@@ -1,6 +1,6 @@
 /**
  * Mocks for the approvals slice of the Transport:
- * nothing is waiting, every answer succeeds, and a full list reads empty.
+ * nothing is waiting, every answer succeeds, and a request text reads empty.
  *
  * @module test-utils/mock-approvals
  */
@@ -25,7 +25,7 @@ export function createMockApprovalTransport(): Pick<Transport, ApprovalMethods> 
       .fn()
       .mockImplementation((approvalId: string) => Promise.resolve({ ok: true, approvalId })),
     listPendingApprovals: vi.fn().mockResolvedValue({ approvals: [] }),
-    getApprovalFullDetail: vi.fn().mockResolvedValue({ text: '' }),
+    getApprovalFullDetail: vi.fn().mockResolvedValue({ kind: 'text', text: '' }),
     grantApproval: vi
       .fn()
       .mockImplementation((approvalId: string) =>

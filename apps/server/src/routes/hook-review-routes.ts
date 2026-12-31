@@ -7,6 +7,7 @@ import { problem } from '@dorkos/http-kit';
 import type { ApiEnv } from '../http/api-chain.js';
 import type { DecisionAuthorityResult } from '../services/core/approvals/decision-authority.js';
 import type { ApprovalService } from '../services/core/approvals/approval-service.js';
+import { argumentsOf } from '../services/core/approvals/request-text/whole-request.js';
 import { scanHookRequests } from '../services/harness/project-with-consent.js';
 import {
   createComputerAsks,
@@ -49,6 +50,7 @@ export function registerHookReviewRoutes(
       ...hookProjectionBinding(request, true),
       summary: summariseHookProjection(request),
       detail: describeHookProjection(request),
+      wholeRequest: { arguments: argumentsOf(request) },
       packageRequest: {
         kind: 'hooks',
         presentation: HOOK_CARD_PRESENTATION,

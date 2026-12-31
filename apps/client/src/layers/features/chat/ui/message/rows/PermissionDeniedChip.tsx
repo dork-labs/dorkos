@@ -28,6 +28,9 @@ interface PermissionDeniedChipProps {
  */
 const AGENT_ID_DISPLAY_LENGTH = 8;
 
+/** A key's level, or a turn held for words DorkOS can't vouch for. */
+const QUIET_REASON_TYPES: ReadonlySet<string> = new Set(['key_level', 'held_turn']);
+
 /**
  * Read-only chip in the message stream marking a tool call denied before
  * execution — by the auto-mode safety classifier, a deny rule, or because the
@@ -50,6 +53,18 @@ export function PermissionDeniedChip({
   agentId,
 }: PermissionDeniedChipProps) {
   const detail = reason || message;
+  // Nothing broke: a skill's own command was left out, so this is a quiet line, not a warning.
+  if (reasonType !== undefined && QUIET_REASON_TYPES.has(reasonType)) {
+    return (
+      <p
+        data-testid="permission-denied-chip"
+        data-reason-type={reasonType}
+        className="text-muted-foreground my-2 text-xs text-pretty"
+      >
+        {detail}
+      </p>
+    );
+  }
   const isClassifier = reasonType === 'classifier';
   const isBackgroundHelper = reasonType === 'asyncAgent';
   // Named when the runtime said who; "a background helper" only when it did not

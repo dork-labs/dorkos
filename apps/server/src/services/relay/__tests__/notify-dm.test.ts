@@ -3,7 +3,7 @@
  * (DOR-1209). The rooms half is REAL (service, author registry, store), since
  * every claim worth making is about what lands in the log.
  */
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, onTestFinished, vi } from 'vitest';
 import {
   createRoomHarness,
   agentLookupFor,
@@ -12,6 +12,11 @@ import {
   type RoomHarness,
 } from '../../rooms/__tests__/room-test-harness.js';
 import { DirectChats } from '../../rooms/direct-chat/direct-chats.js';
+import { eq, roomEntries } from '@dorkos/db';
+import {
+  addEverOutside,
+  setEverOutsideDb,
+} from '../../core/turn-power/mark-record/ever-outside.js';
 import { deliverNotifyDm, type NotifyDmDeps, type NotifyDmOutcome } from '../notify-dm.js';
 
 const ANA_PATH = '/agents/ana';
@@ -170,6 +175,29 @@ describe('deliverNotifyDm', () => {
       reason: 'DM_UNAVAILABLE',
       error: expect.stringContaining('SQLITE_BUSY'),
     });
+  });
+
+  it('keeps what the chat that wrote it had on its record, and marks nobody with it', () => {
+    const { harness, deps } = setup();
+    setEverOutsideDb(harness.db);
+    onTestFinished(() => setEverOutsideDb(undefined));
+    addEverOutside('chat-page', [{ kind: 'web', host: 'example.com' }]);
+    const kept = (sessionId?: string, recordOf?: string[]) => {
+      const from = { ...(sessionId ? { sessionId } : {}), ...(recordOf ? { recordOf } : {}) };
+      const sent = deliverNotifyDm({ agentId: ANA_ID, message: 'Done.', ...from }, deps);
+      if (!sent.ok) throw new Error('not sent');
+      return harness.db
+        .select({ ever: roomEntries.writerEverOutside, now: roomEntries.writerSources })
+        .from(roomEntries)
+        .where(eq(roomEntries.id, sent.entryId))
+        .get();
+    };
+    const page = JSON.stringify([{ kind: 'web', host: 'example.com' }]);
+    expect(kept('chat-page')).toEqual({ ever: page, now: null });
+    expect(kept('chat-clean')).toEqual({ ever: '[]', now: null });
+    expect(kept()).toEqual({ ever: null, now: null });
+    // The chats a held message was written in, when no turn is sending it now.
+    expect(kept(undefined, ['chat-clean', 'chat-page'])).toEqual({ ever: page, now: null });
   });
 
   describe('the Direct chat it lands in (rule S12, DOR-2997)', () => {

@@ -13,6 +13,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { eq, roomSessions, turnRuns, type Db } from '@dorkos/db';
 import { createTestDb } from '@dorkos/test-utils/db';
 import { RulesRequestFrameSchema, readRulesCopy } from '@dorkos/shared/wire/rules';
+import { setChatTurnRecordDb } from '../../../services/core/turn-power/chat-row/chat-turn-record.js';
 import { homeComputers } from '../../../services/core/hub-relay/index.js';
 import {
   HomeRules,
@@ -31,6 +32,7 @@ import {
   createBackgroundCalls,
   setBackgroundCalls,
 } from '../../agent-tool-reach/background-call-reads.js';
+import { chatMarksKept } from '../remote-chat-marks.js';
 import { reconcileRemoteRuns } from '../remote-reconcile.js';
 import { remoteRenewals } from '../remote-renewals.js';
 
@@ -50,6 +52,7 @@ let statusSeq = 0;
 
 beforeEach(() => {
   db = createTestDb();
+  setChatTurnRecordDb(db);
   paused = false;
   installRunRecord(db, { epoch: 'home-boot', ownerHolds: () => true });
   setBackgroundCalls(createBackgroundCalls({ db, homeOf: () => undefined, paused: () => paused }));
@@ -66,6 +69,7 @@ beforeEach(() => {
 afterEach(() => {
   setBackgroundCalls(undefined);
   uninstallRunRecord();
+  setChatTurnRecordDb(undefined);
 });
 
 const endChat = (): void => {
@@ -118,6 +122,8 @@ describe('R4: a run waiting for its computer when its chat ends', () => {
     expect(read(runId)).toMatchObject({ status: 'ended', ending: 'stopped' });
     // Decided, so nothing continues it in a chat that is over.
     expect(read(runId).recoveryDecidedAt).not.toBeNull();
+    // What it read may be among what is owed.
+    expect(chatMarksKept(CHAT)).toMatchObject({ outsider: true });
   });
 
   it('is cancelled, never put back in line, when it had not started', () => {

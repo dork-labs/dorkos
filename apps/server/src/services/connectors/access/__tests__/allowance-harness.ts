@@ -24,6 +24,7 @@ import type { ConnectorExternalAccountRef } from '@dorkos/shared/connector-provi
 import type { StreamEvent } from '@dorkos/shared/types';
 import { FakeConnectorProvider } from '@dorkos/test-utils';
 import { ApprovalService } from '../../../core/approvals/index.js';
+import { ActivityService } from '../../../record/activity/activity-service.js';
 import { composeRegistry, type CapabilityRegistry } from '../../../core/capabilities/index.js';
 import {
   initCapabilityTierGate,
@@ -42,6 +43,7 @@ import {
 } from '../../../core/turn-power/live-outsider-turns.js';
 import { resetChainOrigins } from '../../../core/turn-power/turn-start-marks.js';
 import { setShouldAskActivity } from '../../../core/prompts/should-ask.js';
+import { cardCoversTurn } from '../../../core/prompts/team-write-turn-yes.js';
 import { setAllowanceCardCheck } from '../../../runtimes/allowance-card.js';
 import { wireAllowanceGate } from '../../../../startup/steps/capability-wiring/allowance-gate.js';
 import {
@@ -58,12 +60,16 @@ import { ConnectorRegistry } from '../../registry.js';
 import { createServerPrincipal } from '../../principal/server-principal.js';
 import type { ServerPrincipalProof } from '../../../core/connections-lease/index.js';
 import { agentShellPart, type AgentShellHarness } from './allowance-harness-shell.js';
+import { linearSyncPart, type LinearSyncHarness } from './allowance-harness-sync.js';
 import { ConnectorExecutionAuthorizationService } from '../../execution/authorization-service.js';
 import type { ConnectorExecutionBroker } from '../../execution/execution-broker.js';
 import type { ConnectorAccessQueryService } from '../../execution/access-query-service.js';
 import { connectorExecutionDomain } from '../../execution/execution-capabilities.js';
 import { agentShellDomain } from '../../agent-shell/agent-shell-capabilities.js';
 import { setLiveAllowanceReader } from '../allowance-preflight.js';
+import { setTeamWriteSyncCheck } from '../team-write-preflight.js';
+import { setQuietSyncChecks } from '../team-writes/team-write-run.js';
+import { setTeamWritesReady } from '../team-writes-store.js';
 
 export const OWNER = { kind: 'local_install', installationId: 'install-a' } as const;
 export const TRACKER = 'connection-tracker';
@@ -83,6 +89,8 @@ export const PLANTED = 'zephyr-marmalade';
 
 export const REV = {
   create: 'rev-create',
+  /** The create action as a later catalog might list it: any argument passes its schema. */
+  createOpen: 'rev-create-open',
   update: 'rev-update',
   /** The update action as a later catalog might list it: any argument passes its schema. */
   updateOpen: 'rev-update-open',
@@ -156,6 +164,8 @@ export interface HarnessCall {
 export interface AllowanceHarness extends AgentShellHarness {
   /** The test's database. */
   readonly db: Db;
+  /** The checked Linear queries the server itself sends, and what Linear answers. */
+  readonly linear: LinearSyncHarness;
   /** The fake provider's instance id. */
   readonly providerId: string;
   /** Who started each chat's chain. */
@@ -198,8 +208,8 @@ export interface AllowanceHarness extends AgentShellHarness {
   listOperations(chat: string, connectionId: string): Promise<unknown>;
   /** Every call that reached the app, with the surface it was recorded under. */
   calls(): HarnessCall[];
-  /** Run `fn` while each later call is at the app; `undefined` stops. */
-  setDuringCall(fn: (() => void) | undefined): void;
+  /** Run `fn` while each later call is at the app; what it returns is a write's answer. */
+  setDuringCall(fn: (() => unknown) | undefined): void;
   /** The chat's own runtime principal, as its MCP tools carry it. */
   principalFor(chat: string): ServerPrincipalProof;
 }
@@ -207,7 +217,7 @@ export interface AllowanceHarness extends AgentShellHarness {
 /** How a test file sets the harness up. */
 export interface AllowanceHarnessOptions {
   /**
-   * Keep the chain-origin reader boot wires (`chainOriginOf`), so a test drives real turn starts.
+   * Keep the chain-origin reader boot wires (`liveChainOriginOf`), so a test drives real turn starts.
    * Otherwise each chat's origin is the one {@link AllowanceHarness.markedChat} names.
    */
   realOrigins?: boolean;
@@ -219,12 +229,13 @@ export function useAllowanceHarness(options: AllowanceHarnessOptions = {}): Allo
   let approvals: ApprovalService;
   let registry: CapabilityRegistry;
   let providerId: string;
+  let linear: LinearSyncHarness;
   const origins = new Map<string, AllowanceChainOrigin>();
   let live: { teams: string[] } | undefined;
   let readsFail = false;
   const calls: HarnessCall[] = [];
   // Runs while a call is at the app, as a turn ending mid-call would.
-  let duringCall: (() => void) | undefined;
+  let duringCall: (() => unknown) | undefined;
   // The agent-shell doors' reads and calls (DOR-5645), over this harness's registry.
   const shellPart = agentShellPart(() => ({ registry, approvals }), principalFor, AGENT, TRACKER);
   const approvalsSeen: unknown[] = [];
@@ -244,7 +255,7 @@ export function useAllowanceHarness(options: AllowanceHarnessOptions = {}): Allo
         surface: request.surface,
         principal: request.principal,
       });
-      duringCall?.();
+      const answer = duringCall?.();
       if (request.capabilityId !== 'connectors.execute_read') approvalsSeen.push(request.approval);
       if (request.capabilityId === 'connectors.execute_read') {
         if (readsFail) throw new Error('the app answered with an error');
@@ -267,7 +278,7 @@ export function useAllowanceHarness(options: AllowanceHarnessOptions = {}): Allo
       return {
         logicalOperationId: 'op-write',
         attemptCount: 1,
-        result: { status: 'success', data: {} },
+        result: answer ?? { status: 'success', data: {} },
       };
     }
   );
@@ -370,6 +381,7 @@ export function useAllowanceHarness(options: AllowanceHarnessOptions = {}): Allo
         .run();
     }
     revision(REV.create, 'LINEAR_CREATE_LINEAR_ISSUE', 'write');
+    revision(REV.createOpen, 'LINEAR_CREATE_LINEAR_ISSUE', 'write', undefined, { type: 'object' });
     revision(REV.update, 'LINEAR_UPDATE_ISSUE', 'write');
     revision(REV.updateOpen, 'LINEAR_UPDATE_ISSUE', 'write', undefined, { type: 'object' });
     revision(REV.comment, 'LINEAR_CREATE_LINEAR_COMMENT', 'write');
@@ -380,7 +392,10 @@ export function useAllowanceHarness(options: AllowanceHarnessOptions = {}): Allo
     revision(REV.mailSend, 'LINEAR_CREATE_LINEAR_ISSUE', 'write', { id: MAIL, toolkit: 'gmail' });
     revision(REV.archive, 'LINEAR_ARCHIVE_ISSUE', 'destructive');
     revision(REV.hardDelete, 'LINEAR_DELETE_LINEAR_ISSUE', 'destructive');
-    approvals = new ApprovalService(db, { describeCapability: (id) => registry.get(id) });
+    approvals = new ApprovalService(db, {
+      describeCapability: (id) => registry.get(id),
+      coversTurn: cardCoversTurn,
+    });
     initCapabilityTierGate({ approvals });
     initPermissionGate({
       readConfig: () => ({ preset: 'trusted', defaults: { areas: {}, actions: {} } }),
@@ -389,7 +404,13 @@ export function useAllowanceHarness(options: AllowanceHarnessOptions = {}): Allo
     const authorization = new ConnectorExecutionAuthorizationService(db, connectorRegistry, {
       ownsAgent: () => false,
     });
-    const broker = { execute } as unknown as ConnectorExecutionBroker;
+    // Checked queries run through the real broker, over a scripted Linear.
+    linear = linearSyncPart(db, { provider, registry: connectorRegistry, authorization });
+    const { linearQuery, executeCheckedQuery } = linear;
+    const broker = { execute, executeCheckedQuery } as unknown as ConnectorExecutionBroker;
+    const activity = new ActivityService(db);
+    const wire = () => wireAllowanceGate(authorization, broker, db, linearQuery, activity);
+    linear.wireAsBoot = wire;
     const deps: Record<string, unknown> = {
       connectorExecutionDeps: {
         authorization,
@@ -405,7 +426,7 @@ export function useAllowanceHarness(options: AllowanceHarnessOptions = {}): Allo
           },
         } as unknown as ConnectorAccessQueryService,
         // The boot wiring itself, so a test fails if boot ever drops part of it.
-        allowance: wireAllowanceGate(authorization, broker, db),
+        allowance: wire(),
       },
       ...shellPart.deps,
     };
@@ -423,6 +444,9 @@ export function useAllowanceHarness(options: AllowanceHarnessOptions = {}): Allo
     setAllowanceChainOrigin(() => 'unknown');
     setLiveAllowanceReader(() => undefined);
     setAllowanceCardCheck(undefined);
+    setTeamWriteSyncCheck(undefined);
+    setQuietSyncChecks(undefined);
+    setTeamWritesReady(undefined);
     resetCapabilityTierGate();
     resetPermissionGate();
     resetChosenTurns();
@@ -522,6 +546,9 @@ export function useAllowanceHarness(options: AllowanceHarnessOptions = {}): Allo
   return {
     get db() {
       return db;
+    },
+    get linear() {
+      return linear;
     },
     get providerId() {
       return providerId;

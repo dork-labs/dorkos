@@ -51,6 +51,7 @@ import { logger } from '../../../../lib/logger.js';
 import type { ComputerRules } from '../rules-copy/computer-rules.js';
 import type { HeldTurn, HeldTurns } from './held-turns.js';
 import { strictestOf } from './rules-holder-feed.js';
+import type { StartPrompts } from './start-prompts.js';
 
 /** How long a stop waits for its runtime before the chat's processes are ended (O9). */
 const STOP_WAIT_MS = 10_000;
@@ -130,6 +131,8 @@ export interface TurnTakerDeps {
 export interface TurnTakerParts {
   rules: Pick<ComputerRules, 'validCopy' | 'decides' | 'versionHeld' | 'end'>;
   turns: HeldTurns;
+  /** Keeps the prompt text a start carried, for its turn to read. */
+  prompts: Pick<StartPrompts, 'took'>;
   askStop(runId: string): void;
 }
 
@@ -166,6 +169,8 @@ async function within<T>(work: Promise<T>, ms: number): Promise<T | undefined> {
 /** Serves the home's turn requests on an agent computer. */
 export class TurnTaker {
   private readonly chats = new Map<string, KnownChat>();
+  /** The stops of whole runs under way: one asked again meanwhile gets the same answer. */
+  private readonly stops = new Map<string, Promise<InterruptReceipt>>();
 
   /**
    * Hold what it reads.
@@ -234,7 +239,8 @@ export class TurnTaker {
   }
 
   /** Take a run, or refuse it. Nothing is awaited before the run is held. */
-  private async start({ run }: TurnStartRun): Promise<TurnStartAnswer> {
+  private async start(start: TurnStartRun): Promise<TurnStartAnswer> {
+    const { run } = start;
     const { turns, rules } = this.parts;
     const { runId } = run;
     const refusal = this.deps.refusal();
@@ -251,10 +257,14 @@ export class TurnTaker {
     const face = this.deps.face();
     if (!face) throw new Error('This computer’s face is not built yet');
     turns.take(run);
+    this.parts.prompts.took(start);
+    // A task's frame comes as a block, left out of the request's own append.
+    const append = [run.systemPromptAppend, start.blocks.taskAppend].filter(Boolean).join('\n\n');
     const permissionCeiling = strictestOf(run.permissionCeiling, copy.rules.level);
     try {
       const answer = await face.start({
         ...run,
+        ...(append ? { systemPromptAppend: append } : {}),
         ...(permissionCeiling !== undefined ? { permissionCeiling } : {}),
         ...(run.unattended || copy.rules.unattended ? { unattended: true } : {}),
       });
@@ -266,8 +276,29 @@ export class TurnTaker {
     }
   }
 
-  /** Stop one run, or one item of it (O9). */
-  private async stop(request: TurnStopRequest): Promise<InterruptReceipt> {
+  /**
+   * Stop a run whose rules changed or ended here, as the home's stop does.
+   *
+   * @param runId - The run.
+   * @returns Whether its turn is known to be over.
+   */
+  async stopRun(runId: string): Promise<boolean> {
+    return (await this.stop({ op: 'turn.stop', runId })).outcome !== 'unconfirmed';
+  }
+
+  /** Stop one run, or one item of it. */
+  private stop(request: TurnStopRequest): Promise<InterruptReceipt> {
+    const { runId, backgroundWorkId } = request;
+    if (backgroundWorkId !== undefined) return this.stopNow(request);
+    const going = this.stops.get(runId);
+    if (going) return going;
+    const stop = this.stopNow(request).finally(() => this.stops.delete(runId));
+    this.stops.set(runId, stop);
+    return stop;
+  }
+
+  /** The stop itself (O9). */
+  private async stopNow(request: TurnStopRequest): Promise<InterruptReceipt> {
     const { turns } = this.parts;
     const { runId, backgroundWorkId } = request;
     const run = turns.get(runId);
@@ -362,6 +393,7 @@ export class TurnTaker {
         runId: run.runId,
         runtime,
       });
+      run.unconfirmed = true;
       return { outcome: 'unconfirmed', runtime };
     }
     const closed: InterruptReceipt =

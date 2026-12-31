@@ -22,6 +22,19 @@ import { asc, computerOutbox, eq, sql, type Db } from '@dorkos/db';
 import { COMPUTER_STATUS_MAX_OWED } from '@dorkos/shared/wire/status';
 import { monotonicFactory } from 'ulidx';
 
+/** The marks that say a turn read, or answers, words from outside the team. */
+const OUTSIDE_MARKS = ['outsider', 'cleared_read', 'outside_text', 'room_words'] as const;
+
+/**
+ * Whether an entry's body is a record that marks its chat as holding outside words.
+ *
+ * @param body - A record, or a fact, which never is one.
+ */
+export function raisesOutsideMark(body: unknown): boolean {
+  const { kind, raised } = body as { kind?: unknown; raised?: { mark?: unknown } };
+  return kind === 'mark_raised' && OUTSIDE_MARKS.some((mark) => mark === raised?.mark);
+}
+
 /**
  * Most entries before the outbox is full.
  *
@@ -156,6 +169,22 @@ export class ComputerOutbox {
       )
       .get();
     return row !== undefined;
+  }
+
+  /** The run of each outside mark waiting here ({@link raisesOutsideMark}); `null` for one with none. */
+  marksOwed(): (string | null)[] {
+    const mark = sql`json_extract(${computerOutbox.body}, '$.raised.mark')`;
+    return this.db
+      .selectDistinct({ runId: computerOutbox.runId })
+      .from(computerOutbox)
+      .where(
+        sql`${computerOutbox.kind} = 'record' AND json_extract(${computerOutbox.body}, '$.kind') = 'mark_raised' AND ${mark} IN (${sql.join(
+          OUTSIDE_MARKS.map((one) => sql`${one}`),
+          sql`, `
+        )})`
+      )
+      .all()
+      .map((row) => row.runId);
   }
 
   /** What the status reports: the runs owed, and whether the outbox is full. */

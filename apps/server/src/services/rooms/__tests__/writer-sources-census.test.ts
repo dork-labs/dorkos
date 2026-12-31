@@ -2,8 +2,10 @@
  * Only the server sets a room post's `writer_sources` (spec `fewer-asks` §8.2.1): the writer, in
  * the insert's own transaction, from its own record of the chats that wrote the post, and the
  * Community mirror, which stores its stranger source on import and widens the set on an edit.
- * Every other writer of `room_entries` leaves the column alone, so no route, tool, mini app or
- * room-files sync can set it. A new writer of the table fails here until it is placed.
+ * `writer_ever_outside`, beside it, follows the same rule. Every other writer of `room_entries`
+ * leaves both columns alone, so no route, tool, mini app or room-files sync can set them. A new
+ * writer of the table fails here until it is placed. The post's `chain_origin` is the room writer's
+ * alone: a row any other writer adds has none.
  *
  * @vitest-environment node
  */
@@ -43,6 +45,12 @@ function sourcesUnder(dir: string): string[] {
   });
 }
 
+/** Who sets `writer_ever_outside`: an imported post has no writer chat here, so it keeps none. */
+const SETS_EVER = [
+  'apps/server/src/services/communities/remote/mirror-store/redactions.ts',
+  'apps/server/src/services/rooms/messages/room-entry-writer.ts',
+];
+
 describe('who writes room_entries.writer_sources', () => {
   const files = ROOTS.flatMap(sourcesUnder).map((file) => ({
     file,
@@ -54,6 +62,7 @@ describe('who writes room_entries.writer_sources', () => {
     expect(writers.sort()).toEqual(Object.keys(WRITERS).sort());
     for (const { file, text } of files.filter(({ file }) => file in WRITERS)) {
       expect(/\bwriterSources\b/.test(text), file).toBe(WRITERS[file] === 'sets-from-server-state');
+      expect(/\bchainOrigin\b/.test(text), file).toBe(file.endsWith('/room-entry-writer.ts'));
     }
   });
 
@@ -70,9 +79,17 @@ describe('who writes room_entries.writer_sources', () => {
         /INSERT\s+INTO\s+room_entries\s*\([^)]*\bwriter_sources\b/.test(text);
       expect(sets, file).toBe(false);
     }
+    const ever = files.filter(
+      ({ file, text }) => file in WRITERS && /\bwriterEverOutside\b/.test(text)
+    );
+    expect(ever.map(({ file }) => file).sort()).toEqual(SETS_EVER);
     // The writer works the value out from its own record of the verified chats, never from input.
     const writer = files.find(({ file }) => file.endsWith('room-entry-writer.ts'))!.text;
     expect(writer).toMatch(/const writerSources = writerSourcesOf\(/);
-    expect(writer).not.toMatch(/input\.writerSources|opts\??\.writerSources/);
+    expect(writer).toMatch(/const writerEverOutside = writerEverOutsideOf\(/);
+    expect(writer).toMatch(/const chainOrigin = postOriginOf\(/);
+    expect(writer).not.toMatch(
+      /(?:input|opts)\??\.(?:writerSources|writerEverOutside|chainOrigin)/
+    );
   });
 });

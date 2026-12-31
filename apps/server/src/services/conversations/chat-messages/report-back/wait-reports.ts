@@ -179,7 +179,7 @@ export class WaitReports {
       return this.journal?.dropWaits(sessionId, this.host.now(), into);
     } catch (err) {
       logger.warn('[chat report-back] saved waits could not be ended', logError(err));
-      return { marks: { outsider: true }, outsideWords: true };
+      return { marks: { outsider: true }, outsideWords: true, chainOrigin: 'unknown' };
     }
   }
 

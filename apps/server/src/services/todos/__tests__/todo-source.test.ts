@@ -54,6 +54,7 @@ describe('todo source', () => {
       roomId: 'room-1',
       author: 'Dalton',
       marks: {},
+      passedOn: [],
       text: 'Ship the fix',
     });
   });
@@ -66,6 +67,26 @@ describe('todo source', () => {
     entry('e4', 'a-agent', 'clean', '{}');
     expect(readTodoSourceFacts(db, 'e4')!.marks).toEqual({});
     expect(readTodoSourceFacts(db, 'missing')).toBeUndefined();
+  });
+
+  it('passes on what an agent’s post kept, unknown when it kept nothing or was marked', () => {
+    const page = [{ kind: 'web', host: 'example.com' }];
+    const kept = (id: string, value: string) =>
+      db.$client
+        .prepare('UPDATE room_entries SET writer_ever_outside = ? WHERE id = ?')
+        .run(value, id);
+    const passedOn = (id: string) => readTodoSourceFacts(db, id)!.passedOn;
+    entry('p1', 'a-agent', 'clean', '{}');
+    expect(passedOn('p1')).toEqual([{ kind: 'unknown' }]);
+    kept('p1', '[]');
+    expect(passedOn('p1')).toEqual([]);
+    kept('p1', JSON.stringify(page));
+    expect(passedOn('p1')).toEqual(page);
+    entry('p2', 'a-agent', 'marked', '{"outsider":true}');
+    kept('p2', '[]');
+    expect(passedOn('p2')).toEqual([{ kind: 'unknown' }]);
+    entry('p3', 'a-guest', 'hello');
+    expect(passedOn('p3')).toEqual([{ kind: 'unknown' }]);
   });
 
   it('reads the owner as the local person when no owner account exists', () => {

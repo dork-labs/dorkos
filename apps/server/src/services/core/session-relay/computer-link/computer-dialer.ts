@@ -22,6 +22,8 @@
  * - **Its turns** come from the home only (W20 S2): the turn taker serves the
  *   home's turn requests, the held runs see every fact before the outbox does,
  *   and the home's answer to a run's `ended` lets that run go.
+ * - **A pause and a change of settings** come from the home too (W19): a pause
+ *   is acknowledged once every turn of the agent here is known to be over.
  * - **Its reports reach the outbox in the order its home needs**: a run's
  *   `started` before any record about it, and every record kept while the disk
  *   took none before a run's `ended`.
@@ -35,6 +37,8 @@ import type { Db } from '@dorkos/db';
 import type { ComputerAsks } from '@dorkos/shared/computer-asks';
 import type { RelayComputerFrame, RelayWebFrame } from '@dorkos/shared/session-relay';
 import type { AgentComputerFeature } from '@dorkos/shared/wire/features';
+import type { PauseConfigFrame } from '@dorkos/shared/wire/pause-config';
+import type { TurnRequestFrame } from '@dorkos/shared/wire/turns';
 import { logger } from '../../../../lib/logger.js';
 import { SERVER_VERSION } from '../../../../lib/version.js';
 import { AgentComputerReadServer } from '../agent-computer-server.js';
@@ -50,12 +54,21 @@ import { RelayDialer } from '../relay-dialer.js';
 import { RELAY_NOT_FOUND } from '../relay-errors.js';
 import { ComputerRules } from '../rules-copy/computer-rules.js';
 import { RulesDisk } from '../rules-copy/rules-disk.js';
+import { chatEnder } from '../runner-lease/end-chats.js';
 import { composeRunnerLeases, leasesFollowPin } from '../runner-lease/compose-leases.js';
 import type { LeaseHolders } from '../runner-lease/compose-leases.js';
 import { wireComputerAsks } from '../wire-clients/asks-client.js';
 import { computerReport } from '../wire-clients/computer-report.js';
 import { HeldTurns } from '../wire-clients/held-turns.js';
+import { LiveRules, type LiveRulesDeps } from '../wire-clients/live-rules.js';
+import { LocalMarks, type LocalMarksDeps } from '../wire-clients/local-marks.js';
 import { rulesHolderFeed, type RulesHolderFeed } from '../wire-clients/rules-holder-feed.js';
+import {
+  applyComputerConfigView,
+  PauseConfigServed,
+  type ComputerPauseEntry,
+} from '../wire-clients/hub-served.js';
+import { StartPrompts } from '../wire-clients/start-prompts.js';
 import { TurnTaker, type TurnTakerDeps } from '../wire-clients/turn-taker.js';
 import {
   wireDispatcherFeed,
@@ -78,8 +91,15 @@ export interface ComputerDialerOptions {
   /** The runtime registry the reads find a chat's runtime in. */
   registry: ChatRuntimes;
   /** This computer's face, runtimes and chats, as the turn taker reads them. */
-  turns: TurnTakerDeps;
-  /** Ends every chat under an agent's folder when its runner lease ends (W18). */
+  turns: TurnTakerDeps & {
+    raiseRules: LiveRulesDeps['raise'];
+    chatMarked: LocalMarksDeps['chatMarked'];
+  };
+  /** This computer's pause set: which agents no turn may start for. */
+  pauses: { hold(entry: ComputerPauseEntry): void; lift(agentId: string): void };
+  /** This computer's own settings, which the home's settings notice is applied over. */
+  settings: Parameters<typeof applyComputerConfigView>[1];
+  /** Ends every chat under an agent's folder, when its runner lease ends (W18) or it is paused. */
   endChatsUnder: LeaseHolders['endChatsUnder'];
   /** Opens the socket; the real WebSocket by default. */
   connect?: RelayDialerDeps['connect'];
@@ -103,6 +123,8 @@ export interface ComputerLink {
   dispatcher: WireDispatcherFeed;
   /** Builds and checks each turn's rules object (P2). */
   turnRules: RulesHolderFeed;
+  /** The prompt text each start carried. */
+  prompts: StartPrompts;
   /** The runs held for the home; `changed` sends the status now. */
   turns: HeldTurns;
   /** The asks port over the wire (W14). */
@@ -138,6 +160,12 @@ const SENT_REPORTS = [
   'asks.raise',
 ] as const satisfies readonly AgentComputerFeature[];
 
+/** The home's pause, resume and settings notice, which it serves beside the turns (W19). */
+const PAUSE_AND_CONFIG = [
+  'agent.pause',
+  'config.changed',
+] as const satisfies readonly AgentComputerFeature[];
+
 /** The owner's web requests, which an agent computer does not serve. */
 const NO_WEB_REQUESTS: RelayRequestServer = {
   features: () => [],
@@ -148,6 +176,12 @@ const NO_WEB_REQUESTS: RelayRequestServer = {
   closeAll: () => undefined,
   endStream: () => false,
 };
+
+/** Whether a request is a pause, a resume or the settings notice, rather than a turn's. */
+function isPauseOrConfig(frame: TurnRequestFrame | PauseConfigFrame): frame is PauseConfigFrame {
+  const { op } = frame.request;
+  return op === 'agent.pause' || op === 'agent.resume' || op === 'config.changed';
+}
 
 /**
  * Compose an agent computer's link to its home. Nothing dials until
@@ -163,11 +197,12 @@ export function composeComputerLink(options: ComputerDialerOptions): ComputerLin
   // Every copy an earlier boot left is gone before any copy is taken (§5.6).
   const disk = new RulesDisk(() => dorkHome);
   disk.clearAtBoot();
-  const rules = new ComputerRules({
+  const rules: ComputerRules = new ComputerRules({
     pin: () => readRelayPin(dorkHome),
     agents,
     leases: { holds: (agentId) => leases.holds(agentId) },
     disk,
+    landed: (runId) => live.check(runId),
     ...(options.steady ? { steady: options.steady } : {}),
     ...(options.wall ? { wall: options.wall } : {}),
   });
@@ -211,13 +246,58 @@ export function composeComputerLink(options: ComputerDialerOptions): ComputerLin
     },
     saved: (runId, kind) => outbox.holdsFact(runId, kind),
     chatKeyOf,
+    marksOwed: (chat) => localMarks.owedFor(chat),
     lost: () => records.lost(),
   });
   const dispatcher = wireDispatcherFeed(turns);
+  const prompts = new StartPrompts();
   const taker = new TurnTaker(options.turns, {
     rules,
     turns,
+    prompts,
     askStop: (runId) => dispatcher.askStop(runId),
+  });
+  // Each running turn is held to its copy as the home changes, renews or ends it.
+  const live: LiveRules = new LiveRules({
+    rules,
+    turns,
+    raise: options.turns.raiseRules,
+    stop: (runId) => taker.stopRun(runId),
+  });
+  const unwatchRules = live.watch();
+  const { chatMarked } = options.turns;
+  const localMarks: LocalMarks = new LocalMarks({ outbox, turns, live, chatMarked });
+  const endChats = chatEnder(async (agentId) => {
+    const root = agents.agentRootOf(agentId);
+    return (root && (await options.endChatsUnder(root, () => {}))) || false;
+  });
+  const stopRunsOf = async (agentId: string): Promise<boolean> => {
+    const theirs = turns
+      .all()
+      .filter((run) => run.state !== 'ended' && turns.agentOf(run.runId) === agentId)
+      // One whose runtime said it stopped is over, though its turn has yet to say so.
+      .filter(({ stopped }) => !stopped || stopped.outcome === 'unconfirmed');
+    return (await Promise.all(theirs.map(({ runId }) => taker.stopRun(runId)))).every(Boolean);
+  };
+  const pauseAndConfig = new PauseConfigServed({
+    pause: async (entry) => {
+      const { agentId } = entry;
+      // Held first, so no turn of the agent starts while the ones going on are stopped.
+      options.pauses.hold(entry);
+      const stopped = await stopRunsOf(agentId);
+      // Then its chats are ended, so none can open a turn of its own, and a turn one
+      // opened meanwhile, which may not have been held here yet, is over with it.
+      const over = stopped && (await endChats(agentId, 'paused')) && (await stopRunsOf(agentId));
+      if (!over) throw new Error('A turn of this agent may still be running');
+    },
+    resume: (agentId) => options.pauses.lift(agentId),
+    agent: (agentId) => {
+      // The folder is the same with no copy here yet, so the pause holds once one arrives.
+      const home = agents.homeFor(agentId);
+      const placed = agents.placed().find((agent) => agent.id === agentId);
+      return home === undefined ? undefined : { home, name: placed?.name };
+    },
+    applyConfig: (view) => applyComputerConfigView(view, options.settings),
   });
   // Whether the home answered this connection's first status. Before that the
   // two have agreed nothing, so an ask would be refused for good, not sent again.
@@ -233,7 +313,13 @@ export function composeComputerLink(options: ComputerDialerOptions): ComputerLin
     reads: new AgentComputerReadServer(computerReadDeps(options.registry)),
     agents,
     rules,
-    turns: taker,
+    turns: {
+      features: () => [...taker.features(), ...PAUSE_AND_CONFIG],
+      handle: (frame, emit) =>
+        isPauseOrConfig(frame)
+          ? void pauseAndConfig.handle(frame, emit)
+          : taker.handle(frame, emit),
+    },
     leases,
     // Attached on the first status answer, detached when the connection ends.
     outbox: {
@@ -269,16 +355,21 @@ export function composeComputerLink(options: ComputerDialerOptions): ComputerLin
     reports: {
       ...intoOutbox,
       report: (fact) => turns.report(fact),
-      record: (record) => records.record(record),
+      record: (record) => {
+        records.record(record);
+        localMarks.saved(record);
+      },
     },
     dispatcher,
-    turnRules: rulesHolderFeed(rules, turns, chatKeyOf),
+    turnRules: rulesHolderFeed(rules, turns, live, chatKeyOf),
+    prompts,
     turns,
     asks,
     report,
     keepUp: () => dialer.keepUp(),
     close: () => {
       closed = true;
+      unwatchRules();
       records.close();
       dialer.close();
       leases.clear();

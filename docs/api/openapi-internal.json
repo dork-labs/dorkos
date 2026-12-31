@@ -3729,6 +3729,12 @@
                         },
                         "cardShown": {
                           "type": "boolean"
+                        },
+                        "valuesStored": {
+                          "type": "boolean",
+                          "enum": [
+                            true
+                          ]
                         }
                       },
                       "required": [
@@ -3777,6 +3783,12 @@
                         },
                         "cardShown": {
                           "type": "boolean"
+                        },
+                        "valuesStored": {
+                          "type": "boolean",
+                          "enum": [
+                            true
+                          ]
                         }
                       },
                       "required": [
@@ -5669,7 +5681,7 @@
           "Permissions"
         ],
         "summary": "Read the trusted sources",
-        "description": "Every place the owner trusts, oldest added first: a connected account, a host (optionally one owner or repo on it), a folder on this computer, or an MCP server bound to the endpoint it was added with (a fingerprint only). A read from one does not mark the turn of an agent the owner made. It comes a page at a time (limit, at most 200): pass nextCursor back as cursor; nextCursor is null on the last one. Only a person, at this computer: an agent or a program holding a key is refused.",
+        "description": "Every place the owner trusts, oldest added first: a connected account, a host (optionally one owner or repo on it), a folder on this computer, or an MCP server bound to the endpoint it was added with (a fingerprint only). A read from one does not mark the turn of an agent the owner made, except the entries named in trustEnded: agents changed that app without asking. It comes a page at a time (limit, at most 200): pass nextCursor back as cursor; nextCursor is null on the last one. Only a person, at this computer: an agent or a program holding a key is refused.",
         "parameters": [
           {
             "schema": {
@@ -25857,8 +25869,8 @@
         "tags": [
           "Approvals"
         ],
-        "summary": "Read everything a pending Marketplace card is about",
-        "description": "The full list behind a Marketplace summary card: every reinstall or install and everything it would run, written out whole and swept for secrets, as the approval is bound to it. Only while the card is pending; 404 for any other approval.",
+        "summary": "Read the request text behind a pending card",
+        "description": "The request text behind a pending card. Marketplace cards answer any caller. Other cards answer the person.",
         "parameters": [
           {
             "schema": {
@@ -25873,7 +25885,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Read everything a pending Marketplace card is about result",
+            "description": "Read the request text behind a pending card result",
             "content": {
               "application/json": {
                 "schema": {
@@ -25923,7 +25935,7 @@
             }
           },
           "404": {
-            "description": "`not_found`: no pending card with a full list has that id.\n\nSays:\n\n- `not_found` (`APPROVAL_FULL_LIST_NOT_FOUND`): “No waiting card has a full list.”",
+            "description": "`not_found`: no pending card with a request text this caller may read has that id.\n\nSays:\n\n- `not_found` (`APPROVAL_FULL_LIST_NOT_FOUND`): “No waiting card has a full list.”",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -57808,15 +57820,62 @@
         ]
       },
       "ApprovalFullDetailResponse": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "text"
+                ]
+              },
+              "text": {
+                "type": "string",
+                "maxLength": 200000
+              }
+            },
+            "required": [
+              "kind",
+              "text"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "fields"
+                ]
+              },
+              "fields": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/ApprovalRequestField"
+                }
+              }
+            },
+            "required": [
+              "kind",
+              "fields"
+            ]
+          }
+        ]
+      },
+      "ApprovalRequestField": {
         "type": "object",
         "properties": {
-          "text": {
-            "type": "string",
-            "maxLength": 200000
+          "name": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
           }
         },
         "required": [
-          "text"
+          "name",
+          "value"
         ]
       },
       "PermissionsResponse": {
@@ -58741,6 +58800,12 @@
               ]
             }
           },
+          "trustEnded": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "nextCursor": {
             "type": [
               "string",
@@ -58751,6 +58816,7 @@
         },
         "required": [
           "trustedSources",
+          "trustEnded",
           "nextCursor"
         ]
       },

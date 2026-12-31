@@ -6,126 +6,25 @@
  * how a search and "Show changes" narrow it, and what each change writes.
  */
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { render, screen, cleanup, waitFor, within } from '@testing-library/react';
+import { screen, cleanup, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import '@testing-library/jest-dom/vitest';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import type { ReactNode } from 'react';
-import { createMockTransport } from '@dorkos/test-utils/mock-factories';
-import type {
-  PermissionActionEntry,
-  PermissionAreaEntry,
-  PermissionState,
-  PermissionsResponse,
-} from '@dorkos/shared/permissions';
-import { TransportProvider } from '@/layers/shared/model';
+import type { PermissionsResponse } from '@dorkos/shared/permissions';
 
-import { PermissionList } from '../ui/PermissionList';
+import {
+  type AreaId,
+  ROOMS,
+  TASKS,
+  action,
+  actionTitles,
+  answer,
+  area,
+  openRow,
+  renderList,
+  rowIds,
+} from './permission-list-fixtures';
 
 afterEach(() => cleanup());
-
-type AreaId = PermissionAreaEntry['id'];
-
-/** One action, following its area unless told otherwise. */
-function action(
-  area: AreaId,
-  id: string,
-  title: string,
-  state: PermissionState = 'allowed',
-  extra: Partial<PermissionActionEntry> = {}
-): PermissionActionEntry {
-  return {
-    id,
-    title,
-    tier: 'act',
-    resolved: { area, state, source: 'preset', layer: 'default' },
-    ...extra,
-  };
-}
-
-/** One area at the default layer. */
-function area(
-  id: AreaId,
-  label: string,
-  actions: PermissionActionEntry[] = [],
-  state: PermissionState = 'allowed',
-  extra: Partial<PermissionAreaEntry> = {}
-): PermissionAreaEntry {
-  return {
-    id,
-    label,
-    description: `About ${label}`,
-    floor: false,
-    kind: 'state',
-    actions,
-    resolved: { state, source: 'preset', layer: 'default' },
-    ...extra,
-  };
-}
-
-const ROOMS = area('rooms', 'Rooms', [
-  action('rooms', 'rooms.create', 'Open a room'),
-  action('rooms', 'rooms.archive', 'Archive a room'),
-]);
-const TASKS = area('tasks', 'Tasks & schedules', [
-  action('tasks', 'tasks.create', 'Create a schedule'),
-]);
-
-/** What the server answers: Trusted with nothing changed, unless told otherwise. */
-function answer(overview: Partial<PermissionsResponse>): PermissionsResponse {
-  return {
-    preset: 'trusted',
-    defaults: { areas: {}, actions: {} },
-    changeCount: 0,
-    filesAndCommands: {
-      stop: 'autonomy',
-      presetStop: 'autonomy',
-      runtimes: [],
-      exceptions: [],
-      followingAgentIds: [],
-    },
-    areas: [ROOMS, TASKS],
-    exceptions: [],
-    agentCount: 34,
-    ...overview,
-  };
-}
-
-function renderList(
-  overview: Partial<PermissionsResponse>,
-  props: Partial<Parameters<typeof PermissionList>[0]> = {}
-) {
-  const transport = createMockTransport();
-  vi.mocked(transport.getPermissions).mockResolvedValue(answer(overview));
-  const queryClient = new QueryClient({
-    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
-  });
-  const wrapper = ({ children }: { children: ReactNode }) => (
-    <QueryClientProvider client={queryClient}>
-      <TransportProvider transport={transport}>{children}</TransportProvider>
-    </QueryClientProvider>
-  );
-  render(<PermissionList scope={{ kind: 'default' }} {...props} />, { wrapper });
-  return transport;
-}
-
-/** Open one row by its name, and hand the row back. */
-async function openRow(id: string, name: RegExp) {
-  const row = await screen.findByTestId(`permission-row-${id}`);
-  await userEvent.click(within(row).getByRole('button', { name }));
-  return row;
-}
-
-const rowIds = (within_: HTMLElement) =>
-  within(within_)
-    .queryAllByTestId(/^permission-row-/)
-    .map((row) => row.dataset.testid!.replace('permission-row-', ''));
-
-const actionTitles = (row: HTMLElement) =>
-  within(row)
-    .getAllByRole('radiogroup')
-    .slice(1)
-    .map((group) => group.getAttribute('aria-label'));
 
 describe('the groups', () => {
   it('puts everyday areas first, and an area it has never heard of in setup', async () => {
@@ -277,7 +176,7 @@ describe('an open row', () => {
     });
     await openRow('tasks', /^Tasks/);
     const row = screen.getByTestId('permission-action-tasks.delete');
-    expect(within(row).getByText(/Always asks unless you set it here/)).toBeInTheDocument();
+    expect(within(row).getByText(/Asks unless you set it here/)).toBeInTheDocument();
 
     await userEvent.click(within(row).getByRole('radio', { name: 'Allow' }));
     await waitFor(() =>
@@ -288,28 +187,68 @@ describe('an open row', () => {
     );
   });
 
-  it('offers two choices, and says why, where Allow can’t be set', async () => {
-    renderList({
+  it('offers all three choices on an action, and two on an area that can’t be Allowed', async () => {
+    const transport = renderList({
       areas: [
         area('rooms', 'Rooms', [
           action('rooms', 'rooms.create', 'Open a room', 'ask', { alwaysAsks: true }),
+          action('rooms', 'ext_notes.wipe', 'Wipe notes', 'ask', {
+            alwaysAsks: true,
+            neverAllowed: true,
+            source: { kind: 'extension', id: 'notes', name: 'Notes' },
+          }),
+          action('rooms', 'shapes.apply', 'Switch to a Shape', 'ask', {
+            alwaysAsks: true,
+            neverAllowed: true,
+          }),
         ]),
-        area('reach', 'Reach & secrets', [], 'ask', { floor: true }),
+        area(
+          'reach',
+          'Reach & secrets',
+          [action('reach', 'reach.login', 'Change login', 'allowed')],
+          'ask',
+          { floor: true }
+        ),
+        area('safety', 'Safety limits', [], 'ask', { floor: true }),
       ],
     });
-    const choices = (el: HTMLElement) =>
-      within(el)
+    const choices = (el: HTMLElement, name: string) =>
+      within(within(el).getByRole('radiogroup', { name }))
         .getAllByRole('radio')
         .map((radio) => radio.textContent);
 
     const reach = await openRow('reach', /^Reach/);
-    expect(choices(reach)).toEqual(['Block', 'Ask']);
-    expect(within(reach).getByText('This can be Block or Ask.')).toBeInTheDocument();
+    expect(choices(reach, 'Reach & secrets')).toEqual(['Block', 'Ask']);
+    expect(
+      within(reach).getByText('The whole area can be Block or Ask. Each action can also be Allow.')
+    ).toBeInTheDocument();
+    const login = screen.getByTestId('permission-action-reach.login');
+    expect(choices(login, 'Change login')).toEqual(['Block', 'Ask', 'Allow']);
+    expect(within(login).getByText(/^Runs without asking you first/)).toBeInTheDocument();
+
+    const empty = await openRow('safety', /^Safety/);
+    expect(within(empty).getByText('This can be Block or Ask.')).toBeInTheDocument();
 
     await openRow('rooms', /^Rooms/);
     const create = screen.getByTestId('permission-action-rooms.create');
-    expect(choices(create)).toEqual(['Block', 'Ask']);
-    expect(within(create).getByText('This can be Block or Ask.')).toBeInTheDocument();
+    expect(choices(create, 'Open a room')).toEqual(['Block', 'Ask', 'Allow']);
+    expect(within(create).getByText(/Asks unless you set it here/)).toBeInTheDocument();
+    expect(within(create).queryByText(/^Runs without asking you first/)).toBeNull();
+    const wipe = screen.getByTestId('permission-action-ext_notes.wipe');
+    expect(choices(wipe, 'Wipe notes')).toEqual(['Block', 'Ask']);
+    expect(
+      within(wipe).getByText(/^Can’t be Allow, because an extension update/)
+    ).toBeInTheDocument();
+    const shape = screen.getByTestId('permission-action-shapes.apply');
+    expect(choices(shape, 'Switch to a Shape')).toEqual(['Block', 'Ask']);
+    expect(within(shape).getByText(/^Can’t be Allow, because DorkOS can’t tell/)).toBeVisible();
+    await userEvent.click(within(create).getByRole('radio', { name: 'Allow' }));
+    await waitFor(() =>
+      expect(transport.patchPermissionDefaults).toHaveBeenCalledWith({
+        actions: { 'rooms.create': 'allowed' },
+        surface: 'settings',
+      })
+    );
   });
 
   it('puts changes first and folds the reads of a long area', async () => {
@@ -341,7 +280,7 @@ describe('an open row', () => {
     await userEvent.click(
       within(screen.getByTestId('permission-action-rooms.r1')).getByRole('radio', { name: 'Block' })
     );
-    await within(row).findByRole('button', { name: 'Reset Read 1 to Rooms' });
+    await within(row).findByRole('button', { name: 'Reset Read 1' });
     expect(actionTitles(row).slice(-3)).toEqual(['Read 0', 'Read 1', 'Read 2']);
     await userEvent.click(within(row).getByRole('button', { name: 'Hide reads' }));
     expect(actionTitles(row).at(-1)).toBe('Read 1');
@@ -509,7 +448,7 @@ describe('narrowing the list', () => {
       { defaults: { areas: {}, actions: { 'rooms.create': 'allowed' } }, changeCount: 1 },
       { onlyChanges: true }
     );
-    const reset = await screen.findByRole('button', { name: 'Reset Open a room to Rooms' });
+    const reset = await screen.findByRole('button', { name: 'Reset Open a room' });
     vi.mocked(transport.getPermissions).mockResolvedValue(answer({}));
     await userEvent.click(reset);
     await waitFor(() =>

@@ -115,6 +115,8 @@ beforeEach(() => {
   setOutsideTextPort({ stopAt: (agentPath) => stops.get(agentPath) ?? 'ask' });
   // As startup wires it: the stop already applies §7.3.
   setTrustedSourcesPort({
+    appOf: () => undefined,
+    unaskedWritesIn: () => false,
     list: () => [],
     ownerMadeAt: () => true,
     outsideTextOff: (agentPath) => outsideTextStopFor(agentPath) === 'off',

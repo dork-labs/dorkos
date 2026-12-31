@@ -59,6 +59,12 @@ export const chatMessages = sqliteTable(
      * `"runtime-default"` when that was not known.
      */
     ceilingJson: text('ceiling_json').notNull(),
+    /**
+     * Who started the chain of the sending chat's turn when it sent, or when the turn a report
+     * speaks for ended. NULL when nobody recorded it, which a reader counts as `unknown`. Off the
+     * wire.
+     */
+    chainOrigin: text('chain_origin', { enum: ['team', 'stranger', 'unknown'] }),
     /** Server-only delivery owner; seat work never enters ordinary dispatch/recovery. */
     deliveryRoute: text('delivery_route', { enum: ['chat', 'seat'] })
       .notNull()

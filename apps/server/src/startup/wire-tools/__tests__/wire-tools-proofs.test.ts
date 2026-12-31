@@ -58,6 +58,7 @@ import {
   setBackgroundCalls,
 } from '../../agent-tool-reach/background-call-reads.js';
 import { createWireToolsServer } from '../wire-tools-server.js';
+import { holdsEveryMark } from './marks-held.fixture.js';
 
 const OWNER = 'acct_made_up_owner';
 const SOMEONE_ELSE = 'acct_made_up_teammate';
@@ -77,6 +78,7 @@ handComputerRecordRule(writesComputerRecord);
 /** A made-up action, on the hold list for this file only and never hub-owned. */
 const HELD_ONLY = 'probe.held';
 const holdList = HELD_IN_A_MARKED_TURN as Set<string>;
+holdsEveryMark();
 beforeAll(() => {
   holdList.add(HELD_ONLY);
 });

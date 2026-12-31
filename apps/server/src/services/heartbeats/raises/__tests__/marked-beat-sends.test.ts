@@ -4,6 +4,7 @@
  * mark counts as unknown, never as clean. Over a real database with a fake clock.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { eq } from 'drizzle-orm';
 import { createTestDb } from '@dorkos/test-utils/db';
 import { heartbeatBeats, type Db } from '@dorkos/db';
 import type { AdapterBinding } from '@dorkos/shared/relay-schemas';
@@ -150,6 +151,15 @@ describe('a held room raise, judged again when it sends', () => {
     expect(refused).not.toHaveBeenCalled();
   });
 
+  it('names the chats its beats ran in, for its readers’ records', async () => {
+    beat('b-clean', 0);
+    store.setBeatChat('b-clean', 'chat-night');
+    teamOnly = true;
+    await raiseThenGuest('b-clean');
+    expect(postFromTool.mock.calls[0]![2]).toMatchObject({ recordOf: ['chat-night'] });
+    expect(postFromTool.mock.calls[0]![2]).not.toHaveProperty('callerSessionId');
+  });
+
   it('posts a marked raise into a room still team-only with its mark kept', async () => {
     beat('b-marked', 1);
     teamOnly = true;
@@ -251,11 +261,23 @@ describe("a marked beat's note", () => {
 
 describe("a marked beat's words in the owner's DorkOS DM", () => {
   let dmPosts: Array<{ text: string; bound: unknown }>;
+  /** The chats each DM named as its writers. */
+  let writers: unknown[];
   let roomFails: boolean;
+  /** The relay runs, with no chat linked to it. */
+  let relayRuns: boolean;
 
   /** The outbox over the real delivery seam, with an in-app DM that records how it posted. */
   function outbox(): BeatOutbox {
     dmPosts = [];
+    writers = [];
+    const relayDeps = {
+      isRelayEnabled: () => true,
+      relayCore: { publish: vi.fn() },
+      bindingStore: { getAll: () => [] },
+      bindingRouter: { getSessionsByBinding: () => [] },
+      adapterManager: { listAdapters: () => [] },
+    };
     const deps = {
       db,
       rooms: {
@@ -273,11 +295,12 @@ describe("a marked beat's words in the owner's DorkOS DM", () => {
           post: (
             _room: string,
             _viewer: unknown,
-            input: { text: string },
+            input: { text: string; recordOf?: unknown },
             _u: unknown,
             bound: unknown
           ) => {
             dmPosts.push({ text: input.text, bound });
+            writers.push(input.recordOf);
             return { id: `dm-${dmPosts.length}` };
           },
           workSpace: () => ({ private: true }),
@@ -287,9 +310,9 @@ describe("a marked beat's words in the owner's DorkOS DM", () => {
         operatorAuthorId: () => 'author-owner',
         logger: { warn: () => undefined },
       },
-      relay: () => undefined,
+      relay: (): unknown => (relayRuns ? { ...relayDeps, notifyDm: deps.notifyDm } : undefined),
       turnMarks: { refused: vi.fn() },
-    } as unknown as DeliveryDeps;
+    };
     let ids = 0;
     return new BeatOutbox({
       store,
@@ -298,7 +321,7 @@ describe("a marked beat's words in the owner's DorkOS DM", () => {
       chainPersonOf: () => 'acct-owner',
       isAgent: (id) => id.startsWith('agent-'),
       presenceOf: () => ({ hours: HOURS, away: null }),
-      ...createDeliveries(deps, (id) => id === 'acct-owner'),
+      ...createDeliveries(deps as unknown as DeliveryDeps, (id) => id === 'acct-owner'),
       roomReachesPerson: () => false,
       agentOf: () => juno,
       enabled: () => true,
@@ -323,6 +346,7 @@ describe("a marked beat's words in the owner's DorkOS DM", () => {
 
   beforeEach(() => {
     roomFails = false;
+    relayRuns = false;
   });
 
   it('keeps the mark on a DM raise', async () => {
@@ -343,6 +367,32 @@ describe("a marked beat's words in the owner's DorkOS DM", () => {
     await raise('b-marked', 'room');
     expect(dmPosts.at(-1)?.bound).toEqual(MARKED);
   });
+
+  it.each([
+    ['dm', false],
+    ['note', false],
+    ['note', true],
+  ] as const)(
+    'names every beat’s chat for its reader’s record, and one it lost as unknown (%s, relay on: %s)',
+    async (rung, relayOn) => {
+      relayRuns = relayOn;
+      for (const id of ['b-one', 'b-two', 'b-gone']) beat(id, 0);
+      store.setBeatChat('b-one', 'chat-monday');
+      store.setBeatChat('b-two', 'chat-tuesday');
+      const box = outbox();
+      for (const beatId of ['b-one', 'b-two', 'b-gone'])
+        await box.accept({
+          agent: juno,
+          beatId,
+          chatSessionId: 'beat-chat',
+          raises: [{ text: `From ${beatId}.`, rung }],
+        });
+      db.delete(heartbeatBeats).where(eq(heartbeatBeats.id, 'b-gone')).run();
+      vi.setSystemTime(TUESDAY_9AM);
+      await box.tick();
+      expect(writers).toEqual([['chat-monday', 'chat-tuesday', undefined]]);
+    }
+  );
 
   it('leaves a clean beat’s DM clean', async () => {
     beat('b-clean', 0);

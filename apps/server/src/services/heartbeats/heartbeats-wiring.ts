@@ -56,7 +56,7 @@ import { setMarkedRaisePort, setRaiseRecipientCheck } from './heartbeat-capabili
 import type { MarkedRaisePort } from './raises/marked-room-raises.js';
 import { measureAgent } from './measures/measures.js';
 import { setHeartbeatPageReader } from './measures/page-capability.js';
-import { setHeartbeatStatusReader } from './measures/status-capability.js';
+import { setHeartbeatStatusReader, type ReadChatsRecorder } from './measures/status-capability.js';
 import { mountTriage, type TriageMount } from './triage/triage-mount.js';
 import {
   beatChatResolver,
@@ -95,7 +95,8 @@ export interface HeartbeatsWiringDeps extends DeliveryDeps {
   /** The versions of each agent's `HEARTBEAT.md`, and what they carry. */
   fileVersions?: FileVersionPort;
   /** How a beat's mark is read and a refusal it causes recorded, for its room raises. */
-  turnMarks: Pick<MarkedRaisePort, 'readOutsideWords' | 'refused' | 'beatStartSources'>;
+  turnMarks: Pick<MarkedRaisePort, 'readOutsideWords' | 'refused' | 'beatStartSources'> &
+    ReadChatsRecorder;
 }
 
 /** What the composition root keeps. */
@@ -476,6 +477,8 @@ function mountStatus(
   setHeartbeatStatusReader({
     status: (agentId, days) => status(agentId, false, days),
     agentIdForPath: (agentPath) => deps.meshCore()?.getByPath(agentPath)?.id,
+    recordBeatsRead: (caller, beatIds) =>
+      deps.turnMarks.recordReadChats(caller, parts.store.beatChats(beatIds)),
   });
 }
 

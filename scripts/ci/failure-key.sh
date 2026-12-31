@@ -39,7 +39,8 @@
 #
 # class:
 #   cancelled  the job was cancelled ("The operation was canceled.") with no
-#              ##[error] line and no failing test before it;
+#              ##[error] line before it, no failing test, and no other
+#              ##[error] line after it;
 #   infra      the error line is an outage signature seen Dec 9-22: Docker
 #              registry or oauth token errors, `error: RPC failed`,
 #              `fatal: unable to access 'https://github.com/`, `Failed to
@@ -194,11 +195,14 @@ if (error === null) {
 const rawError = error;
 error = norm(error);
 
-// cancelled: a cancel line with no ##[error] and no failing test before it.
+// cancelled: a cancel line with no ##[error] before it, no failing test anywhere
+// and no other ##[error] after it. A test can print the cancel line, and a real
+// failure must never be dropped as a cancel.
 let klass = 'test';
 const cancelI = lines.findIndex((l) => CANCEL.test(l));
 const firstErrorLine = lines.findIndex((l) => l.startsWith('##[error]'));
-if (cancelI >= 0 && (firstErrorLine < 0 || firstErrorLine >= cancelI) && (anchor === null || anchor > cancelI)) {
+const errorAfter = lines.some((l, i) => i > cancelI && l.startsWith('##[error]') && !CANCEL.test(l));
+if (cancelI >= 0 && (firstErrorLine < 0 || firstErrorLine >= cancelI) && anchor === null && !errorAfter) {
   klass = 'cancelled';
 } else if (INFRA.test(rawError)) {
   klass = 'infra';

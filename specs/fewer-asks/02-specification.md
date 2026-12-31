@@ -268,6 +268,17 @@ Build notes: pending edits live in a notes file of the agent's own memory (besid
 
 Every mark-caused card names the read that caused it, from §5.2's links ("This turn read your Linear account."). When the card is the problem, it offers two person-only shortcuts: "Trust this source" (§7.2) and "Turn off for this agent" (§7.1). Both go through the person-only routes; an agent can't press them. Copy from @designer.
 
+### 8.5 Issue and comment writes in the team's own tracker
+
+A switch per connection, "Let agents you made update Linear without asking", lets agents the owner made create and edit issues and comments there with no card, whatever the turn read. It is off until the owner turns it on, and only a person can. The rule is one function, `core/prompts/team-issue-writes.ts`; both card gates ask it, on facts the server reads itself. Its module note is the full list of conditions, and any fact that can't be read asks.
+
+- **Offer.** DorkOS first checks, over the connection's normal reads, that its issues aren't synced to another app. Only then does the offer appear, under Needs you and on the account's page. The person also confirms the ways out that DorkOS can't see.
+- **Who started the work.** Each chat keeps whether its chain began with the team, a stranger, or can't be told (`ChainOrigin`). A stranger's chain asks every time. One that can't be told asks once, and that yes covers the turn's issue and comment writes until it finishes or a new message arrives. The card says so.
+- **Which account.** Nothing works out which account is the team's own. The owner's yes on one named account says so, and it covers only that account. Signing in to it again ends the yes, with one Activity line, and the check's answers, since the same connection can land somewhere else in the app. The check then starts over, and the offer comes back once it is met.
+- **Trust.** The switch works whether or not the app is a trusted source (§7.2). From the first write that goes without a card, reads of that app count as outside text whatever the list says, also after the switch is turned off.
+- **Record.** Each write is recorded before it is sent, with the sources its chat ever read, and gets one Activity line after it. A card that still shows says why, there and on its audit rows.
+- **Still asks.** Deletes, every operation not named in the rule, and any argument not on that operation's list.
+
 ## 9. Phases and order
 
 | Phase | What                                                                                   | Priority | Depends on            |

@@ -48,11 +48,13 @@ import {
   chatHoldsOutsideText,
   chatReadSources,
   clearedReadOwed,
+  recordToPassOn,
   sendingChatHolds,
 } from '../../services/core/turn-power/chat-outside-words.js';
 import {
   setCanvasFilePlace,
   setCanvasWriterHolds,
+  setCanvasWriterRecord,
   setCanvasWriterSources,
 } from '../../services/canvas/index.js';
 import { outsideFileTests } from '../../services/runtimes/shared/tools/outside-file-places.js';
@@ -183,7 +185,7 @@ export const writeRuntimeToolCall: NonNullable<RecordPorts['toolCall']> = (
   // already recorded as finished is never said to be running after it, whatever the order.
   if (isDorkosTool(call.runtime, call.name)) return;
   const helper = phase === 'helper_started';
-  if (!helper && isFinished(call.sessionId, call.toolCallId)) return;
+  if (!helper && isFinished(call)) return;
   recordAudit({
     actor,
     source: {
@@ -383,6 +385,7 @@ export function wireRecordPorts(db: Db, meshCore: () => MeshCore | undefined): v
   );
   // And where its words came from then, by the rule a room post records its writers by (§8.2.1).
   setCanvasWriterSources(chatReadSources);
+  setCanvasWriterRecord(recordToPassOn);
   // A file document in temp, Downloads or a room's attachments carries that folder's source, as a
   // runtime's own read of the file names it.
   setCanvasFilePlace((path) =>

@@ -63,6 +63,29 @@ export function accountClosureLogLine(event: {
   });
 }
 
+/**
+ * The warning line every account lookup logs for a host's alerting, found or not. It never names
+ * the account it found, so this line alone ties no member to an account.
+ */
+export function accountLookupLogLine(event: {
+  /** The membership asked about; absent for a lookup by sign-in identity, which is never logged. */
+  membership?: { communityId: string; memberId: string };
+  found: boolean;
+  actor: HostActor;
+}): string {
+  return JSON.stringify({
+    event: 'community.account.lookup',
+    by: event.membership ? 'membership' : 'sign_on',
+    outcome: event.found ? 'found' : 'not_found',
+    ...(event.membership && {
+      communityId: event.membership.communityId,
+      memberId: event.membership.memberId,
+    }),
+    actorKind: event.actor.kind,
+    actorId: event.actor.kind === 'person' ? event.actor.userId : event.actor.keyId,
+  });
+}
+
 interface ClosureRow {
   id: string;
   user_id: string;
@@ -398,4 +421,26 @@ export async function findAccountBySignOn(
     [providerId, subject]
   );
   return result.rows[0]?.userId ?? null;
+}
+
+/**
+ * Find the account behind one person's membership in one space, removed and banned members
+ * included, so a host can act on a report that names only the member. An agent, an erased member
+ * and an id from another space have no account to find.
+ *
+ * @param db - The database or a transaction on it.
+ * @param communityId - The space the membership is in.
+ * @param memberId - The person's member id in that space.
+ */
+export async function findAccountByMembership(
+  db: Queryable,
+  communityId: string,
+  memberId: string
+): Promise<string | null> {
+  const result = await db.query<{ user_id: string }>(
+    `SELECT user_id FROM members
+     WHERE community_id=$1 AND id=$2 AND kind='person' AND user_id IS NOT NULL`,
+    [communityId, memberId]
+  );
+  return result.rows[0]?.user_id ?? null;
 }

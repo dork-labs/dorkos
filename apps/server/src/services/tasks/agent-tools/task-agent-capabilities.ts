@@ -69,7 +69,7 @@ import {
 } from './task-tool-copy.js';
 import type { CallerAgentResolver, CallerMarksResolver } from './task-tool-parts.js';
 import { reachOf } from './task-tool-reach.js';
-import { withRunReadMark } from '../history/run-read-marks.js';
+import { recordSchedulesRead, withRunReadMark } from '../history/run-read-marks.js';
 
 /**
  * The schedule tools' names, for the tests that list them beside this domain.
@@ -268,7 +268,7 @@ async function readHistory(
     result,
     Array.isArray(runs) ? runs : [{}],
     toolDepsOf(deps)?.tasksReach?.runHoldsOutsideText,
-    'tasks_get_run_history'
+    { tool: 'tasks_get_run_history', caller: context }
   );
 }
 
@@ -346,8 +346,13 @@ export const tasksAgentToolsDomain: CapabilityDomain = {
           annotations: { idempotentHint: true },
         },
       },
-      invoke: (deps, input, context) =>
-        runTool(deps, 'tasks_list', input, context) as Promise<z.infer<typeof TASKS_LIST_OUTPUT>>,
+      invoke: async (deps, input, context) => {
+        const list = (await runTool(deps, 'tasks_list', input, context)) as z.infer<
+          typeof TASKS_LIST_OUTPUT
+        >;
+        recordSchedulesRead(context, list.schedules);
+        return list;
+      },
     }),
     defineCapability({
       id: 'tasks.create_task',

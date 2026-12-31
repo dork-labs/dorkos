@@ -8,7 +8,17 @@
  *
  * @vitest-environment node
  */
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from 'vitest';
 import { mkdtempSync, rmSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -44,6 +54,10 @@ import { callerChatOf } from '../../../core/capabilities/context/caller-chat.js'
 import { markCallerTurnWithSources } from '../../../core/capabilities/mark-caller-turn.js';
 import { initPermissionGate } from '../../../core/capabilities/permission-enforcement.js';
 import { initConfigManager } from '../../../core/config-manager.js';
+import {
+  everOutsideOf,
+  setEverOutsideDb,
+} from '../../../core/turn-power/mark-record/ever-outside.js';
 import { eventFanOut } from '../../../core/event-fan-out.js';
 import { markIngress } from '../../../core/remote/ingress-mark.js';
 import { createExternalMcpServer } from '../../../core/mcp-server.js';
@@ -364,17 +378,21 @@ describe('a send on /mcp carries what holds its caller', () => {
     vi.spyOn(eventFanOut, 'broadcast').mockImplementation(() => {});
     const holds = createTestDb();
     setContinuationHoldDb(holds);
+    setEverOutsideDb(holds);
+    onTestFinished(() => setEverOutsideDb(undefined));
     foxChat = await liveChat(holds, 'fox');
     // The hold as boot works it out, from the chat Fox's token names.
     const boot = directSendDepsFor(world.db, () => undefined, {} as never).directSendDeps;
     Object.assign(world.deps, {
       callingChat: async () => ({ chatId: foxChat, agentPath: FOX_PATH }),
       agentTurnHold: boot.agentTurnHold,
+      carryRecord: boot.carryRecord,
     });
     const agent = await fox();
 
     const clean = (await tool(agent, 'agent_send', WORDS)) as { runId: string };
     expect(runRow(world.db, clean.runId)).toMatchObject({ origin: { marked: false }, marks: null });
+    expect(everOutsideOf(runRow(world.db, clean.runId).sessionId!)).toEqual([]);
 
     markRunningTurnOutsider(foxChat, FOX_PATH, { kind: 'web', tool: 'WebFetch' });
     const marked = (await tool(agent, 'agent_send', WORDS)) as { runId: string };
@@ -382,6 +400,7 @@ describe('a send on /mcp carries what holds its caller', () => {
       origin: { caller: 'agent', marked: true },
       marks: { outsider: true },
     });
+    expect(everOutsideOf(runRow(world.db, marked.runId).sessionId!)).toEqual([{ kind: 'web' }]);
   });
 });
 

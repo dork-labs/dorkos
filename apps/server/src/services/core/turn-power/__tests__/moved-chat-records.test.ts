@@ -13,7 +13,10 @@ import {
   carryBridgedSender,
   movedChatRecord,
   noteBridgedSender,
+  noteTurnHold,
   setContinuationHoldDb,
+  storedKeyLimitOf,
+  turnHoldOf,
   writeMovedSeatRecord,
 } from '../continuation-hold.js';
 import { noteOwnersCleanSend } from '../held-chat-mark.js';
@@ -104,6 +107,22 @@ describe.each(Object.entries(MOVES))('a chat continued by a %s move', (name, mov
     await cleanTurn(to);
 
     expect(sendingChatHolds(to, true)).toBe(true);
+  });
+
+  it('keeps a key’s limit beside the hold', () => {
+    const [from, to] = [`${name}-key`, `${name}-key-new`];
+    const limit = { asks: 'always', reach: 'read', byKey: true } as const;
+    chat(from, 'interactive');
+    db.update(sessionMetadata)
+      .set({ lastTurnLimit: JSON.stringify(limit) })
+      .run();
+    noteTurnHold(from, true);
+
+    move(from, to);
+
+    expect(turnHoldOf(to).held).toBe(true);
+    expect(storedKeyLimitOf(to)).toEqual(storedKeyLimitOf(from));
+    expect(storedKeyLimitOf(to)).toMatchObject(limit);
   });
 
   it('adds nothing for a chat with only the team’s words', async () => {

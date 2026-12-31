@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { buildPreviewSentence } from '../build-preview-sentence';
+import { buildPreviewSentence, chatTypeChoices } from '../build-preview-sentence';
 
 describe('buildPreviewSentence', () => {
   it('maps per-chat strategy to humanized phrase', () => {
@@ -44,5 +44,14 @@ describe('buildPreviewSentence', () => {
         channelType: 'channel',
       })
     ).toBe('One chat for each person in General');
+  });
+});
+
+describe('chatTypeChoices', () => {
+  it('offers direct messages and groups, and keeps a kind saved earlier', () => {
+    const values = (saved?: string) => chatTypeChoices(saved).map((choice) => choice.value);
+    expect(values()).toEqual(['dm', 'group']);
+    expect(values('__any__')).toEqual(['dm', 'group']);
+    expect(values('thread')).toEqual(['dm', 'group', 'thread']);
   });
 });

@@ -13,7 +13,11 @@ import {
 import type { ProjectRef } from '@dorkos/shared/project-schemas';
 import type { PendingApproval } from '@dorkos/shared/approval-schemas';
 import type { PermissionAreaId } from '@dorkos/shared/permissions';
-import { cannotAllowCard, incompletePackageLabel } from './approval-completeness.js';
+import {
+  cannotAllowCard,
+  incompletePackageLabel,
+  requiresCompleteCard,
+} from './approval-completeness.js';
 import { isAlwaysOffered } from './always-offered.js';
 import { withMarketplaceSummary, withServiceAction } from './approval-storable.js';
 import { withAskLess, withMarkReason, type MarkOffersNow } from './model/stored-mark-reason.js';
@@ -81,6 +85,11 @@ export interface ApprovalCardLookups {
    * longer linked. Never a name the computer reports about itself.
    */
   computerNameOf?: (hostRef: string) => string | undefined;
+  /**
+   * Whether a yes to this card covers the rest of its turn right now
+   * (`core/prompts/team-write-turn-yes.ts`). The card's words only; no gate reads it.
+   */
+  coversTurn?: (approvalId: string) => boolean;
   /**
    * The agent registered at a path now, so the card can wear its face. One registered
    * after the request never asked, so the card leaves it out.
@@ -200,12 +209,12 @@ export function toPendingApproval(
     tier: row.tier,
     ...(consequence ? { consequence } : {}),
     summary: row.summary,
-    ...(row.capabilityId === 'harness.project_hooks'
+    ...(row.capabilityId === 'harness.project_hooks' ||
+    (requiresCompleteCard(row.capabilityId) && cannotAllowCard(row))
       ? { packageLabel: incompletePackageLabel(row.packageRequest) }
       : {}),
-    ...(cannotAllowCard(row)
-      ? { cannotAllow: true as const, packageLabel: incompletePackageLabel(row.packageRequest) }
-      : {}),
+    ...(cannotAllowCard(row) ? { cannotAllow: true as const } : {}),
+    ...(row.requestText ? { requestText: row.requestText } : {}),
     ...detailFor(row, markReader),
     // An agent's raise card keeps a name an agent can set out of its box (DOR-4355 M4).
     ...(isAgentRaiseCard(row.capabilityId) && agentRaiseNote(row.id)
@@ -222,6 +231,7 @@ export function toPendingApproval(
     ...withServiceAction(row.serviceAction),
     ...withMarkReason(row, markReader !== false),
     ...(markReader === true ? withAskLess(row, markOffersNow) : {}),
+    ...(lookups.coversTurn?.(row.id) ? { coversTurn: true as const } : {}),
     ...withMarketplaceSummary(row.marketplaceSummary),
     // The raw path stays off the wire (see `requestedByPath`'s own comment); what
     // goes out is the one bit a surface needs, which is whether there is one.

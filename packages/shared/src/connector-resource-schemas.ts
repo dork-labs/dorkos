@@ -320,6 +320,22 @@ export const ConnectorEveryAgentAccessSchema = z
 /** The owner-wide "every agent" grant on one connection. */
 export type ConnectorEveryAgentAccess = z.infer<typeof ConnectorEveryAgentAccessSchema>;
 
+/**
+ * One thing waiting for the owner under Needs you: DorkOS has checked this account, so agents the
+ * owner made may now be allowed to change its issues and comments without asking. Facts only; the
+ * app and the account's name are the connection's own `toolkit` and `label`.
+ */
+export const ConnectorTeamWritesOfferSchema = z
+  .object({
+    /** Different issues with a linked pull request that the check found clean. */
+    linkedIssues: z.number().int().nonnegative(),
+    /** Teams the check found clean. */
+    teams: z.number().int().nonnegative(),
+  })
+  .strict();
+/** The owner's waiting offer to let their agents change one account's issues without asking. */
+export type ConnectorTeamWritesOffer = z.infer<typeof ConnectorTeamWritesOfferSchema>;
+
 /** Owner-visible summary of one stable connection. */
 export const ConnectorConnectionSummarySchema = z
   .object({
@@ -355,6 +371,11 @@ export const ConnectorConnectionSummarySchema = z
      * surface renders this; none decides usability from the fields above.
      */
     readiness: ConnectionReadinessSchema,
+    /**
+     * Waiting under Needs you: the owner may turn team writes on for this account and has not
+     * answered yet. Worked out on each read of the list, which alone carries it; absent otherwise.
+     */
+    teamWritesOffer: ConnectorTeamWritesOfferSchema.optional(),
   })
   .strict();
 /** Owner-visible summary of one stable connection. */

@@ -21,7 +21,10 @@ import {
   HeartbeatWakeSchema,
   type HeartbeatStatus,
 } from '@dorkos/shared/heartbeat-schemas';
-import { defineCapability } from '../../core/capabilities/capability-definition.js';
+import {
+  defineCapability,
+  type CapabilityDefinition,
+} from '../../core/capabilities/capability-definition.js';
 import { MEASURE_WINDOW_DAYS, MEASURE_WINDOW_MAX_DAYS } from './measures.js';
 
 /** The MCP tool name, exported so prose that names it reads it from here. */
@@ -42,6 +45,9 @@ const BEATS_DEFAULT = 10;
 /** The most past beats it lists, as the page does. */
 const BEATS_MAX = 50;
 
+/** The verified call that reads a status. */
+type ReadingCall = Parameters<CapabilityDefinition['invoke']>[2];
+
 /** What the running server teaches the capability to read. */
 export interface HeartbeatStatusReader {
   /**
@@ -58,6 +64,19 @@ export interface HeartbeatStatusReader {
    * @param agentPath - The folder.
    */
   agentIdForPath(agentPath: string): string | undefined;
+  /**
+   * Add the records of the chats some beats ran in to the reader's. The chats are never handed out.
+   *
+   * @param caller - The call that read them.
+   * @param beatIds - The beats.
+   */
+  recordBeatsRead(caller: ReadingCall, beatIds: readonly string[]): void;
+}
+
+/** Adds the records of chats whose words a call read to the reader's own. */
+export interface ReadChatsRecorder {
+  /** `undefined` stands for a chat no longer on record. */
+  recordReadChats(caller: ReadingCall, chats: readonly (string | undefined)[]): void;
 }
 
 /** Set by the running server; absent, the capability says heartbeats are not running. */
@@ -167,6 +186,14 @@ export const heartbeatStatusCapability = defineCapability({
     }
     const status = await reader.status(agentId, input.days ?? MEASURE_WINDOW_DAYS);
     if (!status) return refuse('AGENT_NOT_FOUND', `No agent with the id "${agentId}".`);
+    const beats = status.lastBeats.slice(0, input.beats ?? BEATS_DEFAULT);
+    if (!context.narrowedReads) {
+      // A summary is a beat's own words, so the reader's record takes that beat's chat's.
+      reader.recordBeatsRead(
+        context,
+        beats.map((beat) => beat.id)
+      );
+    }
     return {
       ok: true as const,
       agentId,
@@ -174,7 +201,7 @@ export const heartbeatStatusCapability = defineCapability({
       wake: status.wake,
       nextBeatAt: status.nextBeatAt,
       skippedReason: status.skippedReason,
-      lastBeats: status.lastBeats.slice(0, input.beats ?? BEATS_DEFAULT).map((beat) => ({
+      lastBeats: beats.map((beat) => ({
         startedAt: beat.startedAt,
         kind: beat.kind,
         wake: beat.wake,

@@ -23,10 +23,11 @@ import {
 } from '../../approvals/index.js';
 // Type-only: the gate imports this module, never the reverse at runtime.
 import type { GatedAction } from '../tier-enforcement.js';
+import type { CardDetail } from './tier-decision.js';
 import type { BoundCaller } from '../context/bound-caller.js';
 
 /** Who a card says asked: an agent, or a program or peer by its name. */
-type Asker = Pick<AgentIdentity, 'displayName' | 'agentPath'>;
+export type Asker = Pick<AgentIdentity, 'displayName' | 'agentPath'>;
 
 /**
  * Who a card says asked, and the label its approval records; neither for a
@@ -175,9 +176,9 @@ export function describeGatedAttempt(
  *
  * @param action - The action being gated.
  * @param input - The parsed input the approval binds to.
- * @returns The value to store, or `undefined`.
+ * @returns The value to store, with its whole text when the action shortened it, or `undefined`.
  */
-export function detailFor(action: GatedAction, input: unknown): string | undefined {
+export function detailFor(action: GatedAction, input: unknown): CardDetail | undefined {
   const value = action.approvalDetailField
     ? readApprovalInputPath(input, action.approvalDetailField)
     : undefined;

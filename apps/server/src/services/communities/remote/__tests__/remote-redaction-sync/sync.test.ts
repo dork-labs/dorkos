@@ -1,6 +1,6 @@
 import { REF, ROOM, native, setup, cursorOf } from './fixtures.js';
 import { StaleCommunityCursorError } from '@dorkos/shared/community-adapter';
-import { communityMirrorRedactions, communityOutbox } from '@dorkos/db';
+import { communityMirrorRedactions, communityOutbox, eq, roomEntries } from '@dorkos/db';
 import { describe, expect, it, vi } from 'vitest';
 import { eventFanOut } from '../../../../core/event-fan-out.js';
 import { logger } from '../../../../../lib/logger.js';
@@ -48,6 +48,31 @@ describe('RemoteRedactionSync', () => {
     s.pages.push({ items: [], nextCursor: 'c2', hasMore: false });
     await s.sync.sync(s.target, {});
     expect(s.asked.at(-1)).toBe('c2');
+  });
+
+  // Purpose: an edit widens what a post kept of its writer chats' saved records, and a post that
+  // kept none still keeps none. It fails if new text goes on under the old record.
+  it('widens what an edited post kept of its writers’ saved records', async () => {
+    const s = setup();
+    s.mirrors.importEntries(REF, ROOM, [native(1, 'first words'), native(2, 'second words')]);
+    const [first, second] = s.harness.store.listEntriesAfter(s.room.id, 0);
+    const page = { kind: 'web', host: 'example.com' };
+    s.harness.db
+      .update(roomEntries)
+      .set({ writerEverOutside: JSON.stringify([page]) })
+      .where(eq(roomEntries.id, first!.id))
+      .run();
+    s.pages.push({
+      items: [native(1, 'new first words'), native(2, 'new second words')],
+      nextCursor: 'c1',
+      hasMore: false,
+    });
+    await s.sync.sync(s.target, {});
+    const kept = (id: string) =>
+      s.harness.db.select().from(roomEntries).where(eq(roomEntries.id, id)).get()!
+        .writerEverOutside;
+    expect(JSON.parse(kept(first!.id)!)).toEqual([page, { kind: 'unknown' }]);
+    expect(kept(second!.id)).toBeNull();
   });
 
   // Purpose: the room is re-indexed in the same step, so search stops finding the old words. It

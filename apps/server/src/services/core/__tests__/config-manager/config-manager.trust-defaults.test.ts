@@ -252,17 +252,14 @@ describe('Tier 1 opt-in defaults (real conf + Ajv)', () => {
     return dir;
   }
 
-  it('gives a brand-new install every Tier 1 channel off', () => {
+  it('stores no Tier 1 channel on a brand-new install, which is off', () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dorkos-tier1-optin-'));
     dirs.push(dir);
     const telemetry = new ConfigManager(dir).get('telemetry');
     expect(telemetry).toEqual({
       userHasDecided: false,
-      install: false,
-      heartbeat: false,
       errorReporting: false,
       lastPromptedVersion: null,
-      usage: false,
       aiMetadata: false,
       channelNotice: null,
       destinations: { alsoSendToDorkos: true, list: [] },

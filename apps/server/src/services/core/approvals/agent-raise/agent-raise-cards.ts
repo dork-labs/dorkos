@@ -205,16 +205,14 @@ export function raiseAgentCard(caller: AgentRaiseCaller, write: AgentRaiseWrite)
       `This agent already has ${MAX_PENDING_PER_AGENT} cards waiting. Wait for an answer first.`
     );
   }
-  const inputHash = hashApprovalInput({
-    kind: write.kind,
-    target: write.target,
-    input: write.input,
-  });
+  const bound = { kind: write.kind, target: write.target, input: write.input };
+  const inputHash = hashApprovalInput(bound);
   const ticket = approvalService.request({
     capabilityId: `${AGENT_RAISE_PREFIX}${write.kind}`,
     inputHash,
     summary: write.effect.summary,
     detail: detailOf(write.effect),
+    wholeRequest: { arguments: bound },
     requestedBy: identity.displayName,
     requestedByPath: identity.agentPath,
     area: null,

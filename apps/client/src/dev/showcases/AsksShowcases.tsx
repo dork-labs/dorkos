@@ -115,7 +115,7 @@ function AskKinds() {
           ask={ask(
             'demo-2',
             approval(420, {
-              toolName: 'Bash',
+              toolName: 'CustomTool',
               input: 'not parseable',
               displayName: undefined,
               description: undefined,
@@ -123,6 +123,45 @@ function AskKinds() {
             })
           )}
           agentName="Meeting Notes"
+        />
+      </ShowcaseDemo>
+
+      <ShowcaseLabel>A long command scrolls inside the card</ShowcaseLabel>
+      <ShowcaseDemo>
+        <InteractionAsk
+          ask={ask(
+            'demo-long',
+            approval(420, {
+              toolName: 'Bash',
+              input: JSON.stringify({
+                command: Array.from({ length: 40 }, (_, i) => `echo "step ${i + 1}"`).join('\n'),
+                description: 'Print the steps',
+              }),
+              displayName: undefined,
+              description: 'Print the steps',
+              blockedPath: undefined,
+            })
+          )}
+          agentName="Meeting Notes"
+          onOpenSession={() => {}}
+        />
+      </ShowcaseDemo>
+
+      <ShowcaseLabel>A request with no details leads to its chat</ShowcaseLabel>
+      <ShowcaseDemo>
+        <InteractionAsk
+          ask={ask(
+            'demo-missing',
+            approval(420, {
+              toolName: 'Bash',
+              input: '{}',
+              displayName: undefined,
+              description: undefined,
+              blockedPath: undefined,
+            })
+          )}
+          agentName="Meeting Notes"
+          onOpenSession={() => {}}
         />
       </ShowcaseDemo>
 
@@ -223,12 +262,16 @@ function AskCountdown() {
 function AskBurst() {
   const reads = Array.from({ length: 5 }, (_, index) => ({
     id: `read-${index}`,
-    line: `wants to read notes/${index}.md`,
+    toolName: 'Read',
+    input: JSON.stringify({ file_path: `/projects/meeting-notes/notes/${index}.md` }),
+    inputComplete: true,
   }));
   return (
     <>
       <Subhead>Ask burst — five reads from one agent are one decision</Subhead>
-      <ShowcaseLabel>Five same-tool prompts from one agent — one card, one Allow all</ShowcaseLabel>
+      <ShowcaseLabel>
+        Five same-tool prompts from one agent — one card, each request numbered, one Allow all
+      </ShowcaseLabel>
       <ShowcaseDemo>
         <AskStack
           items={reads}
@@ -424,6 +467,7 @@ function InlineApprovalPrompt() {
             input={TOOL_CALL_APPROVAL.input}
             approvalHasSuggestions
             approvalAlwaysAllowScope={scope}
+            approvalAlwaysAllowAdds={[TOOL_CALL_APPROVAL.toolName]}
           />
         ))}
       </ShowcaseDemo>
@@ -439,6 +483,17 @@ function InlineApprovalPrompt() {
           approvalHasSuggestions
           approvalAlwaysAllowScope="project"
           approvalAlwaysAllowBreadth="server"
+          approvalAlwaysAllowAdds={['mcp__github']}
+        />
+      </ShowcaseDemo>
+      <ShowcaseLabel>Work a program started</ShowcaseLabel>
+      <ShowcaseDemo>
+        <ApprovalPrompt
+          sessionId={MOCK_SESSION_ID}
+          toolCallId={`${TOOL_CALL_APPROVAL.toolCallId}-program`}
+          toolName={TOOL_CALL_APPROVAL.toolName}
+          input={TOOL_CALL_APPROVAL.input}
+          approvalStartedByProgram
         />
       </ShowcaseDemo>
     </TransportProvider>

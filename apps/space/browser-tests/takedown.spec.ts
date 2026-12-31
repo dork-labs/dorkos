@@ -318,17 +318,16 @@ test('a host takes down a message; its author and the owner are told, another me
   const page = await hostContext.newPage();
   try {
     const section = await openTakedowns(page, plainUrl);
-    await expect(section).toContainText(
-      'Takedowns won’t keep a copy for the authorities. Set an evidence store first if you need one.'
-    );
+    await expect(section).toContainText('no evidence store, so some reasons keep no copy.');
     await expect(section.getByText('Nothing has been taken down here.')).toBeVisible();
 
-    // The tell box follows the reason: off for child safety, on for every other.
-    const tell = section.getByLabel('Tell the owner and the author');
-    await expect(tell).toBeChecked();
-    await section.getByLabel('Reason').selectOption('child_safety');
+    // No reason is chosen for the host. The tell box follows it: off for child safety, else on.
+    const tell = section.getByLabel('Tell the owner, admins and author');
+    await expect(section.getByRole('radio', { checked: true })).toHaveCount(0);
+    await expect(tell).toBeDisabled();
+    await section.getByRole('radio', { name: 'Child safety' }).check();
     await expect(tell).not.toBeChecked();
-    await section.getByLabel('Reason').selectOption('illegal_content');
+    await section.getByRole('radio', { name: 'Illegal content' }).check();
     await expect(tell).toBeChecked();
 
     // An ID is required, and a wrong password takes nothing down.
@@ -339,28 +338,25 @@ test('a host takes down a message; its author and the owner are told, another me
     await section.getByLabel('Your case number (optional)').fill('CASE-7');
     await section.getByLabel('Your password').fill('not-my-password');
     await submit.click();
-    await expect(section.getByRole('alert')).toHaveText(
-      'That password is not right. Nothing was taken down.'
-    );
+    const refused = 'That password is not right. Nothing was taken down.';
+    await expect(section.getByRole('alert')).toHaveText(refused);
     expect((await pool.query('SELECT 1 FROM community_takedowns')).rowCount).toBe(0);
 
     await section.getByLabel('Your password').fill(password);
     await submit.click();
-    await expect(section.getByRole('status')).toHaveText(
-      'Taken down. Members of Takedown Place no longer see it.'
-    );
+    const done = 'Taken down. Members of Takedown Place no longer see it.';
+    await expect(section.getByRole('status')).toHaveText(done);
     const row = section.getByRole('listitem', { name: `Message ${toldEntry} takedown` });
     await expect(row).toContainText('Illegal content (CASE-7)');
-    await expect(row).toContainText('Owner and author told');
+    await expect(row).toContainText('Notice sent');
     await expect(row).toContainText('No evidence store');
     await expect(row.getByRole('button')).toHaveCount(0);
     const stored = await pool.query<{ category: string; notify: boolean; reference: string }>(
       'SELECT category,notify,reference FROM community_takedowns WHERE entry_id=$1',
       [toldEntry]
     );
-    expect(stored.rows).toEqual([
-      { category: 'illegal_content', notify: true, reference: 'CASE-7' },
-    ]);
+    const told = { category: 'illegal_content', notify: true, reference: 'CASE-7' };
+    expect(stored.rows).toEqual([told]);
     await expect(page.locator('body')).not.toContainText(TOLD_TEXT);
     await assertAccessible(page, 'host takedowns');
     await shot(page, 'host-takedown-listed', section);
@@ -444,17 +440,17 @@ test('a child-safety takedown tells no one, and its kept copy is released only w
   const page = await hostContext.newPage();
   try {
     const section = await openTakedowns(page, plainUrl);
-    await section.getByLabel('Reason').selectOption('child_safety');
-    await expect(section.getByLabel('Tell the owner and the author')).not.toBeChecked();
     await section.getByLabel('Message ID').fill(quietEntry);
     await section.getByLabel('Your password').fill(password);
+    // Nothing can be sent until a reason is chosen.
+    await expect(section.getByRole('button', { name: 'Take down', exact: true })).toBeDisabled();
+    await section.getByRole('radio', { name: 'Child safety' }).check();
+    await expect(section.getByLabel('Tell the owner, admins and author')).not.toBeChecked();
     await section.getByRole('button', { name: 'Take down', exact: true }).click();
     const row = section.getByRole('listitem', { name: `Message ${quietEntry} takedown` });
     await expect(row).toContainText('Child safety');
-    await expect(row).toContainText('Owner and author not told');
-    // The next case starts from the default reason, with its default tell box.
-    await expect(section.getByLabel('Reason', { exact: true })).toHaveValue('illegal_content');
-    await expect(section.getByLabel('Tell the owner and the author')).toBeChecked();
+    await expect(row).toContainText('No notice sent');
+    await expect(section.getByRole('radio', { checked: true })).toHaveCount(0);
     await expect(row).toContainText('Kept on this server until you release it');
     await expect(row.getByRole('button', { name: 'Try again' })).toHaveCount(0);
     await expect(row.getByRole('button', { name: 'Release' })).toBeVisible();
@@ -566,20 +562,24 @@ test('with an evidence store the warning is gone, and each copy state reads plai
   const page = await context.newPage();
   try {
     const section = await openTakedowns(page, storedUrl);
-    await expect(section.getByText(/Takedowns won’t keep a copy/u)).toHaveCount(0);
+    await expect(section.getByText(/There is no evidence store/u)).toHaveCount(0);
     await section.getByLabel('What to take down').selectOption('attachment');
     await section.getByLabel('File ID').fill(fileEntry.attachmentId);
-    await section.getByLabel('Reason').selectOption('legal_order');
-    // A tell box changed by hand is kept for this case, and reset for the next one.
-    await section.getByLabel('Tell the owner and the author').uncheck();
+    await section.getByRole('radio', { name: 'Illegal content' }).check();
+    // A tell box unticked by hand stays off whatever reason comes next, for this case only.
+    const tell = section.getByLabel('Tell the owner, admins and author');
+    await tell.uncheck();
+    await section.getByRole('radio', { name: 'Legal order' }).check();
+    await expect(tell).not.toBeChecked();
     await section.getByLabel('Your password').fill(password);
     await section.getByRole('button', { name: 'Take down', exact: true }).click();
     const row = section.getByRole('listitem', { name: `File ${fileEntry.attachmentId} takedown` });
     await expect(row).toContainText('Legal order');
-    await expect(row).toContainText('Owner and author not told');
-    await expect(section.getByLabel('Reason', { exact: true })).toHaveValue('illegal_content');
-    await expect(section.getByLabel('Tell the owner and the author')).toBeChecked();
+    await expect(row).toContainText('No notice sent');
+    await expect(section.getByRole('radio', { checked: true })).toHaveCount(0);
     await expect(row).toContainText('Saving the copy…');
+    await section.getByRole('radio', { name: 'Legal order' }).check();
+    await expect(tell).toBeChecked();
     await expect(row.getByRole('button')).toHaveCount(0);
     await expect(page.locator('body')).not.toContainText(FILE_NAME);
 

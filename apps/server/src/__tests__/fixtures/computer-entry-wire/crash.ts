@@ -22,7 +22,6 @@ import { TestHome } from './home.js';
 
 const { CRASH_ROOT: root, CRASH_RUN: runId, CRASH_AT: at, HANDSHAKE } = process.env;
 if (!root || !runId || !at) throw new Error('The crash fixture needs its folder, run and point.');
-const agentHome = join(root, 'agents', 'tide-reader');
 const die = () => process.kill(process.pid, 'SIGKILL');
 
 const runtime = new TestModeRuntime();
@@ -43,21 +42,21 @@ const dorkHome = join(root, 'dork');
 // It answers no fact, or a quick answer would take the row off the disk before the crash.
 const home = new TestHome(createPrivateKey(readFileSync(join(root, 'home.pem'))), dorkHome, true);
 await home.pin();
-const { agents, agentFacts, spaceTurns, turnStartHooks } = createSpaceDouble({
+const { spaceTurns, turnStartHooks } = createSpaceDouble({
   id: AGENT,
   name: 'tide-reader',
-  home: agentHome,
+  home: root,
 }).ports;
 await startComputer({
   home: 'wire',
-  wire: { connect: home.connect, agentPorts: { agents, agentFacts, spaceTurns, turnStartHooks } },
+  wire: { connect: home.connect, agentPorts: { spaceTurns, turnStartHooks } },
   dorkHome,
   port: 0,
   runtimes: [runtime],
   onRefused: 'throw',
 });
 while (!home.status()) await new Promise((resolve) => setTimeout(resolve, 5));
-await home.syncAgent();
+const agentHome = await home.syncAgent();
 await home.leased();
 await home.putCopy(runId);
 process.stdout.write(`answered ${JSON.stringify(await home.start(runId, agentHome))}\n`);

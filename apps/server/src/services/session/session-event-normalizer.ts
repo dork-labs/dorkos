@@ -32,7 +32,7 @@ import { isNonFatalErrorCode, readStopWasRequested } from '@dorkos/shared/run-ou
 import { isRefusedAskKind } from '@dorkos/shared/run-refusals';
 import { normalizedErrorEvent } from './turn-stream/error-event.js';
 import type { StreamEvent, TerminalReason } from '@dorkos/shared/types';
-import { alwaysAllowFieldsOf } from './asks/always-allow-fields.js';
+import { alwaysAllowFieldsOf, toInteractionTimer } from './asks/always-allow-fields.js';
 import type { SessionEvent } from '@dorkos/shared/session-stream';
 import type { RawSessionEvent, SessionStateProjector } from './session-state-projector.js';
 import { CAPABILITY_APPROVAL_HOLD_CAP_MS } from '@dorkos/shared/constants';
@@ -509,30 +509,6 @@ function mapHookOutcome(outcome: unknown): 'success' | 'error' | 'cancelled' {
   return 'success';
 }
 
-/**
- * The countdown fields every interaction member carries, mapped once.
- *
- * All three kinds are drawn on the same cards and answered the same way, so the
- * timer is read here rather than per-kind: `toQuestionEvent` used to drop the
- * budget its runtime declared while `toApprovalEvent` kept it, which left a live
- * question's card with a deadline it could only count from NOW — restarting the
- * countdown on every remount instead of letting it decay (DOR-1442).
- *
- * `timeoutMs` is carried only when the runtime declared one: an invented budget
- * would draw a deadline nothing enforces (DOR-810).
- */
-function toInteractionTimer(data: StreamData): {
-  startedAt: number;
-  remainingMs: number;
-  timeoutMs?: number;
-} {
-  return {
-    startedAt: Number(data.startedAt ?? Date.now()),
-    remainingMs: Number(data.remainingMs ?? data.timeoutMs ?? 0),
-    ...(data.timeoutMs !== undefined ? { timeoutMs: Number(data.timeoutMs) } : {}),
-  };
-}
-
 /** Map an `approval_required` StreamEvent to its session-stream member. */
 function toApprovalEvent(data: StreamData): RawOf<'approval_required'> {
   return {
@@ -541,6 +517,8 @@ function toApprovalEvent(data: StreamData): RawOf<'approval_required'> {
     ...toInteractionTimer(data),
     toolName: String(data.toolName ?? ''),
     input: String(data.input ?? ''),
+    // Only a plain `true` counts: a missing or odd value never reads as complete.
+    ...(data.inputComplete === true ? { inputComplete: true } : {}),
     hasSuggestions: Boolean(data.hasSuggestions),
     ...(data.title !== undefined ? { title: String(data.title) } : {}),
     ...(data.displayName !== undefined ? { displayName: String(data.displayName) } : {}),

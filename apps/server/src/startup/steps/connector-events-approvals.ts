@@ -8,6 +8,7 @@
  */
 import { describeApprovalCapability, endCleanStartCards } from '../describe-approval-capability.js';
 import { computerNameOfRef } from '../space-computers.js';
+import { cardCoversTurn } from '../../services/core/prompts/team-write-turn-yes.js';
 import { ConnectorSubscriptionStore } from '../../services/connectors/events/subscription-store.js';
 import { ConnectorEventInboxStore } from '../../services/connectors/event-inbox-store.js';
 import { ConnectorEventSettingsService } from '../../services/connectors/events/settings-service.js';
@@ -190,6 +191,7 @@ export async function wireConnectorEventsAndApprovals(
       describeApprovalCapability(refs.capabilityRegistry, capabilityId),
     // A card from an agent computer names it by the name this home recorded, read when shown.
     computerNameOf: computerNameOfRef,
+    coversTurn: cardCoversTurn,
     agentAtPath: (agentPath) => refs.meshCore?.getByPath(agentPath),
     // What would have kept a card from being raised, judged when it is shown (spec `fewer-asks` §8.4).
     markOffersNow: offersNow,

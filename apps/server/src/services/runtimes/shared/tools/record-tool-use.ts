@@ -15,6 +15,8 @@
  * A helper agent's own tool calls do not travel on the parent turn's stream.
  * Claude Code reports them through its SDK hooks, which record them through
  * {@link recordRuntimeToolCall} (`runtimes/claude-code/audit-tool-hooks.ts`).
+ * OpenCode reports live child sessions through the same recorder, keyed by
+ * the child's native session id and call id (DOR-3609).
  * Codex runs a helper in a thread of its own that DorkOS does not read, so only the helper's
  * start is recorded (`runtime.helper_started`), not the tools it uses; the guide says so.
  *
@@ -141,20 +143,31 @@ function bucket<V>(map: Map<string, V>, sessionId: string, make: () => V): V {
   return value;
 }
 
+type CallIdentity = Pick<RuntimeToolCall, 'sessionId' | 'toolCallId' | 'runtime' | 'helperId'>;
+
+// OpenCode's call IDs are local to the native session. Keep each child distinct
+// from siblings and the parent, without changing the IDs written to the row.
+// Other runtimes may report the same call through hooks and the parent stream.
+function callKey(call: CallIdentity): string {
+  const child = call.runtime === 'opencode' ? call.helperId : undefined;
+  return JSON.stringify([child, call.toolCallId]);
+}
+
 /** Whether a call was already recorded as finished. */
-export function isFinished(sessionId: string, toolCallId: string): boolean {
-  return finished.get(sessionId)?.has(toolCallId) === true;
+export function isFinished(call: CallIdentity): boolean {
+  return finished.get(call.sessionId)?.has(callKey(call)) === true;
 }
 
 /** Remember a call as finished. */
-function markFinished(sessionId: string, toolCallId: string): void {
-  const set = bucket(finished, sessionId, () => new Set<string>());
+function markFinished(call: CallIdentity): void {
+  const set = bucket(finished, call.sessionId, () => new Set<string>());
   if (set.size >= MAX_REMEMBERED_CALLS) {
     const oldest = set.values().next().value;
     if (oldest !== undefined) set.delete(oldest);
   }
-  set.add(toolCallId);
-  stillRunning.get(sessionId)?.delete(toolCallId);
+  const key = callKey(call);
+  set.add(key);
+  stillRunning.get(call.sessionId)?.delete(key);
 }
 
 /**
@@ -171,9 +184,9 @@ export function recordRuntimeToolCall(
   outcome: 'ok' | 'failed' | 'refused',
   error?: string
 ): void {
-  if (isFinished(call.sessionId, call.toolCallId)) return;
+  if (isFinished(call)) return;
   if (isDorkosTool(call.runtime, call.name)) return;
-  markFinished(call.sessionId, call.toolCallId);
+  markFinished(call);
   spaceTurns().toolCalls.record({ ...call, outcome, ...(error ? { error } : {}) });
 }
 
@@ -184,9 +197,10 @@ export function recordRuntimeToolCall(
  * @param call - The call.
  */
 function recordStillRunning(call: RuntimeToolCall): void {
-  if (isFinished(call.sessionId, call.toolCallId)) return;
+  if (isFinished(call)) return;
   const waiting = bucket(stillRunning, call.sessionId, () => new Map<string, RuntimeToolCall>());
-  if (waiting.has(call.toolCallId)) return;
+  const key = callKey(call);
+  if (waiting.has(key)) return;
   if (waiting.size >= MAX_REMEMBERED_CALLS) {
     const oldest = waiting.keys().next().value;
     if (oldest !== undefined) waiting.delete(oldest);
@@ -194,7 +208,7 @@ function recordStillRunning(call: RuntimeToolCall): void {
   // Remember the target, not the input: an input can be 8 KB, a target 200 bytes.
   const target = spaceTurns().toolCalls.targetOf(call.name, call.input);
   const remembered = target === undefined ? call : { ...call, input: '', target };
-  waiting.set(call.toolCallId, remembered);
+  waiting.set(key, remembered);
   spaceTurns().toolCalls.record({ ...call, phase: 'still_running', outcome: 'ok' });
 }
 
@@ -293,9 +307,10 @@ async function* recordDuring(
     const fields = toolFields(event);
     if (!fields.id) return;
     seen.add(fields.id);
-    if (isFinished(sessionId, fields.id)) return;
+    const identity = { sessionId, toolCallId: fields.id, runtime: runtime.type };
+    if (isFinished(identity)) return;
     // A result for a call an earlier turn left running settles it now.
-    const earlier = stillRunning.get(sessionId)?.get(fields.id);
+    const earlier = stillRunning.get(sessionId)?.get(callKey(identity));
     let call = pending.get(fields.id);
     if (!call && earlier) {
       call = { name: earlier.name, input: earlier.input, inputDone: true };

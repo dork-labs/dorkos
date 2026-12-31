@@ -878,7 +878,7 @@ export interface paths {
          * See your connected accounts
          * @description **Preview.** This operation may change in any release.
          *
-         *     The owner’s connected accounts, newest connected first, a page at a time: pass `nextCursor` back as `cursor` for the next. An account connected or removed while paging can repeat or be missed. Only the owner of this DorkOS.
+         *     The owner’s connected accounts, newest connected first, a page at a time: pass `nextCursor` back as `cursor` for the next. An account connected or removed while paging can repeat or be missed. `teamWritesOffer` marks an account whose team writes the owner may now turn on and has not answered about. Only the owner of this DorkOS.
          */
         get: operations["connectors.list_connections"];
         put?: never;
@@ -8626,12 +8626,12 @@ export interface paths {
         };
         /**
          * See whether agents write back to an app without asking
-         * @description Whether an agent whose turn read only this connected app may write back to it without asking, and whether the app is offered the choice at all. Only the owner of this DorkOS.
+         * @description Whether an agent whose turn read only this connected app may write back to it without asking, and whether the app is offered the choice at all. `teamWrites` says the same of issue and comment changes by agents the owner made, with how far DorkOS has got checking the account while that can’t be turned on. Only the owner of this DorkOS.
          */
         get: operations["connectors.get_writes_back"];
         /**
-         * Let agents write back to an app they only read, or stop it
-         * @description Turning it on needs `confirmsNoOutsideSync`: DorkOS cannot see whether the app copies what it holds to another place on its own, so the person confirms it does not, and the time is kept. It then waits for the owner to confirm it’s them (`428`). Turning it off answers at once. Only the owner of this DorkOS; no agent or program can set it.
+         * Let agents write to an app without asking, or stop it
+         * @description Changes one of two switches: the one the body names. Writes back covers an agent that only read this app, and turning it on needs `confirmsNoOutsideSync`. Team writes covers issue and comment changes by agents the owner made, whatever they read; turning it on needs `confirmsStaysInTeam` and an account DorkOS can check. DorkOS cannot see whether the app copies what it holds to another place on its own, so the person confirms it does not, and the time is kept. Turning either on then waits for the owner to confirm it’s them (`428`); turning either off answers at once. A body with `dismissesTeamWritesOffer` turns nothing on or off: it remembers that the owner does not want to be asked about team writes for this account again. Only the owner of this DorkOS; no agent or program can set it.
          */
         put: operations["connectors.set_writes_back"];
         post?: never;
@@ -10444,7 +10444,7 @@ export interface paths {
         };
         /**
          * Read the trusted sources
-         * @description Every place the owner trusts, oldest added first: a connected account, a host (optionally one owner or repo on it), a folder on this computer, or an MCP server bound to the endpoint it was added with (a fingerprint only). A read from one does not mark the turn of an agent the owner made. It comes a page at a time (limit, at most 200): pass nextCursor back as cursor; nextCursor is null on the last one. Only a person, at this computer: an agent or a program holding a key is refused.
+         * @description Every place the owner trusts, oldest added first: a connected account, a host (optionally one owner or repo on it), a folder on this computer, or an MCP server bound to the endpoint it was added with (a fingerprint only). A read from one does not mark the turn of an agent the owner made, except the entries named in trustEnded: agents changed that app without asking. It comes a page at a time (limit, at most 200): pass nextCursor back as cursor; nextCursor is null on the last one. Only a person, at this computer: an agent or a program holding a key is refused.
          */
         get: operations["permissions.view_trusted_sources"];
         put?: never;
@@ -12207,8 +12207,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Read everything a pending Marketplace card is about
-         * @description The full list behind a Marketplace summary card: every reinstall or install and everything it would run, written out whole and swept for secrets, as the approval is bound to it. Only while the card is pending; 404 for any other approval.
+         * Read the request text behind a pending card
+         * @description The request text behind a pending card. Marketplace cards answer any caller. Other cards answer the person.
          */
         get: operations["approvals.get_full_detail"];
         put?: never;
@@ -15828,6 +15828,8 @@ export interface components {
             parked?: boolean;
             toolName: string;
             input: string;
+            /** @description True when the runtime received the call's arguments. */
+            inputComplete?: boolean;
             /** @description Server-derived display code for the exact request */
             requestCode?: string;
             title?: string;
@@ -15838,6 +15840,10 @@ export interface components {
             hasSuggestions: boolean;
             alwaysAllowScope?: components["schemas"]["AlwaysAllowScope"];
             alwaysAllowBreadth?: components["schemas"]["AlwaysAllowBreadth"];
+            /** @description What Always allow adds, one entry per change. */
+            alwaysAllowAdds?: string[];
+            /** @description True when a program's key started this work, so each answer covers one call. */
+            startedByProgram?: boolean;
         } | {
             /** @enum {string} */
             type: "question";
@@ -16513,6 +16519,12 @@ export interface components {
             approvalHasSuggestions?: boolean;
             approvalAlwaysAllowScope?: components["schemas"]["AlwaysAllowScope"] & unknown;
             approvalAlwaysAllowBreadth?: components["schemas"]["AlwaysAllowBreadth"] & unknown;
+            /** @description What Always allow adds, one entry per change. */
+            approvalAlwaysAllowAdds?: string[];
+            /** @description True when a program's key started this work, so each answer covers one call. */
+            approvalStartedByProgram?: boolean;
+            /** @description True when the runtime received the call's arguments. */
+            approvalInputComplete?: boolean;
             /**
              * @description How an approval was answered — drives the transcript receipt line
              * @enum {string}
@@ -16696,6 +16708,8 @@ export interface components {
                 /** @enum {string} */
                 kind: "unknown";
             };
+            /** @enum {boolean} */
+            coversTurn?: true;
             askLess?: {
                 offers: ({
                     /** @enum {string} */
@@ -16742,6 +16756,11 @@ export interface components {
             /** @enum {boolean} */
             detailWithheld?: true;
             detailNote?: string;
+            /**
+             * @description Where the card's request text is.
+             * @enum {string}
+             */
+            requestText?: "on-card" | "stored" | "too-long" | "missing";
             marketplaceSummary?: components["schemas"]["MarketplaceApprovalSummary"];
             subject?: components["schemas"]["ApprovalSubject"];
             /** @enum {string} */
@@ -17080,6 +17099,7 @@ export interface components {
             id: string;
             toolName: string;
             input: string;
+            inputComplete?: boolean;
             requestCode?: string;
             title?: string;
             displayName?: string;
@@ -17089,6 +17109,8 @@ export interface components {
             hasSuggestions: boolean;
             alwaysAllowScope?: components["schemas"]["AlwaysAllowScope"];
             alwaysAllowBreadth?: components["schemas"]["AlwaysAllowBreadth"];
+            alwaysAllowAdds?: string[];
+            startedByProgram?: boolean;
         } | {
             seq: number;
             /** @enum {string} */
@@ -18226,6 +18248,8 @@ export interface components {
             tier: "observe" | "act" | "destructive";
             /** @enum {boolean} */
             alwaysAsks?: true;
+            /** @enum {boolean} */
+            neverAllowed?: true;
             /** @enum {boolean} */
             readMayAsk?: true;
             resolved: components["schemas"]["ResolvedPermission"];
@@ -21329,13 +21353,34 @@ export interface components {
             /** Format: date-time */
             createdAt: string;
         };
-        ConnectorWritesBack: {
+        ConnectorWritesBackRead: {
             connectionId: string;
             writesBackUnasked: boolean;
             /** Format: date-time */
             writesBackAttestedAt: string | null;
             supported: boolean;
+            teamWrites?: components["schemas"]["ConnectorTeamWritesState"];
         };
+        ConnectorTeamWritesState: {
+            connectionId: string;
+            teamWritesUnasked: boolean;
+            /** Format: date-time */
+            teamWritesConfirmedAt: string | null;
+            supported: boolean;
+            ready: boolean;
+            severalAccounts: boolean;
+            check: components["schemas"]["ConnectorTeamWritesCheck"];
+            checkUnreadable: boolean;
+        };
+        ConnectorTeamWritesCheck: {
+            linkedIssues: number;
+            linkedIssuesNeeded: number;
+            cleanTeams: number;
+            teams: number;
+            unanswered: number;
+            synced: number;
+            syncedWith: string[];
+        } | null;
         ConnectorWritesBackChange: {
             connectionId: string;
             writesBackUnasked: boolean;
@@ -21344,11 +21389,34 @@ export interface components {
             supported: boolean;
             changed: boolean;
         };
-        /** @description On or off. */
+        ConnectorTeamWritesChange: {
+            connectionId: string;
+            teamWritesUnasked: boolean;
+            /** Format: date-time */
+            teamWritesConfirmedAt: string | null;
+            supported: boolean;
+            ready: boolean;
+            changed: boolean;
+        };
+        ConnectorTeamWritesDismiss: {
+            connectionId: string;
+            /** Format: date-time */
+            teamWritesDismissedAt: string;
+            changed: boolean;
+        };
         ConnectorWritesBackChangeRequest: {
             writesBackUnasked: boolean;
             /** @enum {boolean} */
             confirmsNoOutsideSync?: true;
+        };
+        ConnectorTeamWritesChangeRequest: {
+            teamWritesUnasked: boolean;
+            /** @enum {boolean} */
+            confirmsStaysInTeam?: true;
+        };
+        ConnectorTeamWritesDismissRequest: {
+            /** @enum {boolean} */
+            dismissesTeamWritesOffer: true;
         };
         MiniAppAccessList: {
             waiting: components["schemas"]["MiniAppAccessWaiting"][];
@@ -21907,7 +21975,14 @@ export interface components {
                     version: string;
                     informed: boolean;
                     cardShown: boolean;
+                    /** @enum {boolean} */
+                    valuesStored?: true;
                 } | null;
+                /** @description What the informing first-run card must add: `repeated` when an older version already ran here, so an earlier `false` in the file no longer counts, and `keptOff`, the channels the file turns off */
+                sharingCard?: {
+                    repeated: boolean;
+                    keptOff: ("install" | "heartbeat" | "usage")[];
+                };
             };
             /** @description Local login (Better Auth) state */
             auth?: {
@@ -23182,7 +23257,17 @@ export interface components {
             displayName: string;
         };
         ApprovalFullDetailResponse: {
+            /** @enum {string} */
+            kind: "text";
             text: string;
+        } | {
+            /** @enum {string} */
+            kind: "fields";
+            fields: components["schemas"]["ApprovalRequestField"][];
+        };
+        ApprovalRequestField: {
+            name: string;
+            value: string;
         };
         PermissionsResponse: {
             preset: components["schemas"]["PermissionPreset"];
@@ -23396,6 +23481,7 @@ export interface components {
                 /** Format: date-time */
                 addedAt: string;
             })[];
+            trustEnded: string[];
             /** @description Pass as `cursor` for the next page; null on the last one. */
             nextCursor: string | null;
         };
@@ -26977,6 +27063,7 @@ export interface operations {
                         id: string;
                         toolName: string;
                         input: string;
+                        inputComplete?: boolean;
                         requestCode?: string;
                         title?: string;
                         displayName?: string;
@@ -26986,6 +27073,8 @@ export interface operations {
                         hasSuggestions: boolean;
                         alwaysAllowScope?: components["schemas"]["AlwaysAllowScope"];
                         alwaysAllowBreadth?: components["schemas"]["AlwaysAllowBreadth"];
+                        alwaysAllowAdds?: string[];
+                        startedByProgram?: boolean;
                     } | {
                         seq: number;
                         /** @enum {string} */
@@ -28630,6 +28719,10 @@ export interface operations {
                                     owner: string;
                                     agent: string;
                                 };
+                            };
+                            teamWritesOffer?: {
+                                linkedIssues: number;
+                                teams: number;
                             };
                         }[];
                         /** @description Pass as `cursor` for the next page; null on the last one. */
@@ -45259,6 +45352,10 @@ export interface operations {
                                     owner: string;
                                     agent: string;
                                 };
+                            };
+                            teamWritesOffer?: {
+                                linkedIssues: number;
+                                teams: number;
                             };
                         };
                         provider: {
@@ -91813,7 +91910,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ConnectorWritesBack"];
+                    "application/json": components["schemas"]["ConnectorWritesBackRead"];
                 };
             };
             /** @description A person must allow the call first; nothing ran */
@@ -91920,17 +92017,17 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ConnectorWritesBackChangeRequest"];
+                "application/json": components["schemas"]["ConnectorWritesBackChangeRequest"] | components["schemas"]["ConnectorTeamWritesChangeRequest"] | components["schemas"]["ConnectorTeamWritesDismissRequest"];
             };
         };
         responses: {
-            /** @description Let agents write back to an app they only read, or stop it result */
+            /** @description Let agents write to an app without asking, or stop it result */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ConnectorWritesBackChange"];
+                    "application/json": components["schemas"]["ConnectorWritesBackChange"] | components["schemas"]["ConnectorTeamWritesChange"] | components["schemas"]["ConnectorTeamWritesDismiss"];
                 };
             };
             /** @description A person must allow the call first; nothing ran */
@@ -91978,7 +92075,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The capability refused because of the state it met, such as `conflict` */
+            /** @description `connection_not_ready`: DorkOS can’t check this account yet. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -97732,6 +97829,7 @@ export interface operations {
                         id: string;
                         toolName: string;
                         input: string;
+                        inputComplete?: boolean;
                         requestCode?: string;
                         title?: string;
                         displayName?: string;
@@ -97741,6 +97839,8 @@ export interface operations {
                         hasSuggestions: boolean;
                         alwaysAllowScope?: components["schemas"]["AlwaysAllowScope"];
                         alwaysAllowBreadth?: components["schemas"]["AlwaysAllowBreadth"];
+                        alwaysAllowAdds?: string[];
+                        startedByProgram?: boolean;
                     } | {
                         seq: number;
                         /** @enum {string} */
@@ -100674,6 +100774,8 @@ export interface operations {
                             version: string;
                             informed: boolean;
                             cardShown: boolean;
+                            /** @enum {boolean} */
+                            valuesStored?: true;
                         } | null;
                     };
                 };
@@ -100692,6 +100794,8 @@ export interface operations {
                             version: string;
                             informed: boolean;
                             cardShown: boolean;
+                            /** @enum {boolean} */
+                            valuesStored?: true;
                         } | null;
                     };
                 };
@@ -117065,7 +117169,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Read everything a pending Marketplace card is about result */
+            /** @description Read the request text behind a pending card result */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -117111,7 +117215,7 @@ export interface operations {
                 };
             };
             /**
-             * @description `not_found`: no pending card with a full list has that id.
+             * @description `not_found`: no pending card with a request text this caller may read has that id.
              *
              *     Says:
              *

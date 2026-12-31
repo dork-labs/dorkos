@@ -87,7 +87,7 @@ describe('Issues without asking', () => {
 
   it('says every agent asks until one is added, and when it still asks', async () => {
     renderBlock();
-    expect(await screen.findByText('Every agent asks first.')).toBeVisible();
+    expect(await screen.findByText('No agents chosen yet.')).toBeVisible();
     expect(screen.getByText(AGENT_ALLOWANCE_STILL_ASKS)).toBeVisible();
     expect(AGENT_ALLOWANCE_STILL_ASKS).toBe(
       'Only in chats your team started, up to 30 changes or 10 archives an hour.'
@@ -153,7 +153,7 @@ describe('Issues without asking', () => {
 
   it('adding one sends the agent and the teams, and shows it once confirmed', async () => {
     const { transport } = renderBlock();
-    await screen.findByText('Every agent asks first.');
+    await screen.findByText('No agents chosen yet.');
     await userEvent.click(screen.getByRole('button', { name: 'Add agent' }));
     const dialog = await screen.findByRole('dialog');
     const allow = within(dialog).getByRole('button', { name: 'Allow' });
@@ -178,7 +178,7 @@ describe('Issues without asking', () => {
 
   it('switching the agent clears the teams ticked for the one before', async () => {
     const { transport } = renderBlock();
-    await screen.findByText('Every agent asks first.');
+    await screen.findByText('No agents chosen yet.');
     await userEvent.click(screen.getByRole('button', { name: 'Add agent' }));
     const dialog = await screen.findByRole('dialog');
     await userEvent.click(within(dialog).getByRole('combobox', { name: 'Agent' }));
@@ -201,7 +201,7 @@ describe('Issues without asking', () => {
         nextCursor: null,
       }),
     });
-    await screen.findByText('Every agent asks first.');
+    await screen.findByText('No agents chosen yet.');
     await userEvent.click(screen.getByRole('button', { name: 'Add agent' }));
     const dialog = await screen.findByRole('dialog');
     await userEvent.click(within(dialog).getByRole('combobox', { name: 'Agent' }));
@@ -230,7 +230,7 @@ describe('Issues without asking', () => {
         nextCursor: null,
       });
     renderBlock({ listConnectorAllowanceTeams: pages });
-    await screen.findByText('Every agent asks first.');
+    await screen.findByText('No agents chosen yet.');
     await userEvent.click(screen.getByRole('button', { name: 'Add agent' }));
     const dialog = await screen.findByRole('dialog');
     await userEvent.click(within(dialog).getByRole('combobox', { name: 'Agent' }));
@@ -264,7 +264,7 @@ describe('Issues without asking', () => {
       'linear',
       'write'
     );
-    await screen.findByText('Every agent asks first.');
+    await screen.findByText('No agents chosen yet.');
     await userEvent.click(screen.getByRole('button', { name: 'Add agent' }));
     await userEvent.click(await screen.findByRole('combobox', { name: 'Agent' }));
     const options = await screen.findAllByRole('option');
@@ -284,7 +284,7 @@ describe('Issues without asking', () => {
         .fn()
         .mockRejectedValue(Object.assign(new Error('held'), { code: STEP_UP_REQUIRED_CODE })),
     });
-    await screen.findByText('Every agent asks first.');
+    await screen.findByText('No agents chosen yet.');
     await userEvent.click(screen.getByRole('button', { name: 'Add agent' }));
     const dialog = await screen.findByRole('dialog');
     await userEvent.click(within(dialog).getByRole('combobox', { name: 'Agent' }));
@@ -297,6 +297,6 @@ describe('Issues without asking', () => {
       'Not confirmed. Nothing was allowed.'
     );
     expect(within(dialog).queryByRole('alert')).not.toBeInTheDocument();
-    expect(screen.getByText('Every agent asks first.')).toBeInTheDocument();
+    expect(screen.getByText('No agents chosen yet.')).toBeInTheDocument();
   });
 });

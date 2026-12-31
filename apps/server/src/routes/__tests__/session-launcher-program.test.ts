@@ -116,7 +116,7 @@ describe('a caller DorkOS cannot name', () => {
     });
     expect(sessionLauncherOf(request)).toEqual({ kind: 'unidentified' });
     expect(turnOf(request)).toEqual({
-      permissionCeiling: LOWEST_LEVEL,
+      permissionCeiling: { ...LOWEST_LEVEL, byKey: true },
       carriedMarks: { outsider: true },
     });
   });

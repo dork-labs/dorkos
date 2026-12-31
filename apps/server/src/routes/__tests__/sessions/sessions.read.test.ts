@@ -346,6 +346,7 @@ describe('POST /api/sessions/:id/fork', () => {
     expect(fakeRuntime.forkSession).toHaveBeenCalledWith(expect.any(String), internalId, {
       upToMessageId: 'msg-123',
       title: 'Fork',
+      onCopied: expect.any(Function),
     });
   });
 

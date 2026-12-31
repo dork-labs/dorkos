@@ -44,6 +44,8 @@ import {
   recordGlobalActivationApproval,
 } from '../global-plugin-consent.js';
 import { packageContentHash } from '../../lib/content-hash.js';
+import { createTestDb } from '@dorkos/test-utils/db';
+import { ApprovalService } from '../../../core/approvals/index.js';
 import type { HookApprovalGateway } from '../../../core/approvals/computer-asks/index.js';
 import type {
   ApprovalConsumeResult,
@@ -154,6 +156,18 @@ describe('askAboutWithheldGlobalPlugins', () => {
     await askAboutWithheldGlobalPlugins({ dorkHome, approvals: gateway, onGranted });
 
     expect(onGranted).toHaveBeenCalledTimes(1);
+    expect(await listConsentedPluginNames(dorkHome)).toEqual(['tool']);
+  });
+
+  it('asks on a card whose request text is on it, and a yes there is used', async () => {
+    await installHooked('tool', 'echo done');
+    const service = new ApprovalService(createTestDb());
+    vi.spyOn(_internal, 'sleep').mockImplementation(async () => {
+      const [card] = service.listPending();
+      expect(card?.requestText).toBe('on-card');
+      service.grant(card!.approvalId);
+    });
+    await askAboutWithheldGlobalPlugins({ dorkHome, approvals: service, onGranted: vi.fn() });
     expect(await listConsentedPluginNames(dorkHome)).toEqual(['tool']);
   });
 

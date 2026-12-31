@@ -35,14 +35,20 @@
  */
 import type { TurnPermissionCeiling } from '@dorkos/shared/agent-runtime';
 import { joinCeilings } from '@dorkos/shared/merged-holds';
-import { joinSeatCarry } from '@dorkos/shared/turn-start-carries';
+import {
+  joinSeatCarry,
+  strictestOrigin,
+  type ChainOrigin,
+} from '@dorkos/shared/turn-start-carries';
 import { logger } from '../../../lib/logger.js';
 import type { TurnMarks } from '../../core/turn-power/turn-marks.js';
 import { agentKey } from '../room-claims.js';
 import type { AsideCarry, AsideResult } from '../room-trigger/aside.js';
 import { roomStartAnchor } from '../room-trigger/room-start-anchor.js';
+import type { OlderSeatReader } from '../../core/turn-power/chain-origin/saved-origins.js';
+import { olderSeatReaderOver } from '../limits/context-entries.js';
 import type { RoomCore } from '../service/room-core.js';
-import { carryFrom, withRoomMarks } from './seat-carry.js';
+import { carryFrom, originHandedOn, withRoomMarks } from './seat-carry.js';
 import { spinOffPredatesMove } from './outbox/report-seat-scope.js';
 import { SEAT_MESSAGE_BATCH_MAX } from './seat-message-prompt.js';
 import { seatReportPrompt } from './reports/seat-report-prompt.js';
@@ -71,6 +77,8 @@ export interface SeatReport {
   text: string;
   /** The marks of the turn it speaks for, read when that turn ended (DOR-3720). */
   marks?: TurnMarks;
+  /** Who started that turn's chain, as saved when it ended; absent reads as `unknown`. */
+  chainOrigin?: ChainOrigin;
   /** The API key's limit on that turn, when a key's work was behind it. */
   keyLimit?: TurnPermissionCeiling;
   /**
@@ -167,6 +175,11 @@ export class RoomSeatReports {
    * @param core - The room service's shared state.
    */
   constructor(private readonly core: RoomCore) {}
+
+  /** How a seat older than its chat's origin record is settled, over this room service's stores. */
+  olderSeatReader(): OlderSeatReader {
+    return olderSeatReaderOver(this.core.triggers.deps);
+  }
 
   /**
    * The room and agent `sessionId` is the seat of, or null when it is no room's seat: the session
@@ -362,6 +375,7 @@ export class RoomSeatReports {
         entry: latest ?? roomStartAnchor(room, seat.authorId),
         authorId: seat.authorId,
         prompt: seatReportPrompt(reports),
+        fromChats: reports.map((report) => report.fromSessionId),
         // Handled the way a hand-off's words are.
         untrustedText: true,
         // Read at launch, so the turn carries what every report in it carries by then.
@@ -369,7 +383,13 @@ export class RoomSeatReports {
           withRoomMarks(
             this.core,
             seat.authorId,
-            joinSeatCarry(...reports.map(carryOf)),
+            {
+              ...joinSeatCarry(...reports.map(carryOf)),
+              // One turn speaks for all of them, so the strictest start is its own.
+              chainOrigin: strictestOrigin(
+                reports.map((r) => originHandedOn(r.chainOrigin, r.fromAgentPath))
+              ),
+            },
             room,
             latest
           ),

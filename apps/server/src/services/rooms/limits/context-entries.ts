@@ -8,8 +8,11 @@ import type { RoomContextData } from '@dorkos/shared/additional-context';
 import type { RoomEntry, RoomEntryReaction } from '@dorkos/shared/room-schemas';
 import type { AuthorRegistry } from '../author-registry.js';
 import type { ChainOrigin } from '@dorkos/shared/turn-start-carries';
-import { chainOriginForEntries, roomOpenToOutsiders, type RoomReachDeps } from './chain-origin.js';
+import type { ReadMarkSource } from '@dorkos/shared/computer-records';
+import type { OlderSeatReader } from '../../core/turn-power/chain-origin/saved-origins.js';
+import { chainOriginForEntries, roomOpenToOutsiders, savedEntrySourcesOf } from './chain-origin.js';
 import { isOwnRoomReplyPost } from './own-room-reply.js';
+import { olderSeatReaderFrom, savedOriginForEntries, type PostOriginDeps } from './post-origins.js';
 import {
   answersOutsideWords,
   entriesHoldOutsideWords,
@@ -66,8 +69,13 @@ function ownerOf(deps: ShownMarkDeps): (authorId: string) => boolean {
   return deps.isOwnerAuthor;
 }
 
-/** What {@link chainOriginForShown} reads besides: who can read the room (`RoomReachDeps`). */
-export type ShownOriginDeps = ShownMarkDeps & RoomReachDeps;
+/** What {@link chainOriginsForShown} reads besides: who can read the room, and who is the team. */
+export type ShownOriginDeps = ShownMarkDeps & Omit<PostOriginDeps, 'owner'>;
+
+/** The same readers, as the posts' saved origins are judged with ({@link ownerOf}). */
+function postOriginDeps(deps: ShownOriginDeps): PostOriginDeps {
+  return { ...deps, owner: ownerOf(deps) };
+}
 
 /**
  * Everyone whose reaction stands on the agent's own recent posts, the posts whose reactions the
@@ -195,11 +203,36 @@ export function shownWordsAllFromRoom(
 }
 
 /**
+ * What was kept with every message a room turn answers or was shown, its agent's own recent posts
+ * included, of its writer chats' saved records: what the seat's own record takes. It marks nothing.
+ *
+ * @param roomId - The room the turn runs in.
+ * @param answered - The messages the turn answers.
+ * @param context - The context built for this turn.
+ */
+export function savedSourcesShown(
+  roomId: string,
+  answered: readonly Pick<RoomEntry, 'id'>[],
+  context: RoomContextData
+): readonly ReadMarkSource[] {
+  const ids = new Set([
+    ...answered.map((entry) => entry.id),
+    ...contextEntryIds(context),
+    ...context.ownRecent.map((entry) => entry.id),
+  ]);
+  return [...ids].flatMap((id) => savedEntrySourcesOf(id, roomId) ?? []);
+}
+
+/**
  * Who started the chain of a room turn (DOR-5645), over every message it answers AND every message
  * its context showed, and who reacted to its own posts. Unlike {@link marksForShown}, the agent's
  * own recent posts count too: one it wrote on a stranger's chain is still in front of it, and the
- * window is bounded, so a verdict cannot renew itself the way a mark would. Only the Linear
- * allowance reads it (`chain-origin.ts`); it marks and bounds nothing.
+ * window is bounded, so a verdict cannot renew itself the way a mark would. It marks and bounds
+ * nothing.
+ *
+ * Two answers over the same messages: `chainOrigin` from what this process kept (`chain-origin.ts`),
+ * which the Linear allowance reads, and `savedOrigin` from the posts' own rows
+ * (`post-origins.ts`), which the chat's saved record takes.
  *
  * @param deps - See {@link ShownOriginDeps}.
  * @param roomId - The room the turn runs in.
@@ -207,25 +240,93 @@ export function shownWordsAllFromRoom(
  * @param context - The context built for this turn.
  * @param selfAuthorId - The author id of the agent taking the turn.
  */
-export function chainOriginForShown(
+export function chainOriginsForShown(
   deps: ShownOriginDeps,
   roomId: string,
   answered: readonly AnsweredEntry[],
   context: RoomContextData,
   selfAuthorId: string
+): { chainOrigin: ChainOrigin; savedOrigin: ChainOrigin } {
+  const shown = shownWithOwn(deps, roomId, context, selfAuthorId);
+  return {
+    chainOrigin: chainOriginForEntries(
+      deps.authors,
+      [...answered, ...shown],
+      ownerOf(deps),
+      roomOpenToOutsiders(deps, roomId, ownerOf(deps)),
+      roomId
+    ),
+    savedOrigin: savedOriginForEntries(postOriginDeps(deps), roomId, {
+      starting: answered,
+      shown,
+    }),
+  };
+}
+
+/**
+ * The saved half of {@link chainOriginsForShown} for an aside, which answers no message: what its
+ * context showed, joined with what the chat it came from carried.
+ *
+ * @param deps - See {@link ShownOriginDeps}.
+ * @param roomId - The room the turn runs in.
+ * @param carried - The origin the aside carries; absent reads as `unknown`.
+ * @param context - The context built for this turn.
+ * @param selfAuthorId - The author id of the agent taking the turn.
+ */
+export function savedOriginForAside(
+  deps: ShownOriginDeps,
+  roomId: string,
+  carried: ChainOrigin | undefined,
+  context: RoomContextData,
+  selfAuthorId: string
 ): ChainOrigin {
-  return chainOriginForEntries(
-    deps.authors,
-    [
-      ...answered,
-      ...deps.store.listEntriesByIds(roomId, [
-        ...contextEntryIds(context),
-        ...context.ownRecent.map((entry) => entry.id),
-      ]),
-      ...shownReactors(deps, roomId, context, selfAuthorId),
-    ],
-    ownerOf(deps),
-    roomOpenToOutsiders(deps, roomId, ownerOf(deps)),
-    roomId
+  return savedOriginOfShown(
+    deps,
+    roomId,
+    carried ?? 'unknown',
+    shownWithOwn(deps, roomId, context, selfAuthorId)
   );
+}
+
+/**
+ * What a turn that answers no message takes from the messages it reads and what it carries.
+ *
+ * @param deps - See {@link ShownOriginDeps}.
+ * @param roomId - The room the turn runs in.
+ * @param carried - The origin the turn carries.
+ * @param shown - The messages it reads.
+ */
+export function savedOriginOfShown(
+  deps: ShownOriginDeps,
+  roomId: string,
+  carried: ChainOrigin,
+  shown: readonly ReadEntry[]
+): ChainOrigin {
+  return savedOriginForEntries(postOriginDeps(deps), roomId, { shown, carried: [carried] });
+}
+
+/**
+ * How a seat older than its chat's origin record is settled, read through this room service
+ * (`olderSeatReaderFrom`).
+ *
+ * @param deps - See {@link ShownOriginDeps}.
+ */
+export function olderSeatReaderOver(deps: ShownOriginDeps): OlderSeatReader {
+  return olderSeatReaderFrom(postOriginDeps(deps));
+}
+
+/** Every message a context showed, the agent's own recent posts and who reacted to them included. */
+function shownWithOwn(
+  deps: ShownMarkDeps,
+  roomId: string,
+  context: RoomContextData,
+  selfAuthorId: string
+): ReadEntry[] {
+  return [
+    ...deps.store.listEntriesByIds(roomId, [
+      ...contextEntryIds(context),
+      ...context.ownRecent.map((entry) => entry.id),
+    ]),
+    ...shownReactors(deps, roomId, context, selfAuthorId),
+  ];
 }

@@ -20,7 +20,7 @@
  *
  * @module services/runtimes/opencode/__tests__/pinned-opencode
  */
-import { spawn, type SpawnOptions, type ChildProcessWithoutNullStreams } from 'node:child_process';
+import type { spawn, SpawnOptions } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -171,27 +171,4 @@ export function guardedOpenCodeSpawn(
   // Consumers await this after reaping; retain rejection without an unhandled event meanwhile.
   void verified.catch(() => undefined);
   return { child, verified };
-}
-
-/** Run a pinned binary without self-updates; reap it before checking its bytes again. */
-export async function runPinnedOpenCode<T>(
-  args: string[],
-  options: { cwd: string; env: Record<string, string> },
-  run: (child: ChildProcessWithoutNullStreams) => Promise<T>
-): Promise<T> {
-  const binary = pinnedOpenCode();
-  if (!binary) throw new Error('No pinned OpenCode binary for this platform');
-  const { child, verified } = guardedOpenCodeSpawn(spawn, binary, args, {
-    ...options,
-    stdio: ['pipe', 'pipe', 'pipe'],
-  });
-  const streams = child as ChildProcessWithoutNullStreams;
-  streams.stdin.end();
-  const failed = new Promise<never>((_, reject) => child.once('error', reject));
-  try {
-    return await Promise.race([run(streams), failed]);
-  } finally {
-    child.kill('SIGKILL');
-    await verified;
-  }
 }

@@ -110,6 +110,11 @@ export interface RoomTriggerDeps {
   /** Whether an author is the install's owner — see `RoomContextDeps.isOwnerAuthor`. */
   isOwnerAuthor(authorId: string): boolean;
   /**
+   * Whether the owner made an agent, by its id (`RoomServiceDeps.isOwnerMadeAgent`), for who
+   * started a turn's chain. Absent answers no.
+   */
+  isOwnerMadeAgent?(agentId: string): boolean;
+  /**
    * Put the room's 👀 receipt on a person's message for an agent that was picked
    * to answer it, or take it off (DOR-2823). Written by the room on the agent's
    * behalf: it costs the agent no reaction and is never the agent's answer.

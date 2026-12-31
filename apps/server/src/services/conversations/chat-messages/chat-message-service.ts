@@ -48,10 +48,12 @@ import {
   senderCeilingJson,
   type ChatCaller,
 } from './chat-message-ceiling.js';
+import { senderChainOrigin } from './sending/chat-message-origin.js';
 import crypto from 'node:crypto';
 import type { MeshCore } from '@dorkos/mesh';
 import type { ChatMessageRow } from '@dorkos/db';
 import type { TurnPermissionCeiling, TurnPermissionLevel } from '@dorkos/shared/agent-runtime';
+import { noteChatMinted } from './sending/turn-origins.js';
 import type {
   ChatDelivery,
   ChatMessageKind,
@@ -478,8 +480,10 @@ export class ChatMessageService {
       status: 'queued',
       queueMessageId,
       ceilingJson: senderCeilingJson(this.deps, caller),
+      chainOrigin: senderChainOrigin(caller, 'start'),
       replyToId: null,
     });
+    noteChatMinted(toSessionId);
     return { id: row.id, content: rendered.text };
   }
 

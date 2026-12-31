@@ -2,7 +2,7 @@
  * A real turn on the real computer entry, sent by a real home end over the
  * wire (W20 S2): the copy, `turn.start`, the facts and the status lists, a
  * native ask answered once, a stop, and a start that cannot be saved. Only the runtime and the socket are
- * fakes, and the agent's folder comes in as test ports until S4.
+ * fakes: the agent is the one the home synced, in the folder this computer chose.
  */
 import { generateKeyPairSync, randomUUID } from 'node:crypto';
 import { mkdirSync, mkdtempSync, realpathSync, rmSync } from 'node:fs';
@@ -12,15 +12,21 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { ulid } from 'ulidx';
 import { FakeAgentRuntime } from '@dorkos/test-utils';
 import { hashApprovalInput } from '@dorkos/shared/approval-text';
+import { USER_CONFIG_DEFAULTS } from '@dorkos/shared/config-schema';
 import { wireOriginOf, type RunFact } from '@dorkos/shared/turn-port';
 import type { StreamEvent } from '@dorkos/shared/types';
+import { computerConfigViewOf } from '@dorkos/shared/wire/pause-config';
 import { env } from '../env.js';
 import { openComputerDb, startComputer, type ComputerEntry } from '../computer-entry.js';
+import { configManager } from '../services/core/config-manager.js';
+import { pausedAgentOfTurnHere } from '../services/session/turn-port/pause/pause-set.js';
 import { peekProjector } from '../services/session/session-state-projector.js';
+import { turnRulesOf } from '../services/session/turn-port/turn-rules/holder.js';
 import { turnFacts } from '../services/session/turn-port/facts.js';
-import { AGENT } from '../services/core/session-relay/rules-copy/__tests__/rules-fixture.js';
+import { AGENT, RULES } from '../services/core/session-relay/rules-copy/__tests__/rules-fixture.js';
 import { turnStartOf } from '../services/core/hub-relay/__tests__/wire-turns-parts.js';
 import { runtimeRegistry } from '../services/core/runtime-registry.js';
+import { reportOutsideRead } from '../services/runtimes/shared/policy/mark-report.js';
 import { createSpaceDouble } from '../startup/compose/__tests__/space-double.js';
 import type { ComputerWireOptions } from '../startup/compose/computer-wire.js';
 import { TestHome } from './fixtures/computer-entry-wire/home.js';
@@ -44,9 +50,7 @@ let finish: () => void;
 
 beforeEach(async () => {
   root = realpathSync(mkdtempSync(join(tmpdir(), 'computer-entry-')));
-  agentHome = join(root, 'agents', 'tide-reader');
   mkdirSync(join(root, 'dork'), { recursive: true });
-  mkdirSync(agentHome, { recursive: true });
   vi.stubEnv('HOME', join(root, 'home'));
   vi.stubEnv('CLAUDE_CONFIG_DIR', join(root, 'home', '.claude'));
   mutableEnv.DORKOS_BOUNDARY = root;
@@ -77,12 +81,12 @@ beforeEach(async () => {
   home = new TestHome(generateKeyPairSync('ed25519').privateKey, join(root, 'dork'));
   home.leaseMs = leaseMs;
   await home.pin();
-  const { agents, agentFacts, spaceTurns, turnStartHooks } = createSpaceDouble({
+  const { spaceTurns, turnStartHooks } = createSpaceDouble({
     id: AGENT,
     name: 'tide-reader',
-    home: agentHome,
+    home: root,
   }).ports;
-  agentPorts = { agents, agentFacts, spaceTurns, turnStartHooks };
+  agentPorts = { spaceTurns, turnStartHooks };
   entry = await startComputer({
     home: 'wire',
     wire: { connect: home.connect, agentPorts },
@@ -92,7 +96,7 @@ beforeEach(async () => {
     onRefused: 'throw',
   });
   await vi.waitFor(() => expect(home.status()).toBeDefined(), 10_000);
-  await home.syncAgent();
+  agentHome = await home.syncAgent();
   await home.leased();
 });
 
@@ -201,6 +205,37 @@ describe('a turn the home starts on an agent computer', () => {
     );
   }, 30_000);
 
+  it('takes a mark the home raises mid-turn and goes on, and stops on any other change', async () => {
+    const runId = ulid();
+    runtime.interruptQuery.mockImplementation(async () => {
+      finish();
+      return { outcome: 'acked', runtime: 'test-mode' };
+    });
+    await home.putCopy(runId);
+    await home.start(runId, agentHome);
+    await vi.waitFor(() => expect(kinds(runId)).toContain('delivered'), 10_000);
+    const marked = {
+      ...RULES,
+      marks: { outsider: true, teammate: [] },
+      tools: { ...RULES.tools, held: ['rooms.post'] },
+    };
+    await home.putCopy(runId, { version: 2, rules: marked });
+    const { sessionId } = turnStartOf(runId).run;
+    expect(turnRulesOf(sessionId, runId)).toMatchObject({
+      marks: { outsider: true },
+      tools: { held: ['rooms.post'] },
+    });
+    expect(runtime.interruptQuery).not.toHaveBeenCalled();
+
+    await home.putCopy(runId, { version: 3, rules: { ...marked, unattended: true } });
+    // Acknowledged only once the turn had stopped.
+    expect(runtime.interruptQuery).toHaveBeenCalledTimes(1);
+    await vi.waitFor(
+      () => expect(home.facts(runId).at(-1)).toMatchObject({ kind: 'ended', ending: 'stopped' }),
+      10_000
+    );
+  }, 30_000);
+
   it('sends no words when the home’s stop lands while the runtime gets ready', async () => {
     let ready!: () => void;
     const gotReady = new Promise<void>((resolve) => (ready = resolve));
@@ -300,6 +335,153 @@ describe('a turn the home starts on an agent computer', () => {
       disk.close();
     }
   }, 30_000);
+});
+
+describe('a mark a turn here raises itself', () => {
+  const { sessionId } = turnStartOf(ulid()).run;
+  const underWay = async () => {
+    const runId = ulid();
+    await home.putCopy(runId);
+    await home.start(runId, agentHome);
+    await vi.waitFor(() => expect(kinds(runId)).toContain('delivered'), 10_000);
+    return runId;
+  };
+
+  it('holds at once and through a copy signed without it, while its home has yet to hear', async () => {
+    home.holdRecords = true;
+    const runId = await underWay();
+    expect(turnRulesOf(sessionId, runId)?.marks.outsider).toBe(false);
+    reportOutsideRead(sessionId, { kind: 'web' });
+    const marked = {
+      marks: { outsider: true },
+      outsideText: { letThrough: true, chatRead: true },
+    };
+    expect(turnRulesOf(sessionId, runId)).toMatchObject(marked);
+    await home.putCopy(runId, { version: 2 });
+    expect(turnRulesOf(sessionId, runId)).toMatchObject(marked);
+    expect(runtime.interruptQuery).not.toHaveBeenCalled();
+  }, 30_000);
+
+  it('refuses the read when it cannot be saved, and marks nothing', async () => {
+    const runId = await underWay();
+    const { $client: disk } = openComputerDb(join(root, 'dork', 'dork.db'));
+    disk.exec(`CREATE TRIGGER no_room BEFORE INSERT ON computer_outbox
+      WHEN NEW.body LIKE '%"mark_raised"%' BEGIN SELECT RAISE(FAIL, 'disk is full'); END`);
+    disk.close();
+    expect(() => reportOutsideRead(sessionId, { kind: 'web' })).toThrow();
+    expect(turnRulesOf(sessionId, runId)?.marks.outsider).toBe(false);
+  }, 30_000);
+
+  it('starts the chat’s next turn marked, when what an ended turn left running raised it', async () => {
+    const first = await underWay();
+    finish();
+    await vi.waitFor(() => expect(home.status()).toMatchObject({ held: [], owed: [] }), 10_000);
+    const starts: unknown[] = [];
+    runtime.sendMessage.mockImplementation(async function* () {
+      const run = home.status()?.held[0]?.runId ?? '';
+      starts.push(turnRulesOf(sessionId, run)?.marks.outsider);
+      yield { type: 'done', data: {} };
+    });
+    // With nothing owed the next one starts as its copy says.
+    await underWay();
+    await vi.waitFor(() => expect(home.status()).toMatchObject({ held: [], owed: [] }), 10_000);
+    home.holdRecords = true;
+    reportOutsideRead(sessionId, { kind: 'web' });
+    await underWay();
+    expect(starts).toEqual([false, true]);
+    expect(first).toBeDefined();
+    // Carried, not raised: only the late read itself is told to the home, however long it waits.
+    await vi.waitFor(() => expect(home.status()?.held).toEqual([]), 10_000);
+    const { $client: disk } = openComputerDb(join(root, 'dork', 'dork.db'));
+    const marks = disk
+      .prepare(`SELECT id FROM computer_outbox WHERE body LIKE '%"mark_raised"%'`)
+      .all();
+    disk.close();
+    expect(marks).toHaveLength(1);
+  }, 30_000);
+});
+
+describe('a pause and a change of settings the home sends', () => {
+  const order = (op: 'agent.pause' | 'agent.resume', homeBootId: string) =>
+    ({ op, agentId: AGENT, orderId: ulid(), homeBootId }) as const;
+
+  it('stops the agent’s turn before it says paused, starts none until the resume', async () => {
+    const boot = ulid();
+    const runId = ulid();
+    runtime.interruptQuery.mockImplementation(async () => {
+      finish();
+      return { outcome: 'acked', runtime: 'test-mode' };
+    });
+    await home.putCopy(runId);
+    await home.start(runId, agentHome);
+    await vi.waitFor(() => expect(kinds(runId)).toContain('delivered'), 10_000);
+
+    expect(await home.change(order('agent.pause', boot))).toEqual({ agentId: AGENT, paused: true });
+    expect(runtime.interruptQuery).toHaveBeenCalledTimes(1);
+    await vi.waitFor(
+      () => expect(home.facts(runId).at(-1)).toMatchObject({ kind: 'ended', ending: 'stopped' }),
+      10_000
+    );
+
+    await vi.waitFor(() => expect(home.status()?.held).toEqual([]), 10_000);
+    const next = ulid();
+    await home.putCopy(next);
+    expect(await home.start(next, agentHome)).toEqual({ refused: 'agent_paused' });
+    expect(heard).toHaveLength(1);
+
+    await new Promise((resolve) => setTimeout(resolve, 2));
+    expect(await home.change(order('agent.resume', boot))).toEqual({
+      agentId: AGENT,
+      paused: false,
+    });
+    expect(await home.start(next, agentHome)).toEqual({ accepted: true });
+    await vi.waitFor(() => expect(heard).toHaveLength(2), 10_000);
+  }, 30_000);
+
+  it('never says paused while a turn may still go on, and holds the agent all the same', async () => {
+    const runId = ulid();
+    runtime.interruptQuery.mockResolvedValue({ outcome: 'unconfirmed', runtime: 'test-mode' });
+    await home.putCopy(runId);
+    await home.start(runId, agentHome);
+    await vi.waitFor(() => expect(kinds(runId)).toContain('delivered'), 10_000);
+
+    expect(await home.change(order('agent.pause', ulid()))).toMatchObject({ code: 'internal' });
+    expect(pausedAgentOfTurnHere({ cwd: agentHome })).toMatchObject({ id: AGENT });
+  }, 30_000);
+
+  it('ends the agent’s chats before it says paused, so none opens a turn of its own', async () => {
+    const chats = new Map([
+      ['idle-chat', agentHome],
+      ['other-chat', '/somewhere/else'],
+    ]);
+    let stuck = true;
+    runtime.endSessionsWhere.mockImplementation(async (belongs) =>
+      [...chats.keys()].filter(
+        (sessionId) =>
+          belongs({ sessionId, cwd: chats.get(sessionId) }) && !stuck && chats.delete(sessionId)
+      )
+    );
+    const paused = order('agent.pause', ulid());
+    expect(await home.change(paused)).toMatchObject({ code: 'internal' });
+    stuck = false;
+    expect(await home.change(paused)).toEqual({ agentId: AGENT, paused: true });
+    expect([...chats.keys()]).toEqual(['other-chat']);
+  }, 30_000);
+
+  it('takes the home’s settings over its own', async () => {
+    const view = computerConfigViewOf(USER_CONFIG_DEFAULTS)!;
+    const runtimes = { ...view.runtimes, maxAgentChats: 3 };
+    expect(configManager.get('runtimes').maxAgentChats).not.toBe(3);
+    expect(
+      await home.change({
+        op: 'config.changed',
+        version: 1,
+        homeBootId: ulid(),
+        view: { runtimes },
+      })
+    ).toEqual({ version: 1 });
+    expect(configManager.get('runtimes').maxAgentChats).toBe(3);
+  });
 });
 
 describe('an agent whose runner lease ended here', () => {

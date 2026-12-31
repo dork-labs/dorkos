@@ -454,10 +454,13 @@ export default function TelemetryPage() {
           </pre>
           <p className="text-warm-gray leading-relaxed">
             Set a value to <span className="font-mono">true</span> to turn a channel on, or{' '}
-            <span className="font-mono">false</span> to turn it off. Once{' '}
-            <span className="font-mono">userHasDecided</span> is true, these values are your whole
-            answer, on every build. Until then, the first three are ignored and your build’s default
-            applies, so keep that line in the file.
+            <span className="font-mono">false</span> to turn it off. From version 0.169.0, a{' '}
+            <span className="font-mono">false</span> always stops that channel. Earlier versions
+            ignored the first three until <span className="font-mono">userHasDecided</span> was
+            true. If you never made a choice, updating to 0.169.0 clears a{' '}
+            <span className="font-mono">false</span> you typed before, because it looks the same as
+            the old default. DorkOS tells you again before it sends anything, so set it again after
+            the update.
           </p>
         </section>
 

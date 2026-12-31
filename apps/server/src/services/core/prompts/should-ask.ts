@@ -21,7 +21,9 @@
  *   room-turn note, its level is its own, and every source its reads recorded is C or one the owner
  *   trusts for the writing agent at the time of the call (`source-blocks.ts`). A mark no read
  *   explains (one carried from another conversation, or a read that named no source) is recorded
- *   as an unknown source, so it asks (Security's ruling, Nov 19).
+ *   as an unknown source, so it asks (Security's ruling, Nov 19). A read the "Outside text"
+ *   switch let through made no mark but still holds this write, so it is judged too, on every
+ *   source the chat ever read (`writeBackHold`).
  *
  * ### Fails closed
  *
@@ -43,11 +45,11 @@
 import { PROMPT_KINDS, type PromptDecision, type PromptKindKey } from './prompt-kinds.js';
 import { sessionPath } from '@dorkos/shared/session-link';
 import type { ActivityService } from '../../record/activity/activity-service.js';
-import { turnReadOutsideWords } from '../turn-power/outsider-turn.js';
 import {
-  markNotFrom,
+  everSourceKeysOf,
   noteSameSourceDecline,
   recordCarriedWriteBack,
+  writeBackHold,
 } from '../turn-power/marks-from.js';
 import type { ConnectorGateFacts } from './connector-gate-facts.js';
 import { writesBackSupported } from './writes-back-toolkits.js';
@@ -64,6 +66,10 @@ import { connectorGateFacts } from './connector-gate-facts.js';
 import type { CapabilityPreflightResult } from '../capabilities/registry.js';
 import type { ServerPrincipalProof } from '../connections-lease/index.js';
 import type { AgentAllowanceTool } from '@dorkos/shared/connector-agent-allowance-schemas';
+import { chatsOf, teamWriteAnswer, type TeamWriteCall } from './team-write-decision.js';
+import { setUnaskedWriteActivity } from './team-write-records.js';
+import { noteHandedOn } from './team-write-turn-yes.js';
+import { turnReadOutsideWords } from './turn-facts.js';
 
 export type { ConnectorGateFacts } from './connector-gate-facts.js';
 
@@ -88,6 +94,8 @@ interface PromptKindFacts {
   'connector.write.marked-same-source': SameSourceWriteFacts;
   /** A Linear write by an agent a person let change issues there unasked. */
   'connector.write.agent-allowance': AgentAllowanceFacts;
+  /** An issue or comment write by an agent the owner made; `team-write-decision.ts` decides it. */
+  'connector.write.team-issue': TeamWriteCall;
 }
 
 /** Why a kind answered as it did, for logs and tests; never shown to a person. */
@@ -134,6 +142,7 @@ export function shouldAsk<K extends PromptKindKey>(
     recordAllowance(allowanceFacts, why, PROMPT_KINDS[kind].auditKind);
     return { decision: why === 'allowed' ? 'allow' : PROMPT_KINDS[kind].default, why };
   }
+  // The team-writes kind has its own decision (`team-write-decision.ts`); asked here, it asks.
   if (!isSameSourceKind(kind)) return { decision: 'ask', why: 'unknown-kind' };
   const why = sameSourceWhy(facts as SameSourceWriteFacts);
   // The gate calls this only where its card would show, so a call whose named turns are all clean
@@ -192,16 +201,23 @@ export function allowanceAllows(
 
 /**
  * The answer a runtime's own gate asks before its card (`runtimes/allowance-card.ts`): the tool's
- * own preflight, then {@link allowanceAllows}. Boot wires it with the real preflight.
+ * own preflight, then the two decisions DorkOS's gate makes on it: the owner's team-writes rule
+ * ({@link teamWriteAnswer}) and {@link allowanceAllows}. Boot wires it with the real preflight.
+ *
+ * A chain the server can't place skips the runtime's card too, because DorkOS's own card asks for
+ * it and one yes there covers the turn. Every call skipped on the rule is handed on
+ * (`team-write-turn-yes.ts`), so DorkOS's gate asks if the rule answers differently by then.
  *
  * @param preflight - Runs the tool's own preflight for one call, as the turn's principal.
+ * @param principalTurnOf - The turn a proven principal names (`connectors/principal/`).
  */
 export function allowanceCardCheck(
   preflight: (
     principal: ServerPrincipalProof,
     tool: AllowanceTool,
     input: unknown
-  ) => Promise<CapabilityPreflightResult>
+  ) => Promise<CapabilityPreflightResult>,
+  principalTurnOf: (principal: ServerPrincipalProof) => Pick<TeamWriteCall, 'principalTurn'>
 ): (
   principal: ServerPrincipalProof,
   tool: AllowanceTool,
@@ -209,13 +225,22 @@ export function allowanceCardCheck(
   agent?: { agentPath: string; displayName?: string }
 ) => Promise<boolean> {
   // An archive's cancel-window step always decides it again and writes its line: this one is silent.
-  return async (principal, tool, input, agent) =>
-    allowanceAllows(
-      tool,
-      await preflight(principal, tool, input),
-      agent,
-      tool === ALLOWANCE_ARCHIVE_ACTION ? 'probe' : 'runtime'
-    );
+  return async (principal, tool, input, agent) => {
+    const result = await preflight(principal, tool, input);
+    const { teamWrite } = connectorGateFacts(result);
+    const write = {
+      action: { id: tool },
+      ...(agent ? { identity: agent } : {}),
+      ...principalTurnOf(principal),
+      ...(teamWrite ? { teamWrite } : {}),
+    };
+    const why = teamWriteAnswer(write, 'runtime');
+    const gate = tool === ALLOWANCE_ARCHIVE_ACTION ? 'probe' : 'runtime';
+    if (why !== 'allowed' && allowanceAllows(tool, result, agent, gate)) return true;
+    if (!teamWrite || (why !== 'allowed' && why !== 'unplaced-chain')) return false;
+    noteHandedOn(teamWrite.digest, chatsOf(write)[0]);
+    return true;
+  };
 }
 
 /** Whether a key is the same-source kind, the only one this module decides today. */
@@ -258,17 +283,15 @@ function sameSourceWhy(facts: SameSourceWriteFacts): ShouldAskWhy {
   if (same.writesBackUnasked !== true) return 'switch-off';
   const turns = namedTurns(facts);
   if (turns.length === 0) return 'no-verified-turn';
-  if (!turns.some((turn) => turnReadOutsideWords(turn.sessionId, turn.agentPath))) {
-    return 'not-marked';
-  }
-  for (const turn of turns) {
-    if (!turnReadOutsideWords(turn.sessionId, turn.agentPath)) continue;
-    // A start a carried hold explains passes here alone (spec `fewer-asks` §8.2), and a source the
-    // owner trusts for this agent now passes beside C (§8.2.1 option 1).
-    const decline = markNotFrom(turn.sessionId, same.connectionId, true, turn.agentPath);
-    if (decline === undefined) continue;
+  // A start a carried hold explains passes here alone (spec `fewer-asks` §8.2), and a source the
+  // owner trusts for this agent now passes beside C (§8.2.1 option 1). A read the "Outside text"
+  // switch let through holds this write too (§7.1, D9), so it is judged with the marks.
+  const holds = turns.map((t) => writeBackHold(t.sessionId, same.connectionId, t.agentPath));
+  if (holds.every((hold) => hold === 'none')) return 'not-marked';
+  for (const hold of holds) {
+    if (hold === 'none' || hold === 'passes') continue;
     // The failing check rides the card this call raises next, on its audit row (spec §5.4).
-    if (facts.sessionId) noteSameSourceDecline(facts.sessionId, facts.action.id, decline);
+    if (facts.sessionId) noteSameSourceDecline(facts.sessionId, facts.action.id, hold);
     return 'marked-by-something-else';
   }
   return 'only-this-app';
@@ -285,6 +308,7 @@ let activity: Pick<ActivityService, 'emit'> | undefined;
 export function setShouldAskActivity(next: Pick<ActivityService, 'emit'> | undefined): void {
   activity = next;
   setAllowanceActivity(next);
+  setUnaskedWriteActivity(next);
 }
 
 /** The one Activity line for a call a kind let through. Never throws, never names arguments. */
@@ -304,15 +328,15 @@ function recordAllowed(kind: PromptKindKey, facts: SameSourceWriteFacts): void {
     ...(connectionId ? { resourceId: connectionId } : {}),
     resourceLabel: 'Change something in a connected app',
     summary:
-      `${who} changed something in a connected app without asking: this turn read only that ` +
-      'app, and you let agents write back to it',
+      `${who} changed something in a connected app without asking, ` +
+      'because you let agents write back to it',
     ...(chat ? { linkPath: sessionPath({ session: chat }) } : {}),
     metadata: {
       promptKind: kind,
       actionId: facts.action.id,
       ...(connectionId ? { connectionId } : {}),
       ...(agentPath ? { agentPath } : {}),
-      ...(chat ? { sessionId: chat } : {}),
+      ...(chat ? { sessionId: chat, sources: everSourceKeysOf(chat) } : {}),
     },
   });
 }

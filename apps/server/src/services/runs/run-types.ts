@@ -116,6 +116,13 @@ export interface RunEndingDetail {
   late?: readonly { kind: 'started' | 'delivered' | 'ended'; ending?: RunEnding }[];
   /** How many such facts came after {@link late} was full and were not kept. */
   lateDropped?: number;
+  /**
+   * What a teammate's turn on another computer was counted at against the
+   * month of the spaces it came from, and when: it is counted once, and a cost
+   * told later replaces this (`startup/computers/remote-turn-cost.ts`). No
+   * `costUsd` is the estimate.
+   */
+  counted?: { rooms: readonly string[]; at: string; costUsd?: number };
   /** What recovery decided follows the run after a restart (§7.3), with its line. */
   restart?: RestartDecision;
 }

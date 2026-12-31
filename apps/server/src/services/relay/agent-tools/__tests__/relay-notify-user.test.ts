@@ -308,7 +308,12 @@ describe('relay_notify_user', () => {
       expect(notifyDm.rooms.post).toHaveBeenCalledWith(
         'room-dm-1',
         expect.objectContaining({ authorId: 'author-ana' }),
-        { authorId: 'author-ana', text: 'Deploy finished.', sessionId: 'chat-made-up' },
+        {
+          authorId: 'author-ana',
+          text: 'Deploy finished.',
+          sessionId: 'chat-made-up',
+          recordOf: ['chat-made-up'],
+        },
         false,
         undefined
       );

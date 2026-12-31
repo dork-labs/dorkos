@@ -125,6 +125,8 @@ export interface OpenCodeEventContext
   readonly sessionId: string;
   /** Only the admitted parent session.idle sets this; source EOF does not. */
   nativeIdle?: boolean;
+  /** Live tap only. Recheck an announced child's ownership at the head of the queue. */
+  acceptsPart?: (nativeSessionId: string) => boolean;
 
   /**
    * Role per OpenCode message id, learned from `message.updated`. Parts carry
@@ -149,6 +151,7 @@ export function createOpenCodeEventContext(
   return {
     sessionId,
     nativeToolInputs: new Map(),
+    startedToolCalls: new Set(),
     clock,
     turnStartedAtMs: clock(),
     spentByMessageId: new Map(),
@@ -202,9 +205,7 @@ export function extractOpenCodeSessionId(event: OpenCodeWireEvent): string | und
 }
 
 /**
- * The per-session demux filter for the ONE `client.global.event()`
- * subscription: an event belongs to a session iff BOTH the envelope
- * directory and the payload's OpenCode session id match (NOTES.md §1).
+ * Match the global event by both directory and native session ID.
  *
  * @param globalEvent - `{directory, payload}` envelope from `/global/event`
  * @param directory - The session's working directory (as stored by OpenCode)
@@ -220,17 +221,11 @@ export function matchesOpenCodeSession(
 }
 
 /**
- * The companion demux filter for a subagent's CHILD session: true once a `task`
- * tool part in this turn has revealed the child session id and before the
- * subagent's terminal clears it. OR this with {@link matchesOpenCodeSession} at
- * the subscription site so the parent turn can report what its subagents are
- * doing (`background_task_progress`).
+ * The companion demux filter for a subagent's CHILD session, including late
+ * events that must still be routed away from the parent's transcript.
  *
- * Learning is done by the mapper, which sees events only after they are
- * admitted, so a child event that arrives before the mapper has drained the
- * metadata snapshot is dropped. That costs progress beats, never correctness:
- * the subagent's start and terminal ride the PARENT session, which is always
- * admitted.
+ * The subscription also queues tool snapshots behind an announced parent task.
+ * The mapper must confirm a live task before any such snapshot is used.
  *
  * @param globalEvent - `{directory, payload}` envelope from `/global/event`
  * @param directory - The session's working directory (as stored by OpenCode)
@@ -244,7 +239,11 @@ export function matchesOpenCodeSubagentSession(
   if (ctx.subagentTaskIdBySession.size === 0) return false;
   if (globalEvent.directory !== directory) return false;
   const sessionId = extractOpenCodeSessionId(globalEvent.payload as OpenCodeWireEvent);
-  return sessionId !== undefined && ctx.subagentTaskIdBySession.has(sessionId);
+  return (
+    sessionId !== undefined &&
+    ctx.subagentTaskIdBySession.has(sessionId) &&
+    !ctx.isRoot?.(sessionId)
+  );
 }
 
 /**
@@ -255,14 +254,8 @@ export function matchesOpenCodeSubagentSession(
  * {@link mapOpenCodeTurn} guarantees that invariant for whole streams,
  * including aborted or crashed ones.
  *
- * Ignore-list default (documented, not exhaustive-checked — the 32-member
- * union plus wire-only extras like `server.heartbeat` make a `never` check
- * counterproductive): `server.instance.disposed`, `installation.*`, `lsp.*`,
- * `message.removed`, `message.part.removed`, `session.created/updated/
- * deleted` (session-list watcher domain, not the turn stream),
- * `session.diff`, `file.edited`, `file.watcher.updated`, `command.executed`,
- * `vcs.branch.updated`, `tui.*`, `pty.*`, `server.connected`, and any
- * undeclared wire type (e.g. `server.heartbeat`).
+ * Session-list events belong to the watcher. Unhandled wire messages,
+ * including heartbeats, emit nothing.
  *
  * @param event - The OpenCode wire event to translate
  * @param ctx - Per-turn mapping context (mutated)
@@ -271,6 +264,13 @@ export function mapOpenCodeEvent(
   event: OpenCodeWireEvent,
   ctx: OpenCodeEventContext
 ): StreamEvent[] {
+  // A candidate that the mapper never accepted as a child must not fall
+  // through as a parent tool, including when their message IDs coincide.
+  if (
+    event.type === 'message.part.updated' &&
+    ctx.acceptsPart?.(event.properties.part.sessionID) === false
+  )
+    return [];
   const mapped = mapEvent(event, ctx);
   return openCodeTimingEvents(event, ctx, mapped);
 }
@@ -290,7 +290,10 @@ function mapEvent(event: OpenCodeWireEvent, ctx: OpenCodeEventContext): StreamEv
   if (event.type === 'message.part.updated') {
     const part = event.properties.part;
     if (part.type === 'tool' && isAssistantMessage(part.messageID, ctx)) {
-      ctx.nativeToolInputs?.set(`${part.sessionID}:${part.callID}`, part.state.input);
+      const call = `${part.sessionID}:${part.callID}`;
+      ctx.nativeToolInputs?.set(call, part.state.input);
+      // A pending call's input is still being written.
+      if (part.state.status !== 'pending') ctx.startedToolCalls?.add(call);
     }
   }
 

@@ -32,6 +32,7 @@ function remoteWith(placedOn: string | null, here = false): RemoteStartDeps {
     bindings: { bind: () => true },
     agentOfStart: (_request: unknown, agentId: string) => ({ agentId, path: '/a', onChat: true }),
     saveFirstStart: () => true,
+    refusalOf: () => null,
     runtimeTypeOf: () => 'claude-code',
     homeOnComputer: () => '/computer/agents/agent-1',
     stateOf: () => ({ present: false, agreed: [], bootId: null, outboxFull: false }),

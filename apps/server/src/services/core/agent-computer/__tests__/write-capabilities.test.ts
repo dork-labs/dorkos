@@ -191,6 +191,8 @@ function standIn(real: CapabilityDefinition): CapabilityDefinition {
     escalate: undefined,
     permissionDirectionForInput: undefined,
     tryFirst: undefined,
+    asksByDefault: undefined,
+    asksWhenAllowedForInput: undefined,
     describeApprovalSubject: undefined,
     describeApprovalChange: undefined,
     invoke: async () => 'ran',

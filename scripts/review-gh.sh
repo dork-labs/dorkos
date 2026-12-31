@@ -47,6 +47,8 @@
 #                verdict needs those details saved first, and a `pass` discards
 #                any. The workflow encrypts them to Security's key afterwards
 #                (scripts/security-findings.sh post) and deletes the plaintext.
+#                It also holds two small notes, `summary-posted` and
+#                `summary-asked` (see summary_owed below).
 #   GH_TOKEN     supplied to the reviewer's shell by claude-code-action
 #
 # Run this from a copy materialized out of the repository's DEFAULT BRANCH, never
@@ -117,6 +119,33 @@ findings_dir() {
   esac
 }
 
+# What makes a summary count: the workflow's verdict_posted looks for this same
+# pattern (scripts/test-security-findings.sh checks the two match).
+TALLY_RE='[0-9]+ important|[0-9]+ nits?|No blocking issues|No factual issues'
+
+# Leave a note in the findings directory: file $1 holds the head it is about.
+# Returns non-zero when there is no directory to write to or the write failed.
+note_head() {
+  [ -n "${REVIEW_FINDINGS_DIR:-}" ] || return 1
+  findings_dir
+  (umask 077 && mkdir -p "$fdir" && [ ! -L "$fdir" ] && printf '%s\n' "$sha" >"$fdir/$1") 2>/dev/null
+}
+
+# True when this run has posted no summary that counts for this head (one with a
+# tally, TALLY_RE) and has not been told
+# so yet. A reviewer whose `summary` call was refused used to go straight on to
+# the verdict and finish, which left the review check red with no review on the
+# PR. It is told ONCE: the second verdict call goes through with or without a
+# summary, because `pr-gates` needs the verdict and must not wait on a summary
+# the reviewer cannot post. When the note cannot be written, nothing is refused.
+summary_owed() {
+  [ -n "${REVIEW_FINDINGS_DIR:-}" ] || return 1
+  findings_dir
+  [ "$(cat "$fdir/summary-posted" 2>/dev/null)" != "$sha" ] || return 1
+  [ "$(cat "$fdir/summary-asked" 2>/dev/null)" != "$sha" ] || return 1
+  note_head summary-asked
+}
+
 # The helper writes the `dorkos-security-verdict` and `dorkos-review-summary`
 # marker lines itself, so a body the model passes may carry neither. Matched
 # case-insensitively, with any whitespace after `<!--`. The marker the helper
@@ -176,7 +205,11 @@ case "$sub" in
 
 <!-- dorkos-review-summary v1 head=$sha mode=$mode -->"
     head_unmoved
-    exec gh pr comment "$pr" --repo "$repo" --body "$body"
+    gh pr comment "$pr" --repo "$repo" --body "$body" || exit $?
+    # A summary without a tally is posted but does not count, so it leaves no
+    # note. The summary is on the PR, so a note that cannot be written changes
+    # nothing.
+    if grep -qE "$TALLY_RE" <<<"$1"; then note_head summary-posted || :; fi
     ;;
 
   inline)
@@ -266,7 +299,11 @@ case "$sub" in
       if [ "$verdict" = fail ]; then
         [ -s "$fdir/findings.txt" ] && [ "$(cat "$fdir/head" 2>/dev/null)" = "$sha" ] ||
           die "security-verdict fail needs the details saved first: run security-findings '<details>', then this again"
-      else
+      fi
+      if summary_owed; then
+        die "no summary with a severity tally has been posted for this head, so the review would not count and this verdict was not posted. Run summary on its own: one command, the body in single quotes, plain words, no apostrophes, with a tally like 1 important, 3 nits, or No blocking issues found. Then run this security-verdict again"
+      fi
+      if [ "$verdict" = pass ]; then
         rm -f "$fdir/findings.txt" "$fdir/head" "$fdir.first/findings.txt" "$fdir.first/head"
       fi
     fi

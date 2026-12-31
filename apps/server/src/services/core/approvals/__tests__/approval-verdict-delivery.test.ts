@@ -83,6 +83,7 @@ function askAndAnswer(
   session: { sessionId: string; cwd?: string } | null = { sessionId: SESSION_ID, cwd: SESSION_CWD }
 ): string {
   const { approvalId } = approvals.request({
+    wholeRequest: { arguments: {} },
     ...BINDING,
     summary: 'Unregister "scout"',
     ...(session ? { requestingSession: session } : {}),
@@ -188,6 +189,7 @@ describe('deliverApprovalVerdict', () => {
     // The hold claims when it STARTS waiting, so a decision that lands inside the
     // cap is the hold's to report, in the turn the agent is still running.
     const { approvalId } = approvals.request({
+      wholeRequest: { arguments: {} },
       ...BINDING,
       summary: 'Unregister "scout"',
       requestingSession: { sessionId: SESSION_ID, cwd: SESSION_CWD },

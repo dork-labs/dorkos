@@ -232,6 +232,7 @@ describe('to-do turns', () => {
           entryId: 'entry-guest',
           author: 'Priya (guest)',
           marks: { outsider: true },
+          passedOn: [{ kind: 'unknown' }],
           titleFromSource: true,
         },
       });
@@ -254,6 +255,7 @@ describe('to-do turns', () => {
           entryId: 'entry-guest',
           author: 'Priya (guest)',
           marks: { outsider: true },
+          passedOn: [{ kind: 'unknown' }],
           titleFromSource: false,
         },
       });

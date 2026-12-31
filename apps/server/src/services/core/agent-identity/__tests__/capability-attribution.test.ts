@@ -99,6 +99,7 @@ describe('capability attribution', () => {
    */
   function grantedTokenFor(capabilityId: string): { token: string; approvalId: string } {
     const ticket = approvals.request({
+      wholeRequest: { arguments: {} },
       capabilityId,
       inputHash: hashApprovalInput({}),
       summary: `A caller wants to run "${capabilityId}"`,

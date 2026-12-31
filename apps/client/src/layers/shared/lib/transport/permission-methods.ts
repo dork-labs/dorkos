@@ -93,13 +93,17 @@ export function createPermissionMethods(baseUrl: string) {
     // Every page, joined: the Settings list shows every trusted source.
     async listTrustedSources(): Promise<TrustedSourceListResponse> {
       const trustedSources: TrustedSourceListResponse['trustedSources'] = [];
+      const trustEnded: string[] = [];
       let cursor: string | undefined;
       for (;;) {
         const page = (await api.call('permissions.view_trusted_sources', {
           query: { limit: 200, ...(cursor ? { cursor } : {}) },
         })) as TrustedSourceListResponse;
         trustedSources.push(...(Array.isArray(page.trustedSources) ? page.trustedSources : []));
-        if (typeof page.nextCursor !== 'string') return { trustedSources, nextCursor: null };
+        trustEnded.push(...(Array.isArray(page.trustEnded) ? page.trustEnded : []));
+        if (typeof page.nextCursor !== 'string') {
+          return { trustedSources, trustEnded, nextCursor: null };
+        }
         cursor = page.nextCursor;
       }
     },

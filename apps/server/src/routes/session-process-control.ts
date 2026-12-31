@@ -9,10 +9,14 @@
  */
 import type { MeshCore } from '@dorkos/mesh';
 
+import { logger } from '../lib/logger.js';
 import type { ChatDevtoolsControl } from '../services/core/runtime-doors/chat-doors/chat-devtools-capabilities.js';
 import type { ChatProcessControl } from '../services/core/runtime-doors/chat-doors/chat-process-capabilities.js';
+import { carryEverOutside } from '../services/core/turn-power/mark-record/ever-outside.js';
+import { recordsForCopy } from '../services/core/turn-power/seat-marks.js';
 import { devtoolsCaptureStore } from '../services/session/index.js';
 import { recordChatFork } from '../services/work-graph/index.js';
+import { carryOriginRecord } from '../services/core/turn-power/chain-origin/origin-records.js';
 import { runtimeOf } from './session-detail-control.js';
 import { forkPlace } from './session-launcher.js';
 
@@ -39,12 +43,29 @@ export function sessionProcessControl(
       const runtime = await runtimeOf(chatId);
       if ('refused' in runtime) return runtime;
       const internalId = runtime.getInternalSessionId(chatId) ?? chatId;
+      let copied: string | undefined;
       try {
-        const forked = await runtime.forkSession(cwd, internalId, request);
-        if (!forked) return { refused: 'FORK_CHAT_NOT_FOUND' };
+        const keepRecords = recordsForCopy(chatId);
+        const onCopied = (copyId: string) => {
+          copied = copyId;
+          keepRecords(copyId);
+        };
+        const forked = await runtime.forkSession(cwd, internalId, { ...request, onCopied });
+        // A copy was made and could not be kept, or read back: not a chat that was never there.
+        if (!forked) return { refused: copied ? 'FORK_FAILED' : 'FORK_CHAT_NOT_FOUND' };
+        if (copied !== forked.id) keepRecords(forked.id);
         recordChatFork(internalId, forked.id);
+        // `keepRecords` gave it the record kept under this chat's id; its runtime id may hold one too.
+        carryEverOutside(internalId, forked.id);
+        carryOriginRecord(internalId, forked.id);
         return forked;
-      } catch {
+      } catch (err) {
+        // The error says when a copy could not be deleted either, so a leftover can be found.
+        logger.warn('[fork] could not copy a chat', {
+          from: chatId,
+          copy: copied,
+          error: err instanceof Error ? err.message : String(err),
+        });
         return { refused: 'FORK_FAILED' };
       }
     },

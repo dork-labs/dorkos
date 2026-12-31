@@ -59,6 +59,8 @@ interface RecordedWrite {
   rev: number;
   /** The writing chat's sources when it held outside words, `[]` when it held none, else `null`. */
   sources: readonly ReadMarkSource[] | null;
+  /** What the writing chat's saved record named, for a reader's own; absent when not known. */
+  saved?: readonly ReadMarkSource[];
   /** How many writes in a row, this one last, this writer recorded clean. */
   cleanRun: number;
 }
@@ -77,6 +79,9 @@ let writerHolds: ((sessionId: string) => boolean) | undefined;
 
 /** Where a writer chat's words came from, as a read of it passes them on; set by the boot. */
 let writerSources: ((sessionId: string) => readonly ReadMarkSource[] | undefined) | undefined;
+
+/** What a writer chat's saved record passes on; set by the boot. */
+let writerRecord: ((sessionId: string) => readonly ReadMarkSource[]) | undefined;
 
 /** The source of a file in a folder of outside files, `null` for any other file; set by the boot. */
 let filePlace: ((file: string) => ReadMarkSource | null) | undefined;
@@ -107,6 +112,18 @@ export function setCanvasWriterSources(
   next: ((sessionId: string) => readonly ReadMarkSource[] | undefined) | undefined
 ): void {
   writerSources = next;
+}
+
+/**
+ * Hand in what a writing chat's saved record passes on, kept with each write for its readers' own
+ * records: it marks nobody. Called once by each boot; with none handed in, none is kept.
+ *
+ * @param next - The record's sources.
+ */
+export function setCanvasWriterRecord(
+  next: ((sessionId: string) => readonly ReadMarkSource[]) | undefined
+): void {
+  writerRecord = next;
 }
 
 /**
@@ -163,7 +180,14 @@ export function noteCanvasWrite(write: {
   }
   const clean = sources?.length === 0;
   const run = clean && before?.writer === write.writer ? before.cleanRun + 1 : clean ? 1 : 0;
-  writes.set(key, { writer: write.writer, rev: write.rev, sources, cleanRun: run });
+  const saved = writerRecord?.(write.sessionId);
+  writes.set(key, {
+    writer: write.writer,
+    rev: write.rev,
+    sources,
+    ...(saved ? { saved } : {}),
+    cleanRun: run,
+  });
   while (writes.size > MEMORY) writes.delete(writes.keys().next().value!);
 }
 
@@ -312,10 +336,10 @@ function webSource(url: string, tool: string): ReadMarkSource {
  */
 export function canvasRecordedWrite(
   document: Pick<CanvasDocument, 'scope' | 'id' | 'rev'>
-): Pick<RecordedWrite, 'writer' | 'sources'> | undefined {
+): Pick<RecordedWrite, 'writer' | 'sources' | 'saved'> | undefined {
   const recorded = writes.get(keyOf(document.scope, document.id));
   return recorded?.rev === document.rev
-    ? { writer: recorded.writer, sources: recorded.sources }
+    ? { writer: recorded.writer, sources: recorded.sources, saved: recorded.saved }
     : undefined;
 }
 

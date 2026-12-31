@@ -55,6 +55,8 @@ export type SessionStartCallerResolver = () =>
   | {
       agentPath?: string;
       sessionId?: string;
+      /** The chat the agent's token names, for a call that names no chat of its own. */
+      tokenChat?: string;
       permissionMode?: string;
       runtime?: string;
       neverAsks?: boolean;
@@ -107,6 +109,7 @@ function callerOf(
 ):
   | (CallerAgent & {
       chat: CallingChat | null;
+      tokenChat?: string;
       assertCurrent?: () => Promise<void>;
       raisedCard?: boolean;
       preparation?: Preparation;
@@ -132,6 +135,7 @@ function callerOf(
     name: agent.name,
     ...(agent.displayName ? { displayName: agent.displayName } : {}),
     ...(resolved.raisedCard !== undefined ? { raisedCard: resolved.raisedCard } : {}),
+    ...(resolved.tokenChat ? { tokenChat: resolved.tokenChat } : {}),
     preparation: resolved.preparation,
     unattended: resolved.unattended === true,
     assertCurrent: resolved.assertCurrent,

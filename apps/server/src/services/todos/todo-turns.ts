@@ -31,6 +31,7 @@ import type { TurnPermissionCeiling } from '@dorkos/shared/agent-runtime';
 import type { WakeRequest } from '@dorkos/shared/turn-port';
 import type { TodoRun } from '@dorkos/shared/todo-promise-schemas';
 import { logger } from '../../lib/logger.js';
+import { passWriterRecord } from './todo-word-marks.js';
 import { todoRunsInDirectChat, todoTurnDecision, todoTurnPower } from './todo-turn-power.js';
 import { buildTodoTurnPrompt, type TodoSourceText } from './todo-turn-prompt.js';
 import { todoParentOf } from './turns/todo-turn-chain.js';
@@ -481,6 +482,8 @@ export class TodoTurns {
         reason: null,
         sessionId: start.sessionId,
       });
+      // Its chat's record takes where the to-do's words came from, before the turn reads them.
+      passWriterRecord(row.id, start.sessionId);
       // `chat-message` is the origin whose turns a ceiling read at launch holds (DOR-3088).
       const saved = this.deps.wake({
         sourceKind: 'todo',

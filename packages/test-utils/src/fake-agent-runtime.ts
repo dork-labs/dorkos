@@ -3,6 +3,7 @@ import { vi } from 'vitest';
 import type {
   AgentRuntime,
   DependencyCheck,
+  ForkSessionOpts,
   LockHolder,
   SessionOpts,
   MessageOpts,
@@ -323,11 +324,7 @@ export class FakeAgentRuntime implements AgentRuntime {
   >(() => ({ updated: true }));
   forkSession = vi
     .fn<
-      (
-        projectDir: string,
-        sessionId: string,
-        opts?: { upToMessageId?: string; title?: string }
-      ) => Promise<Session | null>
+      (projectDir: string, sessionId: string, opts?: ForkSessionOpts) => Promise<Session | null>
     >()
     .mockResolvedValue(null);
   reloadPlugins = vi.fn<(sessionId: string) => Promise<null>>().mockResolvedValue(null);

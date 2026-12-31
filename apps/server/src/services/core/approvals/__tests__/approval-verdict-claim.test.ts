@@ -43,6 +43,7 @@ describe('an approval remembers who asked, so a late answer can reach them', () 
   /** Ask, from inside a session. Pass `null` for a session with no directory. */
   function requestFromSession(sessionId = 'session-1', cwd: string | null = '/work/repo') {
     return service.request({
+      wholeRequest: { arguments: {} },
       ...BINDING,
       summary: 'Unregister "scout"',
       requestingSession: { sessionId, ...(cwd === null ? {} : { cwd }) },
@@ -51,7 +52,11 @@ describe('an approval remembers who asked, so a late answer can reach them', () 
 
   /** Ask from a surface with no session — the external `/mcp` server. */
   function requestSessionless() {
-    return service.request({ ...BINDING, summary: 'Unregister "scout"' });
+    return service.request({
+      wholeRequest: { arguments: {} },
+      ...BINDING,
+      summary: 'Unregister "scout"',
+    });
   }
 
   describe('storage', () => {
@@ -189,6 +194,7 @@ describe('an approval remembers who asked, so a late answer can reach them', () 
         describeCapability: () => ({ title: 'Unregister an agent', tier: 'destructive' }),
       });
       const { approvalId } = registryBacked.request({
+        wholeRequest: { arguments: {} },
         ...BINDING,
         summary: 'Unregister "scout"',
         requestingSession: { sessionId: 'session-1' },

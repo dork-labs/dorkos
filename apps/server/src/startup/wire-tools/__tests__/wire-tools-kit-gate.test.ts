@@ -50,6 +50,7 @@ import {
   setBackgroundCalls,
 } from '../../agent-tool-reach/background-call-reads.js';
 import { createWireToolsServer } from '../wire-tools-server.js';
+import { holdsEveryMark } from './marks-held.fixture.js';
 
 const OWNER = 'acct_made_up_owner';
 const AGENT = '01HZY8X3K7Q4M2N6P9R5T1V0WB';
@@ -147,6 +148,7 @@ async function card() {
   return approvals.listPending()[0]!;
 }
 
+holdsEveryMark();
 beforeEach(async () => {
   db = createTestDb();
   sent = [];

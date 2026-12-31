@@ -9,6 +9,7 @@
  */
 import {
   PERMISSION_STATES,
+  isFloorArea,
   type AgentPermissions,
   type PermissionChangedMetadata,
   type PermissionState,
@@ -16,6 +17,7 @@ import {
 
 import type { PermissionStop } from '@dorkos/shared/agent-runtime';
 import type { PermissionWriter } from './permission-history.js';
+import type { PermissionActionInfo } from './permission-service-deps.js';
 
 /** Why the permission service refused a write or a read. */
 export type PermissionErrorCode =
@@ -69,6 +71,37 @@ export class PermissionError extends Error {
  */
 export function isState(value: unknown): value is PermissionState {
   return typeof value === 'string' && (PERMISSION_STATES as readonly string[]).includes(value);
+}
+
+/**
+ * What the pages are told about how an action asks.
+ *
+ * @param action - The action's catalog entry.
+ */
+export function askFlags(
+  action: Pick<PermissionActionInfo, 'alwaysAsks' | 'neverAllowed' | 'readMayAsk'>
+): Pick<PermissionActionInfo, 'alwaysAsks' | 'neverAllowed' | 'readMayAsk'> {
+  return {
+    ...(action.alwaysAsks ? { alwaysAsks: true } : {}),
+    ...(action.neverAllowed ? { neverAllowed: true } : {}),
+    ...(action.readMayAsk ? { readMayAsk: true } : {}),
+  };
+}
+
+/**
+ * Whether this writer may not set an action to Allowed. An action that asks by default (one that
+ * always asks, or one in a floor area) is a person's to allow. One that is never Allowed is nobody's.
+ *
+ * @param action - The action's catalog entry.
+ * @param writer - Who is making the change.
+ */
+export function mayNotAllow(
+  action: Pick<PermissionActionInfo, 'area' | 'alwaysAsks' | 'neverAllowed'>,
+  writer: Pick<PermissionWriter, 'actorType'>
+): boolean {
+  if (action.neverAllowed) return true;
+  if (writer.actorType === 'user') return false;
+  return action.alwaysAsks === true || (action.area !== null && isFloorArea(action.area));
 }
 
 /**

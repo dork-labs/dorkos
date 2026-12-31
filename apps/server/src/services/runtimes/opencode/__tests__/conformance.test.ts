@@ -74,7 +74,6 @@ import os from 'node:os';
 import path from 'node:path';
 import type { OpencodeClient, GlobalEvent } from '@opencode-ai/sdk';
 import { runtimeConformance, runtimeGuardConformance, type HandedGrants } from '@dorkos/test-utils';
-import { prepareFreeLocalRun } from './free-local/free-local-run.js';
 
 /**
  * The live-mode decision (`readLiveMode`), hoisted so the (also hoisted)
@@ -268,96 +267,13 @@ const PROJECT_DIR = LIVE
  */
 const PAID_MODEL = 'openrouter/qwen/qwen3.7-flash';
 
-/**
- * The `opencode` binary a live run should boot.
- *
- * `DORKOS_OPENCODE_BINARY` wins, then the DorkOS-provisioned install under the
- * operator's real `~/.dork` (which is where `Settings → Runtimes → OpenCode`
- * puts it, and it is NOT on `PATH`), then a plain `opencode` for a machine that
- * installed one itself. `resolveDorkHome()` is deliberately not consulted: under
- * vitest it answers `<cwd>/.temp/.dork`, which never holds a provisioned copy.
- */
-function resolveLiveBinary(): string {
-  const override = process.env.DORKOS_OPENCODE_BINARY;
-  if (override) return override;
-  const provisioned = path.join(
-    os.homedir(),
-    '.dork',
-    'runtimes',
-    'opencode',
-    'node_modules',
-    '.bin',
-    process.platform === 'win32' ? 'opencode.cmd' : 'opencode'
-  );
-  return fs.existsSync(provisioned) ? provisioned : 'opencode';
-}
+if (LIVE) vi.setConfig({ testTimeout: 180_000, hookTimeout: 180_000 });
 
-/**
- * Stand up a THROWAWAY `DORK_HOME` for a live run and point the config manager
- * at it, so the sidecar has a `runtimes.opencode` section to boot from without
- * this suite ever reading or writing the operator's real config.
- *
- * In FREE mode it confines OpenCode to a local model (`prepareFreeLocalRun`).
- * In PAID mode it also writes an `OPENCODE_CONFIG` file pinning the model and
- * exports the variable, which the sidecar merges with the ask-ruleset DorkOS
- * injects as `OPENCODE_CONFIG_CONTENT`.
- *
- * @returns The temp directory to remove afterwards.
- */
-async function prepareLiveConfig(): Promise<string> {
-  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'dorkos-opencode-live-home-'));
-  fs.mkdirSync(path.join(home, '.dork'), { recursive: true });
-  const dorkHome = path.join(home, '.dork');
-  fs.writeFileSync(
-    path.join(dorkHome, 'config.json'),
-    JSON.stringify({
-      // A PARTIAL `runtimes` section, deliberately: `conf` merges its defaults
-      // at the top level, so this replaces the whole section — and the only
-      // thing a live sidecar boot reads out of it is `runtimes.opencode`.
-      runtimes: {
-        default: 'opencode',
-        opencode: {
-          enabled: true,
-          binaryPath: resolveLiveBinary(),
-          port: 0,
-          provider: LIVE_MODE.paid ? 'openrouter' : null,
-          baseURL: null,
-          defaultModel: LIVE_MODE.paid ? PAID_MODEL : null,
-          defaultTrustStop: null,
-        },
-      },
-    }),
-    'utf8'
-  );
-  (await import('../../../core/config-manager.js')).initConfigManager(dorkHome);
-
-  if (LIVE_MODE.free) prepareFreeLocalRun(process.env, home);
-  if (LIVE_MODE.paid) {
-    const configFile = path.join(home, 'opencode.json');
-    fs.writeFileSync(configFile, JSON.stringify({ model: PAID_MODEL }), 'utf8');
-    // This suite owns the sidecar's environment for a manually-armed live run;
-    // `server-manager.ts` preserves OPENCODE_CONFIG and supported model keys
-    // in the projected turn environment, which is how the pin and key reach it.
-    process.env.OPENCODE_CONFIG = configFile;
-  }
-  return home;
-}
-
-let liveHome: string | undefined;
-
-if (LIVE) {
-  // Real turns boot a sidecar and round-trip to a local model — well beyond
-  // the default 5s test timeout.
-  vi.setConfig({ testTimeout: 180_000, hookTimeout: 180_000 });
-  liveHome = await prepareLiveConfig();
-}
-
-// The live sidecar is shared across tests (one boot) and owned by this file;
-// dynamic import so mocked CI runs never load the server-manager (whose
-// module graph pulls in the real config store).
-const liveManager = LIVE
-  ? new (await import('../server-manager.js')).OpenCodeServerManager()
-  : null;
+// Keep the real manager and config store out of the mocked conformance run.
+const sidecar = LIVE
+  ? await (await import('./live-sidecar.js')).prepareLiveSidecar(LIVE_MODE, PAID_MODEL)
+  : undefined;
+const liveManager = sidecar?.manager;
 
 /**
  * Where the conformance runtime keeps images, in mocked mode.
@@ -374,7 +290,7 @@ const ATTACHMENT_HOME = LIVE
 afterAll(async () => {
   if (liveManager) await liveManager.shutdown();
   if (LIVE) fs.rmSync(PROJECT_DIR, { recursive: true, force: true });
-  if (liveHome) fs.rmSync(liveHome, { recursive: true, force: true });
+  if (sidecar) fs.rmSync(sidecar.home, { recursive: true, force: true });
   if (ATTACHMENT_HOME) fs.rmSync(ATTACHMENT_HOME, { recursive: true, force: true });
 });
 

@@ -68,6 +68,7 @@ describe('the Always allow suggestion', () => {
   function ask(overrides: { capabilityId?: string; area?: 'rooms' | 'reach'; path?: string } = {}) {
     const hasPath = !('path' in overrides) || overrides.path !== undefined;
     return approvals.request({
+      wholeRequest: { arguments: {} },
       capabilityId: overrides.capabilityId ?? 'rooms.create',
       inputHash: hashApprovalInput({ n: Math.random() }),
       summary: 'DorkBot wants to open a room',

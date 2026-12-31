@@ -40,12 +40,15 @@ export function deriveFromParts(parts: MessagePart[]): {
         approvalTitle: part.approvalTitle,
         approvalDisplayName: part.approvalDisplayName,
         approvalDescription: part.approvalDescription,
+        approvalInputComplete: part.approvalInputComplete,
         approvalBlockedPath: part.approvalBlockedPath,
         approvalDecisionReason: part.approvalDecisionReason,
         approvalRequestCode: part.approvalRequestCode,
         approvalHasSuggestions: part.approvalHasSuggestions,
         approvalAlwaysAllowScope: part.approvalAlwaysAllowScope,
         approvalAlwaysAllowBreadth: part.approvalAlwaysAllowBreadth,
+        approvalAlwaysAllowAdds: part.approvalAlwaysAllowAdds,
+        approvalStartedByProgram: part.approvalStartedByProgram,
       });
     }
   }

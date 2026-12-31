@@ -33,7 +33,7 @@ import type {
   ConnectorWritesBackChange,
 } from '@dorkos/shared/connector-exclusion-schemas';
 import { logger } from '../../../lib/logger.js';
-import { writesBackSupported } from '../../core/prompts/writes-back-toolkits.js';
+import { writesBackSupported } from './team-writes/write-rules.js';
 import type { ConnectorOwnerAuthority } from '../../core/connections-lease/index.js';
 
 /** A connection that does not exist here, or belongs to someone else. */
@@ -63,7 +63,7 @@ export class WritesBackUnsupportedAppError extends Error {
 }
 
 /** The connection a change was made on, for the Activity line. */
-interface WritesBackConnection {
+export interface WritesBackConnection {
   /** The connection. */
   readonly id: string;
   /** Its app. */
@@ -72,15 +72,33 @@ interface WritesBackConnection {
   readonly label: string;
 }
 
-/** The owner's columns, as the provider instance stores them. */
-function ownerColumns(owner: ConnectorOwnerAuthority): { ownerKind: string; ownerId: string } {
+/**
+ * The owner's columns, as the provider instance stores them.
+ *
+ * @param owner - The verified connection owner.
+ */
+export function ownerColumns(owner: ConnectorOwnerAuthority): {
+  ownerKind: ConnectorOwnerAuthority['kind'];
+  ownerId: string;
+} {
   return owner.kind === 'user'
     ? { ownerKind: owner.kind, ownerId: owner.userId }
     : { ownerKind: owner.kind, ownerId: owner.installationId };
 }
 
-/** The owner's live connection row, or a refusal. */
-function ownedRow(db: Db | DbTransaction, owner: ConnectorOwnerAuthority, connectionId: string) {
+/**
+ * The owner's live connection row with both of its unasked-write switches, or a refusal.
+ *
+ * @param db - The connector database, or a transaction on it.
+ * @param owner - The verified connection owner.
+ * @param connectionId - The connection.
+ * @throws {WritesBackConnectionNotFoundError} When the owner has no such live connection.
+ */
+export function ownedRow(
+  db: Db | DbTransaction,
+  owner: ConnectorOwnerAuthority,
+  connectionId: string
+) {
   const expected = ownerColumns(owner);
   const row = db
     .select({
@@ -89,6 +107,8 @@ function ownedRow(db: Db | DbTransaction, owner: ConnectorOwnerAuthority, connec
       label: connections.label,
       writesBackUnasked: connections.writesBackUnasked,
       writesBackAttestedAt: connections.writesBackAttestedAt,
+      teamWritesConfirmedAt: connections.teamWritesConfirmedAt,
+      teamWritesDismissedAt: connections.teamWritesDismissedAt,
       ownerKind: connectorProviderInstances.ownerKind,
       ownerId: connectorProviderInstances.ownerId,
     })

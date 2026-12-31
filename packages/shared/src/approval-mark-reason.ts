@@ -119,3 +119,11 @@ export const StoredApprovalMarkReasonSchema = z.discriminatedUnion('v', [
  * that shows its {@link ApprovalMarkReason} leaves it out, so it says why once.
  */
 export const OUTSIDE_WORDS_SUMMARY_NOTE = 'This request followed words from outside your team.\n';
+
+/**
+ * What a card's summary ends with, after a space, when its yes covers the rest of the turn. A card
+ * that says so in its own line (`coversTurn`) leaves it out.
+ */
+export const WHOLE_TURN_YES_NOTE =
+  "A yes also covers this agent's other issue and comment changes in this app, until this turn " +
+  "ends or another message arrives. A change DorkOS can't confirm stays in the team still asks.";

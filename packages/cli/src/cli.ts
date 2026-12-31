@@ -29,7 +29,7 @@ import { printStartupBanner } from './lib/startup-banner.js';
 import { parseCliArgs } from './parse-cli-args.js';
 import { recordInstallRef } from '@dorkos/shared/install-ref';
 
-// Early Node.js and glibc guard — before anything reads or writes DorkOS's data
+// Early Node.js version guard — before anything reads or writes DorkOS's data
 stopIfTooOld();
 
 // Injected at build time by esbuild define

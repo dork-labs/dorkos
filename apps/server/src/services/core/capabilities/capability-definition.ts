@@ -43,6 +43,7 @@ import type {
 import type { InSessionCardKind } from './in-session-card.js';
 import type { PermissionAreaId } from '@dorkos/shared/permissions';
 import type { ApprovalSubjectDeclaration } from '../approvals/approval-subject.js';
+import type { CardDetail } from './approval-card/tier-decision.js';
 import type { GrantedApproval } from './tier-enforcement.js';
 import type { CapabilityConfirmFirst } from './declarations/confirm-first.js';
 import type { CapabilityStepUpHold } from './declarations/step-up-hold.js';
@@ -198,6 +199,16 @@ export interface CapabilityDefinition<
    */
   alwaysAsksForInput?: (input: unknown) => boolean;
   /**
+   * The action asks by default whatever its area says, like one whose card shows a change
+   * (`describeApprovalChange`). A person may set this exact action to Allowed.
+   */
+  asksByDefault?: true;
+  /**
+   * Whether one call still asks when a person set this action to Allowed, decided from its input:
+   * part of the call is a decision that Allowed doesn't cover.
+   */
+  asksWhenAllowedForInput?: (input: unknown) => boolean;
+  /**
    * Directional controls in a declared area: narrowing skips Ask; widening asks even at Full.
    * A narrowing classification based on caller-supplied before-values MUST check those values
    * against live state before changing anything. Blocked and inactive identities still refuse.
@@ -301,11 +312,10 @@ export interface CapabilityDefinition<
    * Allowed on any tier, unlike {@link approvalDetailField}. That rule exists
    * because a tier that never stops has no card; this one serves an `act`
    * capability that does stop, on a card where the 80-character value cap
-   * would otherwise hide part of the list (`operator.config_patch`). The view
-   * must leave out anything secret, and must stay under
-   * `APPROVAL_DETAIL_STORED_MAX_LENGTH`, which the store cuts at.
+   * would otherwise hide part of the list (`operator.config_patch`). It must leave out
+   * anything secret. One that shortens a text returns the whole beside it ({@link CardDetail}).
    */
-  approvalViewDetail?: (input: unknown) => string | undefined;
+  approvalViewDetail?: (input: unknown) => CardDetail | undefined;
   /**
    * The card's whole sentence after the asker's name, for a card the usual
    * "wants to run <title> with <fields>" reads badly on (DOR-4775:

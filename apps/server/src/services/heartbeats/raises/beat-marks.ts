@@ -10,6 +10,7 @@ import type { TurnPermissionBound, TurnPermissionCeiling } from '@dorkos/shared/
 import { inArray, eq } from 'drizzle-orm';
 import { heartbeatBeats, type Db } from '@dorkos/db';
 import type { ReadMarkSource } from '@dorkos/shared/computer-records';
+import { carryEverOutside } from '../../core/turn-power/chat-outside-words.js';
 
 /** What a set of beats' turns read; unknown is never clean. */
 export type BeatsMark = 'clean' | 'marked' | 'unknown';
@@ -43,6 +44,51 @@ export function beatsMark(db: Db, ids: readonly string[]): BeatsMark {
   return rows.length < wanted.length || rows.some((row) => row.marked === null)
     ? 'unknown'
     : 'clean';
+}
+
+/** The chats some beats' words were written in; `undefined` for a beat no longer on record. */
+export type BeatChats = readonly (string | undefined)[];
+
+/**
+ * The chats these beats' turns ran in, for the records of whoever reads their words. A beat that
+ * ran no turn answers to a key of its own, which holds what earlier beats' lines it passed on brought.
+ *
+ * @param db - The database.
+ * @param ids - Beat ids; duplicates are fine.
+ */
+export function beatChats(db: Db, ids: readonly string[]): BeatChats {
+  const wanted = [...new Set(ids)];
+  if (wanted.length === 0) return [];
+  const rows = db
+    .select({ id: heartbeatBeats.id, chat: heartbeatBeats.turnSessionId })
+    .from(heartbeatBeats)
+    .where(inArray(heartbeatBeats.id, wanted))
+    .all();
+  const chats = new Set(rows.map((row) => row.chat ?? `work:beat:${row.id}`));
+  return rows.length < wanted.length ? [...chats, undefined] : [...chats];
+}
+
+/**
+ * Copy where these beats' words came from to the record of a chat they reach. It marks nothing.
+ *
+ * @param db - The database.
+ * @param ids - Beat ids.
+ * @param chat - The chat that is shown them, or sends them on.
+ */
+export function passBeatWords(db: Db, ids: readonly string[], chat: string): void {
+  for (const from of beatChats(db, ids)) carryEverOutside(from, chat);
+}
+
+/**
+ * {@link passBeatWords} to the beat that sends earlier beats' lines on, whether it ran a turn or not.
+ *
+ * @param db - The database.
+ * @param ids - The earlier beats.
+ * @param beatId - The beat sending them.
+ */
+export function passBeatWordsOn(db: Db, ids: readonly string[], beatId: string): void {
+  const [sender] = beatChats(db, [beatId]);
+  if (sender) passBeatWords(db, ids, sender);
 }
 
 /**

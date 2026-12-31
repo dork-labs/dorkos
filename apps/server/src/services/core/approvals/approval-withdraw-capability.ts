@@ -90,8 +90,8 @@ const withdrawApprovalRequest = defineCapability({
 });
 
 /**
- * The approvals domain: what an agent may do about its own requests, and the full list behind a
- * waiting Marketplace card (`doors/approval-full-detail-capability.ts`), and the person's own list of
+ * The approvals domain: what an agent may do about its own requests, the request text behind a
+ * waiting card (`doors/approval-full-detail-capability.ts`), and the person's own list of
  * declined hook requests (`doors/declined-hooks-capability.ts`).
  */
 export const approvalsDomain: CapabilityDomain = {

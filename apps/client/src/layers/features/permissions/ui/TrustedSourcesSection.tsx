@@ -17,6 +17,7 @@ import { Button, FieldCard, FieldCardContent, Skeleton } from '@/layers/shared/u
 import { reportPermissionFailure } from '../lib/report-failure';
 import { narrowableToolkit } from '../lib/trusted-source-form';
 import {
+  LINEAR_TRUST_ENDED,
   MCP_ENTRY_UNBOUND,
   OUTSIDE_WRITERS_CONNECTION,
   OUTSIDE_WRITERS_HOST,
@@ -83,26 +84,31 @@ function useAccountNames(): ReadonlyMap<string, string> {
   );
 }
 
-/** One entry's row: its name, what more names it, and who else can write there. */
+/** One entry's row: its name, what more names it, who else can write there, and lost trust. */
 function TrustedSourceRow({
   entry,
   detail,
+  trustEnded,
   pending,
   onRemove,
 }: {
   entry: TrustedSource;
   detail: { text: string; mono?: boolean } | null;
+  /** Reads of it count as outside text, though it is still on the list. */
+  trustEnded: boolean;
   pending: boolean;
   onRemove: () => void;
 }) {
   const label = trustedSourceLabel(entry);
+  const lines = outsideWritersLines(entry);
   return (
     <li
-      className="flex min-h-12 flex-wrap items-center justify-between gap-x-3 gap-y-1.5 py-2"
+      className="flex min-h-12 flex-wrap items-center justify-between gap-x-3 gap-y-1.5 py-2 max-md:gap-y-3"
       data-testid={`trusted-source-${entry.id}`}
     >
-      <div className="min-w-0 flex-1 space-y-0.5">
-        <p className="truncate text-sm">{label}</p>
+      {/* The whole width on a phone, so the button wraps under the text. */}
+      <div className="min-w-0 flex-1 space-y-0.5 max-md:basis-full">
+        <p className="text-sm max-md:[overflow-wrap:anywhere] md:truncate">{label}</p>
         {detail ? (
           <p
             className={cn(
@@ -114,7 +120,7 @@ function TrustedSourceRow({
             {detail.text}
           </p>
         ) : null}
-        {outsideWritersLines(entry).map((line) => (
+        {(trustEnded ? [...lines, LINEAR_TRUST_ENDED] : lines).map((line) => (
           <p key={line} className="text-muted-foreground text-xs">
             {line}
           </p>
@@ -160,7 +166,7 @@ function TrustedSourceList() {
       </div>
     );
   }
-  const entries = data ?? [];
+  const entries = data?.sources ?? [];
   if (entries.length === 0) {
     return <p className="text-muted-foreground py-2 text-sm">{TRUSTED_SOURCES_EMPTY}</p>;
   }
@@ -188,6 +194,7 @@ function TrustedSourceList() {
           key={entry.id}
           entry={entry}
           detail={rowDetail(entry, accounts)}
+          trustEnded={data?.trustEnded.includes(entry.id) ?? false}
           pending={remove.isPending && remove.variables === entry.id}
           onRemove={() => stopTrusting(entry)}
         />

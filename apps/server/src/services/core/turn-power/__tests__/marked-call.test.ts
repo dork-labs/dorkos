@@ -17,8 +17,17 @@ import {
 import { CLAUDE_CODE_CAPABILITIES } from '../../../runtimes/claude-code/runtime-constants.js';
 import { sendingChatSources } from '../chat-outside-words.js';
 import { addEverSources, resetLiveOutsiderTurns } from '../live-outsider-turns.js';
-import { callIsMarked, runAsMarkedCall } from '../running-turn-marks.js';
-import { allowOwnRoomReply, markNotFrom, unmarkedOrMarkedOnlyFrom } from '../marks-from.js';
+import {
+  callIsMarked,
+  giveBackMarks,
+  followRunningTurn,
+  lateMarksOf,
+  resetRunningTurnMarks,
+  runAsMarkedCall,
+  type LateMarks,
+} from '../running-turn-marks.js';
+import { mergeMarks } from '../turn-marks.js';
+import { allowOwnRoomReply, unmarkedOrMarkedOnlyFrom, writeBackHold } from '../marks-from.js';
 import { ownRoomSource } from '../mark-record/own-room-words.js';
 import { keptGateHolds } from '../outsider-turn.js';
 import { marksOf, recordTurnLevels } from '../turn-levels.js';
@@ -28,6 +37,7 @@ const CALLER = { sessionId: 'chat-calling', agentPath: '/agents/juno', primaryOf
 afterEach(() => {
   resetSessionKeys();
   resetLiveOutsiderTurns();
+  resetRunningTurnMarks();
 });
 
 /** Run one clean turn on a chat, so its level is its own. */
@@ -46,6 +56,28 @@ async function cleanTurn(sessionId: string): Promise<void> {
     // drain
   }
 }
+
+it('hands a turn what an earlier one gives back to the chat as this one is followed', () => {
+  const chat = 'chat-tide';
+  // The work a turn before both left running.
+  followRunningTurn([chat], chat, () => true);
+  let over = false;
+  let gone = false;
+  followRunningTurn([chat], chat, () => {
+    if (!over) return true;
+    if (gone) return false;
+    gone = true;
+    giveBackMarks(chat, { marks: { outsider: true }, letThrough: true }, mergeMarks);
+    return false;
+  });
+  over = true;
+  const landed: (LateMarks | undefined)[] = [];
+  followRunningTurn([chat], chat, (_ids, own) => landed.push(own) > 0);
+  expect(landed).toEqual([
+    expect.objectContaining({ marks: { outsider: true }, letThrough: true }),
+  ]);
+  expect(lateMarksOf(chat)).toBeUndefined();
+});
 
 describe('a call decided as marked', () => {
   it('reads marked for its own chat alone', async () => {
@@ -101,7 +133,7 @@ describe('a call decided as marked', () => {
     expect(read()).toEqual({ writeBack: true, ownRoom: true, sources: 1 });
     await runAsMarkedCall(CALLER, async () => {
       expect(read()).toEqual({ writeBack: false, ownRoom: false, sources: undefined });
-      expect(markNotFrom(CALLER.sessionId, 'conn-1')).toBe('start-not-clean');
+      expect(writeBackHold(CALLER.sessionId, 'conn-1', CALLER.agentPath)).toBe('start-not-clean');
     });
   });
 });

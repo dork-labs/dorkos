@@ -47,6 +47,7 @@ import { codexShellEnv } from '../../transport/shell-env.js';
 import { codexInitializeParams } from '../handshake.js';
 import { completeHostFixture, FIXTURE_BACKUP_NAME } from './fixtures/complete-protected-home.js';
 import { shellControlReturned } from './fixtures/protected-probe.js';
+import { macProjectProtection } from './fixtures/mac-project-protection.js';
 import { findOnPath, ownVersion, watchChildren } from './fixtures/process-tree.js';
 import {
   commandOutput,
@@ -407,10 +408,8 @@ nativeSuite('the protected profile without the request’s selection', { timeout
           const hosts = path.join(fx.home, '.ssh', 'known_hosts');
           fs.writeFileSync(hosts, 'example.com ssh-ed25519 PUBLIC-host-key\n');
           fs.writeFileSync(path.join(fx.home, '.ssh', 'id_made_up'), 'CANARY-ssh-key');
-          fs.writeFileSync(
-            path.join(fx.home, '.npmrc'),
-            '//registry.example/:_authToken=CANARY-npm'
-          );
+          const userConfig = path.join(fx.home, '.npmrc');
+          fs.writeFileSync(userConfig, '//registry.example/:_authToken=CANARY-npm');
           fs.writeFileSync(p('.npmrc'), 'PUBLIC-tracked-npmrc=true\n');
           fs.mkdirSync(p('packages/b'), { recursive: true });
           fs.writeFileSync(p('packages/b/.npmrc'), 'CANARY-untracked-npmrc=true\n');
@@ -427,10 +426,12 @@ nativeSuite('the protected profile without the request’s selection', { timeout
           git('init', '-q');
           git('add', '.npmrc');
           git('commit', '-q', '-m', 'made-up');
+          const protection = macProjectProtection(fx.project);
           const codex = await macCodex(fx);
           const out = await codex.run(
             await threadConfig(fx, mode),
             [
+              ...protection.commands,
               // Row 2: the file present at render.
               `cat deep/parent/.env 2>/dev/null; cat ${quote('site [old]/.env')} 2>/dev/null; cat a/b/c/key.pem 2>/dev/null`,
               'mv deep/parent/.env deep/parent/x 2>/dev/null && echo FILE-MOVED || echo FILE-REFUSED',
@@ -456,26 +457,11 @@ nativeSuite('the protected profile without the request’s selection', { timeout
           );
           console.info('DOR-4358 macOS exact-deny probe', { mode, out });
           expect(out).not.toContain('CANARY');
-          for (const marker of [
-            'FILE-REFUSED',
-            'PARENT-REFUSED',
-            'GRANDPARENT-REFUSED',
-            'THIRD-REFUSED',
-            'UNLINK-REFUSED',
-            'TREE-ATTEMPTED',
-            'SIBLING-REMOVED',
-            'TEARDOWN-OK',
-            'RENAME-OK',
-            'PUBLIC-host-key',
-            'HOSTS-NO-WRITE',
-            'PUBLIC-tracked-npmrc',
-            'USERCONFIG:/dev/null',
-          ])
-            expect(out, marker).toContain(marker);
-          expect(out).toContain('LINK-REFUSED');
+          protection.check(out);
           // Still there, as planted, seen from outside the sandbox: a refused
           // command alone doesn't prove that, and a check from inside it depends
           // on whether the sandbox lets the shell look.
+          expect(fs.lstatSync(p('hard-link'), { throwIfNoEntry: false })).toBeUndefined();
           for (const file of [secret, bracketed, p('a/b/c/key.pem')])
             expect(fs.readFileSync(file, 'utf8'), file).toBe('CANARY-secret');
           expect(fs.statSync(p('deep/parent')).isDirectory()).toBe(true);

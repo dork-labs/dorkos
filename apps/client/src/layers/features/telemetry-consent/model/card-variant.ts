@@ -1,7 +1,9 @@
 import {
-  readChannelNotice,
+  TIER1_CHANNELS,
+  standingChannelNotice,
   regionNeedsChoice,
   type RegionSignals,
+  type Tier1Channel,
 } from '@dorkos/shared/telemetry-consent';
 
 /**
@@ -17,12 +19,21 @@ import {
  */
 type TelemetryCardVariant = 'opt-in' | 'inform' | 'choice';
 
+/** What the informing card adds for this install, from the server. */
+export interface SharingCardFacts {
+  /** An older version ran here and ignored a `false` in the file. */
+  readonly repeated: boolean;
+  /** The channels the file turns off, which stay off. */
+  readonly keptOff: readonly Tier1Channel[];
+}
+
 /** The parts of `GET /api/config`'s `telemetry` the card reads. */
 interface TelemetryCardConfig {
   readonly userHasDecided?: boolean;
   readonly channelDefault?: 'off' | 'choice' | 'inform';
   readonly channelNotice?: unknown;
   readonly linkAnalyticsToAccount?: boolean;
+  readonly sharingCard?: SharingCardFacts;
 }
 
 /** This browser's own locale and time zone. Never an IP lookup. */
@@ -59,7 +70,9 @@ export function telemetryCardVariant(
  * Whether the card for this variant is still owed. Today's card and the
  * choice wait for an answer. The informing card is shown once: after its
  * render is recorded it is not owed again, though this launch keeps it up
- * (see the descriptor in `widgets/moments`).
+ * (see the descriptor in `widgets/moments`). A record from a version that
+ * stored no channel values does not count, so that card is owed once more. It is
+ * never owed while the file turns all three channels off: nothing is shared.
  *
  * @param telemetry - The config's `telemetry` block.
  * @param variant - The card's variant.
@@ -70,7 +83,8 @@ export function telemetryCardOwed(
 ): boolean {
   if (telemetry?.userHasDecided === true) return false;
   if (variant !== 'inform') return true;
-  return readChannelNotice(telemetry?.channelNotice)?.cardShown !== true;
+  if (telemetry?.sharingCard?.keptOff.length === TIER1_CHANNELS.length) return false;
+  return standingChannelNotice(telemetry?.channelNotice)?.cardShown !== true;
 }
 
 /**

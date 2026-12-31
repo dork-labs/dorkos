@@ -21,6 +21,9 @@
  * @module lib/distribution/channel-default
  */
 import {
+  channelDefaultForInstall,
+  channelsStoredOff,
+  channelValuesAreOldDefaults,
   effectiveTier1Telemetry,
   isTelemetryDisabledByEnv,
   regionNeedsChoice,
@@ -29,6 +32,7 @@ import {
   type ChannelDefaultFacts,
   type RegionSignals,
   type TelemetryEnv,
+  type Tier1Channel,
   type Tier1ConsentConfig,
 } from '@dorkos/shared/telemetry-consent';
 
@@ -114,6 +118,14 @@ export interface TelemetryHere {
   readonly env?: TelemetryEnv;
 }
 
+/** What the informing first-run card must add for this install. */
+export interface SharingCardFacts {
+  /** An older version ran here and ignored a `false` in the file, so the card says so. */
+  readonly repeated: boolean;
+  /** The channels the file turns off, which stay off. */
+  readonly keptOff: Tier1Channel[];
+}
+
 /**
  * The telemetry block as it is in force on this server, for anything that
  * shows it to a person (`GET /api/config`), with this build's
@@ -121,7 +133,9 @@ export interface TelemetryHere {
  * `effectiveTier1Telemetry`.
  *
  * Under `DO_NOT_TRACK` or `DORKOS_TELEMETRY_DISABLED` the default reads `off`:
- * nothing is sent, so the card must never say DorkOS shares.
+ * nothing is sent, so the card must never say DorkOS shares. The same goes for
+ * an install whose file turns all three channels off before the notice was
+ * shown (`channelDefaultForInstall`).
  *
  * @param config - The stored telemetry block.
  * @param here - The build's default and the env kill switches.
@@ -129,13 +143,25 @@ export interface TelemetryHere {
 export function effectiveTelemetryHere<T extends Tier1ConsentConfig>(
   config: T,
   here: TelemetryHere = {}
-): T & { channelDefault: ChannelDefault } {
+): ReturnType<typeof effectiveTier1Telemetry<T>> & {
+  channelDefault: ChannelDefault;
+  sharingCard: SharingCardFacts;
+} {
   const killed = isTelemetryDisabledByEnv(
     here.env ?? {
       DO_NOT_TRACK: env.DO_NOT_TRACK,
       DORKOS_TELEMETRY_DISABLED: env.DORKOS_TELEMETRY_DISABLED,
     }
   );
-  const channelDefault = killed ? 'off' : (here.channelDefault ?? channelDefaultHere());
-  return { ...effectiveTier1Telemetry(config, channelDefault), channelDefault };
+  const channelDefault = killed
+    ? 'off'
+    : channelDefaultForInstall(config, here.channelDefault ?? channelDefaultHere());
+  return {
+    ...effectiveTier1Telemetry(config, channelDefault),
+    channelDefault,
+    sharingCard: {
+      repeated: channelValuesAreOldDefaults(config),
+      keptOff: channelsStoredOff(config),
+    },
+  };
 }

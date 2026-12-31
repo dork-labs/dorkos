@@ -2,7 +2,7 @@
 id: 261229-121500
 title: The better-sqlite3 build check goes, because 13 has no wrong build
 kind: hygiene
-status: proposed
+status: reverted
 actor: agent
 gates: [wf.cli-smoke-test.old-linux]
 prs: []
@@ -22,3 +22,7 @@ It also starts the CLI on Alpine.
 
 No rate to target. Check: the server and db suites run, and the packaged app opens its database in
 `desktop-smoke`. To undo it, revert the pull request that adds this entry.
+
+**Reverted.** 13 frees a prepared query only when the event loop gets a turn (WiseLibs/better-sqlite3#1535),
+and 0.168.0's release test failed on memory and second start. `better-sqlite3` is back at 12.11.1, with the
+build check, the repair, their suite and the turbo inputs. The `old-linux` job is gone: 12's binary runs there.

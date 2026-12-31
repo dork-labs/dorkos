@@ -48,11 +48,20 @@ describe('serverRegionSignals', () => {
 });
 
 describe('effectiveTelemetryHere', () => {
-  const unanswered = { userHasDecided: false, install: false, heartbeat: false, usage: false };
+  const unanswered = { userHasDecided: false };
 
   it('reports the build default when nothing turns telemetry off', () => {
     const shown = effectiveTelemetryHere(unanswered, { channelDefault: 'inform', env: {} });
     expect(shown.channelDefault).toBe('inform');
+  });
+
+  it('reports it as off while the file turns all three channels off', () => {
+    const allOff = { ...unanswered, install: false, heartbeat: false, usage: false };
+    const here = { channelDefault: 'inform', env: {} } as const;
+    expect(effectiveTelemetryHere(allOff, here).channelDefault).toBe('off');
+    const one = effectiveTelemetryHere({ ...unanswered, usage: false }, here);
+    expect(one.channelDefault).toBe('inform');
+    expect(one.sharingCard).toEqual({ repeated: false, keptOff: ['usage'] });
   });
 
   it('reports the default as off under a kill switch, so the card never says DorkOS shares', () => {

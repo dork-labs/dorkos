@@ -5,8 +5,10 @@
  *
  * @module services/todos/todo-source
  */
+import type { ReadMarkSource } from '@dorkos/shared/computer-records';
 import { and, authors, eq, roomEntries, roomMembers, type Db } from '@dorkos/db';
 import { TODO_WHAT_MAX } from '@dorkos/shared/todo-promise-schemas';
+import { parseWriterSources } from '../../lib/mark-sources/stored-mark-sources.js';
 import { readOwnerAccount } from '../core/auth/index.js';
 import { isOwnerRecord, toRecord } from '../rooms/author-registry.js';
 import {
@@ -19,6 +21,9 @@ import {
 /** The outsider mark alone: words DorkOS cannot vouch for. */
 const OUTSIDER: TurnMarks = Object.freeze({ outsider: true });
 
+/** A source nobody can name. */
+const UNKNOWN: readonly ReadMarkSource[] = Object.freeze([{ kind: 'unknown' }]);
+
 /** A source message, as the server read it. */
 export interface TodoSourceFacts {
   /** The entry. */
@@ -29,6 +34,8 @@ export interface TodoSourceFacts {
   readonly author: string;
   /** The marks its author's words carry. */
   readonly marks: TurnMarks;
+  /** Where its words came from, for the records of the chats that get them. */
+  readonly passedOn: readonly ReadMarkSource[];
   /** Its text, as stored. */
   readonly text: string;
 }
@@ -79,6 +86,7 @@ export function readTodoSourceFacts(db: Db, entryId: string): TodoSourceFacts | 
     .select({
       roomId: roomEntries.roomId,
       turnMarks: roomEntries.turnMarks,
+      kept: roomEntries.writerEverOutside,
       body: roomEntries.body,
       author: authors,
     })
@@ -90,9 +98,16 @@ export function readTodoSourceFacts(db: Db, entryId: string): TodoSourceFacts | 
   const kept = row.turnMarks === null ? undefined : parseStoredMarks(row.turnMarks);
   const author = toRecord(row.author);
   let marks: TurnMarks;
+  let passedOn: readonly ReadMarkSource[] = [];
   if (isOwnerRecord(author, readOwnerAccount()?.id ?? null)) marks = kept ?? NO_MARKS;
   else if (author.kind === 'human') marks = mergeMarks(kept ?? NO_MARKS, OUTSIDER);
-  else marks = kept ?? OUTSIDER;
+  else {
+    marks = kept ?? OUTSIDER;
+    // What the post kept of its writer chats' records; none kept is unknown.
+    passedOn = parseWriterSources(row.kept) ?? UNKNOWN;
+  }
+  // Marked words whose record names nothing still came from somewhere.
+  if (marks.outsider === true && passedOn.length === 0) passedOn = UNKNOWN;
   let text: string;
   try {
     const body = JSON.parse(row.body) as { text?: unknown };
@@ -100,7 +115,7 @@ export function readTodoSourceFacts(db: Db, entryId: string): TodoSourceFacts | 
   } catch {
     text = '';
   }
-  return { entryId, roomId: row.roomId, author: author.displayName, marks, text };
+  return { entryId, roomId: row.roomId, author: author.displayName, marks, passedOn, text };
 }
 
 /**

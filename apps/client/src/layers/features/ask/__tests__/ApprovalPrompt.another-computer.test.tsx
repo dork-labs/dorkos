@@ -54,6 +54,7 @@ function renderCard(runs: ChatRun[]) {
           toolName="Bash"
           input='{"command":"npm test"}'
           approvalHasSuggestions
+          approvalAlwaysAllowAdds={['Bash(npm test:*)']}
           approvalAlwaysAllowScope="project"
         />
       </TransportProvider>

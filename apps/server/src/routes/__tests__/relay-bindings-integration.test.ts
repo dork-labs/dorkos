@@ -787,7 +787,7 @@ describe('Binding creation with chat filter from observed data', () => {
         {
           chatId: '999',
           displayName: 'Support Channel',
-          channelType: 'channel',
+          channelType: 'group',
           lastMessageAt: '2026-03-10T12:00:00.000Z',
           messageCount: 50,
         },
@@ -824,7 +824,7 @@ describe('Binding creation with chat filter from observed data', () => {
       .expect(201);
 
     expect(createRes.body.binding.chatId).toBe('999');
-    expect(createRes.body.binding.channelType).toBe('channel');
+    expect(createRes.body.binding.channelType).toBe('group');
 
     // 3. Verify the binding is persisted
     const readRes = await request(app)
@@ -832,7 +832,7 @@ describe('Binding creation with chat filter from observed data', () => {
       .expect(200);
 
     expect(readRes.body.binding.chatId).toBe('999');
-    expect(readRes.body.binding.channelType).toBe('channel');
+    expect(readRes.body.binding.channelType).toBe('group');
     expect(readRes.body.binding.label).toBe('Support binding');
   });
 });

@@ -25,6 +25,7 @@
  */
 import { and, eq, isNull, lt, approvals, type Db } from '@dorkos/db';
 import type { ApprovalBinding } from './approval-service.js';
+import { CLEARED_REQUEST_TEXT } from '../../../lib/approvals/cleared-request-text.js';
 
 /**
  * Retire one approval's card and escalation, after its row was ended. An expiry passes when the
@@ -47,7 +48,7 @@ export function familyInputHash(family: string, inputHash: string): string {
 function endRow(db: Db, approvalId: string, extra: { expiresAt?: string } = {}): boolean {
   const result = db
     .update(approvals)
-    .set({ consumedAt: new Date().toISOString(), ...extra })
+    .set({ consumedAt: new Date().toISOString(), ...CLEARED_REQUEST_TEXT, ...extra })
     .where(and(eq(approvals.id, approvalId), isNull(approvals.consumedAt)))
     .run();
   return result.changes === 1;

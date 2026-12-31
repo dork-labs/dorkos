@@ -1,8 +1,9 @@
 /**
  * Who started the chain a room turn belongs to (DOR-5645, Security's ruling B2), worked out from
  * every message the turn answers or was shown, and the record a room post keeps of the chats that
- * wrote it. Only the Linear allowance reads the result (`chainOriginOf` in
- * `core/turn-power/turn-start-marks.ts`); no hold, ceiling or mark reads it.
+ * wrote it. Only the Linear allowance reads the result (`liveChainOriginOf` in
+ * `core/turn-power/turn-start-marks.ts`); no hold, ceiling or mark reads it. What a restart keeps
+ * is worked out beside it, in `post-origins.ts`.
  *
  * A room turn is `team` only when every message it was shown came from the owner or from our own
  * agents on a `team` chain. One message from anybody else makes it `stranger`; one nobody can place
@@ -25,6 +26,9 @@ export type { ChainOrigin };
 /** A message a turn answers or was shown; a reaction shown on the agent's own post has no id. */
 type OriginEntry = ReadEntry;
 
+/** What a kept record nobody can read counts as. */
+const UNKNOWN: ReadMarkSource = Object.freeze({ kind: 'unknown' });
+
 /** How many posts are remembered. */
 const MEMORY = 10_000;
 
@@ -43,6 +47,8 @@ const postSources = new Map<string, readonly ReadMarkSource[]>();
 export interface PostSourcesStore {
   /** The post's `writer_sources`, or `null` when it has none or there is no such post. */
   read(roomId: string, entryId: string): string | null;
+  /** The post's `writer_ever_outside`, or `null` when none was kept or there is no such post. */
+  readSaved(roomId: string, entryId: string): string | null;
 }
 
 let postSourcesStore: PostSourcesStore | null = null;
@@ -65,7 +71,7 @@ export function setPostSourcesStore(next: PostSourcesStore | null): void {
  * @param entryId - The post's id.
  * @param writers - The verified chats that wrote it, the calling chat first.
  * @param standIn - Whether DorkOS posted it as a hand-off's stand-in.
- * @param originOf - The chats' own record (`chainOriginOf`).
+ * @param originOf - The chats' own record (`liveChainOriginOf`).
  * @param sources - Where the writer chats' words came from, or `undefined` when nobody knows.
  */
 export function carryWriterChats(
@@ -121,6 +127,26 @@ export function storedEntrySourcesOf(
     return stored === null ? null : parseWriterSources(stored);
   } catch {
     return undefined;
+  }
+}
+
+/**
+ * What the saved records of a post's writer chats named when it was written, for a reader's own
+ * record: `null` when none was kept, an unknown source when what was kept can't be read.
+ *
+ * @param entryId - The post's id.
+ * @param roomId - The post's room.
+ */
+export function savedEntrySourcesOf(
+  entryId: string,
+  roomId: string
+): readonly ReadMarkSource[] | null {
+  if (!postSourcesStore) return null;
+  try {
+    const stored = postSourcesStore.readSaved(roomId, entryId);
+    return stored === null ? null : (parseWriterSources(stored) ?? [UNKNOWN]);
+  } catch {
+    return [UNKNOWN];
   }
 }
 

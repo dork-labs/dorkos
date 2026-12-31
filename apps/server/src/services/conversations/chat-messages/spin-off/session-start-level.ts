@@ -70,7 +70,8 @@ export async function limitedStartMode(
   args: Parameters<typeof checkedStart>[2],
   caller: NonNullable<ReturnType<SessionStartCallerResolver>>
 ): Promise<string | undefined> {
-  if (!ceilingIsByKey(services.markedBoundOf(caller.sessionId, caller.agentPath))) return undefined;
+  const bound = services.markedBoundOf(caller.sessionId, caller.agentPath, caller.tokenChat);
+  if (!ceilingIsByKey(bound)) return undefined;
   const checked = await checkedStart(services, deps, args, () => ({ ...caller, raisedCard: true }));
   if ('content' in checked) return undefined;
   const { runtime, sessionId, agentPath, cwd, permission, markedCeiling } = checked;

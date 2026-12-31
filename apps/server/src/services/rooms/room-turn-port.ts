@@ -23,6 +23,7 @@ import type {
   TurnStarter,
 } from '@dorkos/shared/agent-runtime';
 import type { RoomContextData, RoomContextFiles } from '@dorkos/shared/additional-context';
+import type { ReadMarkSource } from '@dorkos/shared/computer-records';
 import type { Room, RoomEntry } from '@dorkos/shared/room-schemas';
 import type { SessionActivity } from '@dorkos/shared/session-stream';
 import type { InterruptReceipt } from '@dorkos/shared/types';
@@ -214,11 +215,22 @@ export interface RoomTurnRequest {
    */
   chainOrigin?: ChainOrigin;
   /**
+   * The same, as the posts' own rows say (`limits/post-origins.ts`), joined with what an aside
+   * carries from the chat it came from. The runner notes it for the chat's saved record; absent
+   * reads as `unknown`.
+   */
+  savedOrigin?: ChainOrigin;
+  /**
    * Set when every outside word the turn answers or was shown is this room's own, with no post
    * carrying a mark from elsewhere and no moved seat (`limits/context-entries.ts`). The runner
    * notes it for the level seam, which alone decides what it explains (spec `fewer-asks` §8.2.1).
    */
   ownRoomWords?: true;
+  /**
+   * What the saved records of the chats whose words this turn holds named, for the seat's own
+   * record (`core/turn-power/mark-record/ever-outside.ts`). It marks and bounds nothing.
+   */
+  everOutside?: readonly ReadMarkSource[];
   /**
    * The words the turn is triggered with — what reaches the model as the visible
    * user message, byte for byte.

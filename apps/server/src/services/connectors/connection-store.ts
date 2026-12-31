@@ -43,6 +43,7 @@ import {
   type LegacyConnectionMigrationInput,
 } from './legacy-connection-migration.js';
 import { revokeEventSubscriptions } from './events/subscription-revoke.js';
+import { endTeamWritesAtSignIn } from './access/team-writes-store.js';
 
 /**
  * The test-mode provider type the credential route accepts under
@@ -420,8 +421,7 @@ export class ConnectionStore {
     this.assertAvailable();
     let existing = this.db.$client
       .prepare(
-        `SELECT id, created_at, enabled, lifecycle_state, removed_at, external_cleanup_state
-         FROM connections
+        `SELECT id, enabled, lifecycle_state, removed_at, external_cleanup_state FROM connections
          WHERE provider_instance_id = ? AND external_account_ref = ?
          ORDER BY removed_at IS NULL DESC, removed_at DESC, id DESC
          LIMIT 1`
@@ -429,7 +429,6 @@ export class ConnectionStore {
       .get(provider.instanceId, account.externalAccountRef) as
       | {
           id: string;
-          created_at: string;
           enabled: number;
           lifecycle_state: string;
           removed_at: string | null;
@@ -467,6 +466,8 @@ export class ConnectionStore {
     // Reconcile runs when a sign-in has just finished, which is itself the
     // fact: a service that does not say a status has still just signed in.
     const status = account.status === 'unknown' ? 'active' : account.status;
+    // First, so a failure between the two leaves the switch off, never on for an unchecked account.
+    if (existing) endTeamWritesAtSignIn(this.db, existing.id);
     this.db
       .insert(connections)
       .values({
@@ -480,7 +481,8 @@ export class ConnectionStore {
         // it is ready to be granted. Stale access is marked where it arises
         // (a material provider change, a legacy migration), never here.
         grantReconciliationStatus: 'ready',
-        createdAt: existing?.created_at ?? now,
+        // A row that is already there keeps its own time: the update below leaves it alone.
+        createdAt: now,
         updatedAt: now,
         lastVerifiedAt: now,
         accountKey,

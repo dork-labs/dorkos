@@ -353,8 +353,9 @@ export function defineUpdateAgentExecution(requireDeps: (deps: CapabilityDeps) =
     description:
       "Change an agent's runtime, model, effort (how hard it thinks) or account (the Claude Code " +
       'account it runs and bills on, by its id in Settings → Runtimes). Every schedule that ' +
-      'follows the agent runs differently afterwards, so a person approves every call, your own ' +
-      "agent's included, and the card shows each change as it is now and as it would be. Send " +
+      'follows the agent runs differently afterwards, so a person approves each call, your own ' +
+      "agent's included, unless they set this action to Allowed; a change of account always asks. The card shows each change as " +
+      'it is now and as it would be. Send ' +
       'only what should change; null returns model, effort or account to the default. DorkOS ' +
       'credits, the main sign-in (unless a person allows it), and accounts a person kept agents ' +
       'off are refused. Target the agent by agent_id or cwd. Say plainly what you want to change ' +
@@ -364,6 +365,9 @@ export function defineUpdateAgentExecution(requireDeps: (deps: CapabilityDeps) =
     // an area-level Allowed still asks; only an Allowed set on this one action
     // runs it without a card.
     area: 'agents',
+    // The account decides who is billed, so a change that names one always shows a card.
+    asksWhenAllowedForInput: (input) =>
+      (input as { account?: unknown } | undefined)?.account !== undefined,
     input: z.object({
       ...agentSelectorSchema,
       runtime: AgentRuntimeSchema.optional().describe('Which program runs the agent'),

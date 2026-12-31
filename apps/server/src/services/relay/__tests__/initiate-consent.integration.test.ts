@@ -34,7 +34,7 @@ beforeEach(async () => {
   relay.setInitiateConsentGate(
     createInitiateConsentGate({
       bindingStore,
-      resolveAgentSubject: (agentId) => (agentId === 'agent-1' ? AGENT_SUBJECT : undefined),
+      resolveAgentSubject: (agentId) => `relay.agent.ns.${agentId}`,
     })
   );
 });
@@ -96,5 +96,25 @@ describe('DOR-277 — canInitiate enforced at the delivery layer', () => {
     );
     expect(result.rejected?.[0]?.reason).toBe('initiate_denied');
     expect(delivered).toHaveLength(0);
+  });
+
+  it('reads the direct message route for a direct message, not the route for every chat', async () => {
+    const other = 'relay.agent.ns.agent-2';
+    await bindingStore.create({ adapterId: 'tg1', agentId: 'agent-2', canInitiate: true });
+    const direct = await bindingStore.create({
+      adapterId: 'tg1',
+      agentId: 'agent-1',
+      channelType: 'dm',
+      canInitiate: false,
+    });
+    const delivered = watchOutbound();
+    for (const from of [AGENT_SUBJECT, other]) {
+      const refused = await relay.publish(HUMAN, { text: 'hello' }, { from });
+      expect(refused.rejected?.[0]?.reason).toBe('initiate_denied');
+    }
+    await bindingStore.update(direct.id, { canInitiate: true });
+    await relay.publish(HUMAN, { text: 'mine' }, { from: AGENT_SUBJECT });
+    await relay.publish(HUMAN, { text: 'not mine' }, { from: other });
+    expect(delivered.map((e) => (e.payload as { text: string }).text)).toEqual(['mine']);
   });
 });

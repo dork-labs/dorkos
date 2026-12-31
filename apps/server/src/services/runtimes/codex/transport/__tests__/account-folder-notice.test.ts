@@ -22,7 +22,7 @@ it('warns once when the selected Codex home contains an account, even through an
   let codexHome = selected;
   const h = makeAppServerHarness({ personHome: () => codexHome });
   onTestFinished(() => h.pool.shutdown());
-  async function turn(sessionId: string) {
+  async function turn(sessionId: string, accounts = [account]) {
     const request = h.request({ sessionId, cwd });
     const events = await h.run({
       ...request,
@@ -33,7 +33,7 @@ it('warns once when the selected Codex home contains an account, even through an
             cwd,
             home: root,
             data,
-            accounts: [account],
+            accounts,
             agentHomes: [],
             agentFolders: [cwd],
           },
@@ -50,6 +50,10 @@ it('warns once when the selected Codex home contains an account, even through an
   await turn('nested');
   await turn('warm');
   expect(emit).toHaveBeenCalledTimes(1);
-  expect(emit).toHaveBeenCalledWith(expect.stringContaining('outside the Codex home'));
+  expect(emit).toHaveBeenCalledWith('Keep Claude Code account folders outside the Codex home.');
+  await turn('separated', [selected]);
+  expect(emit).toHaveBeenCalledTimes(1);
+  await turn('nested-again');
+  expect(emit).toHaveBeenCalledTimes(2);
   expect(JSON.stringify(emit.mock.calls)).not.toContain(root);
 });

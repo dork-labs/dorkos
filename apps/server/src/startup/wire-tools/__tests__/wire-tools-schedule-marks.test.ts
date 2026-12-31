@@ -61,6 +61,7 @@ import { keepRunMarksOnChat } from '../../computers/remote-chat-marks.js';
 import { createWireToolsServer } from '../wire-tools-server.js';
 import { registerClaudeCodeFacts } from '../../register-claude-code-facts.js';
 import { useRealComputerReads } from '../../../services/runs/__tests__/computer-reads.fixture.js';
+import { holdsEveryMark } from './marks-held.fixture.js';
 
 const OWNER = 'acct_made_up_owner';
 const AGENT = '01HZY8X3K7Q4M2N6P9R5T1V0WB';
@@ -149,6 +150,7 @@ async function serve(call: WireToolsCall): Promise<unknown> {
 const lastTurnMarked = (): unknown =>
   db.$client.prepare('select max(last_turn_held) from session_metadata').pluck().get();
 
+holdsEveryMark();
 beforeEach(async () => {
   db = createTestDb();
   store = new TaskStore(db);

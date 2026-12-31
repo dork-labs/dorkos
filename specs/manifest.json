@@ -2643,6 +2643,20 @@
       "created": "2026-12-21",
       "status": "draft",
       "project": "Fewer asks: outside-text marks with trusted sources and an off switch"
+    },
+    {
+      "id": "261231-025517",
+      "slug": "one-account-one-app",
+      "title": "One account, one app: the programme order for one DorkOS account that says who you are, a Mac that still says yes, and one app with Spaces inside it",
+      "created": "2026-12-30",
+      "status": "specified"
+    },
+    {
+      "id": "261231-041237",
+      "slug": "approve-devices-at-the-mac",
+      "title": "Approve a device at the Mac: one typed code, confirmed with Touch ID, and one Your devices screen",
+      "created": "2026-12-30",
+      "status": "draft"
     }
   ]
 }

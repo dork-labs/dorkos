@@ -5,6 +5,7 @@ import {
   assertDocBoundary,
 } from '../../__tests__/doc-events-boundary-fixture.js';
 import { afterEach, expect, it, vi } from 'vitest';
+import path from 'node:path';
 import { runtimeConformance, runtimeGuardConformance } from '@dorkos/test-utils';
 import { scenarioStore, requestFinishTurn } from '../scenario-store.js';
 import { heldProcesses } from '../held-process.js';
@@ -237,6 +238,53 @@ runtimeConformance(() => testRuntime(), {
   // keeps the omission half of this contract exercised.
   userLastMessageAtOmittedReason:
     'test-mode holds session metadata in memory for a single process lifetime and keeps no transcript, so there is nothing durable to derive the person’s last message from',
+});
+
+it('hands the scripted room turn the member’s message as room context', async () => {
+  scenarioStore.setDefault('rooms-open-canvas');
+  const scenario = vi.fn(scenarioStore.getScenario('room'));
+  const spy = vi.spyOn(scenarioStore, 'getScenario').mockReturnValue(scenario);
+  try {
+    await driveRoomCanvasTurn(testRuntime(), {
+      agentPath: '/agents/ana',
+      otherAgentPath: '/agents/ben',
+      produce: () => undefined,
+    });
+    // The trigger travels as the prompt. Ben receives the earlier post in the context.
+    const second = scenario.mock.calls.find(([prompt]) =>
+      prompt.includes('what do you make of it?')
+    );
+    const context = second?.[2]?.additionalContext;
+    expect(context?.find((entry) => entry.kind === 'room_context')).toMatchObject({
+      scope: 'per-turn',
+      data: {
+        pending: expect.arrayContaining([
+          expect.objectContaining({ authorIsPerson: true, text: 'put the plan up' }),
+        ]),
+      },
+    });
+  } finally {
+    spy.mockRestore();
+  }
+});
+
+it('uses the room copy for a scripted diff only while the turn has a write grant', async () => {
+  const runtime = testRuntime();
+  const sessionId = 'room-diff-grants';
+  const copy = '/rooms/sample/worktrees/draft';
+  scenarioStore.setForSession(sessionId, 'rooms-open-diff');
+  const commands = [];
+  for (const access of ['write', 'read'] as const) {
+    for await (const event of runtime.sendMessage(sessionId, 'show the diff', {
+      additionalDirectories: [{ path: copy, access }],
+    })) {
+      if (event.type === 'ui_command') commands.push(event.data);
+    }
+  }
+  expect(commands).toMatchObject([
+    { command: { action: 'open_diff', sourcePath: path.join(copy, 'app.txt') } },
+    { command: { action: 'open_diff', sourcePath: 'app.txt' } },
+  ]);
 });
 
 it('doc SDK boundary: test-mode passes original structured context and fenced data to its scenario', async () => {

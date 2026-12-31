@@ -50,6 +50,8 @@ export interface HeldTurn {
   readonly cwd?: string;
   /** The asks already answered, so none is answered twice. */
   readonly spentAsks: Set<string>;
+  /** A mark was raised here on its chat that its own copy may not have: it starts marked. */
+  startsMarked?: true;
   /** The home answered its `started`: it knows the turn started. */
   startTold?: true;
   /** When its turn started, by this computer's clock. */
@@ -65,6 +67,8 @@ export interface HeldTurn {
   endedAs?: EndedFact;
   /** The receipt that ended it. */
   stopped?: InterruptReceipt;
+  /** A stop could not confirm that its processes ended: it may do nothing more here. */
+  unconfirmed?: true;
 }
 
 /** What the held runs read and write through. */
@@ -77,6 +81,8 @@ export interface HeldTurnsDeps {
   saved(runId: string, kind: 'started' | 'ended'): boolean;
   /** The id a chat is kept under here. */
   chatKeyOf(sessionId: string): string;
+  /** Whether a mark raised here on a chat has yet to reach the home (`local-marks.ts`). */
+  marksOwed(chat: string): boolean;
   /** A run ended whose start or end can never be sent: its home is told something was lost. */
   lost(): void;
 }
@@ -184,9 +190,13 @@ export class HeldTurns implements HeldRuns {
    * @param run - The run, its chat, and what its start named.
    */
   take(run: { runId: string; sessionId: string; runtime?: string; cwd?: string }): void {
+    const chat = this.deps.chatKeyOf(run.sessionId);
     this.add({
       runId: run.runId,
-      chat: this.deps.chatKeyOf(run.sessionId),
+      chat,
+      // Read now: the home may hear of the mark before the turn's object is built, but its copy
+      // was signed before that.
+      ...(this.deps.marksOwed(chat) ? { startsMarked: true as const } : {}),
       openedBy: 'caller',
       state: 'starting',
       ...(run.runtime !== undefined ? { runtime: run.runtime } : {}),
@@ -327,10 +337,19 @@ export class HeldTurns implements HeldRuns {
     const run = this.ran.get(runId);
     if (!run) return undefined;
     run.agentId ??= this.deps.rules.validCopy(runId)?.copy.agentId;
-    if (run.agentId !== undefined) return run.agentId;
+    return run.agentId ?? this.agentOfChat(run.chat);
+  }
+
+  /**
+   * The agent a chat of this boot runs as: the one its newest run with a signed copy named.
+   *
+   * @param chat - The chat, by either id.
+   */
+  agentOfChat(chat: string): string | undefined {
+    const key = this.deps.chatKeyOf(chat);
     return [...this.ran.values()]
       .reverse()
-      .find((other) => other.chat === run.chat && other.agentId !== undefined)?.agentId;
+      .find((run) => run.chat === key && run.agentId !== undefined)?.agentId;
   }
 
   /** See {@link HeldRuns.turnEnded}. @param chat - The chat. @param observed - How its turn ended. */
@@ -407,7 +426,10 @@ export class HeldTurns implements HeldRuns {
     this.deps.rules.bind(run.runId);
     const agentId = this.deps.rules.validCopy(run.runId)?.copy.agentId;
     this.ran.set(run.runId, { chat: run.chat, ...(agentId !== undefined ? { agentId } : {}) });
-    if (this.ran.size > RUNS_REMEMBERED) this.ran.delete(this.ran.keys().next().value!);
+    if (this.ran.size <= RUNS_REMEMBERED) return;
+    // The oldest let go, never one still held: a pause finds an agent's runs by this.
+    for (const runId of this.ran.keys())
+      if (!this.runs.has(runId)) return void this.ran.delete(runId);
   }
 
   private started(fact: Extract<RunFact, { kind: 'started' }>, run: HeldTurn | undefined): void {

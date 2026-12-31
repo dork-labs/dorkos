@@ -717,6 +717,22 @@ export const roomEntries = sqliteTable(
     writerSources: text('writer_sources'),
 
     /**
+     * What the saved records of the chats that wrote the post named when it was written
+     * (`session_ever_outside`), stored as `writer_sources` is: `[]` when they named nothing, NULL
+     * when none was kept. It marks no reader; a reader's own saved record takes it. Written only
+     * by the server, in the insert's own transaction. Off the wire.
+     */
+    writerEverOutside: text('writer_ever_outside'),
+
+    /**
+     * Who started the chain the post was written on, worked out by the server as it was written,
+     * in the insert's own transaction. `older` is a post from before this column, which only a
+     * reader that checks the whole room may count; NULL when nobody recorded it, which reads as
+     * `unknown`. Off the wire.
+     */
+    chainOrigin: text('chain_origin', { enum: ['team', 'stranger', 'unknown', 'older'] }),
+
+    /**
      * Whether the turns this post starts, and the beats that read it, are held
      * to the runtime's default: a person wrote it from the network (DOR-3037). Kept on
      * the row so the hold outlives a restart. Off the wire, like `dispatchId`.

@@ -83,6 +83,7 @@
  */
 import type { HistoryMessage } from '@dorkos/shared/types';
 import type { SessionStatus } from '@dorkos/shared/session-stream';
+import type { ChainOrigin } from '@dorkos/shared/turn-start-carries';
 import type { TurnPermissionCeiling } from '@dorkos/shared/agent-runtime';
 import { logError, logger } from '../../../lib/logger.js';
 import { mergeMarks, NO_MARKS, type TurnMarks } from '../../core/turn-power/turn-marks.js';
@@ -162,6 +163,8 @@ export interface RoomSeatReport {
   text: string;
   /** The marks of the turn it speaks for, read when that turn ended. */
   marks?: TurnMarks;
+  /** Server-only: who started the chain of the turn it speaks for, read when that turn ended. */
+  chainOrigin?: ChainOrigin;
   /** The API key's limit on the turn it speaks for, when a key's work was behind it. */
   keyLimit?: TurnPermissionCeiling;
   /** Server-only: the seat the outbox checked when it saved this. No other seat may take it. */

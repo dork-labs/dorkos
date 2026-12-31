@@ -6,6 +6,8 @@ import { randomUUID } from 'node:crypto';
 import { LimaComputerBackend } from '../lima-backend.js';
 import { runBounded } from '../subprocess.js';
 import { privateDirectory } from '../private-storage.js';
+import { ComputerService } from '../../computer-service.js';
+import { ComputerStore } from '../../store.js';
 vi.mock('node:os', async (original) => ({
   ...(await original<typeof import('node:os')>()),
   platform: () => 'darwin',
@@ -59,10 +61,78 @@ beforeEach(async () => {
 });
 afterEach(async () => {
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
   await rm(root, { recursive: true, force: true });
 });
 
 describe('managed persistent computer', () => {
+  it('recovers a running legacy guest through Stop and Start before accepting chats', async () => {
+    await new LimaComputerBackend({ storageRoot: root }).create(identity, 1);
+    const record = join(root, 'owner.json');
+    const owner = JSON.parse(await readFile(record, 'utf8'));
+    delete owner.chatEnvironmentVersion;
+    await writeFile(record, JSON.stringify(owner));
+    const store = new ComputerStore(root);
+    await store.write({ id: identity.id, generation: 1, phase: 'ready' }, 'create-observed');
+
+    const backend = new LimaComputerBackend({ storageRoot: root });
+    const service = new ComputerService({
+      root,
+      backend,
+      enabled: () => true,
+      supported: true,
+      interruptTurns: async () => {},
+      createSession: async (cwd) => ({ id: 'fixture-chat', cwd, runtime: 'computer-local' }),
+    });
+    vi.stubGlobal('fetch', async () => Response.json({ healthy: true, ready: true }));
+    vi.mocked(runBounded).mockClear();
+    await expect(service.start()).rejects.toMatchObject({ code: 'cleanup-uncertain' });
+    expect(await service.status()).toMatchObject({ phase: 'uncertain', ready: false });
+    await expect(service.session()).rejects.toMatchObject({ code: 'not-ready' });
+    await expect(backend.endpoints(identity)).rejects.toThrow('not ready');
+    await expect(backend.exec(identity, { argv: ['true'] })).rejects.toThrow('not running');
+    expect(vi.mocked(runBounded).mock.calls.every(([, argv]) => argv[0] === 'list')).toBe(true);
+
+    expect(await service.stop()).toMatchObject({ phase: 'stopped', generation: 2 });
+    expect(await service.start()).toMatchObject({ phase: 'starting', generation: 3 });
+    await vi.waitFor(() => expect(service.acceptingWork()).toBe(true));
+    await expect(service.session()).resolves.toHaveProperty('id', 'fixture-chat');
+    const reopened = new LimaComputerBackend({ storageRoot: root });
+    expect(await reopened.status(identity)).toEqual({ phase: 'running', generation: 3 });
+    expect(vi.mocked(runBounded).mock.calls.some(([, argv]) => argv[0] === 'create')).toBe(false);
+
+    // Stop arrives while Start is still checking the retained generation.
+    const run = vi.mocked(runBounded).getMockImplementation()!;
+    let stopped: ReturnType<ComputerService['stop']> | undefined;
+    vi.mocked(runBounded)
+      .mockClear()
+      .mockImplementationOnce(async (...args) => {
+        expect(args[1][0]).toBe('list');
+        stopped = service.stop();
+        await new Promise<void>((resolve) => setImmediate(resolve));
+        return run(...args);
+      });
+    await expect(service.start()).rejects.toMatchObject({ code: 'not-ready' });
+    await expect(stopped).resolves.toMatchObject({ phase: 'stopped', generation: 4 });
+    expect((await service.status()).phase).toBe('stopped');
+    expect(vi.mocked(runBounded).mock.calls.some(([, argv]) => argv[0] === 'start')).toBe(false);
+  });
+
+  it('revokes a previous successful install when refreshing the hook fails', async () => {
+    const backend = new LimaComputerBackend({ storageRoot: root });
+    await backend.create(identity, 1);
+    const original = vi.mocked(runBounded).getMockImplementation()!;
+    vi.mocked(runBounded).mockImplementation(async (executable, argv, options) => {
+      if (argv.some((arg) => arg.includes('DORKOS_OPENCODE_HOOK')))
+        return { exitCode: 1, stderr: 'Fixture install failure', stdout: '' };
+      return original(executable, argv, options);
+    });
+    expect(await backend.start(identity, 2)).toEqual({ phase: 'uncertain', generation: 2 });
+    const reopened = new LimaComputerBackend({ storageRoot: root });
+    expect(await reopened.status(identity)).toEqual({ phase: 'uncertain', generation: 2 });
+    await expect(reopened.endpoints(identity)).rejects.toThrow('not ready');
+  });
+
   it('prepares dependencies before the guest hook on retained starts', async () => {
     const backend = new LimaComputerBackend({ storageRoot: root });
     await backend.create(identity, 1);
@@ -212,7 +282,10 @@ describe('managed persistent computer', () => {
     const backend = new LimaComputerBackend({ storageRoot: root });
     await backend.create(identity, 1);
     await writeFile(join(root, 'lima', identity.instanceName, 'lima.yaml'), 'mounts: ["~"]');
+    vi.mocked(runBounded).mockClear();
+    expect((await backend.stop(identity, 2)).phase).toBe('uncertain');
     expect((await backend.start(identity, 2)).phase).toBe('uncertain');
+    expect(vi.mocked(runBounded).mock.calls.every(([, argv]) => argv[0] === 'list')).toBe(true);
     expect(await readFile(join(root, 'lima', identity.instanceName, 'lima.yaml'), 'utf8')).toBe(
       'mounts: ["~"]'
     );

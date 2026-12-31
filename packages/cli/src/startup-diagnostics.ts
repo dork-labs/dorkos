@@ -10,12 +10,6 @@ import { repoUrl } from '@dorkos/shared/links';
 /** Minimum Node.js version required by DorkOS and its bundled provider SDKs. */
 export const MIN_NODE_VERSION = '22.22.3';
 
-/** The oldest glibc that better-sqlite3's shipped Linux binaries load on. */
-const MIN_GLIBC_VERSION = '2.34';
-
-/** The last DorkOS release with the older SQLite binary, and the glibc that one needs. */
-const OLDER_GLIBC_RELEASE = { version: '0.167.0', minGlibc: '2.29' };
-
 /** Structured diagnostic result with category and human-readable guidance. */
 export interface Diagnostic {
   /** Error category for telemetry/logging. */
@@ -27,7 +21,6 @@ export interface Diagnostic {
     | 'db-error'
     | 'config-error'
     | 'node-version'
-    | 'glibc-version'
     | 'unknown';
   /** Short summary of what went wrong. */
   headline: string;
@@ -67,65 +60,6 @@ export function checkNodeVersion(version = process.versions.node): Diagnostic | 
     };
   }
   return null;
-}
-
-/** Whether a `major.minor` version is older than another. False when either can't be read. */
-function isOlder(version: string, than: string): boolean {
-  const [major = NaN, minor = NaN] = version.split('.').map(Number.parseFloat);
-  const [thanMajor = NaN, thanMinor = NaN] = than.split('.').map(Number.parseFloat);
-  return major < thanMajor || (major === thanMajor && minor < thanMinor);
-}
-
-/**
- * Check that this Linux is new enough for the SQLite binary DorkOS ships.
- *
- * Without it, the first sign is a loader error when the database opens.
- *
- * @param version - The glibc version, or null when there is none to check.
- */
-export function checkGlibcVersion(version: string | null): Diagnostic | null {
-  if (version === null || !isOlder(version, MIN_GLIBC_VERSION)) return null;
-  const goBack = [
-    '',
-    'Or go back to the last DorkOS that runs here:',
-    `  npm install -g dorkos@${OLDER_GLIBC_RELEASE.version}`,
-  ];
-  return {
-    category: 'glibc-version',
-    headline: 'This version of Linux is too old for DorkOS',
-    detail:
-      `DorkOS needs glibc ${MIN_GLIBC_VERSION} or later (the system's core library). ` +
-      `You have ${version}. Your DorkOS data has not been touched.`,
-    fix: [
-      'Update Linux. Ubuntu 22.04, Debian 12, Red Hat 9 and anything newer work.',
-      ...(isOlder(version, OLDER_GLIBC_RELEASE.minGlibc) ? [] : goBack),
-    ].join('\n'),
-  };
-}
-
-/** Flags that answer and exit, so `dorkos` with one of them starts no server. */
-const ANSWERING_FLAGS = new Set(['--help', '-h', '--version', '-v', '--post-install-check']);
-
-/**
- * The exit code for a computer DorkOS can't run on: 1, or 0 when a systemd
- * service was starting the server.
- *
- * Our own service file says `Restart=on-failure`, and no restart can fix the
- * computer, so any other code would print the message every five seconds forever.
- * A subcommand still fails: a script that calls one from a service must know.
- *
- * @param args - The command line, without the node and script paths.
- * @param inTerminal - Whether a person is watching, whatever systemd left in the environment.
- */
-export function unsupportedComputerExitCode(
-  args: string[] = process.argv.slice(2),
-  inTerminal = Boolean(process.stdout.isTTY)
-): 0 | 1 {
-  const startsServer =
-    (args[0] === undefined || args[0].startsWith('-')) &&
-    !args.some((arg) => ANSWERING_FLAGS.has(arg));
-  // eslint-disable-next-line no-restricted-syntax -- systemd sets this for its services; runs before any config
-  return process.env.INVOCATION_ID && startsServer && !inTerminal ? 0 : 1;
 }
 
 /**

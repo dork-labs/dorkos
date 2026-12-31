@@ -21,7 +21,7 @@ apps/desktop/
 ├── scripts/
 │   ├── build-server.ts     # esbuild-bundles server-entry.ts → dist/server/server-entry.mjs
 │   ├── check-renderer-defines.ts # fails the build if a renderer `define` was left unsubstituted
-│   ├── rebuild-natives.ts  # @electron/rebuild for node-pty
+│   ├── rebuild-natives.ts  # @electron/rebuild for better-sqlite3 / node-pty (Electron ABI)
 │   └── smoke-packaged.ts   # launches the packaged app and asserts it serves
 ├── electron-builder.yml # packaging, signing, notarization, files/asarUnpack
 └── electron.vite.config.ts
@@ -51,7 +51,7 @@ One job per module. `index.ts` is wiring and ordering **only** — every policy 
 | `agent-activity.ts`           | A subscriber of `event-stream.ts`: counts agents whose `session_status` lifecycle is `streaming`/`blocked`, for the tray.                                                                                                                                                                                               |
 | `notifications/index.ts`      | A subscriber of `event-stream.ts`: native OS notifications for Blocking Asks (always) and Notable activity (only while unfocused) — see §5 and ADR `260819-234830`.                                                                                                                                                     |
 | `notifications/copy.ts`       | Pure: what a banner says, and where its click routes to. No SSE, no Electron.                                                                                                                                                                                                                                           |
-| `notifications/answer.ts`     | Posts `approve`, `deny` and `answer` to the same `POST /api/sessions/:id/answers` door the app's own buttons call, over `127.0.0.1` from the main process, with the 401/403 fallback.                                                                                                                                   |
+| `notifications/answer.ts`     | Posts `deny` and `answer` to the same `POST /api/sessions/:id/answers` door the app's own buttons call, over `127.0.0.1` from the main process, with the 401/403 fallback.                                                                                                                                              |
 | `notifications/wrapper.ts`    | The thin seam around Electron's `Notification` — the only file that imports it, so the rest of `notifications/` is testable without a real Electron runtime.                                                                                                                                                            |
 | `auto-updater.ts`             | The electron-updater lifecycle, the in-app update card's IPC, and the two update-restart states.                                                                                                                                                                                                                        |
 | `updater-intent.ts`           | What the app was promised it was about to install, remembered across the restart that installs it — the only way a Squirrel failure can be detected (§5).                                                                                                                                                               |
@@ -166,16 +166,20 @@ Unpacking is the **only** way to put a file outside the asar. Do not add a secon
 
 `node_modules` is deliberately **not** in that list. electron-builder derives it from the production dependency tree with its own copier and reads only _negative_ patterns from `files`, so a positive entry would do nothing. **If you add a runtime read of a new top-level path, add it to `files`** — a missing entry packages green and fails only once installed. `pnpm --filter @dorkos/desktop pack` plus `npx @electron/asar list …/Resources/app.asar` is how you check.
 
-### node-pty is rebuilt at packaging time only
+### Native ABI rebuild happens at packaging time only
 
-In the pnpm store, `node-pty` is built for **system Node**, so dev and vitest work. Packaging builds it for **Electron**. That rebuild:
+`better-sqlite3`/`node-pty` are compiled for **system Node** in the pnpm store (so dev + vitest work). Packaging needs them compiled for **Electron's** ABI. That rebuild:
 
-- runs in the `pack`/`dist` scripts and the release workflow, **never** in a plain `pnpm build`, because it changes the binary every package shares.
-- is done by `apps/desktop/scripts/rebuild-natives.ts` calling `@electron/rebuild` **directly**. `electron-builder`'s own `npmRebuild` is disabled (`npmRebuild: false`) because it was observed producing a native binary that passed size and hash checks yet failed to `dlopen`.
+- runs in the `pack`/`dist` scripts and the release workflow — **never** in a plain `pnpm build`. Putting it in `build` flips the store-shared binary to Electron's ABI and breaks plain-Node vitest across the whole monorepo — see the gotcha below.
+- is done by `apps/desktop/scripts/rebuild-natives.ts` calling `@electron/rebuild` **directly**. `electron-builder`'s own `npmRebuild` is disabled (`npmRebuild: false`) because it was observed producing a `better-sqlite3` that passed size/hash checks yet failed to `dlopen` with a misleading `NODE_MODULE_VERSION` error.
 
-After packaging on your own machine, run `pnpm rebuild node-pty` from the repo root to put the system-Node build back.
+### ⚠️ Vitest gotcha: "Worker exited unexpectedly" means a poisoned better-sqlite3
 
-`better-sqlite3` needs none of this. Since version 13 it uses Node-API: the package carries one binary per platform (`prebuilds/<platform>-<arch>.node`) that both Node and Electron load. `electron-builder.yml` leaves out the ones for platforms we don't package.
+If `pnpm --filter @dorkos/desktop pack` or `dist` has run on this machine (both run `rebuild-natives.ts` first — or you ran `rebuild-natives.ts` directly), the shared `better_sqlite3.node` in the pnpm store is now compiled for Electron's ABI, not system Node. macOS code-signing enforcement then kills every plain-Node `dlopen` of it: the process exits **137** with **"Code Signature Invalid"**, one level below anything Vitest itself can catch or report.
+
+**Symptom:** Vitest workers die silently — `Worker exited unexpectedly`, no assertion failures — in every package whose tests load the shared better-sqlite3 binary: mesh/relay/client via `@dorkos/db`, site via better-auth's drizzle adapter. The pre-push test gate then blocks every push, with nothing in the output pointing at Electron packaging as the cause.
+
+**Fix:** `pnpm rebuild better-sqlite3 node-pty` from the repo root. Re-run it any time you package the desktop app locally — packaging re-poisons the shared binaries.
 
 ## 3. Bundling the tools the app runs on
 
@@ -297,7 +301,7 @@ pnpm --filter @dorkos/desktop exec tsx scripts/rebuild-natives.ts
 cd apps/desktop && CSC_IDENTITY_AUTO_DISCOVERY=false npx electron-builder --mac --arm64 --dir --config electron-builder.yml
 pnpm --filter @dorkos/desktop exec tsx scripts/smoke-packaged.ts
 
-pnpm rebuild node-pty   # ← from the repo root. See §2.
+pnpm rebuild better-sqlite3 node-pty   # ← from the repo root. Not optional. See §2.
 ```
 
 In CI this is `.github/workflows/desktop-smoke.yml` — a single macOS job (unsigned `--dir` pack, so it needs no Apple credentials), ~6 minutes end to end, running on PRs that touch `apps/desktop/**` and on pushes to `main` that touch the server, client or workspace packages. That asymmetry is deliberate — macOS runners are capped, and the server-bundle half of the risk is already covered on PRs by the ubuntu CLI smoke test; the workflow header explains it in full. The job runs **no tests** on purpose — it rebuilds the native modules for Electron's ABI, and that must never share a runner with vitest (§2).
@@ -350,7 +354,7 @@ Activity is reflected calmly and never with colour or notifications: the tooltip
 
 `event-stream.ts` owns the **one** connection to the server's global `GET /api/events` stream — the same one the app uses, so there is no polling and no dependency on a window being open — and hands every frame off it to however many subscribers are watching. `agent-activity.ts` and `notifications/index.ts` (DOR-1386) are both subscribers today, sharing the one connection rather than each opening its own: two independent HTTP clients polling the same SSE stream would double the server's fan-out work for every event, for no benefit. `event-stream.ts` reconnects with backoff, re-reading the port each attempt because crash recovery restarts the server onto whatever port it wins that time, which is usually but not always the previous one — and isolates each subscriber's callback in a try/catch, so one subscriber's bug is logged and never stops another subscriber, or crashes the main process.
 
-`agent-activity.ts` counts sessions whose `status.lifecycle` is `streaming` or `blocked` (a session paused on your approval is mid-turn, and the one you would most hate to lose). `notifications/index.ts` shows a native OS notification for a Blocking Ask (always) or Notable activity (only while no window has focus) — see ADR `260819-234830` for the tiering and `notifications/answer.ts` for how an Allow/Deny/Reply click answers the Ask over the same routes the app's own buttons call.
+`agent-activity.ts` counts sessions whose `status.lifecycle` is `streaming` or `blocked` (a session paused on your approval is mid-turn, and the one you would most hate to lose). `notifications/index.ts` shows a native OS notification for a Blocking Ask (always) or Notable activity (only while no window has focus) — see ADR `260819-234830` for the tiering and `notifications/answer.ts` for how a Deny or Reply answers the Ask over the same routes the app's own buttons call. A click on the banner opens the chat, which is where a request is allowed (ADR `261230-021508`).
 
 The stream carries **transitions only, with no snapshot on connect**. That is exact in practice — subscribers attach as the server comes up, before any session can start — and after a reconnect `agent-activity.ts` deliberately under-reports, because a stale count that never clears would nag about finished agents and block quitting forever.
 

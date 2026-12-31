@@ -204,7 +204,7 @@ export function HostHoldControls({
         <FocusDialog title={`Reverse the takedown of ${community.name}?`} onClose={close}>
           <p>
             The deletion stops and the space is suspended, not reopened. Every connection stays
-            revoked until you resume it and people reconnect. The copy kept for the authorities is
+            revoked until you resume it and people reconnect. Anything kept for the authorities is
             not deleted.
           </p>
           <div className="field">

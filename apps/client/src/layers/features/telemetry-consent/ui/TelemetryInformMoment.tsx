@@ -7,6 +7,7 @@ import {
 } from '@/layers/shared/ui';
 import { useUpdateConfig } from '@/layers/entities/config';
 
+import type { SharingCardFacts } from '../model/card-variant';
 import { useReportCardShown } from '../model/use-report-card-shown';
 import { TelemetryAccountLinkLine } from './TelemetryAccountLinkLine';
 import { TelemetryPayloadDisclosure } from './TelemetryPayloadDisclosure';
@@ -17,7 +18,16 @@ interface TelemetryInformMomentProps {
   onClose: () => void;
   /** A stored "no" to linking analytics to the account. */
   linkTurnedOff: boolean;
+  /** What the settings file changes about what the card says. */
+  facts?: SharingCardFacts;
 }
+
+/** What a person calls each channel. */
+const CHANNEL_NAMES = {
+  install: 'package installs',
+  heartbeat: 'the daily ping',
+  usage: 'feature use',
+} as const;
 
 /**
  * The informing first-run card (ADR 261122-133041): an official build outside
@@ -27,9 +37,15 @@ interface TelemetryInformMomentProps {
  *
  * "Got it" changes nothing and only closes it. "Turn off sharing" records an
  * answer: every channel off, and the account link off with them, so nothing is
- * tied either. Rendering it tells the server, once ({@link useReportCardShown}).
+ * tied either. On an install an older version ran on it also asks for an
+ * earlier `false` in the file to be set again, and it names any channel the
+ * file turns off. Rendering it tells the server, once ({@link useReportCardShown}).
  */
-export function TelemetryInformMoment({ onClose, linkTurnedOff }: TelemetryInformMomentProps) {
+export function TelemetryInformMoment({
+  onClose,
+  linkTurnedOff,
+  facts,
+}: TelemetryInformMomentProps) {
   const updateConfig = useUpdateConfig();
   useReportCardShown();
 
@@ -57,7 +73,21 @@ export function TelemetryInformMoment({ onClose, linkTurnedOff }: TelemetryInfor
         </DialogDescription>
       </DialogHeader>
 
-      <TelemetryAccountLinkLine turnedOff={linkTurnedOff} variant="inform" />
+      {facts?.repeated && (
+        <p className="text-muted-foreground text-xs">
+          Turned any of this off in config.json before? Turn it off again, here or there.
+        </p>
+      )}
+      {facts && facts.keptOff.length > 0 && (
+        <p className="text-muted-foreground text-xs">
+          Off in your config.json, so not shared:{' '}
+          {facts.keptOff.map((channel) => CHANNEL_NAMES[channel]).join(', ')}.
+        </p>
+      )}
+      {/* The account link follows usage sharing, so with it off nothing is tied. */}
+      {!facts?.keptOff.includes('usage') && (
+        <TelemetryAccountLinkLine turnedOff={linkTurnedOff} variant="inform" />
+      )}
       <TelemetryPayloadDisclosure />
 
       {/* Stacked on a phone, primary on top, as the shared dialog footer does. */}

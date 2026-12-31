@@ -22,6 +22,7 @@ import { noopLogger } from '@dorkos/shared/logger';
 import { writeManifest } from '@dorkos/shared/manifest';
 import type { AgentManifest } from '@dorkos/shared/mesh-schemas';
 import { hostRefOf } from '@dorkos/shared/space-computers';
+import type { TurnStartRequest } from '@dorkos/shared/turn-port';
 import { REMOTE_COMPUTER_MIN_FEATURES } from '@dorkos/shared/wire/features';
 import { encodeTurnStartFrame, parseTurnStartAnswer } from '@dorkos/shared/wire/turns';
 import { createTestDb } from '@dorkos/test-utils/db';
@@ -43,6 +44,7 @@ import {
   composeRegistry,
   defineCapability,
   initCapabilityTierGate,
+  type CapabilityHandlerContext,
 } from '../../../services/core/capabilities/index.js';
 import {
   computerOwnerOver,
@@ -50,6 +52,7 @@ import {
 } from '../../../services/core/computer-owner/computer-owner.js';
 import { configManager, initConfigManager } from '../../../services/core/config-manager.js';
 import { setChatTurnRecordDb } from '../../../services/core/turn-power/chat-row/chat-turn-record.js';
+import { marksOf } from '../../../services/core/turn-power/turn-levels.js';
 import { pinnableKey } from '../../../services/core/session-relay/channel.js';
 import { RELAY_HUB_COMPUTER_LINK } from '../../../services/core/session-relay/pin-store.js';
 import { setAgentPathLookup } from '../../../services/mesh/agent-path-lookup.js';
@@ -78,6 +81,11 @@ import {
   createBackgroundCalls,
   setBackgroundCalls,
 } from '../../agent-tool-reach/background-call-reads.js';
+import {
+  BACKGROUND_TOOL_ACTION,
+  countBackgroundCallsInto,
+  turnLevelAtEnd,
+} from '../../agent-tool-reach/background-calls.js';
 import type { ServerRefs } from '../../server-refs.js';
 import { startSpaceComputers } from '../../space-computers.js';
 import { wireSpaceRecords } from '../../space-views.js';
@@ -111,6 +119,11 @@ export class TestHome {
   readonly toolsRun: string[] = [];
   /** The server's live references, as startup fills them in. */
   readonly refs = {} as ServerRefs;
+  /** What each of those calls was decided at: its turn facts, and whether its turn read as marked. */
+  readonly decidedAt: { facts?: CapabilityHandlerContext['sessionTurnFacts']; marked: boolean }[] =
+    [];
+  /** What the home's one tool does besides, for the chat and agent that called it. */
+  onTool: ((chat: string, agentPath: string | undefined) => void) | undefined;
   private readonly boxes: LinkedBox[] = [];
   private readonly agents = new Map<string, string>();
 
@@ -137,8 +150,10 @@ export class TestHome {
     Object.assign(HOME_CALLS, { features: [...new Set([...HOME_CALLS.features, ...turnsOn])] });
     setRulesCopySigner(signer.sign);
     setChatTurnRecordDb(db);
+    const log = new AuditLog(db);
+    log.observe(countBackgroundCallsInto());
     initAuditTrail({
-      log: new AuditLog(db),
+      log,
       accounts: new AccountIds({ db, installId: 'inst-1', readOwnerAccount: () => null }),
     });
     const known = () => [...this.agents].map(([id, projectPath]) => ({ id, projectPath }));
@@ -172,6 +187,7 @@ export class TestHome {
       ownerHolds: () => true,
       agentHome: () => (id) => this.agents.get(id),
       onResumed: (listener) => agentPause()?.onResumed(listener) ?? (() => {}),
+      turnLevelAtEnd,
       ...runStartSources(db, refs),
       handlers: { staysOn: chatStaysOnNow },
     });
@@ -196,9 +212,12 @@ export class TestHome {
       input: z.object({ name: z.string() }),
       output: z.object({ done: z.string() }),
       surfaces: { mcp: { toolName: 'probe_read', servers: ['in-session'] } },
-      invoke: async (_deps, input) => {
+      invoke: async (_deps, input, context) => {
         const { name } = input as { name: string };
         this.toolsRun.push(name);
+        const marks = marksOf(context?.sessionId, context?.identity?.agentPath);
+        this.decidedAt.push({ facts: context?.sessionTurnFacts, marked: marks.outsider === true });
+        this.onTool?.(context!.sessionId!, context?.identity?.agentPath);
         return { done: name };
       },
     });
@@ -344,14 +363,20 @@ export class TestHome {
     }
   }
 
-  /** A person's message to the agent, in `chat` or a new one. */
-  say(agentId: string, content: string, chat: string = randomUUID()) {
+  /** A person's message to the agent, in `chat` or a new one; `over` changes its start. */
+  say(
+    agentId: string,
+    content: string,
+    chat: string = randomUUID(),
+    over: Partial<TurnStartRequest> = {}
+  ) {
     const { runId } = getRunRecord()!.port.start({
       sessionId: chat,
       agentId,
       content,
       origin: { kind: 'interactive' },
       tier: 'owner',
+      ...over,
     });
     return { runId, chat, agentId };
   }
@@ -431,6 +456,17 @@ export class TestHome {
       .all()
       .filter((row) => row.targetId === runId)
       .map(({ action, reason }) => ({ action, reason }));
+  }
+
+  /** Where each logged call of a run's helpers came from. */
+  helperRows(runId: string): unknown[] {
+    return this.db
+      .select()
+      .from(auditEvents)
+      .all()
+      .filter((row) => row.action === BACKGROUND_TOOL_ACTION)
+      .map((row) => JSON.parse(row.source) as { turnId?: string })
+      .filter((source) => source.turnId === runId);
   }
 
   /** Switch off a finished case's computers, so the next one doesn't carry them. */

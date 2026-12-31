@@ -196,6 +196,7 @@ export const todoWriteDomain: CapabilityDomain = {
             entryId: facts.entryId,
             author: facts.author,
             marks: facts.marks,
+            passedOn: facts.passedOn,
             titleFromSource: titleIsFromSource(rest.what, facts),
           };
           // A to-do made from a message belongs to that message's room, whatever the body says.

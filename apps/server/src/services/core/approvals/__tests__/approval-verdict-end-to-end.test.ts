@@ -85,6 +85,7 @@ describe('an operator answers late, and the agent is told', () => {
     // The agent asked, from a session, and nobody answered inside the hold cap —
     // so by the time the person clicks, the turn that asked is long gone.
     const { approvalId } = approvals.request({
+      wholeRequest: { arguments: {} },
       capabilityId: 'mesh.unregister',
       inputHash: hashApprovalInput({ agentId: '01KXQ3P7ADJY9DSXMZW1XGWCV4' }),
       summary: 'Unregister "scout"',
@@ -130,6 +131,7 @@ describe('an operator answers late, and the agent is told', () => {
 
   it('reaches the session with a refusal and the reason, not just a grant', async () => {
     const { approvalId } = approvals.request({
+      wholeRequest: { arguments: {} },
       capabilityId: 'mesh.unregister',
       inputHash: hashApprovalInput({ agentId: '01KXQ3P7ADJY9DSXMZW1XGWCV4' }),
       summary: 'Unregister "scout"',
@@ -163,6 +165,7 @@ describe('an operator answers late, and the agent is told', () => {
       inputHash: hashApprovalInput({ agentId: '01KXQ3P7ADJY9DSXMZW1XGWCV4' }),
     };
     const ticket = approvals.request({
+      wholeRequest: { arguments: {} },
       ...binding,
       summary: 'Unregister "scout"',
       requestingSession: { sessionId, cwd: h.home },
@@ -188,6 +191,7 @@ describe('an operator answers late, and the agent is told', () => {
     // an actual `awaitCapabilityApproval` waiting on the same approval while the
     // live subscription is armed, which is the shape the bug would take.
     const ticket = approvals.request({
+      wholeRequest: { arguments: {} },
       capabilityId: 'mesh.unregister',
       inputHash: hashApprovalInput({ agentId: '01KXQ3P7ADJY9DSXMZW1XGWCV4' }),
       summary: 'Unregister "scout"',

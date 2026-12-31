@@ -260,7 +260,7 @@ export function isPrimaryMetadataId(id: string): boolean {
 export function captureRuntimeModel(
   db: Db,
   sessionId: string,
-  runtime: 'codex' | 'opencode' | 'claude-code'
+  runtime: 'codex' | 'opencode' | 'claude-code' | 'doe'
 ) {
   const key = eq(sessionMetadata.sessionId, sessionId);
   const row = db
@@ -276,19 +276,19 @@ export function captureRuntimeModel(
     .where(key)
     .get();
   if (!row || (row.runtime !== null && row.runtime !== runtime)) return;
-  const claude = runtime === 'claude-code';
-  if (claude && (row.runtime === null || row.required !== null)) return;
+  const boundOnly = runtime === 'claude-code' || runtime === 'doe';
+  if (boundOnly && (row.runtime === null || row.required !== null)) return;
   const owner =
     row.runtime === null
       ? isNull(sessionMetadata.runtime)
       : eq(sessionMetadata.runtime, row.runtime);
   let expected = row.model;
   const initial = row.runtime === runtime && row.required === null ? row.state : null;
-  const state = initial === 'pending-v1' || initial === 'attempted-v1' ? initial : undefined;
-  // A bound Claude chat can save a replacement after its first response.
+  let state = initial === 'pending-v1' || initial === 'attempted-v1' ? initial : undefined;
+  // A bound chat can save a replacement after its first response.
   // Its saved model still belongs to the same primary row and lifecycle.
   const predicate = (before: typeof state) => {
-    const constrainsLifecycle = before !== undefined || claude;
+    const constrainsLifecycle = before !== undefined || boundOnly;
     if (constrainsLifecycle && !isPrimaryMetadataId(sessionId)) return;
     const model =
       expected === null ? isNull(sessionMetadata.model) : eq(sessionMetadata.model, expected);
@@ -317,7 +317,7 @@ export function captureRuntimeModel(
   };
   return {
     model: row.model,
-    ...(claude && {
+    ...(boundOnly && {
       isCurrent() {
         const current = predicate(state);
         if (!current) return false;
@@ -332,12 +332,14 @@ export function captureRuntimeModel(
     }),
     replaceIfCurrent(replacement: string) {
       const saved = update(state, { model: replacement });
-      if (saved && (state || claude)) expected = replacement;
+      if (saved && (state || boundOnly)) expected = replacement;
       return saved;
     },
     ...(state && {
       attempt() {
         if (!update(state, { modelLaunchState: 'attempted-v1' })) return;
+        // A summary can precede Doe's ordinary request in the same turn.
+        if (runtime === 'doe') state = 'attempted-v1';
         return () => {
           update('attempted-v1', { modelLaunchState: 'established-v1' });
         };

@@ -65,23 +65,38 @@ function summarizeAsk(interaction: PendingInteractionDTO): string {
 /** Title and body of a native banner. */
 export interface NotificationCopy {
   title: string;
+  /** What it wants, where the platform has a line for that. */
+  subtitle?: string;
   body?: string;
 }
 
 /**
- * The banner for a live, pending Ask, named for the agent its chat is recorded
- * for, as its card is. A chat with no agent is named by where it runs.
+ * Who is asking: the agent the chat is recorded for, as its card says. A chat
+ * with no agent is named by where it runs.
  *
  * @param ask - The interaction, as `interaction_pending` broadcast it.
  */
-export function askCopy(ask: InteractionPendingEvent): NotificationCopy {
-  const who = ask.agentPath
+export function askerName(ask: InteractionPendingEvent): string {
+  return ask.agentPath
     ? sessionLabelFor(ask.agentPath)
     : `A chat in ${path.basename(ask.cwd) || ask.cwd}`;
-  return {
-    title: `${who} is waiting on your answer`,
-    body: summarizeAsk(ask.interaction),
-  };
+}
+
+/**
+ * The banner for a live, pending Ask, named by {@link askerName}.
+ *
+ * @param ask - The interaction, as `interaction_pending` broadcast it.
+ * @param options - `hasSubtitle` makes the name the whole title, so several
+ *   waiting agents can be told apart, and moves the rest to the line under it.
+ */
+export function askCopy(
+  ask: InteractionPendingEvent,
+  options: { hasSubtitle: boolean }
+): NotificationCopy {
+  const who = askerName(ask);
+  const body = summarizeAsk(ask.interaction);
+  if (options.hasSubtitle) return { title: who, subtitle: 'Waiting on your answer', body };
+  return { title: `${who} is waiting on your answer`, body };
 }
 
 /**

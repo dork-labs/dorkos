@@ -15,6 +15,8 @@ import type { NewChatMessage } from '../chat-message-store.js';
 import { ChatMessageError } from '../chat-message-error.js';
 import { renderChatMessage } from '../chat-message-fence.js';
 import { senderCeilingJson } from '../chat-message-ceiling.js';
+import { senderChainOrigin } from './chat-message-origin.js';
+import { noteChatMinted } from './turn-origins.js';
 import { resolveChatTarget, replyTargetOf, type ChatTarget } from '../chat-target.js';
 import { resolveChatSeatTarget } from './chat-seat-target.js';
 import { renderSeatMessage, seatCarryOf } from '../../../rooms/handoff/seat-message-prompt.js';
@@ -106,6 +108,7 @@ export async function sendChatMessage(options: SendOptions): Promise<ChatSendRec
     deps.nonce?.()
   );
   const ceilingJson = senderCeilingJson(deps, caller);
+  const chainOrigin = senderChainOrigin(caller, kind);
   // A new DM chat's id is minted here, before the row, so a window already
   // watching it can match the message to its sender from the first event.
   if (target.sessionId === null) target.newSessionId = crypto.randomUUID();
@@ -126,6 +129,7 @@ export async function sendChatMessage(options: SendOptions): Promise<ChatSendRec
     // The run's id too (a ULID): the turn port names the run, its queue row and its reservation by it.
     queueMessageId: ulid(),
     ceilingJson,
+    chainOrigin,
     replyToId,
   };
   if (seatTarget) {
@@ -155,6 +159,7 @@ export async function sendChatMessage(options: SendOptions): Promise<ChatSendRec
       throw new ChatMessageError('UNAVAILABLE', 'DorkOS could not reserve this chat.');
     try {
       admitted = deps.store.insertFreshDm(rowInput, target.agent);
+      noteChatMinted(admitted.row.toSessionId);
     } catch (error) {
       if (error instanceof ChatMessageError) throw error;
       // A failed SQLite statement may include the private receipt body.

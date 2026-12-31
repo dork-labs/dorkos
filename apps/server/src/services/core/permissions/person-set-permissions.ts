@@ -29,6 +29,7 @@ import type { AgentPermissions } from '@dorkos/shared/permissions';
 import { dropOldNames, readThroughFoldWithTrust } from '@dorkos/shared/agent-id-fold';
 import type { NarrowingContext } from './arrival-narrowing.js';
 import { keepStricterChoices } from './person-set/keep-stricter.js';
+import { askForOldAllows } from './person-set/old-allows.js';
 import { applyPersonSetWrite, type PersonSetWrite } from './person-set/person-set-write.js';
 
 /** Where the record lives, and where to report a failure. */
@@ -47,6 +48,8 @@ export interface PersonSetPermissionsDeps {
 interface RecordFile {
   version: 1;
   agents: Record<string, AgentPermissions>;
+  /** Set once every Allow from before one could count was set to Ask (`old-allows.ts`). */
+  oldAllowsAsk?: true;
 }
 
 /** The person-set floor under every agent's own settings file. */
@@ -56,6 +59,10 @@ export class PersonSetPermissions {
   private pending: { agentId: string; write: PersonSetWrite }[] = [];
   private seeded = false;
   private broken = false;
+  /** Whether every old Allow was set to Ask, in this record and in everyone's defaults. */
+  private oldAllowsDone = false;
+  /** The old Allows this start set to Ask, by agent id. */
+  private readonly asked = new Map<string, readonly string[]>();
 
   /**
    * Load the record from disk.
@@ -75,6 +82,8 @@ export class PersonSetPermissions {
       this.agents = new Map(Object.entries(raw.agents));
       this.seeded = true;
       this.broken = false;
+      this.oldAllowsDone = raw.oldAllowsAsk === true;
+      if (!this.oldAllowsDone) this.askForOldAllows();
     } catch (err) {
       // No file yet is the one normal miss: it is seeded from history once.
       if ((err as NodeJS.ErrnoException).code === 'ENOENT') return;
@@ -96,7 +105,11 @@ export class PersonSetPermissions {
     try {
       fs.mkdirSync(path.dirname(this.deps.file), { recursive: true });
       const tmp = `${this.deps.file}.${process.pid}.tmp`;
-      const body: RecordFile = { version: 1, agents: Object.fromEntries(this.agents) };
+      const body: RecordFile = {
+        version: 1,
+        agents: Object.fromEntries(this.agents),
+        ...(this.oldAllowsDone ? { oldAllowsAsk: true } : {}),
+      };
       fs.writeFileSync(tmp, JSON.stringify(body), 'utf-8');
       fs.renameSync(tmp, this.deps.file);
       // One failed save must not hold every agent at the defaults for good.
@@ -104,6 +117,38 @@ export class PersonSetPermissions {
     } catch (err) {
       this.fail(err);
     }
+  }
+
+  /** Set every Allow saved before one could count to Ask, in memory. */
+  private askForOldAllows(): void {
+    for (const [agentId, stored] of this.agents) {
+      const { settings, asked } = askForOldAllows(stored);
+      if (asked.length === 0) continue;
+      this.agents.set(agentId, settings);
+      this.asked.set(agentId, asked);
+    }
+  }
+
+  /**
+   * Whether the old Allows were set to Ask by an earlier start, and what this start set.
+   * Read before anything resolves a permission, to do the same for everyone's defaults.
+   */
+  oldAllows(): { done: boolean; asked: ReadonlyMap<string, readonly string[]> } {
+    return { done: this.oldAllowsDone, asked: this.asked };
+  }
+
+  /**
+   * Everyone's defaults were set to Ask too, so mark it done. Never before: a start that stopped
+   * halfway must do it again. An unseeded record is marked when it is seeded.
+   */
+  finishOldAllows(): void {
+    if (this.oldAllowsDone || this.broken) return;
+    this.oldAllowsDone = true;
+    if (!this.seeded) return;
+    this.save();
+    // What was read is right even when it can't be written back: its floors still hold, and the
+    // next start asks again.
+    this.broken = false;
   }
 
   /** Whether the record has been seeded once, so its floors can be trusted. */
@@ -181,6 +226,8 @@ export class PersonSetPermissions {
   seed(floors: ReadonlyMap<string, AgentPermissions>): void {
     if (this.seeded) return;
     this.agents = new Map(floors);
+    // The history the floors come from is from before an Allow could count.
+    this.askForOldAllows();
     for (const { agentId, write } of this.pending) this.patch(agentId, write);
     this.pending = [];
     this.seeded = true;

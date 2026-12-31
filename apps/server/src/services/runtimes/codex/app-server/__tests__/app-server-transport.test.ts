@@ -572,22 +572,20 @@ describe('late events', () => {
 });
 
 describe('credits', () => {
-  function fakeRelay(): CreditsRelay & { revoked: string[] } {
-    const revoked: string[] = [];
+  function fakeRelay() {
     return {
-      revoked,
-      issue: vi.fn(() => ({ baseUrl: 'http://127.0.0.1:7/v1', key: 'relay-key-1' })),
-      revoke: (key: string) => void revoked.push(key),
+      issue: () => ({ baseUrl: 'http://127.0.0.1:7/v1', key: 'relay-key-1' }),
+      revoke: vi.fn<CreditsRelay['revoke']>(),
       abortAll: () => {},
       close: async () => {},
-    };
+    } satisfies CreditsRelay;
   }
   const credits = {
     home: 'credits' as const,
     credits: { baseUrl: 'https://x', token: 'never-sent', protocol: 'openai-responses' },
   };
 
-  it('runs in the credits home through the relay, with no token in the process', async () => {
+  it('keeps the token out of Codex and revokes only the credits key on unlink', async () => {
     const relay = fakeRelay();
     const h = harness({ relay });
     const events = await h.run(h.request({ sessionId: 's1', launch: credits as never }));
@@ -604,10 +602,11 @@ describe('credits', () => {
     });
     expect(JSON.stringify(h.host.spawns)).not.toContain('never-sent');
     expect(JSON.stringify(fake.received)).not.toContain('never-sent');
+    await h.run(h.request({ sessionId: 'personal' }));
+    expect(relay.revoke).not.toHaveBeenCalled();
     await h.transport.closeCreditsProcess();
-    // The pool closed nothing it should not have; the relay key revokes with the process.
-    await h.pool.shutdown();
-    expect(relay.revoked).toEqual(['relay-key-1']);
+    expect(relay.revoke).toHaveBeenCalledExactlyOnceWith('relay-key-1');
+    expect(h.host.home(PERSON_HOME).processes[0]!.hasExited).toBe(false);
   });
 
   it('terminates a credits thread’s background command before closing its process (unlink)', async () => {

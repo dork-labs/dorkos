@@ -26,6 +26,9 @@
  *   fixed list, never DorkOS.
  * - **What it binds to.** A digest over the whole input as it arrived, before
  *   any cleaning, so a yes approves exactly what the runtime will run.
+ * - **What a person can read in full.** The whole input, under the
+ *   rules every card's request text follows, for the approval card's own
+ *   request text. One over that text's limit is kept only long enough to say so.
  * - **Once, in time.** {@link NativeCards.consume} succeeds once, with the
  *   matching digest, before the hold cap runs out on the home's steady clock,
  *   counted from when the ask was first seen. W16's answer path calls it.
@@ -35,7 +38,14 @@
  * @module services/core/hub-relay/native-cards/native-cards
  */
 import { CAPABILITY_APPROVAL_HOLD_CAP_MS } from '@dorkos/shared/constants';
+import {
+  canAllowRequest,
+  describeApprovalRequest,
+  type RequestField,
+} from '@dorkos/shared/approval-request';
+import { APPROVAL_FULL_DETAIL_MAX_LENGTH } from '@dorkos/shared/approval-schemas';
 import { hashApprovalInput, storableDetail } from '@dorkos/shared/approval-text';
+import { sweptRequestFields } from '../../../../lib/approvals/request-sweep.js';
 
 /** Longest tool name a card shows. */
 const TOOL_NAME_MAX = 64;
@@ -67,6 +77,12 @@ export interface NativeCardKey {
   askId: string;
 }
 
+/**
+ * A native ask's whole input, swept: named parts when it is a JSON object, else
+ * one text. An empty text says the ask came with no request to show.
+ */
+type NativeAskRequest = { parts: readonly RequestField[] } | { text: string };
+
 /** One card, as the home built it. */
 export interface NativeCard extends NativeCardKey {
   /** The tool's name, plain. */
@@ -75,6 +91,8 @@ export interface NativeCard extends NativeCardKey {
   preview: string;
   /** Whether the preview is not the whole input as sent: cut, or cleaned. */
   shortened: boolean;
+  /** The whole input. A value whose name says secret is hidden. */
+  request: NativeAskRequest;
   /** The digest of the whole input as it arrived. */
   digest: string;
   /** `<computer name> · <runtime>`. */
@@ -97,6 +115,8 @@ export interface NativeAskOffer {
   toolName: string;
   /** The tool's input, as the runtime sent it. */
   input: string;
+  /** True when the runtime received the call's arguments. */
+  inputComplete?: true;
   /** The runtime's type on that computer, as it reported it. */
   runtime: string;
   /** What a person calls the computer: the home's own record of it. */
@@ -269,9 +289,28 @@ function computerLabel(name: string): string {
   return name.trim().toLowerCase() === 'dorkos' ? 'Another computer' : name;
 }
 
+/** The whole input, swept and bounded: past the limit no card can show it whole. */
+function requestOf(offer: NativeAskOffer): NativeAskRequest {
+  const { input } = offer;
+  // The same rule the chat's own card follows.
+  if (!canAllowRequest(describeApprovalRequest(offer))) return { text: '' };
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(input);
+  } catch {
+    parsed = undefined;
+  }
+  if (typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)) {
+    const parts = sweptRequestFields(parsed as Record<string, unknown>);
+    if (JSON.stringify(parts).length <= APPROVAL_FULL_DETAIL_MAX_LENGTH) return { parts };
+  }
+  // One character over is enough for the card to say it is too long.
+  return { text: input.slice(0, APPROVAL_FULL_DETAIL_MAX_LENGTH + 1) };
+}
+
 /**
- * An offer as kept: the digest of the whole input and the cleaned preview,
- * never the input itself. The digest is over the input string exactly as the
+ * An offer as kept: the digest of the whole input, the cleaned preview and the
+ * swept request, never the input itself. The digest is over the input string exactly as the
  * runtime sent it, so W16's computer half must hash that same string, never a
  * parsed copy of it.
  */
@@ -285,6 +324,7 @@ function offerOf(offer: NativeAskOffer, now: number): Offer {
     toolName: offer.toolName,
     preview,
     shortened: preview !== offer.input,
+    request: requestOf(offer),
     digest,
     label: `${computerLabel(offer.computerName)} · ${runtime}`,
     expiresAt: now + CAPABILITY_APPROVAL_HOLD_CAP_MS,
@@ -298,6 +338,7 @@ function leftByRestart(key: NativeCardKey, now: number): NativeCard {
     toolName: '',
     preview: '',
     shortened: false,
+    request: { text: '' },
     digest: '',
     label: '',
     expiresAt: now,

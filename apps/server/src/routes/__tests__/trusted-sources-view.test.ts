@@ -58,6 +58,7 @@ beforeEach(async () => {
       },
     }),
     activity: world.activity,
+    trustEnded: (entries) => entries.filter((e) => e.kind === 'host').map((e) => e.id),
   });
   setAgentPermissionViews({
     permissions: world.service,
@@ -102,6 +103,14 @@ describe('GET /api/permissions/trusted-sources', () => {
     expect(res.body.trustedSources).toEqual([
       expect.objectContaining({ kind: 'host', host: 'docs.example.com' }),
     ]);
+  });
+
+  it('names the entries on this page whose reads count as outside text again', async () => {
+    await addTrustedSource({ kind: 'local-path', path: '/srv/acme' }, personWriter('local-trust'));
+    const { body } = await request(build()).get(URL_PATH);
+    const host = body.trustedSources.find((entry: { kind: string }) => entry.kind === 'host');
+    expect(body.trustedSources).toHaveLength(2);
+    expect(body.trustEnded).toEqual([host.id]);
   });
 
   it('comes a page at a time, each entry once', async () => {

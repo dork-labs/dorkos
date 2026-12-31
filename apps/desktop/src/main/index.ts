@@ -33,9 +33,10 @@ import {
   recordUpdateInstallIntent,
 } from './auto-updater';
 import { checkForManualOverwrite } from './updater/manual-overwrite';
-import { hasTray, setTrayActivity, setupTray } from './tray';
+import { hasTray, setTrayActivity, setTrayWaitingChats, setupTray } from './tray';
 import { getActiveAgentCount, watchAgentActivity } from './agent-activity';
 import { watchNotifications } from './notifications';
+import { launchRoute } from './notifications/banner-id';
 import { announceBackgroundRunning } from './background-notice';
 import { armQuitGuard } from './quit-guard';
 import {
@@ -142,6 +143,7 @@ function createTrackedWindow(): void {
 const trayOptions = {
   showWindow: () => showMainWindow(),
   openActivity: () => requestNavigate(getMainWindow, showMainWindow, ACTIVITY_ROUTE),
+  openChat: (route: string) => requestNavigate(getMainWindow, showMainWindow, route),
 };
 
 /**
@@ -519,7 +521,7 @@ if (refusedSwitch !== null) {
     return BrowserWindow.fromWebContents(event.sender)?.isFocused() ?? false;
   });
 
-  app.on('ready', async () => {
+  app.on('ready', async (_event, launchInfo) => {
     // 0. Before anything is started: a copy running from the disk image or
     // Downloads cannot update itself, so offer once to move it into
     // Applications (see install-location/).
@@ -577,6 +579,9 @@ if (refusedSwitch !== null) {
     // the data update's window, if one is up, goes as it appears.
     createTrackedWindow();
     handOffDataUpdateWindow(mainWindow);
+    // Opened by a click on an old notification: go where it points.
+    const opened = launchRoute(launchInfo);
+    if (opened) trayOptions.openChat(opened);
 
     // 3. Set up the native menu bar, macOS About panel, and Dock menu
     setupMenu(getMainWindow, showMainWindow);
@@ -584,18 +589,17 @@ if (refusedSwitch !== null) {
     setupDockMenu(showMainWindow);
 
     // 4. Put DorkOS in the menu bar / system tray. This is what makes closing
-    // the window safe: the app stays running, and the tray is how you get it
-    // back and how you see whether anything is happening.
+    // the window safe: the tray is how you get the app back.
     setupTray(trayOptions);
 
-    // 5. Follow the server's own event stream so the tray — and the quit
-    // confirmation — know how many agents are mid-run, with no window open and
-    // no polling.
-    watchAgentActivity({ getPort: getServerPort, onChange: setTrayActivity });
+    // 5. Tell the tray and the quit confirmation what agents are doing.
+    watchAgentActivity({
+      getPort: getServerPort,
+      onChange: setTrayActivity,
+      onWaitingChats: setTrayWaitingChats,
+    });
 
-    // 5.5. Native OS notifications for Blocking Asks (always) and Notable
-    // activity (while no DorkOS window has focus) — the same shared stream
-    // `watchAgentActivity` just subscribed to (see `event-stream.ts`).
+    // 5.5. Native notifications, off the same event stream.
     watchNotifications({
       getPort: getServerPort,
       isWindowUnfocused: () => BrowserWindow.getFocusedWindow() === null,

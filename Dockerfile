@@ -50,8 +50,8 @@ FROM node:${NODE_VERSION}-slim AS base
 # ── builder ────────────────────────────────────────────────────────────────
 # Toolchain for native addons. node-pty (a direct CLI dep) ships no Linux
 # prebuilds and compiles via node-gyp, so python3 + build-essential are
-# required. better-sqlite3 carries its own Linux binaries and its own SQLite, so
-# no libsqlite3-dev is needed.
+# required. better-sqlite3 has official Linux prebuilds for Node 24 and vendors
+# its own SQLite, so no libsqlite3-dev is needed.
 FROM base AS builder
 RUN apt-get update && \
     apt-get install -y --no-install-recommends python3 build-essential && \

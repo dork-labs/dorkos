@@ -27,6 +27,7 @@ import { resetRecordPorts, setRecordPorts } from '../../../services/runs/records
 import { ChatComputerBindings } from '../../../services/runs/remote-runs/chat-bindings.js';
 import type { RemoteFactPorts } from '../../../services/runs/remote-runs/remote-facts.js';
 import { runCarriesOutsiderMark } from '../../../services/runs/turn-levels/run-marks.js';
+import { sendingChatHolds } from '../../../services/core/turn-power/chat-outside-words.js';
 import { createRunWireReceiver } from '../../../services/runs/wire-receipts/index.js';
 import { remoteRunOwner } from '../../../services/runs/wire-receipts/remote-owner.js';
 import {
@@ -202,6 +203,8 @@ describe('a mark that came after its run was over', () => {
       visibility: 'participants',
       reason: 'chat chat-1; came late',
     });
+    // What that chat sends another is held from now on.
+    expect(sendingChatHolds('chat-1', true)).toBe(true);
   });
 });
 

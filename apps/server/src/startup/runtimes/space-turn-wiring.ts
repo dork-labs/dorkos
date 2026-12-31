@@ -34,6 +34,7 @@ import {
   carryBridgedSender,
   movedChatRecord,
 } from '../../services/core/turn-power/continuation-hold.js';
+import { renameEverOutside } from '../../services/core/turn-power/mark-record/ever-outside.js';
 import {
   noteRoomTurnWords,
   recordMarkRefused,
@@ -155,6 +156,8 @@ const onThisServer: SpaceTurns = {
 function carrySenderToNewId(fromId: string, toId: string): void {
   linkSessionId(fromId, toId);
   carryBridgedSender(fromId, toId);
+  // So does what the chat ever took from outside, which outlives a restart.
+  renameEverOutside(fromId, toId);
 }
 
 /** Fill the port, before any runtime registers. Calling it again fills the same one. */

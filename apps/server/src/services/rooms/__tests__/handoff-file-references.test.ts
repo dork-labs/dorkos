@@ -22,6 +22,10 @@ import { resetFreshnessForTests } from '../messages/room-freshness.js';
 import type { RoomService } from '../room-service.js';
 import type { RoomStore } from '../room-store.js';
 import {
+  addEverOutside,
+  setEverOutsideDb,
+} from '../../core/turn-power/mark-record/ever-outside.js';
+import {
   agentLookupFor,
   createRoomHarness,
   roomVoice,
@@ -65,6 +69,7 @@ describe('ordinary handoff file-reference defusing', () => {
   let releaseFirst: () => void;
   let entered: string[];
   let untrustedInputs: Array<boolean | undefined>;
+  let everOutside: unknown[];
   let firstGate: Promise<void>;
   let publishedDraft: string | undefined;
 
@@ -122,6 +127,7 @@ describe('ordinary handoff file-reference defusing', () => {
     resetFreshnessForTests();
     entered = [];
     untrustedInputs = [];
+    everOutside = [];
     publishedDraft = undefined;
     firstGate = new Promise<void>((resolve) => {
       releaseFirst = resolve;
@@ -137,6 +143,7 @@ describe('ordinary handoff file-reference defusing', () => {
         if (!request.prompt.includes('BEGIN HANDED-OFF DRAFT')) return { sessionId, text: null };
         entered.push(request.prompt);
         untrustedInputs.push(request.untrustedText);
+        everOutside.push(request.everOutside);
         if (entered.length === 1) await firstGate;
         await invoke(
           'rooms.post',
@@ -225,5 +232,20 @@ describe('ordinary handoff file-reference defusing', () => {
     expect((await statusOf(result.handoffId!)).status).toBe('posted');
     const posted = store.listEntries(room.id, { limit: 20 }).find((entry) => entry.authorId === bo);
     expect(posted?.body.text).toContain(draft);
+  });
+
+  it('hands the seat what the drafting chat’s saved record names', async () => {
+    setEverOutsideDb(durableHarness.db);
+    try {
+      const page = { kind: 'web' as const, host: 'example.com' };
+      addEverOutside('bo-other-chat', [page]);
+      await handOff('The seed order is in.');
+      await reached(() => entered.length === 1, 'actual seat runner prompt');
+      expect(everOutside).toEqual([[page]]);
+      releaseFirst();
+      await service.handoffs.idle();
+    } finally {
+      setEverOutsideDb(undefined);
+    }
   });
 });

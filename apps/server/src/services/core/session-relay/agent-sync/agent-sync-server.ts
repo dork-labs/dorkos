@@ -22,7 +22,8 @@
  * **The copy is a record, never a permission.** Nothing here, or anywhere,
  * reads it to decide what an agent may do: that rides only the signed rules
  * copy (gate note §3). At boot this module reads back only each copy's version
- * and the runtime its manifest names. A remove forgets the copy and the
+ * and the runtime and name its manifest gives. Turn code reads who an agent is
+ * from the copy (`synced-agent-facts.ts`), never from the agent's own folder. A remove forgets the copy and the
  * folders' names; it does not stop a run and does not delete the agent's
  * folders (W16, W20).
  *
@@ -46,6 +47,7 @@ import {
   AGENTS_SYNC_LAUNCH_FEATURE,
   AGENTS_SYNC_SAVE_FAILED,
   isAgentsSyncLaunchRuntime,
+  AgentsSyncFactsPutSchema,
   isAgentsSyncRemove,
   type AgentsSyncFactsAnswer,
   type AgentsSyncFactsPut,
@@ -94,6 +96,15 @@ function nameOf(
 ): string | undefined {
   const name = manifest?.displayName || manifest?.name;
   return typeof name === 'string' && name.length > 0 ? name.slice(0, 200) : undefined;
+}
+
+/** One agent the home placed here, and the folders this computer chose for it. */
+export interface PlacedAgent {
+  readonly id: string;
+  readonly homePath: string;
+  readonly deskPath: string;
+  /** Its display name, from the copy's manifest. */
+  readonly name?: string;
 }
 
 /** Gives an agent's runner lease up on a remove, only when no copy of it is held (W18). */
@@ -252,6 +263,52 @@ export class AgentSyncServer {
     const held = this.held.get(agentId);
     if (!held) return undefined;
     return { homePath: held.homePath, ...(held.name !== undefined ? { name: held.name } : {}) };
+  }
+
+  /** The folder every agent's own folders are under. */
+  agentsDir(): string {
+    return path.join(this.dorkHome(), AGENT_FOLDERS_DIR);
+  }
+
+  /** Every agent the home placed here now, as this computer holds them. */
+  placed(): readonly PlacedAgent[] {
+    return [...this.held].map(([id, { homePath, deskPath, name }]) => ({
+      id,
+      homePath,
+      deskPath,
+      ...(name !== undefined ? { name } : {}),
+    }));
+  }
+
+  /**
+   * Where an agent's home is, or would be, on this computer: chosen from its
+   * id, so it is the same before its copy arrives. `undefined` for an id no
+   * folder may be named from.
+   *
+   * @param agentId - The agent.
+   */
+  homeFor(agentId: string): string | undefined {
+    return AGENT_ID_PATTERN.test(agentId) ? this.foldersOf(agentId).homePath : undefined;
+  }
+
+  /**
+   * The home's last put for an agent, read whole from its copy, or `undefined`
+   * when this computer holds none it can read.
+   *
+   * @param agentId - The agent.
+   */
+  async copyOf(agentId: string): Promise<AgentsSyncFactsPut | undefined> {
+    await this.load();
+    if (!this.held.has(agentId)) return undefined;
+    try {
+      const copy = JSON.parse(await readFile(this.copyPath(agentId), 'utf8')) as {
+        put?: unknown;
+      } | null;
+      const put = AgentsSyncFactsPutSchema.safeParse(copy?.put);
+      return put.success && put.data.agentId === agentId ? put.data : undefined;
+    } catch {
+      return undefined;
+    }
   }
 
   /**

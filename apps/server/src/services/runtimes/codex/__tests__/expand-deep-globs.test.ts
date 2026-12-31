@@ -488,13 +488,9 @@ describe.skipIf(!codexVendoredRg())('the macOS profile (DOR-4358)', () => {
     const home = path.join(root, 'home');
     const data = path.join(home, '.dork');
     // Every base exists: a missing one keeps its glob on purpose (nothing to lock yet).
-    for (const dir of [
-      data,
-      path.join(home, '.ssh'),
-      path.join(home, '.claude'),
-      path.join(base, 'apps/client/src'),
-    ])
+    for (const dir of [data, path.join(home, '.ssh'), path.join(home, '.claude')])
       fs.mkdirSync(dir, { recursive: true });
+    fs.mkdirSync(path.join(base, 'apps/client/src'), { recursive: true });
     fs.writeFileSync(path.join(base, 'apps', SECRET), 'made-up');
     const roots = {
       cwd: base,
@@ -518,6 +514,10 @@ describe.skipIf(!codexVendoredRg())('the macOS profile (DOR-4358)', () => {
       // The working folder is scanned now: no deep rule under it, its secret named exactly.
       expect(deep(first).filter((key) => key.startsWith(`${base}/`))).toEqual([]);
       expect(first[denied.key(`${base}/apps/${SECRET}`)]).toBe('deny');
+      // Project settings do not exist yet.
+      for (const file of ['opencode.json', 'opencode.jsonc', '.codex/config.toml'])
+        expect(first[denied.key(`${base}/${file}`)]).toBe('deny');
+      expect(first).toMatchObject(denied(`${base}/.opencode`, true));
       // The home folder keeps its globs until its scan has finished...
       expect(deep(first).some((key) => key.startsWith(`${root}/home/`))).toBe(true);
       await settleBackgroundScans();

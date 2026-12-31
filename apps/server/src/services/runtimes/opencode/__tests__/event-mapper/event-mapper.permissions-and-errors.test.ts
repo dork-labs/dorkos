@@ -11,6 +11,7 @@ import {
   DEFAULT_COST,
   assistantMessage,
   messageUpdated,
+  partUpdated,
   permissionAsked,
   permissionReplied,
   permissionRequest,
@@ -20,6 +21,9 @@ import {
   sessionIdle,
   todo,
   todoUpdated,
+  toolPart,
+  toolStatePending,
+  toolStateRunning,
   unknownError,
 } from '../opencode-sse-fixtures.js';
 import { SESSION_ID, OC, makeContext, drain } from './event-mapper.fixtures.js';
@@ -53,6 +57,44 @@ describe('mapOpenCodeEvent', () => {
         },
       ]);
       expect(StreamEventSchema.safeParse(events[0]).success).toBe(true);
+    });
+
+    /** The card for an ask about one call, after the call's own part arrived in `state`. */
+    function cardFor(
+      state: ReturnType<typeof toolStatePending>,
+      ask: { permission: string; patterns: string[]; metadata?: Record<string, unknown> }
+    ) {
+      const ctx = makeContext();
+      mapOpenCodeEvent(partUpdated(toolPart(OC, 'call_1', ask.permission, state)), ctx);
+      const [card] = mapOpenCodeEvent(
+        permissionAsked(permissionRequest(OC, { ...ask, callID: 'call_1' })),
+        ctx
+      );
+      const data = card!.data as { input: string; inputComplete?: boolean };
+      return { input: JSON.parse(data.input) as unknown, inputComplete: data.inputComplete };
+    }
+
+    it('carries the call behind an ask once its input is final', () => {
+      const command = 'rm -rf dist && rm -rf cache';
+      const bash = { permission: 'bash', patterns: ['rm *'] };
+      expect(cardFor(toolStateRunning({ command }), bash)).toEqual({
+        input: { patterns: ['rm *'], command, dorkosWorkdir: null },
+        inputComplete: true,
+      });
+      expect(
+        cardFor(toolStateRunning({ title: 'Hi' }), {
+          permission: 'notes_save',
+          patterns: ['*'],
+          metadata: {},
+        })
+      ).toEqual({ input: { arguments: { title: 'Hi' } }, inputComplete: true });
+    });
+
+    it('shows a request with no input', () => {
+      const list = { permission: 'notes_list', patterns: ['*'], metadata: {} };
+      expect(cardFor(toolStateRunning({}), list)).toEqual({ input: {}, inputComplete: true });
+      // A pending call's input is still being written.
+      expect(cardFor(toolStatePending({}), list).inputComplete).toBeUndefined();
     });
 
     it('maps permission.replied to interaction_cancelled so resolved-elsewhere cards clear', () => {

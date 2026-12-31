@@ -26,7 +26,7 @@ export const PERMISSION_PROBLEM: Readonly<Record<PermissionErrorCode, Permission
   INVALID_STATE: { code: 'invalid_request', detail: 'Choose Allowed, Ask or Blocked.' },
   FLOOR_NEVER_ALLOWED: {
     code: 'invalid_request',
-    detail: 'Safety limits and Reach & secrets are never Allowed. Choose Ask or Blocked.',
+    detail: 'Safety limits and Reach & secrets can’t be Allowed whole. Set one action instead.',
   },
   UNKNOWN_ACTION: { code: 'invalid_request', detail: 'There’s no action by that name.' },
   ACTION_HAS_NO_AREA: {
@@ -35,7 +35,7 @@ export const PERMISSION_PROBLEM: Readonly<Record<PermissionErrorCode, Permission
   },
   ALWAYS_ASKS: {
     code: 'invalid_request',
-    detail: 'That action always shows its changes first. Choose Ask or Blocked.',
+    detail: 'You can’t set that action to Allowed. Choose Ask or Blocked.',
   },
   INVALID_STOP: { code: 'invalid_request', detail: 'That isn’t a Files & commands stop.' },
   UNKNOWN_AGENT: { code: 'agent_not_found', detail: 'No agent with that id.' },

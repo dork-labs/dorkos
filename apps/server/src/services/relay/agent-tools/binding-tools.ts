@@ -200,9 +200,7 @@ export const BINDING_CREATE_INPUT = {
     'Session strategy: per-chat, per-user, or stateless (default per-chat)'
   ),
   chatId: z.string().optional().describe('Optional chat ID for targeted routing'),
-  channelType: ChannelTypeSchema.optional().describe(
-    'Optional channel type filter: dm, group, channel, or thread'
-  ),
+  channelType: ChannelTypeSchema.optional().describe('Optional channel type filter: dm or group'),
   label: z.string().optional().describe('Optional human-readable label for this binding'),
   platformChatType: PlatformChatTypeSchema.optional().describe(
     "The chat app's own kind for this chat, as a message from it said"

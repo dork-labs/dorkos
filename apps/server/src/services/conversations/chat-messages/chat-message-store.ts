@@ -47,7 +47,12 @@ export function isActiveChatAsk(row: ChatMessageRow | null | undefined): row is 
 export interface NewChatMessage extends Partial<
   Pick<
     ChatMessageRow,
-    'deliveryRoute' | 'seatRoomId' | 'seatAuthorId' | 'seatJoinedAt' | 'seatSessionId'
+    | 'deliveryRoute'
+    | 'seatRoomId'
+    | 'seatAuthorId'
+    | 'seatJoinedAt'
+    | 'seatSessionId'
+    | 'chainOrigin'
   >
 > {
   /** The receipt id. */

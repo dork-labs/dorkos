@@ -22,6 +22,7 @@ import type { PermissionMode } from '@dorkos/shared/types';
 import {
   ceilingCarriesOutsider,
   ceilingHoldsForOutsider,
+  ceilingIsByKey,
   clampModeToCeiling,
   isAutonomyStop,
 } from '@dorkos/shared/permission-semantics';
@@ -282,6 +283,33 @@ export function carriesOutsiderMark(session: {
   return [session.turnPermissionCeiling, session.backgroundPermissionCeiling].some(
     (ceiling) => ceiling !== undefined && ceilingCarriesOutsider(ceiling)
   );
+}
+
+/**
+ * Whether a key below Full autonomy, or a caller DorkOS can't identify, started this turn or work
+ * an earlier turn left running: that caller's level then decides each call, and an answer covers
+ * that one call.
+ *
+ * @param session - This turn's ceiling and the one background work carries.
+ */
+export function keyLimitsTurn(session: {
+  turnPermissionCeiling?: TurnPermissionCeiling;
+  backgroundPermissionCeiling?: TurnPermissionCeiling;
+}): boolean {
+  return (
+    ceilingIsByKey(session.turnPermissionCeiling) ||
+    ceilingIsByKey(session.backgroundPermissionCeiling)
+  );
+}
+
+/**
+ * Whether a yes covers the one call it answers, so its card offers nothing longer: outsider's words
+ * ({@link carriesOutsiderMark}), or work a limited key started ({@link keyLimitsTurn}).
+ *
+ * @param session - This turn's ceiling and the one background work carries.
+ */
+export function answersOneCall(session: Parameters<typeof keyLimitsTurn>[0]): boolean {
+  return carriesOutsiderMark(session) || keyLimitsTurn(session);
 }
 
 /**

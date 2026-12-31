@@ -17,7 +17,7 @@
  * same file, with the same inode, size and change time as when it was hashed. A runtime that
  * cannot ask it after the read does not tie the read at all.
  *
- * Then the read passes on what a room read of that one post would (`roomReadSources`): nothing for
+ * Then the read passes on what a room read of that one post would (`roomReadPassedOn`): nothing for
  * the team's own clean words, its writer chats' sources, or the room's stranger source. Anything
  * else answers `undefined`, which keeps the read a room attachment's: it marks, and no trusted
  * entry covers it.
@@ -31,7 +31,7 @@ import { PROJECTED_ATTACHMENTS_ROOT } from '@dorkos/shared/room-attachment-paths
 import type { RoomAttachmentReadSources } from '../../core/turn-power/mark-record/own-room-words.js';
 import type { RoomService } from '../room-service.js';
 import type { RoomStore } from '../room-store.js';
-import { roomReadSources } from '../service/room-read-sources.js';
+import { roomReadPassedOn } from '../service/room-read-sources.js';
 import { projectedAttachmentPath } from './attachment-paths.js';
 import {
   AttachmentRowStore,
@@ -106,7 +106,7 @@ export function attachmentReadSourcesFor(
       const entry = store.getEntryById(roomId, ids.entryId);
       if (!entry) return undefined;
       return {
-        sources: roomReadSources(rooms, [{ roomId, entry }]),
+        ...roomReadPassedOn(rooms, [{ roomId, entry }]),
         // Asked once the read is done: the path still leads to the file that was hashed, unchanged.
         unchanged: () => {
           try {

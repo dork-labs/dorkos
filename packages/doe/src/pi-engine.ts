@@ -1,11 +1,10 @@
-import { reportedUsage } from './provider-usage.js';
+import { beginModelRequest, reportedUsage } from './provider-usage.js';
 import { contextWithSnapshot } from './context-estimation.js';
 import { storedBusinessPrompt } from './prompt.js';
 import { confinedFetch } from './http-policy.js';
 import { CredentialRedactor } from './credential-redactor.js';
 import { cancellable, pause } from './cancellation.js';
 import { withoutStaleThinking } from './stale-thinking.js';
-import { randomUUID } from 'node:crypto';
 import { Agent } from '@earendil-works/pi-agent-core';
 import type { AgentMessage, AgentTool, StreamFn } from '@earendil-works/pi-agent-core';
 import type { Api, AssistantMessage, Model, ProviderStreams } from '@earendil-works/pi-ai';
@@ -22,7 +21,6 @@ import type {
   JsonValue,
   ModelDescriptor,
   ModelMessage,
-  ModelUsage,
   QueueDisposition,
   ToolDescriptor,
 } from './contracts.js';
@@ -128,12 +126,8 @@ export class PiEngine implements Engine {
             const current = modelOf(activeDescriptor);
             let emitted = false;
             let responseStatus: number | undefined;
-            const usage: ModelUsage = {
-              requestId: randomUUID(),
-              modelId: activeDescriptor.id,
-              startedAt: Date.now(),
-            };
             const messages = withoutStaleThinking(current.id, context.messages);
+            const { usage, persistUsage } = beginModelRequest(request, activeDescriptor.id, signal);
             const source = implementation.streamSimple(
               current,
               { ...context, messages },
@@ -185,7 +179,7 @@ export class PiEngine implements Engine {
             )
               usage.costUsd = result.usage.cost.total;
             try {
-              await request.onUsage(redactor.json(usage));
+              await persistUsage(redactor.json(usage), result.stopReason);
             } catch (error) {
               persistenceError ??= error;
               throw error;

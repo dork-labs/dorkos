@@ -79,6 +79,8 @@ export interface BeatCycleDeps {
     openMarks?(agentId: string): TurnMarks;
     /** Every bound the agent's open promises and to-dos carry (DOR-3088); absent reads none. */
     openCeiling?(agentId: string): TurnPermissionCeiling | undefined;
+    /** Copy where their words came from to the beat's chat's record; absent copies nothing. */
+    passOpenWords?(agentId: string, chat: string): void;
   };
   /** How a beat turn starts. */
   launcher: BeatTurnLauncher;
@@ -364,10 +366,8 @@ export async function runTurn(
   });
   // What the beat reads marks it as the turn that wrote it was (DOR-3036, DOR-3561): an open
   // promise, a gathered change, an open raise or report line from a marked beat (`fewer-asks`).
-  const earlier = deps.store.beatsMark([
-    ...openRaises.map((raise) => raise.beatId),
-    ...(ctx.report?.beatIds ?? []),
-  ]);
+  const earlierBeats = [...openRaises.map((raise) => raise.beatId), ...(ctx.report?.beatIds ?? [])];
+  const earlier = deps.store.beatsMark(earlierBeats);
   const read = ctx.changes.reduce(
     (marks, change) => (change.marks ? mergeMarks(marks, change.marks) : marks),
     mergeMarks(
@@ -378,6 +378,8 @@ export async function runTurn(
   // Open to-dos given by others hold the beat to their lowest stored authority (DOR-3088, Must 4).
   const owed = deps.todoPromises.openCeiling?.(agent.id);
   const carried = combineCeilings(combineCeilings(ceilingCarrying(read), owed), moved);
+  deps.todoPromises.passOpenWords?.(agent.id, chat.sessionId);
+  deps.store.passBeatWords(earlierBeats, chat.sessionId);
   // Resolves when the turn begins: after a wait, when every launch slot was taken.
   const launched = await deps.launcher.launch({
     ...selected,

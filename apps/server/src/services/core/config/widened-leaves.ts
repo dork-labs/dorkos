@@ -90,6 +90,7 @@
  */
 import { isDeepStrictEqual } from 'node:util';
 import { SENSITIVE_CONFIG_KEYS, UserConfigSchema } from '@dorkos/shared/config-schema';
+import { TIER1_CHANNELS } from '@dorkos/shared/telemetry-consent';
 import type { z } from 'zod';
 import { isPlainObject } from './version-skew.js';
 
@@ -159,10 +160,21 @@ function isScalarNode(node: Record<string, unknown>): boolean {
  * @param node - The leaf node being replaced.
  */
 function leafStub(node: Record<string, unknown>): Record<string, unknown> {
-  const stub: Record<string, unknown> = { default: node.default };
+  const stub: Record<string, unknown> = 'default' in node ? { default: node.default } : {};
   if (typeof node.description === 'string') stub.description = node.description;
   return stub;
 }
+
+/**
+ * Leaves with no schema default that are tolerated anyway, reading as `false`.
+ *
+ * A missing anonymous telemetry channel is not the same as a `false` one: the
+ * first-run notice stores `true` where there is no value. So a value nobody can
+ * read (`"false"`, `null`) must neither condemn the file nor count as missing.
+ */
+const OFF_WHEN_UNREADABLE: ReadonlySet<string> = new Set(
+  TIER1_CHANNELS.map((channel) => `telemetry.${channel}`)
+);
 
 /** One leaf Ajv no longer checks, and everything needed to check it here. */
 interface RelaxedLeaf {
@@ -172,7 +184,7 @@ interface RelaxedLeaf {
   path: string;
   /** The Zod field itself — enum, bound, nullability and all. */
   schema: z.ZodType;
-  /** Its own default, resolved once, and the value a failing read falls back to. */
+  /** What a failing read falls back to: its own default, or see {@link OFF_WHEN_UNREADABLE}. */
   fallback: unknown;
 }
 
@@ -249,7 +261,8 @@ function relaxIn(
       // the schema itself supplies, and a leaf without one has nothing to fall
       // back to. `version` is the leaf this excludes — a build that changes the
       // config format outright is not merely widening a setting.
-      if (!('default' in child)) continue;
+      const offWhenUnreadable = OFF_WHEN_UNREADABLE.has(here.join('.'));
+      if (!('default' in child) && !offWhenUnreadable) continue;
       // The two sides are made consistent HERE, which is the point of resolving
       // Zod during the relaxation rather than at the read. A leaf Zod cannot
       // reach, or cannot supply a default for, is a leaf DorkOS could not check
@@ -262,7 +275,7 @@ function relaxIn(
         section: here[0]!,
         path: here.join('.'),
         schema,
-        fallback: fallback.data,
+        fallback: offWhenUnreadable ? false : fallback.data,
       });
       continue;
     }

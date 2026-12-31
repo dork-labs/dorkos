@@ -65,6 +65,7 @@ import {
   noteUnsourcedMark,
   sessionReadOutsideText,
   startTurnReadSources,
+  type CarriedIn,
   type ReadMarkSource,
 } from './live-outsider-turns.js';
 
@@ -72,14 +73,16 @@ import { advanceTurnSerial, aliasTurnSerial, isLaterTurn, turnsAtStart } from '.
 import { recordTurnStartMarks } from './mark-record/mark-record.js';
 import { readLeavesTurnUnmarked } from './mark-record/unmarked-reads.js';
 import { noteCarriedStart } from './carried-sources.js';
-// What a launch's carried hold read from, which this seam reads at the turn's start (Fewer asks §8.2).
-export { noteCarryJoinedTurn, noteWordsWithoutSource } from './turn-start-marks.js';
 
 /** The room turn's outside-words note travels with its level; a room runner sets both here. */
 export { noteRoomTurnWords } from './outside-words.js';
 export { turnSerialOf } from './turn-serials.js';
-export { chainOriginOf, noteRoomChainOrigin } from './turn-start-marks.js';
+export { hasMarks, parseStoredMarks, type TurnMarks } from './turn-marks.js';
+export { chainOriginOf, liveChainOriginOf, originHandedOn } from './turn-start-marks.js';
+export { noteChatMinted, noteMessageOrigin, noteRoomChainOrigin } from './turn-start-marks.js';
+export { noteCarryJoinedTurn, noteWordsWithoutSource } from './turn-start-marks.js';
 export { noteRoomOwnWords } from './mark-record/own-room-words.js';
+export { addEverOutside, recordToPassOn } from './mark-record/ever-outside.js';
 import { ownLevelBounds } from '@dorkos/shared/turn-rules';
 import { aliasChosenTurn, noteChosenTurn } from './full-autonomy.js';
 import {
@@ -385,7 +388,7 @@ export function markRunningTurnOutsider(
   sessionId: string,
   agentPath?: string,
   source?: ReadMarkSource,
-  options?: { mayTrust?: boolean; carried?: boolean }
+  options?: { mayTrust?: boolean; carried?: CarriedIn }
 ): void {
   // An unverified home never takes a trusted source or its switch: the read marks (`mayTrust`).
   if (

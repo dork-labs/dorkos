@@ -159,6 +159,7 @@ function depsWith(
       agentOfStart: () => ({ agentId: AGENT, path: '/a', onChat: true }),
       saveFirstStart: ({ sessionId, runtime }: { sessionId: string; runtime: string }) =>
         !!runtimes.set(sessionId, runtimes.get(sessionId) ?? runtime),
+      refusalOf: () => null,
       runtimeTypeOf: () => 'claude-code',
       homeOnComputer: () => '/computer/agents/agent-1',
       stateOf: () => state,

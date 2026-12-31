@@ -1015,6 +1015,15 @@
         }
       ]
     },
+    "services/rooms/messages/room-entry-writer.ts": {
+      "isOwnerAuthor": [
+        {
+          "class": "e",
+          "n": 1,
+          "reason": "who is calling, or names the owner: whose words a post is, for the origin its row keeps"
+        }
+      ]
+    },
     "services/rooms/messages/room-message-notifier.ts": {
       "isOwnerRecord": [
         {
@@ -1105,7 +1114,7 @@
       "isOwnerAuthor": [
         {
           "class": "e",
-          "n": 2,
+          "n": 1,
           "reason": "who is calling, or names the owner: the owner readers handed to the room services"
         }
       ],

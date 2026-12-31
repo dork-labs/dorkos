@@ -460,9 +460,8 @@ export function createRunRecord(db: Db, opts: RunRecordOptions): RunRecord {
 
 /**
  * Open the run record and its outbox over the machine store and register the
- * record as the turn code's facts sink. Live runs this boot owns renew their
- * lease every {@link RUN_LEASE_RENEW_MS} from here on. The worker that carries
- * out the follow-ups waits for {@link startRunEffects}.
+ * record as the turn code's facts sink. Live runs this boot owns renew their lease
+ * every {@link RUN_LEASE_RENEW_MS} from here on. The outbox waits for {@link startRunEffects}.
  *
  * @param db - The machine store.
  * @param opts - This boot's epoch, what the handlers need, and in tests the clock.
@@ -471,10 +470,9 @@ export function createRunRecord(db: Db, opts: RunRecordOptions): RunRecord {
 export function installRunRecord(db: Db, opts: RunRecordOptions): RunStore {
   uninstallRunRecord();
   const record = createRunRecord(db, opts);
-  const { store } = record;
-  setTurnFactsSink(
-    linkingFactsSink(db, store, record.notices, record.starts, record.usage, record.wakes)
-  );
+  const { store, notices, starts, usage, wakes } = record;
+  setTurnFactsSink(linkingFactsSink(db, store, notices, starts, usage, wakes));
+  if (opts.heard) record.port.watch(opts.heard);
   // Every launch path asks the gate first (§7.5): turn code reaches it through its seat.
   setLaunchGate(record.recovery);
   const renew = setInterval(() => {

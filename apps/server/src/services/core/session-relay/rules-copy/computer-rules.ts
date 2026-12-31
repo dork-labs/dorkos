@@ -22,6 +22,9 @@
  *   deadline, and the copy ends with its life.
  * - **The disk** gets each accepted copy and loses it on a drop, an end or
  *   its expiry seen here. It is never read (`rules-disk.ts`).
+ * - **A turn already running** is held to each copy as it lands
+ *   ({@link ComputerRulesDeps.landed}): a put is acknowledged only once the turn
+ *   runs under it, or is stopped.
  * - **No copy outlives the runner lease** (W18): {@link ComputerRules.decides}
  *   needs the agent's lease held now, and the lease's end drops every copy of
  *   the agent at once ({@link ComputerRules.dropAgent}).
@@ -56,6 +59,13 @@ const NOT_LINKED: RelayError = {
   message: 'This computer is not linked to a home yet.',
 };
 
+/** The answer to a copy that changed a turn whose end this computer can't confirm. */
+const NOT_STOPPED: RelayError = {
+  status: 500,
+  code: 'internal',
+  message: 'This computer could not confirm that the turn stopped.',
+};
+
 /** One copy held: its agent, version, exact text, when it ends here, and its background items. */
 interface Held extends HeldVersion {
   readonly agentId: string;
@@ -79,6 +89,11 @@ export interface ComputerRulesDeps {
   leases: { holds(agentId: string): boolean };
   /** Where accepted copies are written; never read. */
   disk: Pick<RulesDisk, 'write' | 'remove'>;
+  /**
+   * A run's copy changed or went: hold its running turn to what is held now
+   * (`LiveRules.check`). `false`, now or later, when that can't be confirmed.
+   */
+  landed?(runId: string): boolean | Promise<boolean>;
   /** The steady clock; `performance.now` by default. */
   steady?: () => number;
   /** This computer's wall clock; `Date.now` by default. */
@@ -125,31 +140,57 @@ export class ComputerRules {
   handle(frame: RulesRequestFrame, emit: (frame: RelayComputerFrame) => void): void {
     const { request } = frame;
     if (request.op === 'rules.drop') {
-      this.drop(request.runId);
+      this.take(request.runId);
       emit({ type: 'result', id: frame.id, ok: true, body: { runId: request.runId } });
       return;
     }
-    const put = this.put(request);
-    if (put.ok) {
-      emit({
-        type: 'result',
-        id: frame.id,
-        ok: true,
-        body: { runId: request.runId, version: put.version },
-      });
+    const put = this.keep(request);
+    if (!put.ok) {
+      this.refused(request.runId, put.refusal);
+      const error = put.refusal === 'no_pin' ? NOT_LINKED : RULES_COPY_REFUSALS[put.refusal];
+      emit({ type: 'error', id: frame.id, ok: false, error });
       return;
     }
-    const error = put.refusal === 'no_pin' ? NOT_LINKED : RULES_COPY_REFUSALS[put.refusal];
-    emit({ type: 'error', id: frame.id, ok: false, error });
+    const { version } = put;
+    const answer = (applied: boolean) =>
+      emit(
+        applied
+          ? { type: 'result', id: frame.id, ok: true, body: { runId: request.runId, version } }
+          : { type: 'error', id: frame.id, ok: false, error: NOT_STOPPED }
+      );
+    const applied = this.deps.landed?.(request.runId) ?? true;
+    if (typeof applied === 'boolean') answer(applied);
+    else void applied.then(answer);
   }
 
   /**
-   * Check and keep one copy.
+   * Check and keep one copy, and hold its running turn to it.
    *
    * @param signed - The copy as it came.
    * @param arrivedAt - When it arrived, on the steady clock; now by default.
    */
   put(signed: SignedRulesCopy, arrivedAt: number = this.now()): RulesPutOutcome {
+    const outcome = this.keep(signed, arrivedAt);
+    if (outcome.ok) void this.deps.landed?.(signed.runId);
+    else this.refused(signed.runId, outcome.refusal);
+    return outcome;
+  }
+
+  /**
+   * A copy the home signed that this computer can't read, a field it doesn't
+   * know included, may say anything: the run's rules go, and its turn stops.
+   */
+  private refused(runId: string, refusal: RulesCopyRefusal | 'no_pin'): void {
+    if (refusal === 'copy') this.take(runId);
+  }
+
+  /** Drop a run's copy, and stop a turn still running under it. */
+  private take(runId: string): void {
+    this.drop(runId);
+    void this.deps.landed?.(runId);
+  }
+
+  private keep(signed: SignedRulesCopy, arrivedAt: number = this.now()): RulesPutOutcome {
     const pin = this.deps.pin();
     if (!pin) return { ok: false, refusal: 'no_pin' };
     const now = this.now();
@@ -229,7 +270,7 @@ export class ComputerRules {
    */
   dropAgent(agentId: string): void {
     for (const [runId, held] of [...this.bound, ...this.pending]) {
-      if (held?.agentId === agentId) this.drop(runId);
+      if (held?.agentId === agentId) this.take(runId);
     }
   }
 

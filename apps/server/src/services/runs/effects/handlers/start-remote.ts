@@ -19,6 +19,7 @@
  *    that go are the ones its queue row holds. From then on the row is refused changes.
  *    A chat's first start also binds it there and saves what started it and its
  *    agent (`FirstStarts`); one that cannot be saved is not sent.
+ *    A run its home refuses (`refusalOf`) ends there, and nothing is sent.
  * 3. **The remote face** sends the copy, then the whole start.
  * 4. **Its answer** (`remote-outcome.ts`): wait for `started`; back in line
  *    (transition 8) with a wait; one more start after `rules_missing`; or
@@ -51,6 +52,7 @@ import { remoteRunOwner } from '../../wire-receipts/remote-owner.js';
 import type { ChatComputerBindings } from '../../remote-runs/chat-bindings.js';
 import { remoteTargetOf, staysForGood } from '../../remote-runs/remote-target.js';
 import { endStaying } from '../../remote-runs/remote-elsewhere.js';
+import { refuseAtHome } from '../../remote-runs/refused-at-home.js';
 import { changedSinceRead, type RemoteQueueSources } from '../../remote-runs/remote-queue-rows.js';
 import { FORWARDING_RUNTIME_PREFIX } from '@dorkos/shared/wire/reads';
 import { hostIdOfRef } from '@dorkos/shared/space-computers';
@@ -101,6 +103,8 @@ export interface RemoteStartDeps extends RemoteQueueSources, FirstStarts {
    * (`homePath`), or `null` before it answered. A remote start's `cwd`.
    */
   homeOnComputer(computerId: string, agentId: string): string | null;
+  /** Why the home refuses this start now, in the words its caller is told, or `null`. */
+  refusalOf(request: TurnStartRequest): string | null;
   /** The computer as the home knows it now. */
   stateOf(computerId: string): RemoteComputerState;
   /** The computer's face. */
@@ -211,7 +215,7 @@ export async function remoteHandTo(
   };
   const { additionalDirectories: _homeFolders, ...rest } = request;
   const sent: TurnStartRequest = { ...rest, cwd, ...(agentId ? { agentId } : {}) };
-  type Unsent = { waits: WaitReason } | 'changed' | 'other_agent' | null;
+  type Unsent = { waits: WaitReason } | 'changed' | 'refused' | 'other_agent' | null;
   const written = deps.runs.transaction((): TurnRun | Unsent => {
     const now = deps.runs.get(request.runId);
     if (now?.status !== 'queued') return null;
@@ -219,6 +223,12 @@ export async function remoteHandTo(
     if (waits !== null) return { waits };
     if (now.queueMessageId !== null && changedSinceRead(remote, deps.starts, request)) {
       return 'changed';
+    }
+    // Before the chat's first records, so a refused run leaves none.
+    const refusal = remote.refusalOf(request);
+    if (refusal !== null) {
+      refuseAtHome(deps.runs, now, refusal);
+      return 'refused';
     }
     // The chat's binding and records, written once, in the transaction that writes `starting` (§6.3).
     if (agent) {
@@ -248,6 +258,7 @@ export async function remoteHandTo(
   if (written === 'changed') {
     return { kind: 'wait', retryAt: ctx.now(), outcome: { failures: failuresOf(effect) } };
   }
+  if (written === 'refused') return { kind: 'done' };
   if ('waits' in written) return endOrWait(written.waits);
   const run = written;
   const send = remote.leases.lease(run.id);

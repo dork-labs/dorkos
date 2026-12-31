@@ -57,7 +57,8 @@ export function sessionLauncherOf(facts: RequestFacts): SessionLauncher {
  * the network hold on this request (DOR-3037), and for an agent the marks its own
  * running turns carry, so a marked turn cannot launder them through the API the
  * way `session_start` already cannot (DOR-3644 control 4). Every bound holds.
- * An agent's network hold rides as a mark, never a ceiling (DOR-3561).
+ * An agent's network hold rides as a mark, never a ceiling (DOR-3561). An agent's
+ * turn hands on the limit of the API key whose work it does (`markedBoundOf`).
  * A program's turn runs at its own level as a bound, marked as outside words
  * unless its owner trusted them; an unidentified caller's runs at the lowest
  * level, marked (spec `send-to-an-agent` §12.1, DOR-5325).
@@ -79,7 +80,9 @@ export function launcherTurnCeiling(
         : {};
   const bounds = [
     networkTurnCeiling(facts).permissionCeiling,
-    agentPath !== undefined ? markedBoundOf(undefined, agentPath) : caller?.bound,
+    agentPath !== undefined
+      ? markedBoundOf(undefined, agentPath, facts.agentIdentity?.chatId)
+      : caller?.bound,
   ].flatMap((ceiling): readonly TurnPermissionBound[] =>
     ceiling === undefined ? [] : Array.isArray(ceiling) ? ceiling : [ceiling as TurnPermissionBound]
   );
@@ -100,7 +103,9 @@ function callerBoundOf(
     const { bound, marked } = programTurnOf(launcher.keyId);
     return { bound: withKeyRecord(bound), marked };
   }
-  if (launcher.kind === 'unidentified') return { bound: LOWEST_LEVEL, marked: true };
+  if (launcher.kind === 'unidentified') {
+    return { bound: withKeyRecord(LOWEST_LEVEL), marked: true };
+  }
   return undefined;
 }
 

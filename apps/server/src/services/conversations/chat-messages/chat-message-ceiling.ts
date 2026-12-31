@@ -11,6 +11,7 @@ import type {
 } from '@dorkos/shared/agent-runtime';
 import { joinCeilings, keyLimitOf } from '@dorkos/shared/merged-holds';
 import { READ_ONLY_LEVEL } from '@dorkos/shared/permission-semantics';
+import type { ChainOrigin } from '@dorkos/shared/turn-start-carries';
 import {
   ceilingCarrying,
   marksHold,
@@ -26,6 +27,7 @@ import {
   unknownLevelMarks,
 } from '../../core/turn-power/turn-levels.js';
 import {
+  carryEverOutside,
   chatReadOutsideWords,
   everySourcePasses,
   noteCarriedLaunch,
@@ -61,6 +63,8 @@ export interface ChatCaller {
    * heartbeat's lines from a marked beat), so the message holds its receiver with an unknown source.
    */
   carriesUnknown?: true;
+  /** For a report, set by the server alone: who started the chain of the turn it speaks for. */
+  chainOriginAtTurnEnd?: ChainOrigin;
 }
 
 /** What a row stores when its sender's turn carried no teammate's chain. */
@@ -242,12 +246,13 @@ function boundSources(
 }
 
 /**
- * A stored row, and the sending agent and receiving chat it names, when it has them. The server
+ * A stored row, and the sending agent and the two chats it names, when it has them. The server
  * names `toAgentPath` itself for a receiving chat with no record yet (a new heartbeat chat).
  */
 export type SentRow = {
   ceilingJson: string;
   fromAgentPath?: string;
+  fromSessionId?: string;
   toSessionId?: string;
   toAgentPath?: string;
 };
@@ -314,6 +319,16 @@ function takeTrustedSources(rows: readonly SentRow[]): void {
 }
 
 /**
+ * Copy each sending chat's saved record of where it took outside words from to the receiving
+ * chat's: the message may quote any of them, whatever bound its row stored. A record only.
+ */
+function copySendersRecords(rows: readonly SentRow[]): void {
+  for (const { fromSessionId, toSessionId } of rows) {
+    if (fromSessionId && toSessionId) carryEverOutside(fromSessionId, toSessionId);
+  }
+}
+
+/**
  * The dispatcher's launch note (spec `fewer-asks` §8.2): what the launch's carried hold read from,
  * with trust named for the receiving chat's own agent. Wires how a receiving chat's agent is read,
  * which every read of a trusted-only row here uses; until then such a row holds.
@@ -352,6 +367,7 @@ export function rowsHoldOf(rows: readonly SentRow[]): CarriedHoldRead {
   // holds nothing, and its sources join the receiving chat's history here, before its turn reads
   // anything, so no path runs the words without them (§8.2 part c).
   takeTrustedSources(rows);
+  copySendersRecords(rows);
   if (!rowsCarryHold(rows)) return false;
   const sources: ReadMarkSource[] = [];
   for (const row of rows) {

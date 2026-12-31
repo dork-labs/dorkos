@@ -21,23 +21,31 @@ import { useTransport } from '@/layers/shared/model';
 import { permissionKeys } from './permission-keys';
 import type { WriteOptions } from './use-outside-text';
 
+/** The list as the page shows it. */
+interface TrustedSourcesView {
+  /** Every trusted source, in the order they were added. */
+  sources: TrustedSource[];
+  /** The ids among them whose reads count as outside text again. */
+  trustEnded: string[];
+}
+
 /**
  * The entries of a list answer that fit a trusted source's shape. Anything else, an answer that
  * holds no list included, reads as nothing trusted.
  *
  * @param answer - What the server answered.
  */
-function parseTrustedSources(answer: unknown): TrustedSource[] {
-  const list = (answer as { trustedSources?: unknown } | null | undefined)?.trustedSources;
-  if (!Array.isArray(list)) return [];
-  return list.flatMap((raw) => {
+function parseTrustedSources(answer: unknown): TrustedSourcesView {
+  const { trustedSources: list, trustEnded } = (answer ?? {}) as Record<string, unknown>;
+  const sources = (Array.isArray(list) ? list : []).flatMap((raw) => {
     const parsed = TrustedSourceSchema.safeParse(raw);
     return parsed.success ? [parsed.data] : [];
   });
+  return { sources, trustEnded: Array.isArray(trustEnded) ? trustEnded : [] };
 }
 
 /**
- * Every trusted source, in the order they were added.
+ * Every trusted source, and which of them reads no longer count as trusted.
  *
  * @returns The TanStack Query result for `GET /api/permissions/trusted-sources`.
  */

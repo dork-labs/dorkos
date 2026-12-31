@@ -47,15 +47,13 @@ import { homeRunnerLeases } from '../../services/core/hub-relay/runner-lease/hom
 import {
   RemoteRunRules,
   installRemoteRunRules,
-  type RemoteRunInputs,
 } from '../../services/core/hub-relay/rules-copy/remote-run-rules.js';
 import { createUntoldAnswers } from '../../services/core/approvals/retirement/untold-answers.js';
 import { recordAudit } from '../../services/record/audit/audit-trail.js';
 import { resolveAgentHome } from '../../services/core/agent-identity/agent-home.js';
 import { toolsHeldInAMarkedTurn } from '../../services/core/capabilities/catalog/tool-visibility.js';
-import { withBoundNow } from '../../services/core/turn-power/carry-on-ceiling.js';
-import { hasMarks, marksForTurn } from '../../services/core/turn-power/turn-marks.js';
 import { buildTurnRules } from '../../services/core/turn-power/turn-rules/builder.js';
+import { outsideMarkedCall } from '../../services/core/turn-power/running-turn-marks.js';
 import { chatFactsOf, sessionAgentNow } from '../../services/core/agent-identity/session-agent.js';
 import { runtimeRegistry } from '../../services/core/runtime-registry.js';
 import { resolveAgentIdForPath } from '../../services/mesh/agent-path-lookup.js';
@@ -88,7 +86,6 @@ import { followChatRekey } from '../../services/session/turn-identity/follow-cha
 import { sessionAgentFacts } from '../../services/session/turn-port/agent-facts.js';
 import { getComputerTurnPort, queueRowExists } from '../../services/session/turn-port/index.js';
 import { chatsHoldingWork } from '../../services/session/running-chats/background-work.js';
-import { turnTrustOf } from '../../services/session/turn-port/intents/command-intent-launch.js';
 import type { TaskStore } from '../../services/tasks/task-store.js';
 import type { ServerRefs } from '../server-refs.js';
 import {
@@ -103,11 +100,14 @@ import { turnToolList } from '../runtimes/turn-tool-list.js';
 import { localExtensionSource } from './extension-starts.js';
 import { firstStarts } from './moved-chats/first-start.js';
 import { keepChatMarks, keepRunMarksOnChat, withChatMark } from './remote-chat-marks.js';
-import { noteRemoteStart } from './remote-clean-turn.js';
+import { awaitsCleanStart, noteRemoteStart } from './remote-clean-turn.js';
 import { agentRuntimeOf, homeLevelOf, type HomeLevelSources } from './remote-level.js';
+import { boundAtHome, remoteRefusalOf, remoteRunInputsOf } from './remote-run-inputs.js';
+import { RemoteMarkFeed } from './remote-mark-feed.js';
 import { RemoteRulesRestore } from './remote-rules-restore.js';
 import { remoteRenewals, stopBackground } from './remote-renewals.js';
 import { RemoteLivenessLines } from './remote-liveness.js';
+import { countRemoteTurn } from './remote-turn-cost.js';
 import { installRemoteTurnEnd, recordBackgroundCopy, remoteTurnEnd } from './remote-turn-end.js';
 import { composeRemoteRunControls, recordUnusedAnswer } from './remote-run-controls.js';
 import { composeRemotePauses } from './remote-pauses.js';
@@ -162,47 +162,6 @@ export function remoteTaskStart(
 }
 
 /**
- * What a remote run's rules are built from, from its start. Its marks are
- * merged as a Mac's turn merges them (`turnTrustOf`, then `marksForTurn`): the
- * bound's own, the marks it carries, and its origin's, so a turn marked by
- * what started it is signed marked.
- *
- * @param request - The start, which names its agent.
- * @param computerId - The computer it goes to.
- * @internal Exported for testing.
- */
-export function remoteRunInputsOf(request: TurnStartRequest, computerId: string): RemoteRunInputs {
-  const marks = marksForTurn({
-    ...turnTrustOf(request),
-    ...(request.continuationHold ? { continuationHold: true as const } : {}),
-  });
-  // A schedule's or a chat connection's own level, as a Mac's send names it.
-  const sendMode = request.task?.permissionMode ?? request.relay?.permissionMode;
-  return {
-    computerId,
-    sessionId: request.sessionId,
-    agentId: request.agentId!,
-    ...(request.permissionCeiling ? { permissionCeiling: request.permissionCeiling } : {}),
-    ...(sendMode ? { sendMode } : {}),
-    ...(hasMarks(marks) ? { marks } : {}),
-    ...(request.unattended ? { unattended: true } : {}),
-  };
-}
-
-/**
- * A start as this home sends it: a turn that carries its chat on takes the chat's bound as it is
- * now, here, where the chat's record is. The other computer has none to read, so `continues`
- * never crosses.
- *
- * @param request - The start.
- * @internal Exported for testing.
- */
-export function boundAtHome(request: TurnStartRequest): TurnStartRequest {
-  const { continues: _read, ...sent } = withBoundNow(request.sessionId, request);
-  return sent as TurnStartRequest;
-}
-
-/**
  * A remote start's prompt blocks, built when it is sent: the agent's home and
  * manifest as the home's facts port reads them now, so a manifest that turns
  * memory off (`conventions.memory: false`) sends none, as a Mac's turn renders
@@ -251,27 +210,35 @@ function composeRules(
   db: Db,
   levels: HomeLevelSources,
   hostOfChannel: (computerId: string) => string | null
-): { home: HomeRules; kept: RemoteRunRules } {
+): { home: HomeRules; kept: RemoteRunRules; marks: RemoteMarkFeed } {
   let home: HomeRules | null = null;
   const kept = new RemoteRunRules({
     build: (input) =>
-      buildTurnRules({
-        ...input,
-        chatIds: everyIdOf(input.sessionId),
-        heldTools: toolsHeldInAMarkedTurn(),
-      }),
+      // A pause or an edit made by a marked call signs copies too: that mark is the call's alone.
+      outsideMarkedCall(() =>
+        buildTurnRules({
+          ...input,
+          chatIds: everyIdOf(input.sessionId),
+          heldTools: toolsHeldInAMarkedTurn(),
+          cleanStart: awaitsCleanStart(input.runId),
+        })
+      ),
     rules: () => home!,
     channel: liveChannel,
-    levelOf: (_runId, inputs) => homeLevelOf(levels, inputs),
+    levelOf: (_runId, inputs) => outsideMarkedCall(() => homeLevelOf(levels, inputs)),
     toolsOf: async (inputs) => {
       const home = levels.agentPath(inputs.agentId);
-      return home ? turnToolList(resolveAgentHome(home), inputs.sessionId) : undefined;
+      if (!home) return undefined;
+      return outsideMarkedCall(() => turnToolList(resolveAgentHome(home), inputs.sessionId));
     },
     // A pause rides each live run's copy as `paused: true` (W19).
     paused: (agentId) => agentPause()?.isPaused(agentId) !== undefined,
+    signing: (run) => marks.signed(run),
+    forgotten: (runId) => marks.letGo(runId),
   });
+  const marks = new RemoteMarkFeed(kept, (runId) => home?.views.live(runId) != null);
   home = new HomeRules({
-    builder: { rules: (run) => kept.rulesOf(run) },
+    builder: { rules: (run) => kept.signRules(run) },
     versions: createRunRulesVersion(db),
     lease: {
       leftMs: ({ computerId, agentId }) => {
@@ -297,7 +264,7 @@ function composeRules(
     });
   });
   installRemoteRunRules(kept);
-  return { home, kept };
+  return { home, kept, marks };
 }
 
 /**
@@ -443,6 +410,7 @@ function remoteHandOver(
       if (!placed || computers.channelOf(placed.hostRef) !== computerId) return null;
       return placed.homePath;
     },
+    refusalOf: remoteRefusalOf,
     stateOf: remoteComputerStateOf,
     leaseNamed: runnerLeaseNamed,
     noteNoLease: noteLeaseRefused,
@@ -458,6 +426,7 @@ function remoteHandOver(
       const inputs = withChatMark(asked, remoteRunInputsOf(request, computerId));
       // First, as it throws when it cannot be kept: nothing is sent then.
       keepChatMarks(request.sessionId, inputs.marks ?? {}, inputs.permissionCeiling);
+      rules.marks.starting(run.id, request.sessionId);
       rules.kept.keep(run.id, inputs);
       noteRemoteStart(asked);
       // Kept on the row, so a copy signed again after a restart is never looser (W17).
@@ -497,7 +466,8 @@ function remoteHandOver(
 
 /**
  * What the run record's starts read on this server: a mini app's starts
- * (`localExtensionSource`) and the hand-over to other computers.
+ * (`localExtensionSource`) and the hand-over to other computers, with what
+ * counts the turns that ran there.
  *
  * @param db - The machine store.
  * @param refs - The server's live references, for Mesh and the task store.
@@ -505,7 +475,7 @@ function remoteHandOver(
 export function runStartSources(db: Db, refs: Pick<ServerRefs, 'meshCore' | 'taskStore'>) {
   const remote = remoteHandOver(db, refs);
   targets = remote;
-  return { extensionStarts: localExtensionSource(db), remote };
+  return { extensionStarts: localExtensionSource(db), remote, heard: countRemoteTurn };
 }
 
 /** What the target rule reads, once the hand-over is composed; none on an agent computer. */

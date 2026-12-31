@@ -96,6 +96,8 @@ interface SentPut {
   readonly request: RulesPut;
   readonly copy: RulesCopy;
   readonly stricter: boolean;
+  /** The computer's answer to the last time it was sent. */
+  answer?: Promise<RulesSendResult>;
 }
 
 /** A stricter change with no acknowledgement in time. */
@@ -228,9 +230,26 @@ export class HomeRules {
   }
 
   /** Send one put and wait for its acknowledgement, keeping it until then. */
-  private async send(channel: RulesChannel, put: SentPut): Promise<RulesSendResult> {
-    const { request, copy } = put;
+  private send(channel: RulesChannel, put: SentPut): Promise<RulesSendResult> {
+    const { copy } = put;
     this.unacked.set(copy.runId, put);
+    put.answer = this.sendNow(channel, put);
+    return put.answer;
+  }
+
+  /**
+   * The last put of a run its computer has not said it took, and its answer once there is one.
+   * What it did take is on the view (`CopyView.confirmed`), never told from there being none here.
+   *
+   * @param runId - The run.
+   */
+  unanswered(runId: string): { rules: RulesCopy['rules']; answer?: Promise<unknown> } | undefined {
+    const put = this.unacked.get(runId);
+    return put && { rules: put.copy.rules, answer: put.answer };
+  }
+
+  private async sendNow(channel: RulesChannel, put: SentPut): Promise<RulesSendResult> {
+    const { request, copy } = put;
     const tell = (error: RelayError) =>
       this.unacknowledged({
         computerId: put.computerId,
@@ -254,6 +273,7 @@ export class HomeRules {
     );
     clearTimeout(timer);
     if (answer.ok) {
+      this.views.confirm(copy);
       if (this.unacked.get(copy.runId) === put) this.unacked.delete(copy.runId);
       return { ok: true, version: copy.version };
     }
@@ -355,6 +375,21 @@ export class HomeRules {
     return this.putBackground(channel, { ...view.run, backgroundWorkIds: left }, undefined, {
       stricter: true,
     });
+  }
+
+  /**
+   * Whether a run's background copy, as this home holds it now, lets one item go
+   * on: the copy lives, its deadline has not passed, and nobody stopped the item.
+   *
+   * @param runId - The run.
+   * @param backgroundWorkId - The item.
+   */
+  letsGoOn(runId: string, backgroundWorkId: string): boolean {
+    const view = this.views.live(runId);
+    const endedAt = this.turnEnds.get(runId);
+    if (view?.run.phase !== 'background' || endedAt === undefined) return false;
+    if (backgroundDeadlinePassed(endedAt, this.steady())) return false;
+    return this.unstopped(runId, view.run.backgroundWorkIds ?? []).includes(backgroundWorkId);
   }
 
   /**

@@ -12,6 +12,7 @@
 import type { TurnPermissionBound, TurnPermissionLevel } from '@dorkos/shared/agent-runtime';
 import {
   chainOriginOf,
+  liveChainOriginOf,
   noteEntryHeldToDefault,
   noteEntryLevel,
   noteEntryMarks,
@@ -19,11 +20,13 @@ import {
 import { carryRoomPostWords } from '../../core/turn-power/outside-words.js';
 import { parseWriterSources } from '../../../lib/mark-sources/stored-mark-sources.js';
 import { carryWriterChats } from '../limits/chain-origin.js';
-import { writerSourcesOf } from '../limits/writer-sources.js';
+import { postOriginOf } from '../limits/post-origins.js';
+import { writerEverOutsideOf, writerSourcesOf } from '../limits/writer-sources.js';
 import { landedPostOf } from '../limits/own-room-reply.js';
 import {
   chatCarriesOutsideWords,
   chatReadSources,
+  recordToPassOn,
 } from '../../core/turn-power/chat-outside-words.js';
 import { NO_MARKS, marksOfLevel, type TurnMarks } from '../../core/turn-power/turn-marks.js';
 import { ulid } from 'ulidx';
@@ -173,6 +176,8 @@ export class RoomEntryWriter {
   /** What bounds automatic replies in one room. Read per write. */
   private readonly limitsFor: RoomLimitsResolver;
   private readonly mirrorWrites: RoomMirrorWritePolicy | undefined;
+  /** Who is the team, for the origin a post is saved with. */
+  private readonly team: Pick<RoomCore, 'isOwnerAuthor' | 'isOwnerMadeAgent'>;
 
   constructor(
     core: RoomCore,
@@ -187,6 +192,7 @@ export class RoomEntryWriter {
     this.triggers = core.triggers;
     this.limitsFor = core.limitsFor;
     this.mirrorWrites = core.mirrorWrites;
+    this.team = core;
   }
 
   /**
@@ -304,6 +310,7 @@ export class RoomEntryWriter {
       via?: ForwardVia;
       standInDispatchId?: string;
       sharedFrom?: RoomSharedFrom;
+      recordOf?: readonly (string | undefined)[];
     },
     within?: (tx: DbTransaction) => void,
     opts?: {
@@ -432,23 +439,36 @@ export class RoomEntryWriter {
       },
       chatReadSources
     );
-    const bindTransactional =
-      bindAfterInsert || mirrorWrite || rowMarks || held || writerSources !== null
-        ? (tx: DbTransaction, seq: number) => {
-            bindAfterInsert?.(id, tx, seq);
-            mirrorWrite?.enqueue(id, tx);
-            if (rowMarks || held || writerSources !== null) {
-              tx.update(roomEntries)
-                .set({
-                  ...(rowMarks ? { turnMarks: JSON.stringify(rowMarks) } : {}),
-                  ...(held ? { heldToDefault: true } : {}),
-                  ...(writerSources !== null ? { writerSources } : {}),
-                })
-                .where(and(eq(roomEntries.roomId, roomId), eq(roomEntries.id, id)))
-                .run();
-            }
-          }
-        : undefined;
+    // And what those chats' saved records named, for its readers' own: it marks nobody.
+    const writers = { carryWordsFrom: opts?.carryWordsFrom, recordOf: input.recordOf };
+    const writerEverOutside = writerEverOutsideOf(writers, recordToPassOn);
+    // Who started the chain it belongs to (DOR-5645), kept the same way.
+    const chainOrigin = postOriginOf(
+      {
+        author,
+        owner: author != null && this.team.isOwnerAuthor(author.id),
+        fromOutside: input.via !== undefined || keptMarks?.outsider === true,
+        held,
+        standIn: standIn !== undefined,
+        ...(opts?.carryWordsFrom ? { writers: opts.carryWordsFrom } : {}),
+      },
+      chainOriginOf,
+      this.team.isOwnerMadeAgent
+    );
+    const bindTransactional = (tx: DbTransaction, seq: number) => {
+      bindAfterInsert?.(id, tx, seq);
+      mirrorWrite?.enqueue(id, tx);
+      tx.update(roomEntries)
+        .set({
+          chainOrigin,
+          ...(rowMarks ? { turnMarks: JSON.stringify(rowMarks) } : {}),
+          ...(held ? { heldToDefault: true } : {}),
+          ...(writerSources !== null ? { writerSources } : {}),
+          ...(writerEverOutside !== null ? { writerEverOutside } : {}),
+        })
+        .where(and(eq(roomEntries.roomId, roomId), eq(roomEntries.id, id)))
+        .run();
+    };
     const entry = this.store.appendEntry(
       {
         roomId,
@@ -516,7 +536,7 @@ export class RoomEntryWriter {
       entry.id,
       opts?.carryWordsFrom,
       standIn !== undefined,
-      chainOriginOf,
+      liveChainOriginOf,
       parseWriterSources(writerSources)
     );
     this.publisher.publishEntry(entry, opts?.attachments ?? []);

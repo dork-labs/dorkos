@@ -49,10 +49,19 @@ const PLAN = levelOfMode(MODES, 'plan');
 /** Every rules copy a computer is sent, as it reads them. */
 function copiesTo(box: LinkedBox): RulesCopy[] {
   const copies: RulesCopy[] = [];
+  const saw = (text: string) => {
+    const read = readRulesCopy(new TextEncoder().encode(text));
+    if (read.ok) copies.push(read.copy);
+  };
+  // The home's own puts come through `handle`, and its renewals through `put`.
+  const handle = box.rules.handle.bind(box.rules);
+  vi.spyOn(box.rules, 'handle').mockImplementation((frame, emit) => {
+    if (frame.request.op === 'rules.put') saw(frame.request.copy);
+    handle(frame, emit);
+  });
   const put = box.rules.put.bind(box.rules);
   vi.spyOn(box.rules, 'put').mockImplementation((signed, arrivedAt) => {
-    const read = readRulesCopy(new TextEncoder().encode(signed.copy));
-    if (read.ok) copies.push(read.copy);
+    saw(signed.copy);
     return put(signed, arrivedAt);
   });
   return copies;

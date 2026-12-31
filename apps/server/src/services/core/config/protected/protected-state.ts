@@ -89,6 +89,7 @@ import {
   StoredTelemetrySchema,
   TELEMETRY_CARRYOVERS,
   TELEMETRY_CHANNELS,
+  keepTelemetryLeaves,
 } from './telemetry-protections.js';
 
 export { resetConfigSection } from './telemetry-protections.js';
@@ -560,6 +561,7 @@ function writePath(root: Record<string, unknown>, path: string, value: unknown):
  *
  * A never-answered install returns `undefined` for the same reason — there is no
  * decision to preserve, and the notice gate holds every channel until it shows.
+ * A `false` in its file is carried on its own (`keepTelemetryLeaves`).
  *
  * Never returns a bare `userHasDecided`: the flag only ever travels with a full
  * set of channel values, so it cannot open the send gate onto defaults.
@@ -718,10 +720,12 @@ function moreProtective(
  */
 export function salvageProtectedState(stored: unknown, fresh: unknown): SalvagedProtections {
   const salvaged: SalvagedProtections = { leaves: {}, dropped: [] };
-  if (stored === null || typeof stored !== 'object') return salvaged;
+  if (stored === null || typeof stored !== 'object')
+    return { ...salvaged, leaves: keepTelemetryLeaves(stored, {}) };
 
   const telemetry = salvageTelemetryDecision(stored, readPath(fresh, 'telemetry'));
   if (telemetry && sectionSchemaAccepts('telemetry', telemetry)) salvaged.telemetry = telemetry;
+  else keepTelemetryLeaves(stored, salvaged.leaves);
 
   for (const entry of PROTECTIVE_CARRYOVERS) {
     // A carried decision already restored the whole telemetry block;

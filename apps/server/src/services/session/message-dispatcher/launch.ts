@@ -22,6 +22,7 @@ import {
   launchCeiling,
   launching,
   noteLaunchCarriedHold,
+  noteLaunchChainOrigin,
   pending,
   releases,
   runtimeTurns,
@@ -254,6 +255,7 @@ function launchWithProgram(
     plan,
     kept?.outsider === true
   );
+  noteLaunchChainOrigin(runtimeMessageIdFor(messageId), plan);
   if (carriesWords || ownersClean) {
     const canonical = plan.runtime.getInternalSessionId(plan.sessionId) ?? plan.sessionId;
     for (const id of new Set([plan.sessionId, sessionKey, canonical])) {

@@ -90,7 +90,12 @@ describe('a room read passes on the sources of what it returned (fewer-asks §8.
     resetCarriedSources();
     resetPostChainOrigins();
     ownerMade = new Set(['/agents/ana', '/agents/bo']);
-    setTrustedSourcesPort({ list: () => [LINEAR], ownerMadeAt: (path) => path === ANA.agentPath });
+    setTrustedSourcesPort({
+      appOf: () => undefined,
+      unaskedWritesIn: () => false,
+      list: () => [LINEAR],
+      ownerMadeAt: (path) => path === ANA.agentPath,
+    });
     harness = createRoomHarness({
       agents,
       runner: scriptedRunner(() => null),

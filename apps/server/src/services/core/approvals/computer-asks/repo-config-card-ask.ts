@@ -36,12 +36,12 @@ import {
   quoteSummaryValue,
   redactSecretsInText,
 } from '@dorkos/shared/approval-text';
-import { APPROVAL_DETAIL_STORED_MAX_LENGTH } from '@dorkos/shared/approval-schemas';
 import { sweepSetupText } from '@dorkos/shared/setup-card-text';
 import { sanitizeIdentity } from '@dorkos/shared/untrusted-text';
 import type { ApprovalBinding } from '../approval-service.js';
 import { logger } from '../../../../lib/logger.js';
 import type { FolderAllowApprovalGateway } from './folder-allows-card-ask.js';
+import { SETUP_TEXT_NAME } from './folder-config-card-ask.js';
 import { recordRepoConfigApproval, recordRepoConfigRefusal } from './repo-decisions.js';
 
 /**
@@ -213,9 +213,8 @@ export function repoConfigTitle(request: RepoConfigRequest): string | undefined 
  * is the detail.
  *
  * @param request - The setting and what changed.
- * @param detail - The text the card shows, swept.
  */
-function summariseRepoConfig(request: RepoConfigRequest, detail: string): string {
+function summariseRepoConfig(request: RepoConfigRequest): string {
   const wt = quoteSummaryValue(worktreeName(request.cwd));
   const agent = request.agentName ? quoteSummaryValue(request.agentName) : undefined;
   const lines: string[] = [];
@@ -250,10 +249,6 @@ function summariseRepoConfig(request: RepoConfigRequest, detail: string): string
     lines.push("Until you approve it, only the default branch's servers start here.");
   }
   if (agent) lines.push(`Your permission settings for ${agent} still apply.`);
-  // By length, the only thing that cuts it: a swept value is not a missing one.
-  if (detail.length > APPROVAL_DETAIL_STORED_MAX_LENGTH) {
-    lines.push('Part of the change is too long to show here.');
-  }
   // Only an edit in the worktree can be undone there.
   if (!request.trust) {
     lines.push(
@@ -334,8 +329,17 @@ export async function raiseRepoConfigCard(
   const ticket = gateway.request({
     ...binding,
     ...(title ? { title } : {}),
-    summary: summariseRepoConfig(request, detail),
+    summary: summariseRepoConfig(request),
     detail,
+    wholeRequest: {
+      arguments: {
+        kind: request.kind,
+        folder: request.cwd,
+        names: request.names,
+        ...(request.trust ? { trust: request.trust } : {}),
+      },
+      needs: { name: SETUP_TEXT_NAME, text: detail },
+    },
     ...(request.agentName ? { requestedBy: request.agentName } : {}),
   });
   logger.info('[RepoConfig] Waiting on a person to allow changed repo settings', {

@@ -87,6 +87,7 @@ function otherComputer() {
     bindings: new ChatComputerBindings(db),
     agentOfStart: (_request: unknown, agentId: string) => ({ agentId, path: '/a', onChat: true }),
     saveFirstStart: () => true,
+    refusalOf: () => null,
     runtimeTypeOf: () => inner.type,
     homeOnComputer: () => '/computer/agents/relay-scout',
     stateOf: () => ({

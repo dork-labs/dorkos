@@ -8,6 +8,7 @@ import type { TurnStartRequest } from '@dorkos/shared/turn-port';
 import type { TurnRequestFrame, WireRunFact } from '@dorkos/shared/wire/turns';
 import type { ComputerRules } from '../../../services/core/session-relay/rules-copy/computer-rules.js';
 import { HeldTurns } from '../../../services/core/session-relay/wire-clients/held-turns.js';
+import { StartPrompts } from '../../../services/core/session-relay/wire-clients/start-prompts.js';
 import { TurnTaker } from '../../../services/core/session-relay/wire-clients/turn-taker.js';
 
 /** The real turn taker, and what reached it. */
@@ -43,6 +44,7 @@ export class BoxTaker {
       },
       saved: (runId, kind) => this.saved.has(`${runId} ${kind}`),
       chatKeyOf,
+      marksOwed: () => false,
       lost: () => {},
     });
     this.taker = new TurnTaker(
@@ -64,7 +66,7 @@ export class BoxTaker {
         cwdOf: () => undefined,
         chatKeyOf,
       },
-      { rules, turns: this.turns, askStop: () => undefined }
+      { rules, turns: this.turns, prompts: new StartPrompts(), askStop: () => undefined }
     );
   }
 

@@ -47,10 +47,10 @@ vi.mock('../auto-updater', () => ({
 vi.mock('../tray', () => ({
   setupTray: vi.fn(),
   setTrayActivity: vi.fn(),
+  setTrayWaitingChats: vi.fn(),
   hasTray: vi.fn(() => true),
 }));
-// The real watcher opens a socket to a server that does not exist here; its own
-// suite covers the wire format.
+// The real watcher opens a socket; its own suite covers the wire format.
 vi.mock('../agent-activity', () => ({
   watchAgentActivity: vi.fn(() => ({ stop: vi.fn() })),
   getActiveAgentCount: vi.fn(() => 0),
@@ -295,7 +295,7 @@ describe('dorkos:// deep links (D2) and the pending-navigation handoff (D3)', ()
     ).toBeNull();
   });
 
-  it('ignores get-pending-navigate from a sender that is not the tracked main window', async () => {
+  it('gives the path of a launch from a notification to the main window only', async () => {
     const { app, BrowserWindow, resetElectronMock } = await getElectronMock();
     resetElectronMock();
     app.requestSingleInstanceLock = vi.fn(() => true);
@@ -307,10 +307,8 @@ describe('dorkos:// deep links (D2) and the pending-navigation handoff (D3)', ()
       .mockReturnValue(win as unknown as Electron.BrowserWindow);
 
     await import('../index');
-    await app.emit('ready');
-
-    // Queue a path (the renderer hasn't marked readiness yet, so it queues).
-    await app.emit('open-url', { preventDefault: vi.fn() }, 'dorkos://agents');
+    // Started by a click on an old notification, whose path queues for the renderer.
+    await app.emit('ready', {}, { identifier: 'note:01A:/agents' });
 
     const handler = await getHandler('get-pending-navigate');
     // A stray webContents (devtools, a future auxiliary window) must not

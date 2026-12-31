@@ -22,13 +22,13 @@ import { chatReadSources } from '../chat-outside-words.js';
 import { resetCarriedSources } from '../carried-sources.js';
 import { resetMarkRecord, setTurnMarkedSink } from '../mark-record/mark-record.js';
 import { setTrustedSourcesPort } from '../mark-record/trusted-sources.js';
-import { markCallerTurnWithSources } from '../../capabilities/mark-caller-turn.js';
+import { markCallerTurnReadingChats } from '../../capabilities/mark-caller-turn.js';
 import { writeTurnMarkedRow } from '../../../record/audit/turn-marked-rows.js';
 import { resetChosenTurns } from '../full-autonomy.js';
 import { AuditLog } from '../../../record/audit/audit-log.js';
 import { AccountIds } from '../../../record/audit/account-ids.js';
 import { initAuditTrail, resetAuditTrail } from '../../../record/audit/audit-trail.js';
-import { runningChatsReadSources } from '../../../conversations/chat-messages/screen/running-chats.js';
+import { runningChatsTitled } from '../../../conversations/chat-messages/screen/running-chats.js';
 import {
   clearTestHomes,
   registerTestHomes,
@@ -68,11 +68,8 @@ async function turn(sessionId: string, opts: MessageOpts = {}) {
 
 /** `chat_read` of `read` from `reader`'s turn, as the capability does it. */
 function chatRead(reader: string, read: string) {
-  markCallerTurnWithSources(
-    { sessionId: reader, identity: { agentPath: WREN } },
-    chatReadSources(read),
-    'chat.read'
-  );
+  const caller = { sessionId: reader, identity: { agentPath: WREN } };
+  markCallerTurnReadingChats(caller, [read], 'chat.read');
 }
 
 /** The `turn.marked` rows one chat's turns wrote. */
@@ -90,7 +87,12 @@ function rowsOf(sessionId: string) {
 
 beforeEach(() => {
   list = [];
-  setTrustedSourcesPort({ list: () => list, ownerMadeAt: (agentPath) => agentPath === WREN });
+  setTrustedSourcesPort({
+    appOf: () => undefined,
+    unaskedWritesIn: () => false,
+    list: () => list,
+    ownerMadeAt: (agentPath) => agentPath === WREN,
+  });
   auditDb = createTestDb();
   initAuditTrail({
     log: new AuditLog(auditDb),
@@ -303,6 +305,10 @@ describe('a chain of chat reads keeps the first source (bullet 13)', () => {
 });
 
 describe('running_chats passes on sources only for the titles it shows (bullet 5)', () => {
+  /** What the shown titles pass on, as the capability marks its reader with. */
+  const titleSources = (running: RunningChatsResponse, withoutTitles: boolean) =>
+    runningChatsTitled(running, withoutTitles).flatMap(chatReadSources);
+
   /** A list of one chat under one agent, with a title or none, and the chat that started it. */
   const listing = (
     id: string,
@@ -327,23 +333,21 @@ describe('running_chats passes on sources only for the titles it shows (bullet 5
     const outside = fresh();
     await turn(outside);
     markRunningTurnOutsider(outside, WREN, webRead);
-    expect(runningChatsReadSources(listing(outside, 'Garden plan'), false)).toEqual([
+    expect(titleSources(listing(outside, 'Garden plan'), false)).toEqual([
       expect.objectContaining({ kind: 'web', host: 'example.com' }),
     ]);
-    expect(runningChatsReadSources(listing(outside, null), false)).toEqual([]);
-    expect(runningChatsReadSources(listing(outside, 'Garden plan'), true)).toEqual([]);
+    expect(titleSources(listing(outside, null), false)).toEqual([]);
+    expect(titleSources(listing(outside, 'Garden plan'), true)).toEqual([]);
   });
 
   it('a clean chat’s title passes on nothing, and a starter’s shown title passes on its own', async () => {
     const [clean, starter] = [fresh(), fresh()];
     await turn(clean);
     await turn(starter);
-    expect(runningChatsReadSources(listing(clean, 'Garden plan'), false)).toEqual([]);
+    expect(titleSources(listing(clean, 'Garden plan'), false)).toEqual([]);
     markRunningTurnOutsider(starter, WREN, webRead);
     const started = listing(clean, 'Garden plan', { id: starter, title: 'Seed order' });
-    expect(runningChatsReadSources(started, false)).toEqual([
-      expect.objectContaining({ kind: 'web' }),
-    ]);
+    expect(titleSources(started, false)).toEqual([expect.objectContaining({ kind: 'web' })]);
   });
 
   it('a listed chat with no recorded set passes on unknown', async () => {
@@ -351,7 +355,7 @@ describe('running_chats passes on sources only for the titles it shows (bullet 5
     await turn(lost);
     markRunningTurnOutsider(lost, WREN, webRead);
     resetLiveOutsiderTurns();
-    expect(runningChatsReadSources(listing(lost, 'Garden plan'), false)).toEqual([
+    expect(titleSources(listing(lost, 'Garden plan'), false)).toEqual([
       expect.objectContaining({ kind: 'unknown' }),
     ]);
   });

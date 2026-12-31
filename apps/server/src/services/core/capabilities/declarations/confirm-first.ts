@@ -19,6 +19,8 @@
  * @module services/core/capabilities/declarations/confirm-first
  */
 import type { StepUpActionKind } from '@dorkos/shared/step-up';
+import { deepFreeze } from '@dorkos/shared/turn-rules';
+import type { z } from 'zod';
 
 import { hashApprovalInput } from '../../approvals/approval-input-hash.js';
 import { sealHeldState } from './held-state.js';
@@ -43,6 +45,13 @@ declare module '../registry.js' {
      * while the sheet was up instead of undoing it.
      */
     heldState?: string;
+    /**
+     * Set by the registry, never by a caller: for a confirmed call of a hold that declares
+     * {@link FrontDoorConfirmFirst.runsBound}, exactly what its sheet was bound to, deep-frozen.
+     * The handler runs this, not the input. Absent on every other call, and a handler that has
+     * none runs only what needs no confirm.
+     */
+    bound?: unknown;
     /**
      * Set by the registry, never by a caller: the call is a held call's commit (a confirm-first
      * or `http.stepUp` hold), run once the person confirmed it, or with no owner yet to ask.
@@ -157,6 +166,14 @@ export interface FrontDoorConfirmFirst<Input = unknown> extends ConfirmFirstComm
   /** What the front-door bar's refusal names ("Only the owner can change …"), a server constant. */
   readonly subject: string;
   /**
+   * The confirmed call runs what its sheet was bound to ({@link ConfirmFirstSheet.bound}), handed
+   * to the handler as `context.bound`, instead of working it out again from the input. The schema
+   * only checks: a strict object with no default, transform or coercion. A `bound` it would refuse
+   * or change is the server's own fault, so the ask fails and nothing is held. A sheet's
+   * `heldState` still works beside it: `bound` is what runs, `heldState` is what must not have moved.
+   */
+  readonly runsBound?: z.ZodType;
+  /**
    * Build the sheet for one held call, from its parsed input and what the
    * server holds now. Its third argument is the call's {@link HoldCall}
    * (`request`, `identity`, `approval`), as `when` gets it, and it may return a
@@ -185,7 +202,8 @@ class PersonConfirmation {
   constructor(
     readonly capabilityId: string,
     readonly inputHash: string,
-    readonly heldState: string | undefined
+    readonly heldState: string | undefined,
+    readonly bound?: unknown
   ) {}
 }
 
@@ -197,10 +215,16 @@ class PersonConfirmation {
  * @param capabilityId - The capability that was held.
  * @param input - The parsed input that was held.
  * @param heldState - The server state its sheet was built from, if any ({@link ConfirmFirstSheet.heldState}).
+ * @param bound - What its sheet was bound to; only a hold that declares `runsBound` runs it.
  * @returns An opaque, single-use confirmation for exactly that call.
  */
-export function personConfirmed(capabilityId: string, input: unknown, heldState?: string): unknown {
-  return new PersonConfirmation(capabilityId, hashApprovalInput(input), heldState);
+export function personConfirmed(
+  capabilityId: string,
+  input: unknown,
+  heldState?: string,
+  bound?: unknown
+): unknown {
+  return new PersonConfirmation(capabilityId, hashApprovalInput(input), heldState, bound);
 }
 
 /**
@@ -248,13 +272,14 @@ export class ConfirmFirstRequired extends CapabilityToolError {
  * A confirming call meets the hold's own `when` first, with the confirming request's facts: a
  * refusal there spends nothing. A hold that reads the request (`readsRequest`) and has none (MCP,
  * in-process) holds the call without asking `when`, and takes no confirmation. A call that ended
- * while the hold waited (its `context.signal`) runs nothing.
+ * while the hold waited (its `context.signal`) runs nothing. Nor does a confirmation with no
+ * `bound`, on a hold that runs what it was bound to.
  *
  * @param capability - The capability being invoked.
  * @param parsed - Its parsed input, the value that will run.
  * @param confirmed - The confirmation the call carries, if any.
  * @param deps - The registry's deps, for a `front-door` hold's sheet.
- * @param context - The handler's context: a confirmed call's `heldState` is set on it, and the
+ * @param context - The handler's context: a confirmed call's `heldState` and `bound` are set on it, and the
  *   hold reads its {@link HoldCall}.
  * @throws ConfirmFirstRequired (or StepUpRequired, for a step-up hold) when the
  *   call is held and carries no unspent confirmation for this capability and
@@ -290,10 +315,13 @@ export async function requireConfirmation(
     // A call that ended while the hold looked something up spends nothing and runs nothing.
     context.signal?.throwIfAborted();
     // Checked again after the wait: one confirmation, one call, whatever ran meanwhile.
-    if (confirmed.used) throw await heldRefusal(hold, parsed, deps, call);
+    const runsBound = 'runsBound' in hold && hold.runsBound !== undefined;
+    if (confirmed.used || (runsBound && confirmed.bound === undefined))
+      throw await heldRefusal(hold, parsed, deps, call);
     confirmed.used = true;
     context.personConfirmedIt = true;
     if (confirmed.heldState !== undefined) context.heldState = confirmed.heldState;
+    if (runsBound) context.bound = confirmed.bound;
     return;
   }
   const runs = !blind && hold.when !== undefined && !(await hold.when(parsed, deps, call));
@@ -322,8 +350,57 @@ function stepUpActionOf(
 }
 
 /**
+ * The one copy of a sheet's `bound` a `runsBound` hold keeps: hashed into the request code, then
+ * run. Cloned first, so nothing the sheet still points at can change it, and frozen all through.
+ *
+ * @param schema - The hold's own schema ({@link FrontDoorConfirmFirst.runsBound}).
+ * @param bound - What the sheet built.
+ * @throws A plain error that says nothing of the value: never the schema's own, which would read
+ *   as a refusal of the caller's input.
+ */
+function keepBound(schema: z.ZodType, bound: unknown): unknown {
+  const kept = copyTakenAsIs(schema, bound);
+  if (kept === undefined) {
+    throw new Error('A confirm-first sheet was bound to something its schema does not take as is.');
+  }
+  return deepFreeze(kept);
+}
+
+/** A copy of `bound` when the schema takes it and changes nothing in it, else `undefined`. */
+function copyTakenAsIs(schema: z.ZodType, bound: unknown): unknown {
+  try {
+    const copy: unknown = structuredClone(bound);
+    const read = schema.safeParse(copy);
+    const same = read.success && hashApprovalInput(read.data) === hashApprovalInput(copy);
+    return same ? copy : undefined;
+  } catch {
+    // What failed may quote the value, so the error is dropped, not passed on.
+    return undefined;
+  }
+}
+
+/**
+ * Refuse `runsBound` on any hold but a `front-door` one: no other has a sheet to bind.
+ *
+ * @param id - The capability being composed.
+ * @param hold - The hold it declares, if any.
+ * @throws Naming the capability.
+ */
+export function assertRunsBound(
+  id: string,
+  hold: CapabilityConfirmFirst | CapabilityStepUpHold | undefined
+): void {
+  if (!hold || !('runsBound' in hold) || hold.runsBound === undefined) return;
+  if ('bar' in hold && hold.bar === 'front-door') return;
+  throw new Error(
+    `Capability registry: "${id}" runs what its sheet was bound to, so it has the front-door hold.`
+  );
+}
+
+/**
  * The refusal that holds one call, built from its capability's own declaration: a
- * {@link ConfirmFirstRequired} with its sheet (its `heldState` sealed), or a
+ * {@link ConfirmFirstRequired} with its sheet (its `heldState` sealed, and a `runsBound` hold's
+ * `bound` checked and frozen), or a
  * {@link StepUpRequired} with its statement (likewise).
  *
  * @param hold - The capability's confirm-first or step-up declaration.
@@ -349,10 +426,11 @@ export async function heldRefusal(
       heldState === undefined ? undefined : sealHeldState(heldState)
     );
   }
-  const sheet = hold.bar === 'front-door' ? await hold.sheet(deps, parsed, call) : undefined;
-  return new ConfirmFirstRequired(
-    parsed,
-    hold,
-    sheet?.heldState === undefined ? sheet : { ...sheet, heldState: sealHeldState(sheet.heldState) }
-  );
+  if (hold.bar !== 'front-door') return new ConfirmFirstRequired(parsed, hold);
+  const sheet = await hold.sheet(deps, parsed, call);
+  return new ConfirmFirstRequired(parsed, hold, {
+    ...sheet,
+    ...(hold.runsBound ? { bound: keepBound(hold.runsBound, sheet.bound) } : {}),
+    ...(sheet.heldState === undefined ? {} : { heldState: sealHeldState(sheet.heldState) }),
+  });
 }

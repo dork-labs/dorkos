@@ -70,7 +70,7 @@
     "@simplewebauthn/server": "14.1.0",
     "ajv": "^8.20.0",
     "better-auth": "1.7.29",
-    "better-sqlite3": "^13.2.0",
+    "better-sqlite3": "^12.11.1",
     "blockbuddies": "1.11.2",
     "body-parser": "^2.4.0",
     "busboy": "^1.6.0",

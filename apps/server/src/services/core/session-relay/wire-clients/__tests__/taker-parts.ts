@@ -20,8 +20,10 @@ import {
   signed,
 } from '../../rules-copy/__tests__/rules-fixture.js';
 import { HeldTurns } from '../held-turns.js';
+import { LiveRules, type LiveRulesDeps } from '../live-rules.js';
 import { UnsendableError } from '../outbox/outbox-sink.js';
 import { rulesHolderFeed } from '../rules-holder-feed.js';
+import { StartPrompts } from '../start-prompts.js';
 import { TurnTaker, type PendingAsk, type TurnTakerDeps } from '../turn-taker.js';
 import { wireDispatcherFeed } from '../wire-dispatcher-feed.js';
 
@@ -40,11 +42,12 @@ export const SEND = {
 export function takerParts() {
   const key = homeKey();
   const clock = { steady: 0, wall: Date.now() };
-  const rules = new ComputerRules({
+  const rules: ComputerRules = new ComputerRules({
     pin: () => ({ hubKey: key.raw, computerId: COMPUTER }),
     agents: { holds: () => true },
     leases: { holds: () => true },
     disk: { write: async () => undefined, remove: async () => undefined },
+    landed: (runId) => live.check(runId),
     steady: () => clock.steady,
     wall: () => clock.wall,
   });
@@ -62,6 +65,7 @@ export function takerParts() {
     },
     saved: (runId, kind) => facts.some((fact) => fact.kind === kind && fact.runId === runId),
     chatKeyOf: (id) => id,
+    marksOwed: () => false,
     lost,
   });
   const feed = wireDispatcherFeed(turns);
@@ -76,18 +80,18 @@ export function takerParts() {
     withdraw: vi.fn(() => false),
   };
   /** The chats this computer's one runtime holds live. */
-  const live = new Set<string>();
+  const liveChats = new Set<string>();
   const runtime: ReturnType<TurnTakerDeps['runtimes']>[number] & {
     endSessionsWhere: Mock<AgentRuntime['endSessionsWhere']>;
   } = {
     type: RUNTIME,
     getInternalSessionId: () => undefined,
     endSessionsWhere: vi.fn(async (belongs: (session: LiveSessionRef) => boolean) =>
-      [...live].filter(
-        (sessionId) => belongs({ sessionId, cwd: undefined }) && live.delete(sessionId)
+      [...liveChats].filter(
+        (sessionId) => belongs({ sessionId, cwd: undefined }) && liveChats.delete(sessionId)
       )
     ),
-    getSessionWarmth: (sessionId: string) => (live.has(sessionId) ? 'warm' : 'cold'),
+    getSessionWarmth: (sessionId: string) => (liveChats.has(sessionId) ? 'warm' : 'cold'),
   };
   /** Another runtime on this computer, which holds none of the chats. */
   const other = { ...runtime, type: 'test-other', endSessionsWhere: async () => [] };
@@ -99,6 +103,7 @@ export function takerParts() {
   });
   const listProcesses = vi.fn<TurnTakerDeps['listProcesses']>((roots) => roots);
   const refusal = vi.fn<TurnTakerDeps['refusal']>(() => undefined);
+  const prompts = new StartPrompts();
   const taker = new TurnTaker(
     {
       face: () => face,
@@ -110,13 +115,22 @@ export function takerParts() {
       cwdOf: () => '/tides',
       chatKeyOf: (id) => id,
     },
-    { rules, turns, askStop: feed.askStop }
+    { rules, turns, prompts, askStop: feed.askStop }
   );
+  /** What the chat's held objects were given. */
+  const raise = vi.fn<LiveRulesDeps['raise']>();
+  const live: LiveRules = new LiveRules({
+    rules,
+    turns,
+    raise,
+    stop: (runId) => taker.stopRun(runId),
+  });
   const ask = (request: TurnStartRun | TurnControlRequest) =>
     new Promise<RelayComputerFrame>((emit) =>
       taker.handle({ type: 'request', id: 'r1', request } as TurnRequestFrame, emit)
     );
   return {
+    key,
     clock,
     rules,
     facts,
@@ -125,14 +139,18 @@ export function takerParts() {
     turns,
     feed,
     face,
-    live,
+    live: liveChats,
+    /** The check on each running turn's copy. */
+    liveRules: live,
+    raise,
     runtime,
     listProcesses,
     endProcesses,
     refusal,
+    prompts,
     asks,
     taker,
-    holder: rulesHolderFeed(rules, turns, (id) => id),
+    holder: rulesHolderFeed(rules, turns, live, (id) => id),
     /** The home signs a copy for a run and puts it here. */
     put: (over: Partial<RulesCopy> = {}) => rules.put(signed(key.privateKey, copyOf(over))),
     /** One request's `result` body. */
@@ -152,7 +170,7 @@ export function takerParts() {
         runtime: RUNTIME,
         runtimeTurnRef: 1,
       });
-      live.add(CHAT);
+      liveChats.add(CHAT);
     },
   };
 }
