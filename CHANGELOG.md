@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Note for people upgrading
 
+- If an approval request was already waiting when you updated, refuse it and ask the agent to try again.
 - An API key needs **Full autonomy** to run a chat command such as `/compact`, press a button in a chat's widget, restart DorkOS, preview a package or change an agent's details. A key at any other level gets a `403`. To let a script do this, open Settings → Login & security → Programs and set its key to Full autonomy.
 - If you generate a client from DorkOS's API document, regenerate it and update the method names you call. The paths stay the same. Eight operation ids have new names (old → new):
   - `sessions.createMessages` → `sessions.send_message`
@@ -66,7 +67,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - `communityConnections.getSpaceRules` → `spaces.get_rules`
 - **Files on this computer** is off for every key until you turn it on. A key at Full autonomy with All chats has files without it. If another key set to **All chats** needs to read files, add agents, or start chats outside your agents' folders, turn it on in **Settings → Login & security → Programs**. Your Inbox names the keys to look at.
 - A key set to **Its own chats** can't add folders as agents, even at Full autonomy. Add the folder yourself in DorkOS instead. A key set to **All chats** needs **Files on this computer** turned on, or Full autonomy, to do it.
-- On Linux, DorkOS now needs glibc 2.34 or newer (glibc is the system's core library). Ubuntu 22.04, Debian 12, Red Hat 9 and anything newer have it. Ubuntu 20.04, Debian 11, Red Hat 8, Rocky 8 and Alma 8 don't. There, DorkOS stops when it starts, leaves your data alone and says why. On Ubuntu 20.04 and Debian 11 you can go back with `npm install -g dorkos@0.167.0`. Docker and Alpine are not affected. (DOR-5786)
 
 ### Added
 
@@ -77,6 +77,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Approval cards have a new layout: the request comes first, and group cards list each one. On a Mac, click a notification to open the chat and allow. Deny and Reply work from the notification.
 - These go through the same door as DorkOS's other actions, at the same addresses:
   - **In a chat:** sending a message, editing, removing or sending a waiting message, answering what the chat asks, running a command, pressing a widget's button, and listing the hooks you declined.
   - **In settings:** moving a backup, finishing first run, restarting DorkOS, letting an agent use a browser profile, choosing DorkOS credits, linking this computer, previewing a package and changing an agent's details.
@@ -99,7 +100,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - When DorkOS sets **Who can wake your agents** to **Only me** for you, the channel says so, and you can change it in **Members**. If you already picked, your pick stays.
 - When every agent is busy and a message waits, DorkOS checks its sender's access before starting it. If the API key that sent it stopped working, or the agent's access was taken away, the message doesn't start and DorkOS records why.
 - When an API key's turn runs on another computer, DorkOS keeps that key's level on the chat, and uses it when it carries the chat on by itself. The next message from you or an agent starts free of it
-- The part of DorkOS that reads and writes its database moves to SQLite 3.54. It now installs ready to use on Mac, Windows and Linux. Your data stays as it is. (DOR-5786)
 - When an API key's work asks to start a new chat, Claude Code's approval card names the level the chat will run at
 - When an API key's turn waits in line on another computer, the chat keeps that key's level while your own turn runs, even if DorkOS restarts
 - With permissions set to Full, Activity now says when an OpenCode or Doe agent's shell command runs a package's automatic commands, or when DorkOS holds them back
