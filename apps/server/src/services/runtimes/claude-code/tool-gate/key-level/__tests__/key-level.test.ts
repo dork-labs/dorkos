@@ -24,6 +24,7 @@ import {
   SKILL_COMMAND_DENIAL,
   SKILL_COMMAND_REASON,
   skillCommandMatcher,
+  skillHooks,
 } from '../skill-commands.js';
 
 const ASK_FIRST: TurnPermissionCeiling = withKeyRecord({ asks: 'always', reach: 'edit' });
@@ -182,7 +183,9 @@ describe('a limited key’s level decides each call', () => {
         expect(await answers(rule, elsewhere), rule).toEqual([true, true, true]);
         expect(await answers(rule, home), rule).toEqual([false, false, false]);
       }
-      expect(await answers('Edit', elsewhere)).toEqual([false, false, false]);
+      // An unknown caller's work runs in Plan, where a read outside the agent's folders asks too.
+      const inPlan = ceiling === UNKNOWN_CALLER;
+      expect(await answers('Edit', elsewhere)).toEqual([inPlan, inPlan, inPlan]);
       // A relative path starts where the shell stands now, and `~` may be any folder.
       const ruled = session(`Edit(/${elsewhere}/**)`);
       const moved = { ...call('Read', { file_path: 'notes.md' }), cwd: elsewhere } as HookInput;
@@ -299,6 +302,76 @@ describe('a limited key’s level decides each call', () => {
     }
     expect(await asksWith({ event: 'Stop', matcher: '' })).toBe(false);
   });
+});
+
+describe('in Plan', () => {
+  it('puts a limited key’s calls to a person, and leaves Plan’s own steps alone', async () => {
+    const inPlan = (turnPermissionCeiling?: TurnPermissionCeiling) => ({
+      permissionMode: 'plan' as const,
+      turnPermissionCeiling,
+      activeQuery: live([]),
+    });
+    const calls = [bash('npm test'), call('Write', { file_path: 'a.txt' }), call('Skill', {})];
+    for (const ceiling of [UNKNOWN_CALLER, ASK_FIRST, ACT]) {
+      for (const input of calls) expect(await asks(inPlan(ceiling), input)).toBe(true);
+      for (const input of [
+        call('AskUserQuestion', {}),
+        call('ExitPlanMode', {}),
+        call('Read', { file_path: 'notes.md' }),
+        bash('ls'),
+      ]) {
+        expect(await asks(inPlan(ceiling), input)).toBe(false);
+      }
+    }
+    for (const free of [undefined, FULL, TEAMMATE, PLAN]) {
+      for (const input of calls) expect(await asks(inPlan(free), input)).toBe(false);
+    }
+  });
+});
+
+describe('once a chat has used a skill', () => {
+  const folders = () => ({ cwd: home, roots: [home] });
+  /** A chat whose skill was used one way, in a turn at `ceiling`. */
+  async function afterSkill(how: 'called' | 'typed', ceiling?: TurnPermissionCeiling) {
+    const session = {
+      permissionMode: 'acceptEdits' as const,
+      turnPermissionCeiling: ceiling,
+      activeQuery: live([]),
+      eventQueue: [] as StreamEvent[],
+    };
+    if (how === 'called') await asks(session, call('Skill', { skill: 'made-up' }));
+    else {
+      const typed = {
+        hook_event_name: 'UserPromptExpansion',
+        command_name: 'made-up',
+      } as HookInput;
+      const [matcher] = skillHooks(session, folders()).UserPromptExpansion;
+      expect(await matcher!.hooks[0]!(typed, undefined, signal)).toEqual({});
+    }
+    return session;
+  }
+
+  it.each(['called', 'typed'] as const)(
+    'one %s in anyone’s turn puts a limited key’s later calls to a person',
+    async (how) => {
+      for (const first of [undefined, FULL, ACT]) {
+        const session = await afterSkill(how, first);
+        for (const ceiling of [ASK_FIRST, ACT, UNKNOWN_CALLER]) {
+          session.turnPermissionCeiling = ceiling;
+          expect(await asks(session, bash('npm test'))).toBe(true);
+          expect(await asks(session, bash('ls'))).toBe(false);
+          expect(await asks(session, call('Read', { file_path: 'notes.md' }))).toBe(false);
+        }
+        session.turnPermissionCeiling = ACT;
+        expect(await asks(session, call('Write', { file_path: 'notes.md' }))).toBe(false);
+        // The owner, a key at Full and our own agents are asked nothing new.
+        for (const free of [undefined, FULL, TEAMMATE]) {
+          session.turnPermissionCeiling = free;
+          expect(await asks(session, bash('npm test'))).toBe(false);
+        }
+      }
+    }
+  );
 });
 
 describe('a card a person must see', () => {
