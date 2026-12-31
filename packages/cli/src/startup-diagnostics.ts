@@ -121,7 +121,7 @@ export function diagnoseStartupError(err: unknown): Diagnostic {
     return {
       category: 'port-conflict',
       headline: `Port ${port} is already in use`,
-      detail: `Another process is listening on port ${port}. This could be another DorkOS instance or a different application.`,
+      detail: `Another process is listening on port ${port}. This could be another copy of DorkOS or a different application.`,
       fix: [
         'Find what is using the port:',
         `  lsof -i :${port}`,

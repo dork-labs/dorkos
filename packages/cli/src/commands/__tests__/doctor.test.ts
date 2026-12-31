@@ -70,12 +70,12 @@ describe('gatherDeepResults', () => {
   });
 
   it('passes any other error through in plain words, still without failing', async () => {
-    apiCall.mockRejectedValue(new Error('This DorkOS instance did not accept your API key.'));
+    apiCall.mockRejectedValue(new Error('The DorkOS at this address did not accept your key.'));
 
     const results = await gatherDeepResults();
 
     expect(results[0]?.status).toBe('info');
-    expect(results[0]?.detail).toContain('did not accept your API key');
+    expect(results[0]?.detail).toContain('did not accept your key');
     expect(exitCodeFor(results)).toBe(0);
   });
 });

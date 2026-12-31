@@ -312,7 +312,7 @@ describe('runInitWizard', () => {
       expect(callOrder).toEqual([
         'input:Default port:',
         'select:UI theme:',
-        'confirm:Enable tunnel by default?',
+        'confirm:Reach this computer from anywhere by default? (needs ngrok)',
         'input:Default working directory (leave empty for current directory):',
       ]);
 

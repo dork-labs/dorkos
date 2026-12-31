@@ -1,12 +1,11 @@
 /**
- * Top-level dispatcher for the `dorkos auth <subcommand>` namespace.
+ * Dispatcher for `dorkos computer password <set|reset>`.
  *
- * Lives in its own module so `cli.ts` can stay focused on global flag parsing
- * and server bootstrap. The dispatcher is invoked from the top-of-file
- * interception block in `cli.ts` (before the strict top-level `parseArgs`, so
- * subcommand flags like `--email`/`--password` are not rejected) and owns:
+ * `sign-in-routes.ts` decides which first words land here (the names of today
+ * and the old `dorkos auth` ones), so both spellings run the same code. This
+ * module owns:
  *
- * - Help text for `auth` itself and each subcommand.
+ * - Help text for `computer password` itself and each subcommand.
  * - Dispatch into the injectable handlers in `auth-commands.ts`, wiring them to
  *   the real runtime (`auth-runtime.ts`).
  * - Uniform error rendering for parse and runtime failures.
@@ -26,82 +25,124 @@ import {
   parseAuthResetPasswordArgs,
   runAuthEnable,
   runAuthResetPassword,
+  type CredentialPrompt,
 } from './auth-commands.js';
 import { buildAuthRuntime, consoleIo, resolveCredentialPrompt } from './auth-runtime.js';
 
-/** Help text rendered when the user runs `dorkos auth` with no subcommand or `--help`. */
-export const HELP_TEXT = `
-Usage: dorkos auth <subcommand> [options]
+/** Help text for `dorkos computer` and `dorkos computer password` with nothing after them or `--help`. */
+const HELP_TEXT = `
+Usage: dorkos computer password <set|reset> [options]
 
-Manage local login for this DorkOS instance. Both commands operate directly on
-the local data directory — no running server and no email/SMTP required.
+Set or reset the computer password.
+DorkOS’s own password for your computer, not the one that unlocks it.
+Both commands work with DorkOS closed, and neither sends an email.
 
 Subcommands:
-  enable            Create the owner account and require login
-  reset-password    Reset the owner account's password
+  set      Choose the computer password, and ask for it on this computer too
+  reset    Choose a new computer password, and end every sign-in
 
 Examples:
-  dorkos auth enable
-  dorkos auth enable --email you@example.com --password '<secret>'
-  dorkos auth reset-password
+  dorkos computer password set
+  dorkos computer password set --email you@example.com --password '<secret>'
+  dorkos computer password reset
 `;
 
-/** Help text for `dorkos auth enable`. */
-export const ENABLE_HELP = `
-Usage: dorkos auth enable [options]
+/** Help text for `dorkos computer password set`. */
+const SET_HELP = `
+Usage: dorkos computer password set [options]
 
-Create the owner account, then require login for this instance. Prompts for an
-email and password (entered twice) when run interactively; supply --email and
---password, or pipe them on stdin (one per line), for non-interactive use.
+Choose the computer password, then ask for it on this computer too. Other
+devices always ask for it. You are asked for an email and a password (entered
+twice). In a script, use --email and --password, or pipe them on stdin, one per
+line.
 
-Fails if an owner account already exists — use \`dorkos auth reset-password\` to
-change its password instead.
+Refuses if this computer already has an owner. To choose a new password, use
+\`dorkos computer password reset\` instead.
 
 Options:
-      --email <email>       Owner email (identifier only; never verified)
-      --password <password> Owner password
+      --email <email>       Your email. You type it on other devices. Nothing is sent now.
+      --password <password> The computer password
   -h, --help                Show this help message
 
-A running server must be restarted to pick up the change.
+Restart a running DorkOS for the change to take effect.
 `;
 
-/** Help text for `dorkos auth reset-password`. */
-export const RESET_HELP = `
-Usage: dorkos auth reset-password [options]
+/** Help text for `dorkos computer password reset`. */
+const RESET_HELP = `
+Usage: dorkos computer password reset [options]
 
-Reset the owner account's password. Works with no running server and no SMTP.
-Prompts for a new password (entered twice) when run interactively; supply
---password or pipe it on stdin for non-interactive use.
+Choose a new computer password, and end every sign-in made with the old one.
+Works with DorkOS closed, and sends no email. You are asked for the new password
+(entered twice). In a script, use --password or pipe it on stdin.
 
 Options:
-      --password <password> New owner password
+      --password <password> The new computer password
   -h, --help                Show this help message
 `;
+
+/** The usage line an unknown word gets. */
+const USAGE = 'Usage: dorkos computer password <set|reset> [options]';
 
 /**
- * Dispatch a `dorkos auth <subcommand>` invocation.
+ * Answer a word this command does not know. It never repeats the word, which
+ * could be a password typed where a subcommand goes.
+ *
+ * @returns The exit code, always `1`.
+ */
+export function refuseUnknownPasswordCommand(): number {
+  console.error('Unknown command.');
+  console.error(USAGE);
+  return 1;
+}
+
+/**
+ * Read a subcommand's flags. A word or flag it does not know is refused with
+ * fixed text: the parser's own message repeats what was typed, and a password
+ * can be on that line.
+ *
+ * @param parse - Reads the flags, and throws on one it does not know.
+ * @param usage - The usage line to print under the refusal.
+ * @returns The flags, or `undefined` once the refusal is printed.
+ */
+function readFlags<T>(parse: () => T, usage: string): T | undefined {
+  try {
+    return parse();
+  } catch {
+    console.error('Unknown word or flag.');
+    console.error(usage);
+    return undefined;
+  }
+}
+
+/**
+ * Run `dorkos computer password <subcommand>`.
  *
  * @param dorkHome - The resolved `~/.dork` data directory (set by `cli.ts`).
- * @param subcommand - The subcommand name (`enable`, `reset-password`). Pass
- *   `undefined`, `--help`, or `-h` to print help.
- * @param subArgs - The argv slice that follows the subcommand.
+ * @param words - What follows `computer password`: `set` or `reset` and its
+ *   flags. Nothing, `--help` or `-h` prints help.
+ * @param credentials - Where an email or password that no flag gave comes from.
  * @returns The intended process exit code (`0` success, `1` error).
  */
-export async function runAuthDispatcher(
+export async function runComputerPassword(
   dorkHome: string,
-  subcommand: string | undefined,
-  subArgs: string[]
+  words: string[],
+  credentials: () => CredentialPrompt = resolveCredentialPrompt
 ): Promise<number> {
+  const [subcommand, ...subArgs] = words;
   if (subcommand === undefined || subcommand === '--help' || subcommand === '-h') {
     console.log(HELP_TEXT);
     return 0;
   }
 
   try {
-    if (subcommand === 'enable') {
-      const options = parseAuthEnableArgs(subArgs);
+    if (subcommand === 'set') {
+      const options = readFlags(
+        () => parseAuthEnableArgs(subArgs),
+        'Usage: dorkos computer password set [options]'
+      );
+      if (!options) return 1;
       if (options.help) {
-        console.log(ENABLE_HELP);
+        console.log(SET_HELP);
         return 0;
       }
       const { auth, db, configStore } = await buildAuthRuntime(dorkHome);
@@ -110,13 +151,17 @@ export async function runAuthDispatcher(
         auth,
         db,
         configStore,
-        prompt: resolveCredentialPrompt(),
+        prompt: credentials(),
         io: consoleIo,
       });
     }
 
-    if (subcommand === 'reset-password') {
-      const options = parseAuthResetPasswordArgs(subArgs);
+    if (subcommand === 'reset') {
+      const options = readFlags(
+        () => parseAuthResetPasswordArgs(subArgs),
+        'Usage: dorkos computer password reset [options]'
+      );
+      if (!options) return 1;
       if (options.help) {
         console.log(RESET_HELP);
         return 0;
@@ -126,14 +171,12 @@ export async function runAuthDispatcher(
         options,
         auth,
         db,
-        prompt: resolveCredentialPrompt(),
+        prompt: credentials(),
         io: consoleIo,
       });
     }
 
-    console.error(`Unknown auth subcommand: ${subcommand}`);
-    console.error('Usage: dorkos auth <enable|reset-password> [options]');
-    return 1;
+    return refuseUnknownPasswordCommand();
   } catch (err) {
     console.error(`Error: ${err instanceof Error ? err.message : String(err)}`);
     return 1;

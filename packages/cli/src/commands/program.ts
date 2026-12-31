@@ -25,7 +25,7 @@ import { rethrowUnknownOption } from '../lib/parse-args-error.js';
 /** Help text for `dorkos program`. */
 export const PROGRAM_HELP = `Usage: dorkos program list [options]
 
-List your programs: your API keys, and what each may do.
+List your programs, and what each may do.
 Make, change or revoke a program in the app, in Settings.
 
 Options:

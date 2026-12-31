@@ -74,7 +74,7 @@ export async function runInitWizard(options: InitOptions): Promise<void> {
   });
 
   const tunnelEnabled = await confirm({
-    message: 'Enable tunnel by default?',
+    message: 'Reach this computer from anywhere by default? (needs ngrok)',
     default: false,
   });
 

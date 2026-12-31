@@ -1,12 +1,12 @@
 /**
- * Process-level wiring for the `dorkos auth` commands.
+ * Process-level wiring for the `dorkos computer password` commands.
  *
  * This is the I/O boundary the pure handlers in `auth-commands.ts` are kept
  * clean of: it opens the local `~/.dork/dork.db` database, runs migrations so
  * the auth tables exist even when the server has never started, builds the
  * CLI-local Better Auth instance, resolves the config store, and picks a
- * credential source (interactive TTY prompts vs piped stdin). Tests never import
- * this module — they inject fakes directly into the handlers.
+ * credential source (interactive TTY prompts vs piped stdin). Handler tests skip
+ * this module and inject fakes; `sign-in-routes.test.ts` runs it over a temp home.
  *
  * @module commands/auth-runtime
  */
@@ -23,7 +23,7 @@ import {
   type OwnerAuth,
 } from './auth-commands.js';
 
-/** The runtime context both `dorkos auth` subcommands operate on. */
+/** The runtime context both `dorkos computer password` subcommands operate on. */
 export interface AuthRuntime {
   auth: OwnerAuth;
   db: ReturnType<typeof createDb>;
@@ -55,7 +55,7 @@ export async function buildAuthRuntime(dorkHome: string): Promise<AuthRuntime> {
   // Resolve the signing secret the SAME way the server does (env → persisted
   // 0600 file → generate + persist), reusing the server module so both paths
   // converge on one secret. Without it `signUpEmail` throws the production
-  // default-secret error and `auth enable` never creates the owner (DOR-242).
+  // default-secret error and `password set` never creates the owner (DOR-242).
   // The build maps `../../server/...` to the server source tree.
   const { resolveBetterAuthSecret } = await import('../../server/services/core/auth/secret.js');
   const auth = createOwnerAuth(db, resolveBetterAuthSecret(dorkHome)) as unknown as OwnerAuth;
@@ -78,11 +78,11 @@ export const consoleIo: CommandIO = {
 /** Interactive (TTY) credential prompts with masked, confirmed password entry. */
 function createInteractivePrompt(): CredentialPrompt {
   return {
-    email: () => input({ message: 'Owner email:' }),
+    email: () => input({ message: 'Your email:' }),
     password: async ({ confirm }) => {
-      const value = await passwordPrompt({ message: 'Password:', mask: true });
+      const value = await passwordPrompt({ message: 'Computer password:', mask: true });
       if (confirm) {
-        const again = await passwordPrompt({ message: 'Confirm password:', mask: true });
+        const again = await passwordPrompt({ message: 'Computer password again:', mask: true });
         if (value !== again) {
           throw new Error('Passwords do not match.');
         }

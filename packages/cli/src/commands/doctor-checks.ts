@@ -241,7 +241,7 @@ export function checkAuthConfig(ctx: AuthConfigContext): CheckResult {
     label: 'This computer asks for a password but no signing secret was found',
     status: 'warn',
     detail: 'The first sign-in would fail without a secret to keep people signed in.',
-    fix: 'Create the owner account (writes the secret):\n  dorkos auth enable',
+    fix: 'Set the computer password (writes the secret):\n  dorkos computer password set',
   };
 }
 
@@ -254,15 +254,15 @@ export interface TunnelConfigContext {
 /** Warn when the tunnel is enabled but has no ngrok token to start with. */
 export function checkTunnelConfig(ctx: TunnelConfigContext): CheckResult {
   if (!ctx.tunnelEnabled) {
-    return { label: 'Tunnel is off', status: 'pass' };
+    return { label: 'This computer’s web address is off', status: 'pass' };
   }
   if (ctx.tokenConfigured) {
-    return { label: 'Tunnel is on and has a token', status: 'pass' };
+    return { label: 'This computer’s web address is on and has an ngrok token', status: 'pass' };
   }
   return {
-    label: 'Tunnel is on but has no ngrok token',
+    label: 'This computer’s web address is on but has no ngrok token',
     status: 'warn',
-    detail: 'The tunnel cannot start without an ngrok auth token.',
+    detail: 'ngrok cannot start without an auth token.',
     fix: 'Set a token:\n  dorkos config set tunnel.authtoken <token>\n  (or the NGROK_AUTHTOKEN env var)',
   };
 }

@@ -266,7 +266,7 @@ describe('apiCall from a turn, pointed at another server', () => {
     const err = (await apiCall('GET', '/api/mesh/agents').catch((e: unknown) => e)) as ApiError;
 
     expect(err.status).toBe(401);
-    expect(err.message).toContain('The DorkOS at http://localhost:6941 has login turned on');
+    expect(err.message).toContain('The DorkOS at http://localhost:6941 asks for a password');
   });
 });
 
@@ -279,11 +279,11 @@ describe('apiCall 401 guidance', () => {
     expect(err).toBeInstanceOf(ApiError);
     const apiError = err as ApiError;
     expect(apiError.status).toBe(401);
-    expect(apiError.message).toContain('login turned on');
+    expect(apiError.message).toContain('asks for a password');
     // Names the credential, both places it can live, and where to get one.
     expect(apiError.message).toContain('DORKOS_API_KEY');
     expect(apiError.message).toContain(path.join(dorkHome, 'api-key'));
-    expect(apiError.message).toContain('Settings → Login & security → Programs');
+    expect(apiError.message).toContain('Make a program in DorkOS Settings');
     // The server's machine-readable code survives for callers that branch on it.
     expect(apiError.body.code).toBe('AUTH_REQUIRED');
   });
@@ -294,14 +294,14 @@ describe('apiCall 401 guidance', () => {
 
     const err = (await apiCall('GET', '/api/tasks').catch((e: unknown) => e)) as ApiError;
 
-    expect(err.message).toContain('did not accept your API key');
-    expect(err.message).not.toContain('login turned on');
+    expect(err.message).toContain('did not accept your key');
+    expect(err.message).not.toContain('asks for a password');
   });
 
-  it('keeps a 401 the server explained for itself, rather than blaming the API key', async () => {
+  it('keeps a 401 the server explained for itself, rather than blaming the key', async () => {
     // A room route refuses an `X-DorkOS-Agent` token it cannot verify with its
-    // own 401 and its own sentence (DOR-1361). Rewriting that into "the CLI
-    // needs your API key" would send an agent whose token expired to mint a
+    // own 401 and its own sentence (DOR-1361). Rewriting that into "commands
+    // need a key" would send an agent whose token expired to mint a
     // credential that is not the one it is missing.
     vi.stubEnv('DORKOS_AGENT_TOKEN', 'revoked-agent-token');
     vi.stubGlobal(
@@ -324,7 +324,6 @@ describe('apiCall 401 guidance', () => {
 
     expect(err.status).toBe(401);
     expect(err.message).toBe('That agent identity could not be verified.');
-    expect(err.message).not.toContain('API key');
     expect(err.body.code).toBe('agent_identity_unverified');
   });
 
@@ -342,7 +341,7 @@ describe('apiCall 401 guidance', () => {
     const err = (await apiCall('GET', '/api/tasks').catch((e: unknown) => e)) as ApiError;
 
     expect(err.status).toBe(401);
-    expect(err.message).toContain('login turned on');
+    expect(err.message).toContain('asks for a password');
     expect(err.message).toContain('DORKOS_API_KEY');
   });
 
