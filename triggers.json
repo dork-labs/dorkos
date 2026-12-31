@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "date": "2026-12-30",
- "computed_at": "2026-12-31T03:24:18.529Z",
+ "computed_at": "2026-12-31T12:52:14.375Z",
  "constraint": "collector-health",
  "canary_since": "2026-09-21T05:17:15Z",
  "open": [
@@ -4186,116 +4186,5 @@
    "last_fired": "2026-12-30"
   }
  ],
- "cleared": [
-  {
-   "id": "main-red:07e5e854aae1",
-   "rule": "main-red",
-   "severity": "amber",
-   "scope": "main-green",
-   "what": "main red 26 min (07e5e85).",
-   "action": "Why did the queue miss it? If nothing did, this one is history.",
-   "ledger_entry": "260919-175509",
-   "first_fired": "2026-12-23",
-   "last_fired": "2026-12-29"
-  },
-  {
-   "id": "main-red:1e55c6787db6",
-   "rule": "main-red",
-   "severity": "amber",
-   "scope": "main-green",
-   "what": "main red 13 min (1e55c67).",
-   "action": "Why did the queue miss it? If nothing did, this one is history.",
-   "ledger_entry": "260919-175509",
-   "first_fired": "2026-12-23",
-   "last_fired": "2026-12-29"
-  },
-  {
-   "id": "main-red:508a8ca900a5",
-   "rule": "main-red",
-   "severity": "amber",
-   "scope": "main-green",
-   "what": "main red 46 min (508a8ca).",
-   "action": "Why did the queue miss it? If nothing did, this one is history.",
-   "ledger_entry": "260919-175509",
-   "first_fired": "2026-12-23",
-   "last_fired": "2026-12-29"
-  },
-  {
-   "id": "main-red:9eca76c2d8d1",
-   "rule": "main-red",
-   "severity": "amber",
-   "scope": "main-green",
-   "what": "main red 21 min (9eca76c).",
-   "action": "Why did the queue miss it? If nothing did, this one is history.",
-   "ledger_entry": "260919-175509",
-   "first_fired": "2026-12-23",
-   "last_fired": "2026-12-29"
-  },
-  {
-   "id": "gate-failure-spike:wf.browser-test.browser-shard",
-   "rule": "gate-failure-spike",
-   "severity": "amber",
-   "scope": "wf.browser-test.browser-shard",
-   "what": "wf.browser-test.browser-shard failed 2%, was 1.3% (1.51x). 7d vs 7d, n=1680/972.",
-   "action": "What changed for it in 7 days? Usually one flaky test or one new step.",
-   "ledger_entry": "261013-144138",
-   "first_fired": "2026-12-23",
-   "last_fired": "2026-12-29"
-  },
-  {
-   "id": "gate-failure-spike:wf.codex-binary-macos.codex-binary-macos",
-   "rule": "gate-failure-spike",
-   "severity": "amber",
-   "scope": "wf.codex-binary-macos.codex-binary-macos",
-   "what": "wf.codex-binary-macos.codex-binary-macos failed 2.7%, was 1.4% (1.98x). 7d vs 7d, n=187/74.",
-   "action": "What changed for it in 7 days? Usually one flaky test or one new step.",
-   "ledger_entry": "261203-213357",
-   "first_fired": "2026-12-28",
-   "last_fired": "2026-12-29"
-  },
-  {
-   "id": "gate-failure-spike:wf.release-watch.report",
-   "rule": "gate-failure-spike",
-   "severity": "amber",
-   "scope": "wf.release-watch.report",
-   "what": "wf.release-watch.report failed 13%, was 9.9% (1.32x). 7d vs 7d, n=123/81.",
-   "action": "What changed for it in 7 days? Usually one flaky test or one new step.",
-   "ledger_entry": null,
-   "first_fired": "2026-12-23",
-   "last_fired": "2026-12-29"
-  },
-  {
-   "id": "gate-failure-spike:wf.scripts-test.harness",
-   "rule": "gate-failure-spike",
-   "severity": "amber",
-   "scope": "wf.scripts-test.harness",
-   "what": "wf.scripts-test.harness failed 4%, was 2.3% (1.75x). 7d vs 7d, n=920/522.",
-   "action": "What changed for it in 7 days? Usually one flaky test or one new step.",
-   "ledger_entry": "261112-185148",
-   "first_fired": "2026-12-23",
-   "last_fired": "2026-12-29"
-  },
-  {
-   "id": "repeat-ejection:wf.browser-test.browser-test",
-   "rule": "repeat-ejection",
-   "severity": "amber",
-   "scope": "wf.browser-test.browser-test",
-   "what": "wf.browser-test.browser-test (with wf.browser-test.browser-smoke) failed on 4 of 26 queue ejections in 7d; 0 real.",
-   "action": "Quarantine or fix what fails without the code being wrong. The rest are wasted builds.",
-   "ledger_entry": "261107-203000",
-   "first_fired": "2026-12-27",
-   "last_fired": "2026-12-29"
-  },
-  {
-   "id": "repeat-ejection:wf.typecheck.typecheck",
-   "rule": "repeat-ejection",
-   "severity": "amber",
-   "scope": "wf.typecheck.typecheck",
-   "what": "wf.typecheck.typecheck failed on 3 of 26 queue ejections in 7d; 1 real.",
-   "action": "Quarantine or fix what fails without the code being wrong. The rest are wasted builds.",
-   "ledger_entry": "260919-175502",
-   "first_fired": "2026-12-29",
-   "last_fired": "2026-12-29"
-  }
- ]
+ "cleared": []
 }
