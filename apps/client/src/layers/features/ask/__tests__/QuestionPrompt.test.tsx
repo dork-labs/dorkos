@@ -291,23 +291,25 @@ describe('QuestionPrompt', () => {
     expect(container.className).toContain('bg-muted/50');
   });
 
-  it('treats already_resolved error as successful submission', async () => {
+  it('closes a late submission without claiming the rejected answer was sent', async () => {
     const alreadyResolvedError = Object.assign(new Error('Interaction already resolved'), {
       code: 'already_resolved',
       status: 409,
     });
     mockSubmitAnswers.mockRejectedValueOnce(alreadyResolvedError);
 
-    render(<QuestionPrompt {...baseProps} questions={[singleSelectQuestion]} />);
+    const onDecided = vi.fn();
+    const { rerender } = render(
+      <QuestionPrompt {...baseProps} questions={[singleSelectQuestion]} onDecided={onDecided} />
+    );
     const radio = screen.getAllByRole('radio')[0];
     fireEvent.click(radio);
     fireEvent.click(screen.getByRole('button', { name: /^Send answer/ }));
 
-    await waitFor(() => {
-      // Should collapse to submitted state, not show an error
-      expect(screen.queryByRole('radio')).toBeNull();
-      expect(screen.getByTestId('question-prompt-submitted')).toBeInTheDocument();
-    });
+    expect(await screen.findByText('Question closed')).toBeInTheDocument();
+    expect(onDecided).not.toHaveBeenCalled();
+    rerender(<QuestionPrompt {...baseProps} questions={[]} outcome="expired" />);
+    expect(screen.getByText('Nobody answered in time')).toBeInTheDocument();
   });
 
   it('shows error text when submission fails', async () => {
@@ -400,6 +402,25 @@ describe('Multi-question Back/Next navigation', () => {
 });
 
 describe('Answer summary layout', () => {
+  it('shows an answer from another window without claiming this window’s draft', () => {
+    const { rerender } = render(
+      <QuestionPrompt {...baseProps} questions={[singleSelectQuestion]} />
+    );
+    fireEvent.click(screen.getAllByRole('radio')[0]);
+    rerender(<QuestionPrompt {...baseProps} questions={[]} outcome="answered" answers={{}} />);
+    expect(screen.getByText('Question answered')).toBeInTheDocument();
+    rerender(
+      <QuestionPrompt
+        {...baseProps}
+        questions={[singleSelectQuestion]}
+        outcome="answered"
+        answers={{}}
+      />
+    );
+    expect(screen.getByText('Question answered')).toBeInTheDocument();
+    expect(screen.queryByText(/Reschedule the internal meeting/)).toBeNull();
+  });
+
   // Verifies multi-question pre-answered stacks each answer on its own line
   // (one "header / value" pair per row; legacy JSON multi-select tolerated).
   it('renders each answer on its own line for pre-answered questions (multi-question)', () => {

@@ -134,6 +134,28 @@ describe('questions', () => {
     });
   });
 
+  it('opens one question tool across a resend and closes it without copying the answer', async () => {
+    const mapped = mapServerRequest(question, noTurn);
+    if (!('kind' in mapped)) throw new Error('refused');
+    const broker = new CodexServerRequestBroker();
+    const emit = vi.fn();
+    const open = (jsonRpcId: number) =>
+      broker.open({ sessionId: 's', processKey: 'k', jsonRpcId, mapped, emit });
+    const original = open(8);
+    const replacement = open(9);
+    expect(broker.answerQuestion('s', 'q1', { '0': 'Blue' })).toBe('answered');
+    await expect(original).resolves.toEqual({ answers: {} });
+    await expect(replacement).resolves.toEqual({ answers: { color: { answers: ['Blue'] } } });
+    const tool = { toolCallId: 'q1', toolName: 'AskUserQuestion' };
+    const prompt = expect.objectContaining({ type: 'question_prompt' });
+    expect(emit.mock.calls.flat(2)).toEqual([
+      { type: 'tool_call_start', data: { ...tool, status: 'running' } },
+      prompt,
+      prompt,
+      { type: 'tool_call_end', data: { ...tool, status: 'complete' } },
+    ]);
+  });
+
   it('asking for a secret is not drawn; Codex hears nothing and the person is told', async () => {
     const h = makeAppServerHarness();
     harnesses.push(h);
@@ -147,7 +169,9 @@ describe('questions', () => {
       ctx.complete('completed');
     });
     const events = await h.run(h.request({ sessionId: 's1' }));
-    expect(events.some((e) => e.type === 'question_prompt')).toBe(false);
+    expect(events.some((e) => e.type === 'question_prompt' || e.type === 'tool_call_start')).toBe(
+      false
+    );
     expect(events).toContainEqual({
       type: 'system_status',
       data: { message: SECRET_QUESTION_NOTICE },
