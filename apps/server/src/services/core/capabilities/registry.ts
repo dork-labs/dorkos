@@ -44,9 +44,9 @@ import { ownerSkips, personReadsPastArea } from './context/person-read.js';
 import { callerBarContext } from './context/owner-authority.js';
 import { agentScope, surfaceContext } from './context/surface.js';
 import { notify } from './context/notify-observer.js';
-import { connectorGateFacts, resolveCallPermission } from './permission-enforcement.js';
+import { connectorGateFacts, resolveCallWithAppRows } from './approval-card/app-row-gate.js';
 import { principalTurnOf, withOutsideWordsReason } from './marked-turn-holds.js';
-import { heldPermission, refuseSpend, spendAskOnCard } from './spend-permission.js';
+import { askingAction, heldPermission, refuseSpend, spendAskOnCard } from './spend-permission.js';
 import { agentComputerActionRefusal, memberGateRuns } from '../agent-computer/hub-owned.js';
 import {
   capabilityCaller,
@@ -679,14 +679,17 @@ export function composeRegistry(
         // it passes `null` and the tier alone decides, exactly as before.
         const resolved = supplied.trusted
           ? null
-          : await resolveCallPermission({
-              action: capability,
-              input: parsed,
-              ...(supplied.identity ? { identity: supplied.identity } : {}),
-              ...(supplied.sessionId ? { sessionId: supplied.sessionId } : {}),
-              ...principalTurnOf(supplied.serverPrincipal),
-              ...connectorGateFacts(preflight),
-            });
+          : await resolveCallWithAppRows(
+              {
+                action: capability,
+                input: parsed,
+                ...(supplied.identity ? { identity: supplied.identity } : {}),
+                ...(supplied.sessionId ? { sessionId: supplied.sessionId } : {}),
+                ...principalTurnOf(supplied.serverPrincipal),
+                ...connectorGateFacts(preflight),
+              },
+              supplied.approvalToken
+            );
         // The person's own read on a capability's REST path passes an area a
         // person Blocked for agents, and only that (DOR-4978, `personReadsPastArea`).
         const personRead = personReadsPastArea(capability, supplied, resolved);
@@ -709,11 +712,7 @@ export function composeRegistry(
         // A call that ended across the awaits above spends no token and runs nothing (C10-5d).
         supplied.signal?.throwIfAborted();
         const { decision, remember } = packageReviews.gate({
-          // A read raises no card by its tier; a paid one that must ask does.
-          action:
-            spendAsks && escalated.action.tier === 'observe'
-              ? { ...escalated.action, tier: 'act' }
-              : escalated.action,
+          action: askingAction(escalated.action, permission, spendAsks),
           input: parsed,
           permission,
           ...approvalBoundTo(named, boundCaller, change),

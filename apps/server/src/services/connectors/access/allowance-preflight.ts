@@ -406,9 +406,15 @@ export function allowancePreflightFor(
   deps: AllowancePreflightDeps
 ): (
   principal: ServerPrincipalProof,
-  tool: AllowanceTool,
+  tool: AllowanceTool | 'connectors.execute_read',
   input: unknown
 ) => Promise<CapabilityPreflightResult> {
-  return (principal, tool, input) =>
-    preflightWithAllowance(deps, tool, ConnectorExecutionTargetSchema.parse(input), principal);
+  return async (principal, tool, input) => {
+    const target = ConnectorExecutionTargetSchema.parse(input);
+    if (tool !== 'connectors.execute_read') {
+      return preflightWithAllowance(deps, tool, target, principal);
+    }
+    const read = await deps.authorization.prepare({ capabilityId: tool, target, principal });
+    return preflightResultOf(read, deps.db);
+  };
 }

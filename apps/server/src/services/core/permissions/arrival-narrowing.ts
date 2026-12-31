@@ -10,6 +10,7 @@
  */
 import {
   PERMISSION_AREA_IDS,
+  isAppRowEntry,
   resolvePermission,
   stricterOutsideText,
   type AgentPermissions,
@@ -102,7 +103,7 @@ export function narrowArrivedPermissions(
   for (const [id, state] of Object.entries(stored.actions ?? {})) {
     const info = context.actions.get(id);
     if (!info?.area) {
-      if (state === 'allowed') droppedUnknown = true;
+      if (state === 'allowed' || widensAppRow(id, state)) droppedUnknown = true;
       else actions.set(id, state);
       continue;
     }
@@ -146,6 +147,14 @@ export function narrowArrivedPermissions(
   const held = holdActions(kept, undefined, context);
   const empty = !held.areas && !held.actions && !held.filesAndCommands && !held.outsideText;
   return { kept: empty ? undefined : held, dropped, droppedUnknown };
+}
+
+/**
+ * Whether a folder's own entry on a connected-app row could widen the agent. Its rows come before
+ * everyone's, so an Ask there would answer where everyone's says Blocked; only Blocked can't.
+ */
+function widensAppRow(id: string, state: PermissionState): boolean {
+  return state !== 'blocked' && isAppRowEntry(id);
 }
 
 /** The stricter of two states. */
@@ -261,7 +270,7 @@ export function stricterPermissions(
       // An action the catalog does not know has no default to compare with:
       // keep a one-sided entry only when it cannot widen the agent.
       const only = a ?? b;
-      result = only === 'allowed' ? null : only;
+      result = only === 'allowed' || (a && widensAppRow(id, a)) ? null : only;
     }
     if (result && (result === b || (result === a && a !== 'allowed'))) actions.set(id, result);
   }

@@ -34,7 +34,7 @@ Every permission is in one of three states:
 
 ## Areas
 
-Permissions come in areas, so you decide about a kind of work rather than about every tool one at a time. The list has two groups. **Everyday work** holds Rooms, Tasks & schedules, To-dos, Messages, Own chat, and Published pages. **Setup and tools** holds everything else, starting with Files & commands.
+Permissions come in areas, so you decide about a kind of work rather than about every tool one at a time. The list has three groups. **Everyday work** holds Rooms, Tasks & schedules, To-dos, Messages, Own chat, and Published pages. **Connected apps** holds the apps you connected, like Gmail or Linear. **Setup and tools** holds everything else, starting with Files & commands.
 
 | Area                  | What it covers                                                                |
 | --------------------- | ----------------------------------------------------------------------------- |
@@ -77,7 +77,35 @@ Some actions show the change before and after, such as changing which model an a
 
 An Allowed area covers ordinary removals too. Some actions still need a separate decision, including actions that run code from an outside folder or arm unattended work. For those actions, an area-level Allowed is not enough. The **Why?** link explains which rule applies. A caller DorkOS cannot identify, or a turn started by someone else's message in a room, Telegram or Slack, can face extra checks too.
 
-Ask never stops an action that only reads, like listing schedules. Only Blocked does. When an area set to Ask holds an action like that, the open row says **"Reads don't ask."**
+In an area, Ask never stops an action that only reads, like listing schedules. Only Blocked does. When an area set to Ask holds an action like that, the open row says **"Reads don't ask."** [Connected apps](#connected-apps) are different: Read has its own row, and Ask there shows a card for every read.
+
+### Connected apps
+
+Each app you connect has its own rows, one for each kind of action:
+
+- **Read**: look at things there.
+- **Add and change**: make something, or change what is there.
+- **Send or share**: send a message, or share something with other people.
+- **Delete**: remove something.
+- **Spend money**: only on apps with actions that cost money.
+
+Each app also has one switch that sets Read, Add and change, Send or share, and Delete together. Block and Ask save right away, and you can press **Undo**. Allow first shows you what will change. On **Every app**, that includes apps you connect later. When the rows differ, the switch shows no choice. **Spend money** is always set on its own, and it asks every time until you set a limit.
+
+**Every app** comes first. An account follows it until you set that account on its own, so a new app needs no setup. An agent can be set apart too: open its Permissions page. What you set for one agent comes before what you set for everyone.
+
+Until you set a row, nothing changes from how apps worked before, with one exception: if DorkOS can't read your saved permissions, it refuses app actions until it can. The switch shows what your preset does, and a line under it says which chats differ. For example, "Chats below Full autonomy still ask." Choose **Allow for them too** to Allow it in those chats.
+
+- **Block** stops the action in every chat, at every autonomy level.
+- **Ask** shows you a card every time, at every autonomy level.
+- **Allow** runs it without a card. An agent still needs access to the account, which you give on the [Connections](/docs/connections) page. A chat that read text from outside your team can still ask. For an agent you didn't make, only an Allow set for that one agent counts.
+
+Some actions fit two rows, like a change to money, keys or people. They follow the stricter one, so set both rows to Allow if you want them to run.
+
+**Wait 60 seconds before high-risk actions** is on until you turn it off. While it is on, an Allowed action that can't be taken back waits a minute first, and anyone can [cancel it](/docs/connections#high-risk-actions-wait-60-seconds). Rows you haven't set still wait when it's off. Only a person can change this switch.
+
+An agent can set one of these rows to Blocked, and nothing else. In Codex, a chat below Full autonomy can still show Codex's own card for a change. A mini app that reads an app has its own approval, so these rows don't change it.
+
+When you disconnect an account, its rows are cleared, anything Blocked too.
 
 ### Files & commands
 

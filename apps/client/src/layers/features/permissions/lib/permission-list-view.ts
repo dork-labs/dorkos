@@ -6,11 +6,13 @@
  *
  * @module features/permissions/lib/permission-list-view
  */
-import type {
-  PermissionActionEntry,
-  PermissionAreaEntry,
-  PermissionState,
-  PermissionsResponse,
+import {
+  SKIP_WAIT_ID,
+  type AppRows,
+  type PermissionActionEntry,
+  type PermissionAreaEntry,
+  type PermissionState,
+  type PermissionsResponse,
 } from '@dorkos/shared/permissions';
 import { STATE_LABEL } from './permission-copy';
 
@@ -283,6 +285,19 @@ export function filesChangeCount(files: PermissionsResponse['filesAndCommands'])
 }
 
 /**
+ * How many of the counted changes the connected-app rows show.
+ *
+ * @param apps - The server's answer, or `undefined` from a server without these rows.
+ * @param own - What everyone's settings name.
+ */
+function appChangesListed(apps: AppRows | undefined, own: OwnSettings): number {
+  if (!apps) return 0;
+  const listed = [apps.every, ...apps.accounts.map((account) => account.rows)].flat();
+  const ids = new Set([...listed.map((row) => row.id), SKIP_WAIT_ID]);
+  return [...own.actions].filter((id) => ids.has(id)).length;
+}
+
+/**
  * How many counted changes have no row to show them, like one for a tool whose
  * extension is off. The count beside the preset includes them, so the list says so.
  *
@@ -294,6 +309,7 @@ export function changesWithoutRow(overview: PermissionsResponse): number {
   const listed =
     areas.filter((area) => own.areas.has(area.id)).length +
     areas.flatMap((area) => area.actions).filter((action) => own.actions.has(action.id)).length +
-    filesChangeCount(overview.filesAndCommands);
+    filesChangeCount(overview.filesAndCommands) +
+    appChangesListed(overview.apps, own);
   return Math.max(0, overview.changeCount - listed);
 }

@@ -27,6 +27,7 @@ export interface ConnectorAuthorityCleanupServiceOptions {
 export class ConnectorAuthorityCleanupService implements ConnectorAuthorityCleanupPort {
   private readonly db: Db;
   private readonly now: () => Date;
+  private connectionRemoved: (connectionId: string) => void = () => {};
 
   /**
    * Construct the cleanup service.
@@ -36,6 +37,15 @@ export class ConnectorAuthorityCleanupService implements ConnectorAuthorityClean
   constructor(options: ConnectorAuthorityCleanupServiceOptions) {
     this.db = options.db;
     this.now = options.now ?? (() => new Date());
+  }
+
+  /**
+   * Hear about each account once it is disconnected and its pending authority is gone.
+   *
+   * @param listener - Called with the connection's id, again for a disconnect asked for again.
+   */
+  onConnectionRemoved(listener: (connectionId: string) => void): void {
+    this.connectionRemoved = listener;
   }
 
   /** Revoke pending authority for one removed stable agent. */
@@ -105,6 +115,7 @@ export class ConnectorAuthorityCleanupService implements ConnectorAuthorityClean
         .where(eq(connectorReconciliationPreviews.connectionId, input.connectionId))
         .run();
     });
+    this.connectionRemoved(input.connectionId);
   }
 
   private revoke(input: {

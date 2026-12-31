@@ -5,8 +5,10 @@
  * the tool's own preflight as the turn's own principal and the DorkOS gate's own rule
  * (`core/prompts/should-ask.ts` `allowanceAllows`): one decision, not a second copy.
  *
- * Only `connectors.execute_write` and `connectors.execute_destructive`, by both names each can reach
- * the gate under, and only where the
+ * The same question covers the owner's connected-app rows (`core/prompts/app-row-decision.ts`): a
+ * call a saved row decides shows no card here, because DorkOS's gate runs, asks or refuses it.
+ *
+ * Only the connector execute tools, by both names each can reach the gate under, and only where the
  * card would show: never in Plan, where a person asked for no changes. At Never ask, which calls no
  * `canUseTool`, only the held turn's hook asks here, so that its own question beside a kept rule
  * does not refuse a write the allowance covers (`held-turn-hook.ts`). The execute tools never join the safe lists in
@@ -20,9 +22,15 @@ import { inSessionToolName } from '../../../core/tool-names/tool-names.js';
 import type { ServerPrincipalProof } from '../../../core/connections-lease/index.js';
 import { gatePermissionMode, type CeilingedMode } from '../turn-permission.js';
 
-/** The two tools, by both names Claude Code may hand the gate. */
+/** The tools, by both names Claude Code may hand the gate. */
 const TOOLS: ReadonlyMap<string, AllowanceCardTool> = new Map(
-  (['connectors.execute_write', 'connectors.execute_destructive'] as const).flatMap((tool) => [
+  (
+    [
+      'connectors.execute_read',
+      'connectors.execute_write',
+      'connectors.execute_destructive',
+    ] as const
+  ).flatMap((tool) => [
     [inSessionToolName(tool), tool] as const,
     [inSessionToolName(tool.replace('.', '_')), tool] as const,
   ])

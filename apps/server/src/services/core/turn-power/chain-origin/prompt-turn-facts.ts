@@ -6,9 +6,14 @@
  */
 export { originRecordOf } from './origin-records.js';
 export { turnKeyOf, turnMomentOf, turnStartedAs } from './turn-moment.js';
-export { turnHasNobodyToAsk } from '../full-autonomy.js';
+export { choseFullAutonomy, turnHasNobodyToAsk } from '../full-autonomy.js';
 export { carriedSourceKey } from '../mark-record/mark-source.js';
 export { ownerMadeAgentAt } from '../mark-record/trusted-sources.js';
-export { turnReadOutsideWords } from '../outsider-turn.js';
+export {
+  chatKeyLimit,
+  keptGateHolds,
+  turnReadOutsideWords,
+  wholeChatIsClean,
+} from '../outsider-turn.js';
 export { lastTurnLevelOf } from '../turn-levels.js';
 export { chainOriginOf, chatEverSources } from '../turn-start-marks.js';

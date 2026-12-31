@@ -4,6 +4,7 @@
  *
  * @module services/core/capabilities/approval-card/tier-decision
  */
+import type { ApprovalServiceAction } from '@dorkos/shared/approval-schemas';
 import type { RequestField } from '@dorkos/shared/approval-request';
 import type { ActionConsent, CapabilitySource, CapabilityTier } from '@dorkos/shared/capabilities';
 import type { PermissionAreaId, PermissionSource } from '@dorkos/shared/permissions';
@@ -183,9 +184,10 @@ export type GrantedApproval =
     }
   /**
    * The action's permission resolved to Allowed, so it ran without a card. The
-   * source says which layer allowed it (spec `agent-permissions` D6).
+   * source says which layer allowed it (spec `agent-permissions` D6). A connected-app row's Allowed
+   * is bound to the call's authority too, and only such a grant runs a high-risk app action.
    */
-  | { via: 'permission'; source: PermissionSource }
+  | { via: 'permission'; source: PermissionSource; authorityBindingDigest?: string }
   /**
    * A connected-app action waited out its cancel window and nobody cancelled it (spec
    * `trusted-by-default-flip` §5.6), bound to its authority: the broker refuses it elsewhere.
@@ -259,6 +261,8 @@ export interface TierEnforcementAttempt {
    * Recorded on the audit line so "why was this refused" names the layer.
    */
   permission?: { state: CallPermission['state']; source: PermissionSource };
+  /** The connected-app action an Allowed let through, so the line names it and not the tool. */
+  serviceAction?: Pick<ApprovalServiceAction, 'actionName' | 'serviceName' | 'accountLabel'>;
 }
 
 /** A person whose call the gate decided: their account, or none while login is off. */
@@ -296,4 +300,23 @@ export interface CapabilityBatch {
   readonly inputs: readonly unknown[];
   /** Build the card. Run only when somebody must be asked. */
   readonly card: () => Promise<CapabilityBatchCard>;
+}
+
+/**
+ * The grant a settings Allowed gives, bound to the call's authority when a connected-app row is
+ * what allowed it.
+ *
+ * @param permission - The resolved Allowed permission.
+ * @param digest - The connected-app call's authority digest, when it has one.
+ */
+export function settingsGrant(
+  permission: { readonly source: PermissionSource; readonly appRowAllows?: true },
+  digest: string | undefined
+): Extract<GrantedApproval, { via: 'permission' }> {
+  const bound = permission.appRowAllows && digest !== undefined;
+  return {
+    via: 'permission',
+    source: permission.source,
+    ...(bound ? { authorityBindingDigest: digest } : {}),
+  };
 }

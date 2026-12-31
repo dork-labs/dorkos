@@ -8,6 +8,9 @@ export {
   carriedSourceKey,
   chainOriginOf,
   chatEverSources,
+  chatKeyLimit,
+  choseFullAutonomy,
+  keptGateHolds,
   lastTurnLevelOf,
   originRecordOf,
   ownerMadeAgentAt,
@@ -16,4 +19,5 @@ export {
   turnMomentOf,
   turnReadOutsideWords,
   turnStartedAs,
+  wholeChatIsClean,
 } from '../turn-power/chain-origin/prompt-turn-facts.js';

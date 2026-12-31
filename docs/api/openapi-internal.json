@@ -57918,6 +57918,9 @@
             "enum": [
               true
             ]
+          },
+          "apps": {
+            "$ref": "#/components/schemas/PermissionAppRows"
           }
         },
         "required": [

@@ -13696,6 +13696,9 @@
                 ]
               }
             ]
+          },
+          "apps": {
+            "$ref": "#/components/schemas/PermissionAppRows"
           }
         },
         "required": [
@@ -13976,6 +13979,144 @@
         "required": [
           "stop",
           "source"
+        ]
+      },
+      "PermissionAppRows": {
+        "type": "object",
+        "properties": {
+          "every": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PermissionAppRow"
+            }
+          },
+          "accounts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "connectionId": {
+                  "type": "string"
+                },
+                "app": {
+                  "type": "string"
+                },
+                "account": {
+                  "type": "string"
+                },
+                "rows": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PermissionAppRow"
+                  }
+                }
+              },
+              "required": [
+                "connectionId",
+                "app",
+                "account",
+                "rows"
+              ]
+            }
+          },
+          "waits": {
+            "type": "boolean"
+          },
+          "networkOpen": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "every",
+          "accounts",
+          "waits",
+          "networkOpen"
+        ]
+      },
+      "PermissionAppRow": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "read",
+              "change",
+              "send",
+              "delete",
+              "spend"
+            ]
+          },
+          "own": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PermissionState"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "shows": {
+            "$ref": "#/components/schemas/PermissionState"
+          },
+          "from": {
+            "type": "string",
+            "enum": [
+              "agent",
+              "agent-every-app",
+              "everyone",
+              "everyone-every-app",
+              "preset"
+            ]
+          },
+          "level": {
+            "type": "string",
+            "enum": [
+              "below-full-asks",
+              "full-runs",
+              "full-asks-when-risky"
+            ]
+          },
+          "everyone": {
+            "$ref": "#/components/schemas/PermissionState"
+          },
+          "differs": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "agentId": {
+                  "type": "string"
+                },
+                "agentName": {
+                  "type": "string"
+                },
+                "state": {
+                  "$ref": "#/components/schemas/PermissionState"
+                },
+                "entryId": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "agentId",
+                "agentName",
+                "state",
+                "entryId"
+              ]
+            }
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "own",
+          "shows",
+          "from",
+          "differs"
         ]
       },
       "PatchAgentPermissionsBody": {

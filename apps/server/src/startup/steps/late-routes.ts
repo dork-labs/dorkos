@@ -32,6 +32,7 @@ import { bootProgress } from '../boot-watch/boot-progress.js';
 import { startMarketplace } from '../marketplace.js';
 import { TerminalManager } from '../../services/terminal/index.js';
 import { wireToolsStep } from '../wire-tools/index.js';
+import { clearRowsOnDisconnect } from './permissions/app-rows-wiring.js';
 import type { WireMcpTasksAndSkillsResult } from './mcp-tasks-skills.js';
 import type { WireRoomsResult } from './rooms.js';
 import type { ClaimDataDirectoryResult } from './data-directory.js';
@@ -66,6 +67,7 @@ export interface MountLateRoutesInput {
   mountedRouters: string[];
   activityService: WireCoreStoresResult['activityService'];
   permissionService: MountCoreRoutesResult['permissionService'];
+  connectorAuthorityCleanup: WireCoreStoresResult['connectorAuthorityCleanup'];
   notificationService: WireSessionServicesResult['notificationService'];
   pushSubscriptions: WireSessionServicesResult['pushSubscriptions'];
   webPushChannel: WireSessionServicesResult['webPushChannel'];
@@ -95,6 +97,7 @@ export async function mountLateRoutes(refs: ServerRefs, built: MountLateRoutesIn
     mountedRouters,
     activityService,
     permissionService,
+    connectorAuthorityCleanup,
     notificationService,
     pushSubscriptions,
     webPushChannel,
@@ -105,6 +108,7 @@ export async function mountLateRoutes(refs: ServerRefs, built: MountLateRoutesIn
     resolvedBoundary,
     relayEnabled,
   } = built;
+  clearRowsOnDisconnect(connectorAuthorityCleanup, permissionService);
   // The team roster — one READ of every identity on this install (ADR
   // 260806-222535). Always mounted, and mounted even when the mesh did not
   // start: the person reading the page is on the roster, so a missing agent

@@ -64,7 +64,12 @@ import type {
 } from '../../core/capabilities/registry.js';
 import type { GrantedApproval } from '../../core/capabilities/tier-enforcement.js';
 import { CapabilityToolError } from '../../core/capabilities/mcp-envelope.js';
-import { permissionGateSources } from '../../core/capabilities/permission-enforcement.js';
+import {
+  appRowDecision,
+  connectorGateFacts,
+  permissionGateSources,
+  takeHandedOnRowCall,
+} from '../../core/capabilities/permission-enforcement.js';
 import {
   getAgentIdentityService,
   type AgentIdentity,
@@ -76,6 +81,9 @@ import { marksOfLevel } from '../../core/turn-power/turn-marks.js';
 import { isLanAccessOpen } from '../../core/lan-access/lan-trust.js';
 import { isServerPrincipal } from '../principal/server-principal.js';
 import type { DestructiveHoldService, HoldRequester } from './destructive-hold.js';
+
+// For `app-rows/app-row-window.ts`, which asks the owner's connected-app rows before this window.
+export { appRowDecision, connectorGateFacts, permissionGateSources, takeHandedOnRowCall };
 
 /** A hold the registry runs instead of the approval card. */
 export type CancelWindowHold = () => Promise<Extract<GrantedApproval, { via: 'hold' }>>;
@@ -282,6 +290,8 @@ async function stillEligible(
  * @param context - The invocation context the surface supplied.
  * @param preflight - The connector preflight's result for this call.
  * @param sources - What eligibility reads; the live server by default.
+ * @param rowsLetItRun - Asked when the time is up: whether the owner's connected-app rows, changed
+ *   during the wait perhaps, still leave the call to these rules.
  * @returns The wait to run; {@link NETWORK_KEEPS_CARD} or {@link OUTSIDE_WORDS_KEEP_CARD} when open
  *   network access or the turn's outside text is the one reason it keeps the card, so the card
  *   can say so; or `undefined`.
@@ -290,7 +300,8 @@ export async function cancelWindowFor(
   holds: DestructiveHoldService | undefined,
   context: CapabilityInvocationContext,
   preflight: CapabilityPreflightResult,
-  sources: HoldEligibilitySources = LIVE_SOURCES
+  sources: HoldEligibilitySources = LIVE_SOURCES,
+  rowsLetItRun: () => Promise<boolean> = async () => true
 ): Promise<
   CancelWindowHold | typeof NETWORK_KEEPS_CARD | typeof OUTSIDE_WORDS_KEEP_CARD | undefined
 > {
@@ -304,6 +315,34 @@ export async function cancelWindowFor(
       ? OUTSIDE_WORDS_KEEP_CARD
       : undefined;
   }
+  return startWindow(
+    holds,
+    context,
+    preflight,
+    requester,
+    async () => (await stillEligible(context, preflight, sources)) && (await rowsLetItRun())
+  );
+}
+
+/**
+ * Tell everyone and start the 60 seconds, for a call already found eligible.
+ *
+ * @param holds - The server's hold service.
+ * @param context - The invocation context the surface supplied.
+ * @param preflight - The connector preflight's result for this call.
+ * @param requester - The agent the call is held for.
+ * @param mayStillRun - Asked when the time is up; anything but yes and nothing runs.
+ * @returns The wait to run, or `undefined` when nobody could be told, so the call keeps its card.
+ */
+export async function startWindow(
+  holds: DestructiveHoldService,
+  context: CapabilityInvocationContext,
+  preflight: CapabilityPreflightResult,
+  requester: HoldRequester,
+  mayStillRun: () => Promise<boolean>
+): Promise<CancelWindowHold | undefined> {
+  const action = preflight.approvalServiceAction;
+  if (!action) return undefined;
   const started = await holds.start({
     requester,
     action: { actionName: action.actionName, serviceName: action.serviceName },
@@ -318,7 +357,7 @@ export async function cancelWindowFor(
     const end = await ended;
     let cancelledBy: string | undefined;
     if (end.outcome === 'elapsed') {
-      if (await stillEligible(context, preflight, sources)) {
+      if (await mayStillRun()) {
         const released = await holds.release(holdId);
         if (released.ok) return { via: 'hold', holdId, authorityBindingDigest };
         cancelledBy = released.cancelledBy;

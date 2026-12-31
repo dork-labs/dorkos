@@ -1,6 +1,6 @@
 import { Fragment, useId, useRef, useState, type ReactNode } from 'react';
 import { Search } from 'lucide-react';
-import type { PermissionActionEntry } from '@dorkos/shared/permissions';
+import type { AppRows, PermissionActionEntry } from '@dorkos/shared/permissions';
 import {
   useAgentPermissions,
   usePermissions,
@@ -21,6 +21,7 @@ import {
   type OwnSettings,
 } from '../lib/permission-list-view';
 import { AgentAreaRow, DefaultAreaRow } from './AreaRows';
+import { connectedAppRows } from './apps/ConnectedApps';
 import { AgentFilesAndCommandsRow } from './FilesAndCommandsRow';
 import { AgentOutsideTextRow } from './OutsideTextRow';
 
@@ -71,11 +72,14 @@ function RowGroup({
 }
 
 /**
- * The search box and the two groups under it, the same for either layer. The
+ * The search box and the groups under it, the same for either layer. The
  * search is never saved.
  */
 function GroupedRows<T extends ListedArea & { kind: string }>({
   areas,
+  apps,
+  scope,
+  who = 'everyone',
   own,
   headingLevel,
   onlyChanges = false,
@@ -85,6 +89,11 @@ function GroupedRows<T extends ListedArea & { kind: string }>({
 }: {
   /** Every area, in the server's order. */
   areas: readonly T[];
+  /** The connected-app rows; a server without them sends none. */
+  apps: AppRows | undefined;
+  scope: PermissionScope;
+  /** Whose list it is, in words: an agent's name, or everyone. */
+  who?: string;
   own: OwnSettings;
   headingLevel: 3 | 4;
   onlyChanges?: boolean;
@@ -94,6 +103,7 @@ function GroupedRows<T extends ListedArea & { kind: string }>({
   renderArea: (row: ListedRow<T>) => ReactNode;
 }) {
   const [query, setQuery] = useState('');
+  const [allAccounts, setAllAccounts] = useState(false);
   const search = useRef<HTMLInputElement>(null);
   // Resetting a row under "Show changes" takes the row away, and its focus with it.
   const focusFallback = useFocusFallback(search);
@@ -127,7 +137,17 @@ function GroupedRows<T extends ListedArea & { kind: string }>({
     showFiles ? <Fragment key="files">{renderFiles(rowFor('files', searching))}</Fragment> : null,
     ...rows(groups.setup),
   ];
-  const nothingFound = searching && ![...everyday, ...setup].some(Boolean);
+  const connected = apps
+    ? connectedAppRows({
+        apps,
+        scope,
+        who,
+        filter: { query, onlyChanges },
+        rowFor,
+        fold: { all: allAccounts, onShowAll: setAllAccounts },
+      })
+    : [];
+  const nothingFound = searching && ![...everyday, ...connected, ...setup].some(Boolean);
 
   return (
     <div className="space-y-4" {...focusFallback}>
@@ -169,6 +189,9 @@ function GroupedRows<T extends ListedArea & { kind: string }>({
       <RowGroup title="Everyday work" level={headingLevel}>
         {everyday}
       </RowGroup>
+      <RowGroup title="Connected apps" level={headingLevel}>
+        {connected}
+      </RowGroup>
       <RowGroup title="Setup and tools" level={headingLevel}>
         {setup}
       </RowGroup>
@@ -179,7 +202,7 @@ function GroupedRows<T extends ListedArea & { kind: string }>({
 /**
  * Every permission area, for one layer: the defaults everyone follows, or one
  * agent's own settings on top of them. The rows come from the server's list, in
- * two groups, and start closed; a search opens what it finds. An agent's list
+ * groups, and start closed; a search opens what it finds. An agent's list
  * starts with its Outside text row; the default layer's has its own place on the
  * Settings page. When a refresh fails, the last answer stays under the error.
  *
@@ -201,6 +224,8 @@ export function PermissionList({ scope, onlyChanges = false, renderFiles }: Perm
         {failed}
         <GroupedRows
           areas={data.areas}
+          apps={data.apps}
+          scope={scope}
           own={ownSettings(data.defaults)}
           headingLevel={4}
           onlyChanges={onlyChanges}
@@ -229,6 +254,9 @@ export function PermissionList({ scope, onlyChanges = false, renderFiles }: Perm
       <AgentOutsideTextRow agentId={scope.agentId} />
       <GroupedRows
         areas={data.areas}
+        apps={data.apps}
+        scope={scope}
+        who={data.agentName}
         own={ownSettings(data.overrides)}
         headingLevel={3}
         renderFiles={(row) => (

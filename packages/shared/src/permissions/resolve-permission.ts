@@ -130,8 +130,14 @@ function isState(value: unknown): value is PermissionState {
   return typeof value === 'string' && (PERMISSION_STATES as readonly string[]).includes(value);
 }
 
-/** Own-property read, so an id like `__proto__` never reaches the prototype. */
-function own(
+/**
+ * One saved state by its key, or `undefined` when there is none or it isn't a state. An own-property
+ * read, so an id like `__proto__` never reaches the prototype.
+ *
+ * @param record - The saved entries.
+ * @param key - The action's or area's id.
+ */
+export function ownState(
   record: Readonly<Record<string, PermissionState>> | undefined,
   key: string | undefined
 ): PermissionState | undefined {
@@ -149,7 +155,7 @@ function fromPreset(input: ResolvePermissionInput): {
   actionLevel: boolean;
 } {
   const table = presetTableFor(input.config.preset);
-  const actionState = own(table.actions, input.actionId);
+  const actionState = ownState(table.actions, input.actionId);
   if (actionState) return { state: actionState, source: 'preset', actionLevel: true };
   return { state: table.areas[input.area], source: 'preset', actionLevel: false };
 }
@@ -179,10 +185,10 @@ export function resolvePermission(input: ResolvePermissionInput): ResolvedPermis
   let source: PermissionSource;
   let actionLevel: boolean;
 
-  const agentAction = own(agent?.actions, actionId);
-  const agentArea = own(agent?.areas, area);
-  const defaultAction = own(config.defaults.actions, actionId);
-  const defaultArea = own(config.defaults.areas, area);
+  const agentAction = ownState(agent?.actions, actionId);
+  const agentArea = ownState(agent?.areas, area);
+  const defaultAction = ownState(config.defaults.actions, actionId);
+  const defaultArea = ownState(config.defaults.areas, area);
   if (agentAction) {
     [state, source, actionLevel] = [agentAction, 'agent-action', true];
   } else if (agentArea) {

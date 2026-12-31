@@ -76,8 +76,26 @@ export function spendAskOnCard(
   if (!spend) return {};
   const only =
     !resolved?.forOutsideWords &&
+    !resolved?.appRowAsks &&
     (tier === 'observe' || (tier === 'act' && resolved?.state !== 'ask'));
   return { spendAsk: { reason: spend.reason, only } };
+}
+
+/**
+ * The action a call is gated as. A read raises no card by its tier; a paid one that must ask does,
+ * and so does one the owner's connected-app rows set to Ask.
+ *
+ * @param action - The action the call reached.
+ * @param permission - The permission it is gated on.
+ * @param spendAsks - Whether it is a paid run that must ask.
+ */
+export function askingAction(
+  action: EscalatedCapabilityCall['action'],
+  permission: CallPermission | null,
+  spendAsks: boolean
+): EscalatedCapabilityCall['action'] {
+  const asks = spendAsks || permission?.appRowAsks === true;
+  return asks && action.tier === 'observe' ? { ...action, tier: 'act' } : action;
 }
 
 /**

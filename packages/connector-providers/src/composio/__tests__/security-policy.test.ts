@@ -95,6 +95,7 @@ describe('Composio access-level security policy', () => {
       'WRITE_INCLUDES_DELETES',
       'classifyComposioAction',
       'isAccountReachAction',
+      'isPlainDelete',
     ]);
     expect(policy.WRITE_INCLUDES_DELETES).toBe(false);
     expect(
