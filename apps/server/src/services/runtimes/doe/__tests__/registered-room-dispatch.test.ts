@@ -221,6 +221,11 @@ describe.skipIf(process.platform === 'win32')('registered Doe room dispatch', ()
       });
       stream = roomStream;
       await roomStream.ready;
+      // Send a burst after setup. Only the trigger belongs on the user channel.
+      const prior = 'The plan needs a weather backup.';
+      const earlier = addressed
+        ? await call<{ entryId: string }>('POST', prefix + '/entries', 202, { text: prior })
+        : undefined;
       const text = addressed
         ? '@' + seat.author.handle + ' Please give the room a short plan.'
         : 'The planning window is tomorrow.';
@@ -244,7 +249,16 @@ describe.skipIf(process.platform === 'win32')('registered Doe room dispatch', ()
         { timeout: ROOM_SETTLEMENT_MS }
       );
       expect(wire.paths).toEqual(['/v1/chat/completions']);
-      expect(JSON.stringify(wire.bodies[0]?.messages)).toContain(text);
+      const messages = wire.bodies[0]?.messages as Array<{ role: string; content: unknown }>;
+      const blocks = messages.flatMap(({ role, content }) =>
+        role === 'system' && typeof content === 'string'
+          ? (content.match(/^<room_context>$[\s\S]*?^<\/room_context>$/gm) ?? [])
+          : []
+      );
+      expect(blocks).toHaveLength(1);
+      expect(blocks[0]?.includes(accepted.entryId)).toBe(true);
+      if (earlier) expect(blocks[0]?.includes(prior)).toBe(true);
+      expect(messages.filter(({ role }) => role === 'user')).toMatchObject([{ content: text }]);
       const busy = await call<RoomWithRoster>('GET', prefix, 200);
       expect(busy.workingAgents).toEqual([expect.objectContaining({ authorId: seat.authorId })]);
       wire.release();
@@ -318,22 +332,23 @@ describe.skipIf(process.platform === 'win32')('registered Doe room dispatch', ()
       expect(trigger?.mentions).toEqual(addressed ? [seat.authorId] : []);
       expect(JSON.stringify(timeline)).not.toContain(PRIVATE_REPLY);
       const sent = timeline.filter(({ id }) => !before.some((entry) => entry.id === id));
-      const roomToolReplies = sent.filter(({ id }) => id !== accepted.entryId);
-      // The room adds its own receipt and clears it before the turn's done signal.
+      const received = earlier ? [earlier.entryId, accepted.entryId] : [accepted.entryId];
+      const roomToolReplies = sent.filter(({ id }) => !received.includes(id));
+      // Each gathered post gets its own receipt. Both clear before the turn's done signal.
       expect(
         roomStream
           .frames()
           .filter(({ event }) => event === 'reaction')
           .map(({ data }) => data)
       ).toEqual([
-        {
+        ...received.map((entryId) => ({
           type: 'reaction',
-          entryId: accepted.entryId,
+          entryId,
           reactions: [
             { emoji: ROOM_RECEIPT_EMOJI, authorIds: [seat.authorId], firstAt: expect.any(String) },
           ],
-        },
-        { type: 'reaction', entryId: accepted.entryId, reactions: [] },
+        })),
+        ...received.map((entryId) => ({ type: 'reaction', entryId, reactions: [] })),
       ]);
       if (addressed) {
         expect(roomToolReplies).toEqual([
