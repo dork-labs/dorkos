@@ -19,6 +19,7 @@
  *
  * @module services/runtimes/claude-code/folder-settings/folder-instructions
  */
+import { realpathSync } from 'node:fs';
 import path from 'node:path';
 import { joinInstructionFiles } from '../../shared/project-files/instruction-files.js';
 
@@ -31,6 +32,19 @@ function chainTo(dir: string): string[] {
   }
 }
 
+// The caller checks real paths. Match the same home in the supplied chain
+// when an ancestor has a different spelling, e.g. /var and /private/var.
+// Never resolve away a link within the home or the home entry itself.
+function homeInChain(chain: string[], home: string): string | undefined {
+  if (chain.includes(home)) return home;
+  try {
+    const actual = realpathSync.native(home);
+    return chain.find((folder) => realpathSync.native(folder) === actual);
+  } catch {
+    return undefined;
+  }
+}
+
 /**
  * The text of the instruction files a held launch would otherwise lose, each
  * headed by its path, or `undefined` when there are none.
@@ -39,12 +53,14 @@ function chainTo(dir: string): string[] {
  * @param home - The registered agent home.
  */
 export function folderInstructions(cwd: string, home: string): string | undefined {
-  const resolvedHome = path.resolve(home);
+  const chain = chainTo(cwd);
+  const resolvedHome = homeInChain(chain, path.resolve(home));
+  if (!resolvedHome) return;
   const files: string[] = [];
-  for (const dir of chainTo(cwd)) {
+  for (const dir of chain) {
     files.push(path.join(dir, 'CLAUDE.md'));
     const inHome = dir === resolvedHome || dir.startsWith(`${resolvedHome}${path.sep}`);
     if (inHome) files.push(path.join(dir, '.claude', 'CLAUDE.md'));
   }
-  return joinInstructionFiles(files);
+  return joinInstructionFiles(files, resolvedHome);
 }
