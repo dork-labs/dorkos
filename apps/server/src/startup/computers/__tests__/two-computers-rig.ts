@@ -170,6 +170,7 @@ export class TestHome {
     installRunRecord(db, {
       epoch: 'home-boot',
       ownerHolds: () => true,
+      agentHome: () => (id) => this.agents.get(id),
       onResumed: (listener) => agentPause()?.onResumed(listener) ?? (() => {}),
       ...runStartSources(db, refs),
       handlers: { staysOn: chatStaysOnNow },
