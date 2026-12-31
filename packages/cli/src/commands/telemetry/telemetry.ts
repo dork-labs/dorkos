@@ -9,7 +9,9 @@
  * effective state, flagging when an env kill switch (`DO_NOT_TRACK` /
  * `DORKOS_TELEMETRY_DISABLED`) overrides config. `enable`/`disable` write the
  * config flags (all channels, or one via `--channel`) and record the shared
- * `userHasDecided` gate so the first-run consent prompt never reappears.
+ * `userHasDecided` gate so the first-run consent prompt never reappears. Both
+ * leave a record of what changed. `enable` is refused in an agent's shell: only
+ * a person can turn sharing on. `disable` and `status` work there.
  *
  * The command handlers (`runTelemetry*`) are server-free and side-effect-free
  * beyond the injected {@link ConfigStore} and IO, so they unit-test without a
@@ -43,6 +45,12 @@ import {
 import { TELEMETRY_CLI_CHOICE_FILENAME } from '@dorkos/shared/telemetry-product-events';
 import { channelDefaultOfKind, cliDistribution } from '../../lib/distribution.js';
 import type { ConfigStore } from '../../config-commands.js';
+import {
+  createServerConfigWriter,
+  recordSettingsChange,
+  refuseInAgentShell,
+  type CliConfigWriter,
+} from '../../config-write.js';
 
 /** A user-facing telemetry channel name (as typed after `--channel`). */
 export type TelemetryChannel = 'install' | 'heartbeat' | 'errors' | 'usage';
@@ -347,7 +355,7 @@ this config.
 
 Subcommands:
   status                 Show each channel's state and any env override
-  enable [--channel C]   Turn on all channels, or just one
+  enable [--channel C]   Turn on all channels, or just one (only a person can)
   disable [--channel C]  Turn off all channels, or just one
 
 Channels (C): install | heartbeat (the daily ping) | errors | usage
@@ -413,25 +421,36 @@ function parseChannelArgs(args: readonly string[]): {
  * {@link runTelemetryDispatcher} does once it has a config store.
  *
  * @param deps - Config store, environment, and output sink.
+ * @param writer - Where the record of an `enable` or `disable` goes.
  * @param subcommand - `status`, `enable` or `disable`.
  * @param subArgs - The argv slice following the subcommand.
  * @returns The intended process exit code.
  */
-function runTelemetryCommand(
+async function runTelemetryCommand(
   deps: TelemetryDeps,
+  writer: Pick<CliConfigWriter, 'record'>,
   subcommand: string,
   subArgs: readonly string[]
-): number {
+): Promise<number> {
   if (subcommand === 'status') return runTelemetryStatus(deps);
   if (subcommand === 'enable' || subcommand === 'disable') {
+    if (subcommand === 'enable') await refuseInAgentShell('dorkos telemetry enable', writer);
     const { channel, error } = parseChannelArgs(subArgs);
     if (error) {
       deps.io.error(error);
       return 1;
     }
-    return subcommand === 'enable'
-      ? runTelemetryEnable(deps, channel)
-      : runTelemetryDisable(deps, channel);
+    const run = subcommand === 'enable' ? runTelemetryEnable : runTelemetryDisable;
+    await recordSettingsChange(
+      writer,
+      deps.store,
+      {
+        command: `dorkos telemetry ${subcommand}`,
+        asked: channel ? [`telemetry.${CHANNEL_META[channel].configKey}`] : [],
+      },
+      () => run(deps, channel)
+    );
+    return 0;
   }
   deps.io.error(`Unknown telemetry subcommand: ${subcommand}`);
   deps.io.error('Usage: dorkos telemetry <status|enable|disable>');
@@ -469,7 +488,7 @@ export async function runTelemetryDispatcher(
     const { channelDefaultFacts } =
       await import('../../../server/lib/distribution/channel-default.js');
     const store = initConfigManager(dorkHome) as unknown as ConfigStore;
-    return runTelemetryCommand(
+    return await runTelemetryCommand(
       {
         store,
         env,
@@ -478,6 +497,7 @@ export async function runTelemetryDispatcher(
         noteChoice: (turnedOn) => writeChoiceNote(dorkHome, turnedOn),
         drops: readDropRecord(dorkHome),
       },
+      createServerConfigWriter(dorkHome, 0),
       subcommand,
       subArgs
     );
