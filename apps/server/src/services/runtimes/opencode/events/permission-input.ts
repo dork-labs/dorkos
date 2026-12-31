@@ -34,3 +34,21 @@ export function searchRootFor(
   if (metadata.pattern !== undefined && metadata.pattern !== input.pattern) return;
   return root;
 }
+
+/** The shell guard needs the actual running command and its own starting folder. */
+export function shellInputFor(
+  call: NativeToolInput | undefined,
+  metadata?: Record<string, unknown>
+) {
+  if (call?.status !== 'running' || call.tool !== 'bash') return;
+  const { input } = call;
+  if (!input || typeof input !== 'object' || Array.isArray(input)) return;
+  const { command } = input;
+  if (typeof command !== 'string' || !command.trim() || command.includes('\0')) return;
+  if (metadata && metadata.command !== command) return;
+  const hasFolder = Object.hasOwn(input, 'workdir');
+  if (hasFolder && (typeof input.workdir !== 'string' || input.workdir.includes('\0'))) return;
+  const folder = hasFolder ? (input.workdir as string) : null;
+  if (metadata?.workdir !== undefined && metadata.workdir !== folder) return;
+  return { command, dorkosWorkdir: folder };
+}

@@ -1,14 +1,8 @@
 /**
- * The load gate on an OpenCode agent's shell (DOR-4209), driven through the real approval pass
- * (`enforceApprovals`), the real shell guards and a real gate over a temp queue folder. Only the
- * sidecar's reply route is faked, and the load, clock and sleep are the test's.
- *
- * The rule under test above all: the hold waits and never decides. The sidecar hears nothing while
- * an ask waits, and afterwards it hears exactly what the normal decision says: the shell guard's
- * refusal, the level's approval, or nothing at all while a person's card is up.
- *
+ * A real gate and guards with a scripted sidecar, load and clock (DOR-4209).
  * @vitest-environment node
  */
+import { buildRequest, settle, steppedTime } from './load-gate-fixtures.js';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -59,33 +53,6 @@ afterEach(() => {
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
-/** Let every waiter finish the check it is in. */
-const settle = (): Promise<void> => new Promise((resolve) => setImmediate(resolve));
-
-/** A clock and a sleep that only move when the test says (the gate's own tests' shape). */
-function steppedTime() {
-  let now = Date.UTC(2026, 10, 18, 12);
-  let wakers: (() => void)[] = [];
-  return {
-    now: () => now,
-    sleep: (_ms: number, signal?: AbortSignal) =>
-      new Promise<void>((resolve, reject) => {
-        wakers.push(resolve);
-        signal?.addEventListener('abort', () => reject(new DOMException('stopped', 'AbortError')), {
-          once: true,
-        });
-      }),
-    async step(ms: number) {
-      now += ms;
-      const waking = wakers;
-      wakers = [];
-      for (const wake of waking) wake();
-      await settle();
-    },
-  };
-}
-
-/** One busy machine: a real gate over the temp folder, and the runtime's approval state. */
 function machine(load = 20, gate?: () => LoadGate) {
   const time = steppedTime();
   const loadSource = fixedLoadSource(load);
@@ -114,9 +81,7 @@ function machine(load = 20, gate?: () => LoadGate) {
     approvals: new PendingApprovalStore(),
     loadGate,
   };
-  /** Every chat's turn stops with this unless a test gives it its own stop. */
   const stopAll = new AbortController();
-  /** One chat's turn at `mode`, whose asks gate the given tool calls. */
   const chat = (
     sessionId: string,
     mode: string,
@@ -143,7 +108,6 @@ function machine(load = 20, gate?: () => LoadGate) {
   return { time, loadSource, lines, log, respond, deps, chat, queue, stopAll };
 }
 
-/** A permission ask, as the session mapper hands it over. */
 function askFor(toolName: string, command: string, permissionId: string): StreamEvent {
   return {
     type: 'approval_required',
@@ -158,16 +122,13 @@ function askFor(toolName: string, command: string, permissionId: string): Stream
   };
 }
 
-/** A `bash` ask. */
 const bashAsk = (command: string, permissionId: string): StreamEvent =>
   askFor('bash', command, permissionId);
 
-/** A tool call's end, as the part mapper hands it over. */
 function callEnded(callId: string, status: 'complete' | 'error'): StreamEvent {
   return { type: 'tool_call_end', data: { toolCallId: callId, toolName: 'bash', status } };
 }
 
-/** Run one event through the pass in the background, keeping what it yields. */
 function pass(deps: ApprovalGateDeps, turn: ApprovalRouting, event: StreamEvent) {
   const state = { events: [] as StreamEvent[], done: false, error: undefined as unknown };
   void (async () => {
@@ -179,14 +140,12 @@ function pass(deps: ApprovalGateDeps, turn: ApprovalRouting, event: StreamEvent)
   return state;
 }
 
-/** Run one event through the pass to its end. */
 async function passAll(deps: ApprovalGateDeps, turn: ApprovalRouting, event: StreamEvent) {
   const out: StreamEvent[] = [];
   for await (const yielded of enforceApprovals(deps, turn, event)) out.push(yielded);
   return out;
 }
 
-/** The wait's words, as the chat shows them. */
 function waitWords(events: StreamEvent[]): string[] {
   return events
     .filter((event) => event.type === 'system_status')
@@ -216,7 +175,6 @@ describe('the acceptance test: two OpenCode chats on one busy computer', () => {
     expect(waitWords(boTests.events)).toEqual([
       'Waiting for the computer to calm down. 2nd in line.',
     ]);
-    // Held, never answered: the sidecar has heard nothing about either.
     expect(m.respond).not.toHaveBeenCalled();
 
     // A light command is answered at once, by the level, while both wait.
@@ -373,28 +331,94 @@ describe('a chat never waits behind its own slot', () => {
 });
 
 describe('giving the slot back', () => {
+  it.each(['Stop', 'lower permissions'])(
+    'refuses and releases on %s during the guard',
+    async (change) => {
+      const m = machine(4);
+      const chat = m.chat('ana', 'bypassPermissions', { ask: 'call' });
+      m.deps.shellCheck = async () => {
+        expect(m.queue.runningCount()).toBe(1);
+        if (change === 'Stop') m.stopAll.abort();
+        else m.deps.registry.register('ana', { permissionMode: 'default' });
+        return { outcome: 'checked', write: 'none', reaches: false };
+      };
+      const events = await passAll(m.deps, chat, bashAsk('pnpm build', 'ask'));
+      expect(events).toContainEqual(expect.objectContaining({ type: 'permission_denied' }));
+      expect(m.respond).toHaveBeenCalledExactlyOnceWith({
+        path: { id: 'ses_ana', permissionID: 'ask' },
+        body: { response: 'reject' },
+      });
+      expect(m.queue.runningCount()).toBe(0);
+    }
+  );
+
+  it('never releases another turn’s share when the first check finishes late', async () => {
+    const m = machine(4);
+    const chat = m.chat('ana', 'bypassPermissions', { ask: 'call' });
+    const release = vi.fn();
+    const slots = m.deps.approvals.heavyJobs;
+    m.deps.shellCheck = async () => {
+      slots.keep('ana', 'call', { release, outcome: 'ran', heartbeat: () => true, waitedMs: 0 });
+      m.stopAll.abort();
+      return { outcome: 'checked', write: 'none', reaches: false };
+    };
+    await passAll(m.deps, chat, bashAsk('pnpm build', 'ask'));
+    expect(release).not.toHaveBeenCalled();
+    slots.endSession('ana');
+    expect(release).toHaveBeenCalledOnce();
+  });
+
   it('when the turn ends while the job runs', async () => {
     const m = machine(4);
     const ana = m.chat('ana', 'bypassPermissions', { 'perm-a': 'call-a' });
     await passAll(m.deps, ana, bashAsk('pnpm build', 'perm-a'));
     expect(m.queue.runningCount()).toBe(1);
-    // The runtime's teardown, which every way a turn ends goes through.
     m.deps.approvals.clearSession('ana');
     expect(m.queue.runningCount()).toBe(0);
   });
 
-  it('when the turn is stopped while the job waits at Full: refused, never auto-approved, and its ticket leaves', async () => {
+  it('never answers a repeated heavy request after an uncertain reply and a declined Stop', async () => {
+    const m = machine(4);
+    const ana = m.chat('ana', 'bypassPermissions', { 'perm-a': 'call-a' });
+    const { event, stop, message } = buildRequest(ana, m.respond, false);
+    stop.mockImplementation(async () => {
+      m.stopAll.abort();
+      return { outcome: 'declined' };
+    });
+    m.respond.mockResolvedValueOnce({ data: false });
+    const first = await passAll(m.deps, ana, event);
+    expect(first).toContainEqual(
+      expect.objectContaining({
+        type: 'error',
+        data: expect.objectContaining({ code: 'permission_reply_unconfirmed' }),
+      })
+    );
+    expect(stop).toHaveBeenCalledOnce();
+    expect(await passAll(m.deps, ana, event)).toEqual([]);
+    expect(message).not.toHaveBeenCalled();
+    expect(m.respond).toHaveBeenCalledOnce();
+    expect(m.respond).toHaveBeenCalledWith(expect.objectContaining({ body: { response: 'once' } }));
+    m.deps.approvals.clearSession('ana');
+    expect(m.queue.runningCount()).toBe(0);
+  });
+
+  it.each([false, true])('Stop while queued at Full, early=%s', async (early) => {
     const m = machine(20);
     const stop = new AbortController();
     const ana = m.chat('ana', 'bypassPermissions', { 'perm-a': 'call-a' }, { signal: stop.signal });
+    const { event, message } = buildRequest(ana, m.respond, early);
     const bo = m.chat('bo', 'bypassPermissions', { 'perm-b': 'call-b' });
-    const anaBuild = pass(m.deps, ana, bashAsk('pnpm build', 'perm-a'));
+    const anaBuild = pass(m.deps, ana, event);
     await settle();
     const boTests = pass(m.deps, bo, bashAsk('pnpm test', 'perm-b'));
     await settle();
+    expect(m.queue.list()).toHaveLength(2);
+    vi.spyOn(m.deps.provider, 'getClient');
     stop.abort();
     await vi.waitFor(() => expect(anaBuild.done).toBe(true));
-    // Full would have approved it on its own; a stopped chat's ask is refused instead.
+    expect(await passAll(m.deps, ana, event)).toEqual([]);
+    expect(message).toHaveBeenCalledTimes(early ? 1 : 0);
+    expect(m.deps.provider.getClient).not.toHaveBeenCalled();
     expect(m.respond).toHaveBeenCalledTimes(1);
     expect(m.respond).not.toHaveBeenCalledWith(approvedOnce('perm-a', 'ses_ana'));
     expect(m.respond).toHaveBeenCalledWith({
@@ -410,7 +434,6 @@ describe('giving the slot back', () => {
     });
     expect(m.queue.runningCount()).toBe(0);
     expect(m.queue.list()).toHaveLength(1);
-    // Bo moved up.
     await m.time.step(MINUTE);
     expect(waitWords(boTests.events).at(-1)).toBe(
       'Waiting for the computer to calm down. Next in line.'

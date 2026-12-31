@@ -740,8 +740,7 @@ describe('OpenCodeRuntime', () => {
       const turnB = consume(runtime.sendMessage(sessionId, 'b', { cwd: DIRECTORY }));
       await vi.waitFor(() => expect(client.session.promptAsync).toHaveBeenCalledTimes(2));
 
-      // A permission arrives; both pipelines observe it (B's registration wins). Its call writes
-      // nothing, so where it runs doesn't matter here (the call's input isn't on this wire).
+      // A card without a tool link reaches both pipelines. B's registration wins.
       connection.push(
         globalEvent(
           DIRECTORY,
@@ -749,7 +748,6 @@ describe('OpenCodeRuntime', () => {
             permissionRequest(OC_SESSION_A, {
               id: 'per_0001',
               permission: 'bash',
-              callID: 'call_001',
               metadata: { command: 'ls' },
             })
           )

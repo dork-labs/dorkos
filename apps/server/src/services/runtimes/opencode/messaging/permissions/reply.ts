@@ -45,6 +45,25 @@ export async function respondPermission(
     throw new Error('OpenCode did not confirm the permission reply.');
 }
 
+type ReplyOwner = ApprovalRouting['automaticReply'];
+
+/** Do not requeue a repeated request, even if the sidecar never acknowledged our reply. */
+export function alreadyAnswered(
+  owner: ReplyOwner,
+  sessionID: string,
+  permissionID: string
+): boolean {
+  return owner?.answered?.has(JSON.stringify([sessionID, permissionID])) ?? false;
+}
+
+/** Claim one decision on the original client before the first network call. */
+export function reserveReply(owner: ReplyOwner, sessionID: string, permissionID: string): boolean {
+  if (!owner) return true;
+  if (!owner.ownsSession() || alreadyAnswered(owner, sessionID, permissionID)) return false;
+  (owner.answered ??= new Set()).add(JSON.stringify([sessionID, permissionID]));
+  return true;
+}
+
 /**
  * One answer per automatic decision (DOR-3414). Losing the reply does not mean
  * the operation never ran. Never send it again or offer a person another choice.
@@ -63,13 +82,7 @@ export async function* answerAutomatically(
     await respondPermission(provider, target, permissionID, response);
     return;
   }
-  if (!owner.ownsSession()) return;
-  // A declined Stop leaves this native turn alive. Deny new asks on their
-  // own deadline. Never answer an earlier, uncertain permission twice.
-  const answered = (owner.answered ??= new Set());
-  const key = JSON.stringify([ocSessionId, permissionID]);
-  if (answered.has(key)) return;
-  answered.add(key);
+  if (!reserveReply(owner, ocSessionId, permissionID)) return;
   const ack = await awaitSidecarAck(async (deadline) => {
     const stopped = turn.signal?.aborted;
     const signal = turn.signal && !stopped ? AbortSignal.any([turn.signal, deadline]) : deadline;
@@ -92,5 +105,27 @@ export async function* answerAutomatically(
   yield {
     type: 'error',
     data: { code: 'permission_reply_unconfirmed', category: 'execution_error', message },
+  };
+}
+
+/** Refuse an uncertain command on the original client and tell the load gate to release it. */
+export async function* refuseUnconfirmedShell(
+  provider: OpenCodeClientProvider,
+  turn: ApprovalRouting,
+  sessionID: string,
+  toolCallId: string,
+  reason: string
+): AsyncGenerator<StreamEvent> {
+  const reasonType = turn.signal?.aborted ? 'turn_stopped' : 'shell_unconfirmed';
+  yield* answerAutomatically(provider, turn, sessionID, toolCallId, 'reject');
+  yield {
+    type: 'permission_denied',
+    data: {
+      toolCallId,
+      toolName: 'bash',
+      reasonType,
+      reason,
+      message: reason,
+    },
   };
 }

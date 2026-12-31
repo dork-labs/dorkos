@@ -10,6 +10,7 @@ import type { OpencodeClient } from '@opencode-ai/sdk';
 import type { StreamEvent } from '@dorkos/shared/types';
 import type { OpenCodeClientProvider } from '../sessions/session-mapper.js';
 import { makeContext } from './event-mapper/event-mapper.fixtures.js';
+import { noteToolInput } from '../events/permission-input.js';
 import { mapOpenCodeEvent } from '../events/event-mapper.js';
 import {
   partUpdated,
@@ -17,7 +18,7 @@ import {
   toolStatePending,
   toolStateRunning,
 } from './opencode-sse-fixtures.js';
-import { confirmEarlySearch } from '../messaging/permissions/early-search.js';
+import { confirmEarlySearch, confirmEarlyShell } from '../messaging/permissions/early-search.js';
 import { mapPermissionAsked } from '../events/session-event-mapper.js';
 
 const roots = {
@@ -95,6 +96,168 @@ describe('OpenCode native file refusals', () => {
     record('oc-child', toolStateRunning({ pattern: 'needle' }));
     expect(root()).toBe('.');
   });
+
+  it('uses a running shell on the original client and never takes its folder from the ask', async () => {
+    const sessionID = turn.ocSessionId;
+    const ctx = makeContext();
+    const tool = { messageID: 'msg_0001', callID: 'call' };
+    const command = 'touch marker';
+    noteToolInput(
+      ctx.nativeToolInputs!,
+      toolPart(sessionID, tool.callID, 'bash', toolStateRunning({ command, workdir: 'stale' }), {
+        messageID: 'msg_old',
+      })
+    );
+    const [event] = mapPermissionAsked(
+      {
+        id: 'ask',
+        sessionID,
+        permission: 'bash',
+        tool,
+        metadata: { command, dorkosWorkdir: 'wrong' },
+      },
+      ctx
+    );
+    const ask = ApprovalEventSchema.parse(event!.data);
+    expect(JSON.parse(ask.input)).toEqual({ command });
+    const info = { role: 'assistant', sessionID, id: tool.messageID };
+    const part = toolPart(
+      sessionID,
+      tool.callID,
+      'bash',
+      toolStateRunning({ command, workdir: 'notes' })
+    );
+    const message = vi.fn();
+    const controller = new AbortController();
+    let owns = true;
+    const owner = {
+      client: { session: { message } } as unknown as OpencodeClient,
+      ownsSession: () => owns,
+      stop: vi.fn(),
+    };
+    const read = async () => {
+      const checked = await confirmEarlyShell(
+        {
+          ...turn,
+          permissions: ctx,
+          automaticReply: owner,
+          directory: '/probe/resumed',
+          signal: controller.signal,
+        },
+        ask
+      );
+      return checked && JSON.parse(checked.input).dorkosWorkdir;
+    };
+    message.mockResolvedValue({ data: { info, parts: [part] } });
+    expect(await read()).toBe('notes');
+    expect(message).toHaveBeenCalledWith(
+      expect.objectContaining({
+        path: { id: sessionID, messageID: tool.messageID },
+        query: { directory: '/probe/resumed' },
+      })
+    );
+    for (const bad of [
+      [part, part],
+      [{ ...part, sessionID: 'other' }],
+      [{ ...part, messageID: 'other' }],
+      [{ ...part, callID: 'other' }],
+      [{ ...part, tool: 'edit' }],
+      [{ ...part, state: toolStatePending() }],
+      [{ ...part, state: toolStateRunning({ command, workdir: 42 }) }],
+      [{ ...part, state: toolStateRunning({ command: 'touch other' }) }],
+    ]) {
+      message.mockResolvedValueOnce({ data: { info, parts: bad } });
+      expect(await read()).toBeUndefined();
+    }
+    message.mockResolvedValueOnce({
+      data: { info, parts: [{ ...part, state: toolStateRunning({ command }) }] },
+    });
+    expect(await read()).toBeNull();
+    message.mockImplementationOnce(async () => {
+      owns = false;
+      return { data: { info, parts: [part] } };
+    });
+    expect(await read()).toBeUndefined();
+    owns = true;
+    message.mockImplementationOnce(async () => {
+      controller.abort();
+      return { data: { info, parts: [part] } };
+    });
+    expect(await read()).toBeUndefined();
+  });
+
+  it.each(['different command', 'stale part', 'timeout', 'lost owner', 'resolved ask'])(
+    'never approves an early shell on %s, even at Full',
+    async (failure) => {
+      const sessionID = turn.ocSessionId;
+      const permissions = makeContext();
+      const tool = { messageID: 'msg_0001', callID: 'call' };
+      if (failure === 'stale part') {
+        noteToolInput(
+          permissions.nativeToolInputs!,
+          toolPart(sessionID, tool.callID, 'bash', toolStateRunning({ command: 'ls' }), {
+            messageID: 'msg_old',
+          })
+        );
+      }
+      const [ask] = mapPermissionAsked(
+        { id: 'ask', sessionID, permission: 'bash', tool, metadata: { command: 'ls' } },
+        permissions
+      );
+      const reply = vi.fn().mockResolvedValue({ data: true });
+      let owns = true;
+      const message = async () => {
+        if (failure === 'stale part') return { error: 'unknown message' };
+        if (failure === 'timeout') return new Promise(() => {});
+        if (failure === 'lost owner') owns = false;
+        if (failure === 'resolved ask') permissions.pendingPermissionSessions.delete('ask');
+        const command = failure === 'different command' ? 'pwd' : 'ls';
+        return {
+          data: {
+            info: { id: tool.messageID, role: 'assistant', sessionID },
+            parts: [toolPart(sessionID, tool.callID, 'bash', toolStateRunning({ command }))],
+          },
+        };
+      };
+      const client = {
+        session: { message },
+        postSessionIdPermissionsPermissionId: reply,
+      } as unknown as OpencodeClient;
+      const registry = new OpenCodeSessionRegistry();
+      registry.register(turn.sessionId, { permissionMode: 'bypassPermissions' });
+      const provider = { getClient: vi.fn() } as unknown as OpenCodeClientProvider;
+      vi.useFakeTimers();
+      try {
+        const result = collect(
+          enforceApprovals(
+            { registry, provider, approvals: new PendingApprovalStore() },
+            {
+              ...turn,
+              permissions,
+              automaticReply: { client, ownsSession: () => owns, stop: vi.fn() },
+            },
+            ask!
+          )
+        );
+        await vi.runAllTimersAsync();
+        const events = await result;
+        expect(provider.getClient).not.toHaveBeenCalled();
+        if (failure === 'lost owner' || failure === 'resolved ask') {
+          expect(events).toEqual([]);
+          expect(reply).not.toHaveBeenCalled();
+        } else {
+          expect(events).toMatchObject([{ type: 'permission_denied' }]);
+          expect(reply).toHaveBeenCalledExactlyOnceWith({
+            path: { id: sessionID, permissionID: 'ask' },
+            body: { response: 'reject' },
+            signal: expect.any(AbortSignal),
+          });
+        }
+      } finally {
+        vi.useRealTimers();
+      }
+    }
+  );
 
   it('confirms only an exact live search when the ask precedes its running event', async () => {
     const ctx = makeContext();
