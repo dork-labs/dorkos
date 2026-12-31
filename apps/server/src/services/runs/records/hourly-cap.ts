@@ -92,7 +92,7 @@ function endIn(key: string, ms: number): ReturnType<typeof setTimeout> {
  * @param of.hostId - The computer that reported it.
  * @param of.kind - The kind of line.
  * @param limit - Most lines of that kind an hour.
- * @param say - Writes this one, with how many more got no line.
+ * @param say - Writes this one, with how many more got no line. It throws when it could not.
  * @param times - How many times this one stands for.
  */
 export function lineAllowed(

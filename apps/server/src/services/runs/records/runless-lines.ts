@@ -20,7 +20,7 @@ import { portOf, type RecordPorts } from './ports.js';
  * @param ports - The registered ports.
  * @param hostId - The computer that reported it.
  * @param chatAgents - The agent of each run of a chat placed on that computer, `null` for none.
- * @returns Always `true`: past the cap it is counted.
+ * @returns Whether it was written; past the cap it is counted, which is `true`.
  */
 export function writeRunlessRefusal(
   record: ComputerRecordOf<'runless_refusal'>,
@@ -46,14 +46,16 @@ export function writeRunlessRefusal(
     moreTimes === undefined
       ? ''
       : `, ${moreTimes} more ${moreTimes === 1 ? 'time' : 'times'} in an hour`;
-  const write = (more?: number) =>
-    void row(
+  // The rest may be other chats' and other agents', so the row that counts them names neither.
+  const named = (more?: number) => theirs && more === undefined;
+  const write = (more?: number): boolean =>
+    row(
       {
         action: 'turn.mark_refused',
         operation: 'execute',
         outcome: 'refused',
         summary: `${what}${again}${more === undefined ? '' : andMore(more)}.`,
-        target: { type: 'turn', id: theirs ? chatId : 'unknown' },
+        target: { type: 'turn', id: named(more) ? chatId : 'unknown' },
         change: [
           {
             field: 'markRefusal',
@@ -68,8 +70,11 @@ export function writeRunlessRefusal(
         ],
       },
       hostId,
-      { ...(theirs ? { sessionId: chatId } : {}), ...(agentPath ? { agentPath } : {}) }
+      named(more) ? { sessionId: chatId, ...(agentPath ? { agentPath } : {}) } : {}
     );
-  if (lineAllowed({ hostId, kind }, NOTABLE_LINES_PER_HOUR, write, moreTimes)) write();
-  return true;
+  const count = (more?: number) => {
+    // Thrown, so the count is kept and said again.
+    if (!write(more)) throw new Error('the audit row was not written');
+  };
+  return lineAllowed({ hostId, kind }, NOTABLE_LINES_PER_HOUR, count, moreTimes) ? write() : true;
 }

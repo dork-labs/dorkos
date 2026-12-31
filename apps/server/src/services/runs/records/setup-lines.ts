@@ -319,7 +319,8 @@ function writePluginReloaded(
       actorLabel: 'DorkOS',
       category: 'system',
       eventType: 'plugins.reloaded',
-      ...(theirs
+      // The rest may be other chats', so the line that counts them names none.
+      ...(theirs && more === undefined
         ? {
             resourceType: 'session',
             resourceId: chatId,
@@ -364,7 +365,7 @@ export type SetupLineKind = keyof typeof SETUP_LINE_KINDS;
  * @param ports - The registered ports.
  * @param hostId - The computer that reported it.
  * @param chatAgents - The agent of each run of a chat placed on that computer, `null` for none.
- * @returns Always `true`.
+ * @returns Whether it was written, or counted for a later line.
  */
 export function writeSetupLine(
   record: ComputerRecordOf<SetupLineKind>,

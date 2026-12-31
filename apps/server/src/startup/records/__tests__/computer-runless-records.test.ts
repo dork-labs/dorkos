@@ -19,8 +19,11 @@ import {
 import {
   flushCountedLines,
   LINES_PER_HOUR,
+  NOTABLE_LINES_PER_HOUR,
   resetCountedLines,
 } from '../../../services/runs/records/hourly-cap.js';
+import { recordPorts } from '../../../services/runs/records/ports.js';
+import { writeRunlessRefusal } from '../../../services/runs/records/runless-lines.js';
 import { accountSigninsHome } from '../../../services/core/record-producer/signin-records.js';
 import {
   accountSigninPolicy,
@@ -103,6 +106,21 @@ describe('a refusal with no run, on another computer', () => {
   const refuse = (times = 1) => {
     for (let n = 0; n < times; n += 1) reportMarkRefused(CHAT, 'Bash', 'never-ask');
   };
+  /** One refusal, straight to the home's writer. */
+  const refused = (toolRef: string) =>
+    writeRunlessRefusal(
+      {
+        kind: 'runless_refusal',
+        actor: { kind: 'runtime', runtime: 'dorkos' },
+        at: Date.now(),
+        chatId: CHAT,
+        toolRef,
+        gate: 'never-ask',
+      },
+      recordPorts(),
+      HOST,
+      () => [AGENT]
+    );
 
   it('waits through a restart while the home is away, then names the chat and its agent', async () => {
     bind(CHAT);
@@ -139,6 +157,32 @@ describe('a refusal with no run, on another computer', () => {
       'A marked turn was refused on Tide box: Bash, 3 more times in an hour.',
     ]);
   });
+
+  it('past the cap is one row that names no chat or agent, said again until it is saved', () => {
+    vi.useFakeTimers();
+    bind(CHAT);
+    for (let n = 0; n < NOTABLE_LINES_PER_HOUR; n += 1) refused('Bash');
+    rows.mockClear();
+    refused('Read');
+    refused('Bash');
+    expect(rows).not.toHaveBeenCalled();
+    rows.mockReturnValueOnce(false);
+    vi.advanceTimersByTime(60 * 60_000);
+    expect(rows).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(10 * 60_000);
+    const counted = [
+      'turn.mark_refused',
+      'A marked turn was refused on Tide box: Bash, and 1 more like it from that computer this hour.',
+      {},
+    ];
+    expect(written()).toEqual([counted, counted]);
+    expect(JSON.stringify(rows.mock.calls)).not.toContain(CHAT);
+  });
+
+  it('that could not be saved is not said to be', () => {
+    rows.mockReturnValueOnce(false);
+    expect(refused('Bash')).toBe(false);
+  });
 });
 
 describe('a plugin reload that cost something, on another computer', () => {
@@ -171,6 +215,17 @@ describe('a plugin reload that cost something, on another computer', () => {
     });
     expect(line.resourceId).toBe(bound ? CHAT : undefined);
     expect(JSON.stringify(line)).not.toContain('ledger');
+  });
+
+  it('past the cap is one line that counts them, and names no chat', async () => {
+    bind(CHAT);
+    for (let n = 0; n < LINES_PER_HOUR + 2; n += 1) claude.report!(reload);
+    await both.homeIsHere();
+    emit.mockClear();
+    flushCountedLines();
+    expect(emit).toHaveBeenCalledTimes(1);
+    expect(emit.mock.calls[0]![0].summary).toContain('and 1 more like it');
+    expect(JSON.stringify(emit.mock.calls)).not.toContain(CHAT);
   });
 });
 
