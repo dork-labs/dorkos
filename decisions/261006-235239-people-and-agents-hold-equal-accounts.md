@@ -16,6 +16,8 @@ Accepted (operator decision, 2026-10-06; Linear DOR-2735). Direction: equal acco
 
 **Amended by** [261124-150515](261124-150515-sequence-work-for-the-best-product-not-toward-dates.md) (accepted 2026-11-24): the phrase "equal accounts are after-launch work" in the Status line is retired. The decision stands, and its place in the order is in `meta/ROADMAP.md`. Until equal accounts land, one Owner per server still holds the levers.
 
+**Postponed 2026-12-30** (owner decision): the direction still stands, but nobody is building it and no current work waits for it. The records accepted that day ([261231-025236](261231-025236-spaces-on-our-site-take-only-the-dorkos-account.md) to [261231-025240](261231-025240-a-team-space-belongs-to-an-organization.md)) do not need it: in them, a person signs in, and an agent acts for a person. The status stays `accepted` because this repo has no "postponed" status. Every rule that holds "until equal accounts land" keeps holding.
+
 **Noted by spec `member-checks`** (`specs/member-checks/02-specification.md`, effective with its step G2): spec `member-checks` defines the level type (Owner, Admin, Member, Guest) and decides only two rows: a person at Owner and an agent of an Owner, both allowed everything. The Admin, Member and Guest rows are placeholders that no path reaches; their values, "full power by default" and the switches that edit them, remain this record's to decide with equal accounts.
 
 **Amends** (each stays Accepted):
