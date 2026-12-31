@@ -34,6 +34,8 @@ const expected: Record<string, number> = {
   // An installed package's own shell guards, for OpenCode and Doe (DOR-4379):
   // credential-free `process-inspection` env, the guard's command via `sh -c`.
   'shared/policy/package-hooks.ts': 1,
+  // The Flow evaluator accepts only the dedicated, credential-free environment.
+  'shared/flow-limit-bridge/evaluate.ts': 1,
   'shared/program/provision-npm.ts': 1,
   'shared/run-probe.ts': 1,
 };
@@ -170,6 +172,12 @@ function census(text: string, name: string): { count: number; unprojected: strin
         (name === 'claude-code/sdk/launch-query.ts' && kind === 'query') ||
         (name === 'claude-code/sessions/pump-launch.ts' && call.includes('...plan.sdkOptions')) ||
         (name === 'claude-code/sessions/tracked-spawn.ts' && /\benv,/.test(call)) ||
+        (name === 'shared/flow-limit-bridge/evaluate.ts' &&
+          kind === 'spawn' &&
+          node.arguments[0]?.getText(source) === 'settings.node' &&
+          node.arguments[1]?.getText(source) === 'args' &&
+          call.replace(/\s+/g, ' ') ===
+            "{ cwd: binding.mainCheckout, env: evaluatorEnvironment(settings), stdio: ['pipe', 'pipe', 'ignore'], }") ||
         (name === 'codex/model-catalog.ts' && call === "{ stdio: 'pipe', env: environment }") ||
         // The POSIX anchor launches the target with the manager's plan from its private channel.
         (name === openCodeAnchorEntry &&
@@ -246,6 +254,16 @@ describe('runtime launch adoption census', () => {
     }
     expect(found).toEqual(expected);
   });
+  it('requires the isolated Flow evaluator environment', () => {
+    const name = 'shared/flow-limit-bridge/evaluate.ts';
+    const source = readFileSync(path.join(root, name), 'utf8');
+    const env = 'env: evaluatorEnvironment(settings),';
+    expect(source).toContain(env);
+    for (const replacement of ['', 'env: process.env,', env + ' ...options,']) {
+      expect(census(source.replace(env, replacement), name).unprojected).toEqual(['spawn']);
+    }
+  });
+
   it('requires the OpenCode anchor to forward the manager’s environment', () => {
     const source = readFileSync(path.join(root, openCodeAnchorEntry), 'utf8');
     const environment = 'env: value.env,';
