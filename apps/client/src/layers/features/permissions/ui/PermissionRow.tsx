@@ -2,7 +2,12 @@ import { useRef, type ReactNode } from 'react';
 import type { PermissionState } from '@dorkos/shared/permissions';
 import { PermissionStateSwitch } from '@/layers/shared/ui';
 import type { RowDisclosure } from '../model/use-open-rows';
-import { BLOCK_OR_ASK, READS_DONT_ASK, STATE_LABEL } from '../lib/permission-copy';
+import {
+  ACTIONS_CAN_BE_ALLOWED,
+  BLOCK_OR_ASK,
+  READS_DONT_ASK,
+  STATE_LABEL,
+} from '../lib/permission-copy';
 import { RowLink, RowShell } from './RowShell';
 
 /** Props for {@link PermissionRow}. */
@@ -13,7 +18,7 @@ export interface PermissionRowProps extends RowDisclosure {
   label: string;
   /** One plain sentence saying what the area covers. */
   description: string;
-  /** A floor area is never Allowed; its switch offers two states and a lock. */
+  /** A floor area is never Allowed; its switch offers two states. */
   floor: boolean;
   /** The state the switch shows. */
   value: PermissionState;
@@ -76,14 +81,16 @@ export function PermissionRow({
 }: PermissionRowProps) {
   const trigger = useRef<HTMLButtonElement>(null);
   const shownExceptions = open ? null : exceptions;
-  const rowNotes = [floor ? BLOCK_OR_ASK : null, readsRun ? READS_DONT_ASK : null].filter(Boolean);
+  const rowNotes = [
+    floor ? (details ? ACTIONS_CAN_BE_ALLOWED : BLOCK_OR_ASK) : null,
+    readsRun ? READS_DONT_ASK : null,
+  ].filter(Boolean);
   return (
     <RowShell
       testId={`permission-row-${areaId}`}
       label={label}
       description={description}
       choice={STATE_LABEL[value]}
-      floor={floor}
       changed={changed}
       triggerRef={trigger}
       open={open}

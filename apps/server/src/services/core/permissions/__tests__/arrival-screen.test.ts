@@ -11,6 +11,8 @@ import type { PermissionChangedMetadata } from '@dorkos/shared/permissions';
 import { ARRIVAL_NOTE, ARRIVAL_WRITE_FAILED_NOTE } from '../permission-service.js';
 import { isAlwaysOffered } from '../../approvals/index.js';
 import {
+  agentRequestWriter,
+  agentWriter,
   listPermissionHistory,
   personWriter,
   recordPermissionChange,
@@ -89,41 +91,62 @@ describe('screening an arriving agent', () => {
   });
 });
 
-describe('an action that always shows what it would change', () => {
-  it('cannot be set to Allowed, for everyone or for one agent', async () => {
+describe('an action that asks by default', () => {
+  const EXECUTION = 'operator.update_agent_execution';
+  const executionOf = async (world: ReturnType<typeof createPermissionWorld>) =>
+    (await world.service.getAgent('agent-new')).areas
+      .find((a) => a.id === 'agents')!
+      .actions.find((a) => a.id === EXECUTION)!;
+
+  it('takes Allowed from a person, for everyone or for one agent, and records it', async () => {
     const world = createPermissionWorld({ agents: [WIDE] });
-    const writer = {
-      attribution: 'local-trust' as const,
-      actorType: 'user' as const,
-      actorLabel: 'Someone on this computer',
-    };
-    await expect(
-      world.service.setDefaults(
-        { actions: { 'operator.update_agent_execution': 'allowed' }, surface: 'settings' },
-        writer
-      )
-    ).rejects.toMatchObject({ code: 'ALWAYS_ASKS' });
-    await expect(
-      world.service.setAgent(
-        'agent-new',
-        { actions: { 'operator.update_agent_execution': 'allowed' }, surface: 'agent-page' },
-        writer
-      )
-    ).rejects.toMatchObject({ code: 'ALWAYS_ASKS' });
+    const person = personWriter('local-trust');
+    const patch = { actions: { [EXECUTION]: 'allowed' as const } };
+
+    await world.service.setDefaults({ ...patch, surface: 'settings' }, person);
+    await world.service.setAgent('agent-new', { ...patch, surface: 'agent-page' }, person);
+
+    expect((await executionOf(world)).resolved).toMatchObject({ state: 'allowed' });
+    expect(world.events).toHaveLength(2);
   });
 
-  it('shows Ask with its reason when an Allowed is stored anyway', async () => {
+  it('refuses Allowed from an agent, even one a person said yes to', async () => {
+    const world = createPermissionWorld({ agents: [WIDE] });
+    const patch = {
+      actions: { [EXECUTION]: 'allowed' as const },
+      surface: 'agent-request' as const,
+    };
+    for (const writer of [
+      agentWriter({ name: 'Helper' }),
+      agentRequestWriter({ name: 'Helper' }),
+    ]) {
+      await expect(world.service.setDefaults(patch, writer)).rejects.toMatchObject({
+        code: 'ALWAYS_ASKS',
+      });
+      await expect(world.service.setAgent('agent-new', patch, writer)).rejects.toMatchObject({
+        code: 'ALWAYS_ASKS',
+      });
+    }
+    expect(world.events).toEqual([]);
+  });
+
+  it('keeps an arriving agent’s own Ask when everyone is Allowed', async () => {
+    const action = 'operator.update_agent_execution';
+    const world = createPermissionWorld({
+      preset: 'trusted',
+      defaults: { areas: {}, actions: { [action]: 'allowed' } },
+      agents: [{ ...WIDE, permissions: { actions: { [action]: 'ask' } } }],
+    });
+    await world.service.screenArrivedAgent('agent-new');
+    expect(world.agents.get('agent-new')?.permissions?.actions?.[action]).toBe('ask');
+  });
+
+  it('still asks when only its area or the preset is Allowed', async () => {
     const world = createPermissionWorld({
       preset: 'full',
-      agents: [
-        { ...WIDE, permissions: { actions: { 'operator.update_agent_execution': 'allowed' } } },
-      ],
+      agents: [{ ...WIDE, permissions: { areas: { agents: 'allowed' } } }],
     });
-    const view = await world.service.getAgent('agent-new');
-    const action = view.areas
-      .find((a) => a.id === 'agents')!
-      .actions.find((a) => a.id === 'operator.update_agent_execution')!;
-    expect(action).toMatchObject({
+    expect(await executionOf(world)).toMatchObject({
       alwaysAsks: true,
       resolved: { state: 'ask', source: 'always-asks' },
     });

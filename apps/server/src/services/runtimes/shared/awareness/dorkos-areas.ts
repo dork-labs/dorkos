@@ -194,6 +194,8 @@ export const DORKOS_AREAS: readonly DorkosAreaLine[] = [
       'create_extension',
       'reload_extensions',
       'test_extension',
+      // The installed Shapes, applying one and forking one (DOR-4978), with no words of their own.
+      'shapes.',
     ],
     areas: ['packages'],
     gate: 'adding or changing an MCP server asks, and only a person adds one for all agents',
@@ -360,8 +362,6 @@ export const DORKOS_AREAS: readonly DorkosAreaLine[] = [
       // A project's agent-file sharing (`harness.status`, DOR-4978) rides here too; its two
       // writes are a person's only.
       'harness.',
-      // The installed Shapes, applying one and forking one (DOR-4978) ride here too, with no words of their own.
-      'shapes.',
       // This computer's own reads (diagnostics, runtime needs, memory backend, shell check,
       // keep-awake, a folder's git status) ride here with no words of their own (DOR-4978).
       'debug.',

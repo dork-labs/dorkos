@@ -7,6 +7,7 @@ import { describe, it, expect } from 'vitest';
 import type { PermissionChangedMetadata } from '@dorkos/shared/permissions';
 
 import {
+  agentWriter,
   listPermissionHistory,
   personWriter,
   recordPermissionChange,
@@ -245,40 +246,25 @@ describe('PermissionService.undo', () => {
     expect(result.skipped).toEqual([expect.objectContaining({ reason: 'floor', current: 'ask' })]);
   });
 
-  it('never sets an action that always asks back to Allowed', async () => {
-    const world = createPermissionWorld({
-      agents: [
-        {
-          ...TWO_AGENTS[1]!,
-          permissions: { actions: { 'operator.update_agent_execution': 'ask' } },
-        },
-      ],
-    });
-    // A file edit DorkOS noticed: the file had said Allowed.
-    await recordPermissionChange(world.activity, {
-      changes: [
-        {
-          target: {
-            kind: 'agent',
-            agentId: 'agent-test',
-            agentPath: '/agents/test-bot',
-            agentName: 'Test Bot',
-          },
-          key: { kind: 'action', action: 'operator.update_agent_execution', area: 'agents' },
-          before: 'allowed',
-          after: 'ask',
-        },
-      ],
-      surface: 'file-edit',
-      writer: { attribution: 'outside', actorType: 'system', actorLabel: 'Outside DorkOS' },
-    });
+  it('sets an action that asks by default back to Allowed for a person only', async () => {
+    const world = createPermissionWorld({ agents: TWO_AGENTS });
+    const action = 'operator.update_agent_execution';
+    const set = (state: 'allowed' | 'ask') =>
+      world.service.setAgent(
+        'agent-test',
+        { actions: { [action]: state }, surface: 'agent-page' },
+        LOCAL
+      );
+    await set('allowed');
+    await set('ask');
+    const lowered = world.events[1]!.id;
 
-    const result = await world.service.undo(world.events[0]!.id, { force: true }, LOCAL);
+    const byAgent = await world.service.undo(lowered, {}, agentWriter({ name: 'Helper' }));
+    expect(byAgent.skipped).toEqual([expect.objectContaining({ reason: 'floor' })]);
+    expect(world.agents.get('agent-test')?.permissions?.actions?.[action]).toBe('ask');
 
-    expect(result.skipped).toEqual([expect.objectContaining({ reason: 'floor' })]);
-    expect(world.agents.get('agent-test')?.permissions?.actions).toEqual({
-      'operator.update_agent_execution': 'ask',
-    });
+    await world.service.undo(lowered, {}, LOCAL);
+    expect(world.agents.get('agent-test')?.permissions?.actions?.[action]).toBe('allowed');
   });
 
   it('reports a change about an agent that no longer exists as gone', async () => {

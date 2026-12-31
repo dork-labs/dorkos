@@ -539,14 +539,12 @@ export const marketplaceDomain: CapabilityDomain = {
       title: 'Run a package from a folder',
       description:
         'Run a plugin or skill pack from a folder on this computer, so edits take effect without reinstalling. ' +
-        'A person must approve the exact folder. Pass an absolute path. Use projectPath for one project.',
-      // Destructive with no area: the tier gate asks a person on every call,
-      // bound to this exact input, and no setting can pre-approve it. There is
-      // no confirmation of its own inside the handler, so nothing asks twice.
+        'A person approves the exact folder unless they set this action to Allowed. Pass an absolute path. Use projectPath for one project.',
+      // Its card shows what the folder would run, so it asks by default whatever its area says:
+      // a dev link runs a folder's code unreviewed on every edit. Only a person setting this
+      // exact action to Allowed lifts that. The handler asks nothing of its own.
       tier: 'destructive',
-      area: null,
-      areaNote:
-        'Always asks: a dev link runs a folder’s code unreviewed on every edit, so no setting may pre-approve it.',
+      area: 'packages',
       input: LinkInputSchema,
       output: z.unknown(),
       // The sentence names the call; the card's detail is the folder in full

@@ -93,6 +93,7 @@ import {
 } from '../../services/connectors/every-agent-activity.js';
 import {
   ArrivalRecord,
+  askForOldDefaultAllows,
   listTrustedSources,
   PersonSetPermissions,
   PermissionObserver,
@@ -377,6 +378,15 @@ export async function wireSessionServices(refs: ServerRefs, built: WireSessionSe
     defaults: () => narrowingContext(configManager, refs.capabilityRegistry),
     held: (agentId) => arrivalRecord.isHeld(agentId),
   });
+  // Everyone's Allows from before one could count become Ask, once, before the gate reads them.
+  const oldDefaultAllows = askForOldDefaultAllows(
+    {
+      get: () => configManager.get('permissions'),
+      set: (next) =>
+        configManager.set('permissions', { ...configManager.get('permissions'), ...next }),
+    },
+    personSetPermissions
+  );
   // Which agents the owner made, and a person's marks (spec `fewer-asks` §7.3).
   wireOwnerMade(refs, dorkHome, activityService);
   // The owner's trusted sources, read fresh, for agents the owner made (`fewer-asks` §7.2, §7.3).
@@ -586,6 +596,7 @@ export async function wireSessionServices(refs: ServerRefs, built: WireSessionSe
     programClaims,
     arrivalRecord,
     personSetPermissions,
+    oldDefaultAllows,
     permissionObserver,
     notificationService,
     pushSubscriptions,

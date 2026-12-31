@@ -95,6 +95,9 @@ describe('the why line', () => {
     expect(stateWhy({ state: 'ask', source: 'floor', preset: 'full' })).toBe(
       'Ask. This can be Block or Ask.'
     );
+    expect(stateWhy({ state: 'ask', source: 'floor', preset: 'full', forAction: true })).toBe(
+      'Ask. Actions in this area ask unless set one by one.'
+    );
     expect(stateWhy({ state: 'ask', source: 'preset', destructiveAsk: true, preset: 'full' })).toBe(
       'Ask. Actions that run someone else’s code ask unless set one by one.'
     );

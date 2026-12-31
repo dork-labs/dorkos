@@ -16,6 +16,7 @@ import type { PermissionObserver } from './permission-observer.js';
 import type { ArrivalRecord } from './arrival-record.js';
 import {
   gateViewOf,
+  neverTakesAllow,
   readAgentPermissionsFromManifest,
 } from '../capabilities/permission-enforcement.js';
 import {
@@ -26,7 +27,7 @@ import {
 import type { PersonSetPermissions } from './person-set-permissions.js';
 import type { PermissionServiceDeps } from './permission-service-deps.js';
 import { seedPersonSetPermissions } from './person-set-seed.js';
-import { PERMISSION_CHANGED_EVENT } from '@dorkos/shared/permissions';
+import { PERMISSION_CHANGED_EVENT, isFloorArea } from '@dorkos/shared/permissions';
 import type { PermissionStop } from '@dorkos/shared/agent-runtime';
 
 import {
@@ -59,6 +60,11 @@ export { PermissionObserver } from './permission-observer.js';
 export { createAlwaysSuggestion } from './always-suggestion.js';
 export { ArrivalRecord } from './arrival-record.js';
 export { PersonSetPermissions } from './person-set-permissions.js';
+export {
+  askForOldDefaultAllows,
+  oldAllowChanges,
+  type OldAllowsAsked,
+} from './person-set/old-allows.js';
 export { OwnerMadeRecord } from './owner-made-record.js';
 export {
   answerOwnerMadeMoved,
@@ -107,6 +113,8 @@ export function permissionActions(
   registry: CapabilityRegistry | undefined
 ): PermissionActionInfo[] {
   // Listed by the id the gate decides it as: a moved tool keeps its old name (C9a).
+  const asksByDefault = (cap: CapabilityRegistry['capabilities'][number]): boolean =>
+    !!cap.describeApprovalChange || !!cap.asksByDefault || isAlwaysAskingExtensionTool(cap);
   const capabilities: PermissionActionInfo[] = (registry?.capabilities ?? []).map((cap) => ({
     id: gateViewOf(cap).id,
     title: cap.title,
@@ -114,8 +122,9 @@ export function permissionActions(
     area: cap.area,
     ...(cap.consent ? { consent: cap.consent } : {}),
     ...(cap.surfaces.mcp ? { toolName: cap.surfaces.mcp.toolName } : {}),
-    ...(cap.describeApprovalChange || isAlwaysAskingExtensionTool(cap)
-      ? { alwaysAsks: true as const }
+    ...(asksByDefault(cap) ? { alwaysAsks: true as const } : {}),
+    ...(neverTakesAllow(cap) && (asksByDefault(cap) || (cap.area !== null && isFloorArea(cap.area)))
+      ? { neverAllowed: true as const }
       : {}),
     ...(cap.tier === 'observe' && cap.escalate ? { readMayAsk: true as const } : {}),
     ...(cap.source ? { source: cap.source } : {}),

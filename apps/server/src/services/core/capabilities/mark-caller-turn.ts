@@ -10,8 +10,12 @@
  * @module services/core/capabilities/mark-caller-turn
  */
 import type { ServerPrincipalProof } from '../connections-lease/index.js';
-import { markRunningTurnOutsider } from '../turn-power/turn-levels.js';
-import type { ReadMarkSource } from '../turn-power/live-outsider-turns.js';
+import {
+  chatKeyLimit,
+  lastTurnLevelOf,
+  markRunningTurnOutsider,
+  type ReadMarkSource,
+} from '../turn-power/outsider-turn.js';
 import { principalTurnOf } from './marked-turn-holds.js';
 
 /** What a verified call says about the turn it ran in. */
@@ -65,4 +69,23 @@ export function markCallerTurnWithSources(
   // Carried: when these words first came in is their first reader's to know, not this read's.
   for (const source of sources)
     markCallerTurnOutsider(caller, { ...source, tool }, { carried: true });
+}
+
+/**
+ * Whether DorkOS recorded a turn in this chat, so it knows what started it.
+ *
+ * @param sessionId - The chat the call came from, from the verified caller.
+ */
+export function hasRecordedTurn(sessionId: string): boolean {
+  return lastTurnLevelOf(sessionId) !== undefined;
+}
+
+/**
+ * Whether an API key below Full autonomy started the chat's latest turn, or work that turn carries
+ * on. A record of it that cannot be read counts as one.
+ *
+ * @param sessionId - The chat, from the verified caller.
+ */
+export function ranUnderKeyLimit(sessionId: string): boolean {
+  return chatKeyLimit(sessionId) !== undefined;
 }

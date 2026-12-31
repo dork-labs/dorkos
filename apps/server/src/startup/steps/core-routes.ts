@@ -132,6 +132,7 @@ export interface MountCoreRoutesInput {
   docChannelMetrics: WireConnectorEventsAndApprovalsResult['docChannelMetrics'];
   arrivalRecord: WireSessionServicesResult['arrivalRecord'];
   personSetPermissions: WireSessionServicesResult['personSetPermissions'];
+  oldDefaultAllows: WireSessionServicesResult['oldDefaultAllows'];
   teamRoomDeps: WireTeamRoomAndRelayAdaptersResult['teamRoomDeps'];
   momentDetectors: WireTeamRoomAndRelayAdaptersResult['momentDetectors'];
   permissionObserver: WireSessionServicesResult['permissionObserver'];

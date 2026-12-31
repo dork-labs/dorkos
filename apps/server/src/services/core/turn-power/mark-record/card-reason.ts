@@ -45,7 +45,7 @@ import { holdToKeep } from './card-offers.js';
 import { trustedEntryNow } from './source-blocks.js';
 import { otherChatLetReadThrough } from './switch-reads.js';
 import { roomTurnReadOutsideWords } from '../outside-words.js';
-import { turnReadOutsideWords } from '../outsider-turn.js';
+import { turnReadOutsideWords, wholeChatIsClean } from '../outsider-turn.js';
 import { lastTurnLevelOf } from '../turn-levels.js';
 import {
   chatEverSources,
@@ -235,9 +235,14 @@ export function markReasonOf(turn: MarkReasonTurn, gate: MarkGate = {}): RaisedM
     if (chat !== undefined) return ownHoldReason(chat, turn.agentPath, gate);
     const quiet = placed[0];
     if (quiet === undefined) return UNKNOWN;
-    return turn.agentPath !== undefined && otherChatLetReadThrough(firstIdOf(quiet), turn.agentPath)
-      ? { kind: 'other-chat' }
-      : UNKNOWN;
+    if (turn.agentPath !== undefined && otherChatLetReadThrough(firstIdOf(quiet), turn.agentPath)) {
+      return { kind: 'other-chat' };
+    }
+    // This turn is clean, but the chat still holds what an earlier one read.
+    if (wholeChatIsClean(quiet, turn.agentPath)) return UNKNOWN;
+    return readsReason(
+      chatEverSources(quiet)?.filter((s) => trustedEntryNow(s, turn.agentPath) === undefined)
+    );
   } catch (err) {
     logger.warn('[approvals] could not tell why a card asks; it says so', { err: String(err) });
     return UNKNOWN;
