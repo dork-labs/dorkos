@@ -14,7 +14,8 @@ import {
   REMOTE_MAX_OPEN_READS,
   REMOTE_MAX_WAITING_READS,
 } from '@dorkos/shared/wire/reads';
-import { readFailed, type RemoteRuntimeError } from './remote-errors.js';
+import type { RemoteRuntimeError } from '../../../../lib/computer/remote-runtime-error.js';
+import { readFailed } from './remote-errors.js';
 
 /** A place: give it back exactly once, when the read ends. */
 export type ReadSlot = () => void;

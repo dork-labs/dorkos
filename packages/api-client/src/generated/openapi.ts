@@ -84363,6 +84363,15 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
+            /** @description `not_supported`: settings for a chat running on another computer can’t be changed here. */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
             /** @description `signin_unreachable`: the remote server did not answer */
             502: {
                 headers: {

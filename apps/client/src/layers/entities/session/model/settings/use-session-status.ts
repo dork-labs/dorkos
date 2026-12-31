@@ -3,7 +3,11 @@ import { useCallback, useEffect } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { useTransport, useAppStore } from '@/layers/shared/model';
-import { awayFromTheComputerSentence } from '@/layers/shared/lib';
+import {
+  awayFromTheComputerSentence,
+  responseErrorDetails,
+  serverSentence,
+} from '@/layers/shared/lib';
 import { useModels } from '../query/use-models';
 import { useSessionDetail } from '../query/use-session-detail';
 import { trackSessionSettings } from './pending-session-settings';
@@ -316,10 +320,14 @@ export function useSessionStatus(
         // flight, that value is still pending and must survive this rollback.
         console.error('[useSessionStatus] updateSession failed for session', sessionId, err);
         clearOverrides(sessionId, applied);
-        // Refused for where this device is, such as raising a mode from the network
-        // (DOR-3037): by design, so said calmly rather than reverted in silence.
-        const away = awayFromTheComputerSentence(err);
-        if (away) toast(away);
+        // A remote chat can decline settings even for its owner. Show only the
+        // server's explanation, keeping the usual location refusals (DOR-3037).
+        const failure = responseErrorDetails(err);
+        const explanation =
+          failure?.status === 501 && failure.code === 'not_supported'
+            ? serverSentence(err)
+            : awayFromTheComputerSentence(err);
+        if (explanation) toast(explanation);
       }
     },
     [
