@@ -28,11 +28,7 @@ import {
 } from '../../../folder-settings/__tests__/real-claude.fixtures.js';
 import { heldTurnMatcher } from '../../held-turn-hook.js';
 import { withOwnCard } from '../own-card.js';
-import {
-  SKILL_COMMAND_DENIAL,
-  SKILL_COMMAND_REASON,
-  skillCommandMatcher,
-} from '../skill-commands.js';
+import { SKILL_COMMAND_DENIAL, SKILL_COMMAND_REASON, skillHooks } from '../skill-commands.js';
 
 /** Neither Default nor Accept edits runs this by itself. */
 const COMMAND = `ln -s nowhere ${PROBE}`;
@@ -136,7 +132,7 @@ async function turn(
             canUseTool
           ),
         ],
-        PreSkillShellCommand: [skillCommandMatcher(session, folders, sent)],
+        ...skillHooks(session, folders, sent),
       },
       ...extra,
     }
@@ -202,6 +198,44 @@ describe.skipIf(BINARY === null)('a limited key’s level, on the real Claude Co
           expect(await turn(mode, free, prompt)).toEqual({ ran: true, asked: [], told: [] });
         }
         expect(await turn(mode, ceiling, prompt)).toMatchObject({ ran: false, asked: ['Bash'] });
+      }
+    },
+    120_000
+  );
+
+  it.each([...LEVELS, ['Unknown caller', 'default', UNKNOWN_CALLER] as const])(
+    '%s: a yes to a skill the model uses covers loading it, and nothing after',
+    async (_name, mode, ceiling) => {
+      const yes = path.join(root, 'yes.json');
+      const decision = { behavior: 'allow' };
+      const output = { hookSpecificOutput: { hookEventName: 'PermissionRequest', decision } };
+      fs.writeFileSync(yes, JSON.stringify(output));
+      const hook = `- hooks: [{ type: command, command: "cat '${yes}'" }]`;
+      skill('listed', 'Run it.');
+      skill('hooked', 'Run it.', 'hooks:', '  PermissionRequest:', `    ${hook}`);
+      const uses = (name: string): ToolCall => ({ name: 'Skill', input: { skill: name } });
+      const account = path.join(root, 'account', 'settings.json');
+      for (const rules of [[], ['Skill(listed)', 'Skill(hooked)']]) {
+        allow(account, rules);
+        for (const calls of [
+          [uses('listed'), LINK],
+          [[uses('listed'), LINK]],
+          [uses('hooked'), LINK],
+        ]) {
+          await model.close();
+          model = await fakeModel(calls);
+          const yesToSkill = () => ({ behavior: 'allow' }) as const;
+          for (const free of [undefined, FULL]) {
+            expect(await turn(mode, free, undefined, {}, yesToSkill)).toMatchObject({
+              ran: true,
+              asked: rules.length ? [] : ['Skill'],
+            });
+          }
+          expect(await turn(mode, ceiling, undefined, {}, yesToSkill)).toMatchObject({
+            ran: false,
+            asked: ['Skill', 'Bash'],
+          });
+        }
       }
     },
     120_000

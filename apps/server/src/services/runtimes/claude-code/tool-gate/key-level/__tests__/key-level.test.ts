@@ -24,6 +24,7 @@ import {
   SKILL_COMMAND_DENIAL,
   SKILL_COMMAND_REASON,
   skillCommandMatcher,
+  skillHooks,
 } from '../skill-commands.js';
 
 const ASK_FIRST: TurnPermissionCeiling = withKeyRecord({ asks: 'always', reach: 'edit' });
@@ -299,6 +300,51 @@ describe('a limited key’s level decides each call', () => {
     }
     expect(await asksWith({ event: 'Stop', matcher: '' })).toBe(false);
   });
+});
+
+describe('once a chat has used a skill', () => {
+  const folders = () => ({ cwd: home, roots: [home] });
+  /** A chat whose skill was used one way, in a turn at `ceiling`. */
+  async function afterSkill(how: 'called' | 'typed', ceiling?: TurnPermissionCeiling) {
+    const session = {
+      permissionMode: 'acceptEdits' as const,
+      turnPermissionCeiling: ceiling,
+      activeQuery: live([]),
+      eventQueue: [] as StreamEvent[],
+    };
+    if (how === 'called') await asks(session, call('Skill', { skill: 'made-up' }));
+    else {
+      const typed = {
+        hook_event_name: 'UserPromptExpansion',
+        command_name: 'made-up',
+      } as HookInput;
+      const [matcher] = skillHooks(session, folders()).UserPromptExpansion;
+      expect(await matcher!.hooks[0]!(typed, undefined, signal)).toEqual({});
+    }
+    return session;
+  }
+
+  it.each(['called', 'typed'] as const)(
+    'one %s in anyone’s turn puts a limited key’s later calls to a person',
+    async (how) => {
+      for (const first of [undefined, FULL, ACT]) {
+        const session = await afterSkill(how, first);
+        for (const ceiling of [ASK_FIRST, ACT, UNKNOWN_CALLER]) {
+          session.turnPermissionCeiling = ceiling;
+          expect(await asks(session, bash('npm test'))).toBe(true);
+          expect(await asks(session, bash('ls'))).toBe(false);
+          expect(await asks(session, call('Read', { file_path: 'notes.md' }))).toBe(false);
+        }
+        session.turnPermissionCeiling = ACT;
+        expect(await asks(session, call('Write', { file_path: 'notes.md' }))).toBe(false);
+        // The owner, a key at Full and our own agents are asked nothing new.
+        for (const free of [undefined, FULL, TEAMMATE]) {
+          session.turnPermissionCeiling = free;
+          expect(await asks(session, bash('npm test'))).toBe(false);
+        }
+      }
+    }
+  );
 });
 
 describe('a card a person must see', () => {

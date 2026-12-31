@@ -18,6 +18,7 @@ import {
 } from '../../turn-permission.js';
 import { isPlainReadCommand, type ReadFolders } from '../held-turn-reads.js';
 import { failClosed } from '../mcp-tool-guards.js';
+import { noteSkillUsed } from './rules-in-force.js';
 
 /** What a refusal says: its record's type, the chat's line and the model's. */
 interface Refusal {
@@ -138,4 +139,21 @@ export function skillCommandMatcher(
   ...args: Parameters<typeof skillCommandHook>
 ): HookCallbackMatcher {
   return failClosed({ hooks: [skillCommandHook(...args)] });
+}
+
+/**
+ * Every hook a skill needs: the one above, and a note that a typed one was used
+ * ({@link noteSkillUsed}). The tool hook notes the ones the model calls.
+ *
+ * @param args - What {@link skillCommandMatcher} takes.
+ */
+export function skillHooks(...args: Parameters<typeof skillCommandMatcher>) {
+  const noteTyped: HookCallback = async () => {
+    noteSkillUsed(args[0]);
+    return {};
+  };
+  return {
+    UserPromptExpansion: [failClosed({ hooks: [noteTyped] })],
+    PreSkillShellCommand: [skillCommandMatcher(...args)],
+  };
 }
