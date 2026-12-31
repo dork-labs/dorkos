@@ -275,14 +275,12 @@ export function registerInteractivePromptTests(deps: InteractivePromptsDeps): vo
       request,
     }) => {
       const { chatPage } = await openScenario(page, request, 'approval-batch');
-      await chatPage.sendAndLand('do the three things');
-
       // The burst card is the surface this row is about, and it mounts only at
       // two or more pending — so the count IS the assertion, not decoration. It
       // was the batch bar until DOR-1330 replaced it with the stacked card;
       // behaviour and the two transport calls are unchanged.
       const bar = page.getByText('3 tools are waiting on you');
-      await expect(bar).toBeVisible({ timeout: SERVER_ROUND_TRIP_MS });
+      await chatPage.sendUntil('do the three things', bar, SERVER_ROUND_TRIP_MS);
 
       // Pressed once the card has held still: a press as the list changes does nothing.
       await pressAnswer(page.getByRole('button', { name: /^Allow all 3/ }));
@@ -297,13 +295,10 @@ export function registerInteractivePromptTests(deps: InteractivePromptsDeps): vo
 
     test('Deny all refuses every ask, and says so', async ({ page, request }) => {
       const { chatPage } = await openScenario(page, request, 'approval-batch');
-      await chatPage.sendAndLand('do the three things');
-
       // The burst card the batch bar became (DOR-1330): the same behaviour,
       // the same two calls, drawn in the card family's own chrome.
-      await expect(page.getByText('3 tools are waiting on you')).toBeVisible({
-        timeout: SERVER_ROUND_TRIP_MS,
-      });
+      const bar = page.getByText('3 tools are waiting on you');
+      await chatPage.sendUntil('do the three things', bar, SERVER_ROUND_TRIP_MS);
       await pressAnswer(page.getByRole('button', { name: /^Don’t allow any/ }));
 
       // `0 of 3` rather than merely "the bar went away": a Deny All that quietly
