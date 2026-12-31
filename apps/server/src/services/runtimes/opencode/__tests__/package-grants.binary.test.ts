@@ -34,6 +34,7 @@ import type { AddressInfo } from 'node:net';
 import { afterAll, beforeAll, describe, expect, inject, it, vi } from 'vitest';
 import { MARKETPLACE_BACKUP_DIR_MARKER } from '@dorkos/shared/marketplace-schemas';
 import type { StreamEvent } from '@dorkos/shared/types';
+import { codexVendoredRg } from '../../codex/policy/deep-glob-rg.js';
 import { createPinnedManagerCustody } from './pinned-manager-custody.js';
 import { OFFLINE_PROXY_ENV, pinnedOpenCode } from './pinned-opencode.js';
 import { throughTestSeam } from '../../../../__tests__/setup/turn-rules-wiring.js';
@@ -188,6 +189,10 @@ describe.skipIf(BINARY === null)('a global package on the real OpenCode (DOR-438
     project = path.join(root, 'acme-project');
     fs.mkdirSync(path.join(project, '.git'), { recursive: true });
 
+    // Offline OpenCode needs a real rg on PATH. Use the locked workspace binary on every host.
+    const rg = codexVendoredRg();
+    if (!rg) throw new Error('The offline OpenCode search check needs the bundled ripgrep.');
+    vi.stubEnv('PATH', [path.dirname(rg), process.env.PATH].filter(Boolean).join(path.delimiter));
     vi.stubEnv('DORK_HOME', dorkHome);
     vi.stubEnv('HOME', path.join(root, 'home'));
     vi.stubEnv('XDG_CONFIG_HOME', path.join(root, 'config'));
@@ -327,6 +332,37 @@ describe.skipIf(BINARY === null)('a global package on the real OpenCode (DOR-438
     expect(nextTool).toBeUndefined();
     expect(events.filter((event) => event.type === 'approval_required')).toHaveLength(1);
     expect(bodies.slice(before).some((body) => body.includes(BACKUP_WORDS))).toBe(false);
+  }, 150_000);
+
+  it('keeps a protected folder out of grep while a clean subtree stays searchable', async () => {
+    const folder = path.join(project, 'search');
+    const clean = path.join(folder, 'public');
+    fs.mkdirSync(clean, { recursive: true });
+    for (const name of ['prod.env', '.env.ci'])
+      fs.writeFileSync(path.join(folder, name), 'mark-hidden-3782');
+    fs.writeFileSync(path.join(clean, 'notes.txt'), 'mark-public-3782');
+    const client = await manager!.getClient(project);
+    const answer = vi.spyOn(client, 'postSessionIdPermissionsPermissionId');
+    try {
+      for (const target of [folder, clean]) {
+        answer.mockClear();
+        const before = bodies.length;
+        nextTool = { name: 'grep', args: { pattern: 'mark-', path: target } };
+        const events = await turn(randomUUID(), 'bypassPermissions');
+        expect(nextTool).toBeUndefined();
+        expect(events.filter((e) => e.type === 'approval_required' || e.type === 'error')).toEqual(
+          []
+        );
+        expect(answer).toHaveBeenCalledWith(
+          expect.objectContaining({ body: { response: target === clean ? 'once' : 'reject' } })
+        );
+        const requests = bodies.slice(before).join('');
+        expect(requests + JSON.stringify(events)).not.toContain('mark-hidden-3782');
+        expect(requests.includes('mark-public-3782')).toBe(target === clean);
+      }
+    } finally {
+      answer.mockRestore();
+    }
   }, 150_000);
 
   describe('native conversation continuity', () => {

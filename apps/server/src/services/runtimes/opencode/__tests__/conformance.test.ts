@@ -589,18 +589,18 @@ runtimeConformance(
           // nothing but a grant auto-answers either ask.
           directoryGrantTurns: async (runtime, sessionId, grants) => {
             const client = lastClient;
-            if (!client) {
-              throw new Error('OpenCode conformance: no mocked client to script grant asks on');
-            }
+            if (!client) throw new Error('OpenCode grant fixture needs a client.');
             const probed = [...new Set(grants.flat().map((grant) => grant.path))];
             const askId = (turn: number, kind: string, index: number) =>
               `per_grant_${turn}_${kind}_${index}`;
             let turn = 0;
+            let finish: () => void;
             vi.mocked(client.global.event).mockImplementation(
               async (options?: { signal?: AbortSignal }) => {
                 const queue = new TurnEventQueue<GlobalEvent>();
                 options?.signal?.addEventListener('abort', () => queue.end(), { once: true });
                 queue.push(globalEvent(PROJECT_DIR, serverConnected()));
+                finish = () => queue.push(globalEvent(PROJECT_DIR, sessionIdle(OC_SESSION_A)));
                 const events: OpenCodeWireEvent[] = [
                   statusEvent(OC_SESSION_A, { type: 'busy' }),
                   messageUpdated(assistantMessage(OC_SESSION_A)),
@@ -626,8 +626,6 @@ runtimeConformance(
                     ];
                   }),
                   messageUpdated(assistantMessage(OC_SESSION_A, { completed: true })),
-                  statusEvent(OC_SESSION_A, { type: 'idle' }),
-                  sessionIdle(OC_SESSION_A),
                 ];
                 for (const event of events) queue.push(globalEvent(PROJECT_DIR, event));
                 return { stream: queue };
@@ -637,11 +635,11 @@ runtimeConformance(
             const handed: HandedGrants[] = [];
             for (const additionalDirectories of grants) {
               respond.mockClear();
-              for await (const _event of runtime.sendMessage(sessionId, CONFORMANCE_PROMPT, {
+              for await (const event of runtime.sendMessage(sessionId, CONFORMANCE_PROMPT, {
                 cwd: PROJECT_DIR,
                 additionalDirectories,
               })) {
-                // Drained: the answers are the observation.
+                if (event.type === 'session_status' && 'usage' in event.data) finish!();
               }
               const calls = respond.mock.calls as unknown as Array<
                 [{ path: { permissionID: string }; body: { response: string } }]
