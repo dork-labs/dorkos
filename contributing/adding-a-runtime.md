@@ -124,11 +124,10 @@ Connections authority belongs to one active message turn, even when that turn ru
 shared `ConnectorTurnLeaseSupervisor` renews the existing four-hour lease once per hour. It keeps
 the original bearer and changes only the durable expiry.
 
-| Runtime shape | Ownership proof                                                    | Attachment that stays unchanged            |
-| ------------- | ------------------------------------------------------------------ | ------------------------------------------ |
-| Claude Code   | The message's `ClaudeConnectorTurnContext` remains active          | In-process MCP capability context          |
-| Codex         | The same `AbortController` occupies the session's active-turn slot | Headers in the child's initial environment |
-| OpenCode      | The same active-turn object owns the canonical-directory lease     | Directory-scoped sidecar registration      |
+- **Claude Code** keeps the in-process MCP context while the message's `ClaudeConnectorTurnContext` is active.
+- **Codex** checks that the same `AbortController` still owns the session's turn. On thread load, the app-server receives a [thread key over stdin](../decisions/261005-113107-codex-runs-on-app-server.md). The listener refuses calls when the session has no open binding.
+- **OpenCode** keeps the sidecar registration while the same turn owns the lease for the canonical directory.
+- **Doe** keeps the headers on the turn's MCP clients while the same turn owns the chat's active slot.
 
 ### The `ui` domain comes free with that binding
 
