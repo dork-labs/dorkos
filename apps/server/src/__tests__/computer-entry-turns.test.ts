@@ -4,9 +4,7 @@
  * native ask answered once, a stop, and a start that cannot be saved. Only the runtime and the socket are
  * fakes: the agent is the one the home synced, in the folder this computer chose.
  */
-import { generateKeyPairSync, randomUUID } from 'node:crypto';
-import { mkdirSync, mkdtempSync, realpathSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ulid } from 'ulidx';
@@ -14,100 +12,37 @@ import { FakeAgentRuntime } from '@dorkos/test-utils';
 import { hashApprovalInput } from '@dorkos/shared/approval-text';
 import { USER_CONFIG_DEFAULTS } from '@dorkos/shared/config-schema';
 import { wireOriginOf, type RunFact } from '@dorkos/shared/turn-port';
-import type { StreamEvent } from '@dorkos/shared/types';
 import { computerConfigViewOf } from '@dorkos/shared/wire/pause-config';
-import { env } from '../env.js';
-import { openComputerDb, startComputer, type ComputerEntry } from '../computer-entry.js';
+import { openComputerDb, startComputer } from '../computer-entry.js';
 import { configManager } from '../services/core/config-manager.js';
 import { pausedAgentOfTurnHere } from '../services/session/turn-port/pause/pause-set.js';
 import { peekProjector } from '../services/session/session-state-projector.js';
 import { turnRulesOf } from '../services/session/turn-port/turn-rules/holder.js';
-import { turnFacts } from '../services/session/turn-port/facts.js';
 import { AGENT, RULES } from '../services/core/session-relay/rules-copy/__tests__/rules-fixture.js';
 import { turnStartOf } from '../services/core/hub-relay/__tests__/wire-turns-parts.js';
 import { runtimeRegistry } from '../services/core/runtime-registry.js';
+import { turnFacts } from '../services/session/turn-port/facts.js';
 import { reportOutsideRead } from '../services/runtimes/shared/policy/mark-report.js';
-import { createSpaceDouble } from '../startup/compose/__tests__/space-double.js';
-import type { ComputerWireOptions } from '../startup/compose/computer-wire.js';
-import { TestHome } from './fixtures/computer-entry-wire/home.js';
+import type { TestHome } from './fixtures/computer-entry-wire/home.js';
+import { INPUT, openTurnRig, type TurnRig } from './fixtures/computer-entry-wire/turn-rig.js';
 
-const INPUT = JSON.stringify({ command: 'ls /tides' });
-const mutableEnv = env as { -readonly [K in keyof typeof env]: (typeof env)[K] };
-const savedBoundary = env.DORKOS_BOUNDARY;
-
-let root: string;
-let agentHome: string;
-let runtime: FakeAgentRuntime;
-let home: TestHome;
-let entry: ComputerEntry;
-let agentPorts: NonNullable<ComputerWireOptions['agentPorts']>;
-/** Every message the runtime was given the words of. */
-let heard: string[];
+let rig: TurnRig;
+let root: TurnRig['root'];
+let agentHome: TurnRig['agentHome'];
+let runtime: TurnRig['runtime'];
+let home: TurnRig['home'];
+let agentPorts: TurnRig['agentPorts'];
+let heard: TurnRig['heard'];
+let finish: TurnRig['finish'];
 /** How long each lease the home grants lasts. */
 let leaseMs = 300_000;
-/** Lets the runtime's turn finish. */
-let finish: () => void;
 
 beforeEach(async () => {
-  root = realpathSync(mkdtempSync(join(tmpdir(), 'computer-entry-')));
-  mkdirSync(join(root, 'dork'), { recursive: true });
-  vi.stubEnv('HOME', join(root, 'home'));
-  vi.stubEnv('CLAUDE_CONFIG_DIR', join(root, 'home', '.claude'));
-  mutableEnv.DORKOS_BOUNDARY = root;
-
-  heard = [];
-  const finished = new Promise<void>((resolve) => (finish = resolve));
-  const turn = async function* (words: string): AsyncGenerator<StreamEvent> {
-    heard.push(words);
-    yield {
-      type: 'approval_required',
-      data: {
-        toolCallId: 'ask-tide',
-        toolName: 'Bash',
-        input: INPUT,
-        timeoutMs: 600_000,
-        startedAt: Date.now(),
-        hasSuggestions: false,
-      },
-    };
-    await finished;
-    yield { type: 'done', data: {} };
-  };
-  // Twice: a start that could not be saved uses the first up without running it.
-  runtime = new FakeAgentRuntime('test-mode').withScenarios([turn, turn]);
-  runtime.getInternalSessionId.mockReturnValue(undefined);
-  runtime.approveTool.mockReturnValue(true);
-
-  home = new TestHome(generateKeyPairSync('ed25519').privateKey, join(root, 'dork'));
-  home.leaseMs = leaseMs;
-  await home.pin();
-  const { spaceTurns, turnStartHooks } = createSpaceDouble({
-    id: AGENT,
-    name: 'tide-reader',
-    home: root,
-  }).ports;
-  agentPorts = { spaceTurns, turnStartHooks };
-  entry = await startComputer({
-    home: 'wire',
-    wire: { connect: home.connect, agentPorts },
-    dorkHome: join(root, 'dork'),
-    port: 0,
-    runtimes: [runtime],
-    onRefused: 'throw',
-  });
-  await vi.waitFor(() => expect(home.status()).toBeDefined(), 10_000);
-  agentHome = await home.syncAgent();
-  await home.leased();
+  rig = await openTurnRig(leaseMs);
+  ({ root, agentHome, runtime, home, agentPorts, heard, finish } = rig);
 });
 
-afterEach(async () => {
-  finish();
-  home.close();
-  await entry.stop();
-  mutableEnv.DORKOS_BOUNDARY = savedBoundary;
-  vi.unstubAllEnvs();
-  rmSync(root, { recursive: true, force: true });
-});
+afterEach(() => rig.close());
 
 const kinds = (runId: string) => home.facts(runId).map((fact) => fact.kind);
 

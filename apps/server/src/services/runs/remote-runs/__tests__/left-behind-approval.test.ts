@@ -82,7 +82,12 @@ afterEach(() => {
 
 /** An approval the chat asked for. */
 const ask = (binding = BINDING) =>
-  approvals.request({ ...binding, summary: 'Remove it', requestingSession: { sessionId: CHAT } });
+  approvals.request({
+    ...binding,
+    summary: 'Remove it',
+    wholeRequest: { arguments: {} },
+    requestingSession: { sessionId: CHAT },
+  });
 
 /** The worker's passes: the wake makes its run, and the run is let go. */
 async function pass(): Promise<void> {
