@@ -93,14 +93,12 @@ import { createCodexEventContext } from './event-mapper.js';
 import { readCodexTurnContextUsage, readCodexTurnReading } from './turn-context-usage.js';
 import { ensureCreditsCodexHome, threadRunsOnCredits } from './credits-launch.js';
 import { creditsCodexHome } from './codex-home.js';
-import { CODEX_MODEL_CHANGED } from './app-server/launch-model.js';
 import { catalogNameFor, decideCreditsLaunchModel } from '../../core/cloud/credits-models.js';
-import { resolveCreditsLaunch } from '../../core/cloud/credits-inference.js';
 import {
-  asCreditsStopped,
-  creditsRefusalEvent,
-  type CreditsLaunch,
-} from '../../core/cloud/credits-protocols.js';
+  captureCreditsLaunchLink,
+  resolveCreditsLaunch,
+} from '../../core/cloud/credits-inference.js';
+import { asCreditsStopped, creditsRefusalEvent } from '../../core/cloud/credits-protocols.js';
 import { creditsIsDefaultFor } from '../../core/cloud/credits-defaults.js';
 import { captureCodexMedia } from './media-capture.js';
 import type { SessionAttachmentStore } from '../../session/attachments/index.js';
@@ -484,8 +482,8 @@ export class CodexRuntime implements AgentRuntime {
   }
 
   /**
-   * The credits endpoint and token this turn runs on, or `null` when it runs on
-   * the person's own Codex sign-in.
+   * Resolve the credits launch and saved model together. A personal sign-in
+   * returns `null`. A refusal ends the stream with no launch (`undefined`).
    *
    * Codex has no per-session account pick (the launch route passes an account
    * hint to Claude Code only), so a new thread follows Codex's recorded
@@ -495,41 +493,40 @@ export class CodexRuntime implements AgentRuntime {
    * @throws {CreditsUnavailableError} When the turn is on credits and credits
    *   cannot pay for it.
    */
-  private async creditsLaunchFor(boundThreadId: string | undefined): Promise<CreditsLaunch | null> {
+  private async *creditsLaunchFor(
+    boundThreadId: string | undefined,
+    sessionId: string,
+    selected: string | undefined,
+    opts: MessageOpts | undefined
+  ) {
     const onCredits =
       boundThreadId !== undefined
         ? await threadRunsOnCredits(boundThreadId)
         : creditsIsDefaultFor(this.type);
     if (!onCredits) return null;
     ensureCreditsCodexHome();
-    return resolveCreditsLaunch(this.getCapabilities(), 'Codex');
-  }
-
-  /** Both prompts and summaries must still own the saved choice after yielding a notice. */
-  private async *chooseCreditsModel(sessionId: string, selected?: string, opts?: MessageOpts) {
-    const { current, remember } = prepareCreditsReplacement(
+    const credits = await resolveCreditsLaunch(this.getCapabilities(), 'Codex');
+    const choice = yield* prepareCreditsReplacement(
       this.registry,
       this.settingsPort,
       sessionId,
       selected,
-      opts?.model !== undefined
+      opts?.model !== undefined,
+      captureCreditsLaunchLink(credits.tokenId),
+      () =>
+        this.threadMap.get(sessionId)?.threadId === boundThreadId &&
+        (boundThreadId !== undefined || creditsIsDefaultFor(this.type)),
+      (remember) =>
+        decideCreditsLaunchModel({
+          capabilities: this.getCapabilities(),
+          runtimeLabel: 'Codex',
+          sessionId,
+          model: selected,
+          nameOf: async () => (selected === undefined ? undefined : catalogNameFor(this, selected)),
+          remember,
+        })
     );
-    const { model, swap } = await decideCreditsLaunchModel({
-      capabilities: this.getCapabilities(),
-      runtimeLabel: 'Codex',
-      sessionId,
-      model: selected,
-      nameOf: async () => (selected === undefined ? undefined : catalogNameFor(this, selected)),
-      remember,
-    });
-    if (swap?.notice && current()) yield swap.notice;
-    if (!current()) {
-      yield { type: 'error', data: CODEX_MODEL_CHANGED } satisfies StreamEvent;
-      yield { type: 'done', data: { sessionId } } satisfies StreamEvent;
-      return;
-    }
-    if (swap) await swap.commit();
-    return { model, current };
+    return choice && { credits, ...choice };
   }
 
   /** Install the internal connector tool boundary after its listener starts. */
@@ -810,41 +807,34 @@ export class CodexRuntime implements AgentRuntime {
     // lives in exactly one Codex home. A new thread runs on DorkOS credits
     // when that is Codex's recorded default. A credits turn with no live token
     // is REFUSED here, and nothing is spawned.
-    let credits: CreditsLaunch | null;
-    let creditsModelCurrent: (() => boolean) | undefined;
+    let launch;
     try {
-      credits = await this.creditsLaunchFor(boundThreadId);
-      // **Which model a credits turn runs** (DOR-2636), the same decision every
-      // runtime on credits makes: once the service says which formats its
-      // models are in, a model it does not serve in Codex's format runs on the
-      // service's suggestion instead, and a list naming none refuses the turn.
-      // While the service says nothing, the session's model stands.
-      if (credits) {
-        const decided = yield* this.chooseCreditsModel(sessionId, settings.model, opts);
-        if (!decided) return;
-        if (decided.model !== undefined) settings = { ...settings, model: decided.model };
-        creditsModelCurrent = decided.current;
-      }
+      launch = yield* this.creditsLaunchFor(boundThreadId, sessionId, settings.model, opts);
     } catch (err) {
       const refusal = creditsRefusalEvent(err);
       if (!refusal) throw err;
       yield refusal;
       return;
     }
-    const replacement = credits
-      ? {}
+    if (launch === undefined) return;
+    const credits = launch?.credits;
+    if (launch?.model !== undefined) settings = { ...settings, model: launch.model };
+    const owns =
+      origin === 'dispatched' && opts?.model === undefined
+        ? (thread = boundThreadId) =>
+            this.activeTurns.get(sessionId) === controller &&
+            this.threadMap.get(sessionId)?.threadId === thread &&
+            (thread !== undefined || creditsIsDefaultFor(this.type) === !!credits)
+        : undefined;
+    const replacement = launch
+      ? launch.tracking(owns)
       : prepareModelReplacement(
           this.settingsPort,
           sessionId,
           this.registry.get(sessionId)?.model,
           settings.model,
           (model) => this.registry.register(sessionId, { model }),
-          origin === 'dispatched' && opts?.model === undefined
-            ? (thread = boundThreadId) =>
-                this.activeTurns.get(sessionId) === controller &&
-                this.threadMap.get(sessionId)?.threadId === thread &&
-                (thread !== undefined || !creditsIsDefaultFor(this.type))
-            : undefined
+          owns
         );
     const controller = new AbortController();
     this.activeTurns.get(sessionId)?.toolTurn?.close();
@@ -996,7 +986,6 @@ export class CodexRuntime implements AgentRuntime {
         // The chat's "lost its DorkOS tools" / "back" notice (DOR-4393).
         onDorkosToolsListing: (listed) => this.registry.noteDorkosTools(sessionId, listed),
         ...replacement,
-        creditsModelCurrent,
         // Persisted the moment the transport learns the id — before the
         // terminal done — so even an interrupted or crashed first turn stays
         // resumable. The cwd is persisted with it so a post-restart resume runs
@@ -1111,15 +1100,12 @@ export class CodexRuntime implements AgentRuntime {
       return;
     }
     const cwd = this.launchFolder.ofTurn(sessionId, opts?.cwd);
-    let credits: CreditsLaunch | null;
+    // A summary checks and saves credits substitutions for the next prompt.
+    // The native compact request takes no model and cannot confirm a reply.
+    let launch;
     try {
-      credits = await this.creditsLaunchFor(boundThreadId);
-      // The same model decision a credits turn makes (DOR-2636): a list that
-      // names no model Codex can run refuses the summary too. A swap it makes
-      // is said and saved here, but takes effect from the next turn:
-      // `thread/compact/start` takes no model, so the summary runs on the
-      // model the thread already has.
-      if (credits && !(yield* this.chooseCreditsModel(sessionId, settings.model, opts))) return;
+      launch = yield* this.creditsLaunchFor(boundThreadId, sessionId, settings.model, opts);
+      if (launch === undefined) return;
     } catch (err) {
       const refusal = creditsRefusalEvent(err);
       if (!refusal) throw err;
@@ -1127,12 +1113,14 @@ export class CodexRuntime implements AgentRuntime {
       yield { type: 'done', data: { sessionId } };
       return;
     }
+    const credits = launch?.credits;
     const controller = new AbortController();
     this.activeTurns.get(sessionId)?.toolTurn?.close();
     this.activeTurns.set(sessionId, controller);
     if (credits) this.creditsTurns.add(controller);
     try {
       const events = compact({
+        ...launch?.tracking(),
         binary: await this.resolveTurnBinary(),
         sessionId,
         boundThreadId,

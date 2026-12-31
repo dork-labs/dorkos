@@ -93,7 +93,7 @@ import type {
   CodexTurnTools,
 } from './codex-transport.js';
 import { prepareCodexFilePolicy } from './prepare-file-policy.js';
-import { acquireCodexProcess, personalProcessCurrent } from './acquire-codex-process.js';
+import { acquireCodexProcess, launchProcessCurrent } from './acquire-codex-process.js';
 import { failedCompaction, failedSetup, failedStart, mapTurn } from './app-server-turn-failures.js';
 import { threadKeyTurn } from './thread-key-turn.js';
 import { RUNTIME_STOP_ACK_TIMEOUT_MS } from '../../shared/timing/stop-ack.js';
@@ -255,9 +255,9 @@ export class AppServerCodexTransport implements CodexTransport {
   private readonly rateLimits = new WeakMap<CodexAppServerProcess, ProcessRateLimits>();
   /** Relay keys per credits process, revoked when it stops. */
   private readonly relayKeys = new Map<string, { baseUrl: string; key: string }>();
-  /** Personal model selection and reporting, independent of turn routing. */
+  /** Personal model selection and saved response tracking for both homes. */
   private readonly launchModels = new CodexLaunchModels((p) =>
-    personalProcessCurrent(p, this.options)
+    launchProcessCurrent(p, this.options)
   );
   /** Config warnings to say once, per process, in its next turn. */
   private readonly pendingWarnings = new Map<string, string[]>();
@@ -569,6 +569,8 @@ export class AppServerCodexTransport implements CodexTransport {
       channel.open(this.heavyAsks.running.watch(sink, turn));
       if (request.signal.aborted) return yield* finish(mapper.closeQuietly());
       if (mode === 'compact') {
+        const refusal = modelChoice.begin();
+        if (refusal) return yield* finish(mapper.closeQuietly(refusal));
         yield* this.startCompaction(process, loaded.threadId, turn, mapper, queue, adoption, early);
         return;
       }
@@ -580,20 +582,18 @@ export class AppServerCodexTransport implements CodexTransport {
         if (refusal) return yield* finish(mapper.closeQuietly(refusal));
         turnId = (await process.client.request('turn/start', params)).turn.id;
       } catch (err) {
-        yield* finish(failedStart(mapper, err, request));
-        return;
+        return yield* finish(failedStart(mapper, err, request));
       }
       if (this.isKnownOpenTurn(turnId, turn)) {
         logger.error('[CodexAppServer] turn/start joined a turn already open (invariant breach)', {
           sessionId,
         });
-        yield* finish(
+        return yield* finish(
           mapper.closeQuietly({
             message: 'Codex joined this message to a reply already running. Send it again.',
             code: 'turn_joined',
           })
         );
-        return;
       }
       turn.turnId = turnId;
       sink.turnId = turnId;
