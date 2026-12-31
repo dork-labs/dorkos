@@ -58,7 +58,8 @@ interface ToolTurnFixture {
 
 /** Real runtime, Registry/Mesh/SQLite/principal; only SDK sidecar responses are scripted. */
 export async function toolTurnFixture(
-  directory: 'home' | 'desk' = 'desk'
+  directory: 'home' | 'desk' = 'desk',
+  runsOnCredits?: () => boolean
 ): Promise<ToolTurnFixture> {
   const home = await realpath(await mkdtemp(path.join(tmpdir(), 'opencode-tool-turn-')));
   initConfigManager(path.join(home, 'test-config'));
@@ -85,6 +86,7 @@ export async function toolTurnFixture(
   const opens = vi.spyOn(service, 'openTurn');
   const sidecar = scriptedSidecar(directory === 'home' ? home : desk);
   const runtime = new OpenCodeRuntime({
+    runsOnCredits,
     provider: { getClient: async () => sidecar.sdk, peekClient: () => sidecar.sdk },
     sessionMap: new OpenCodeSessionMap(db),
     modelDirectory: home,

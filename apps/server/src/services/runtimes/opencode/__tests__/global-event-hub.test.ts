@@ -163,7 +163,7 @@ describe('OpenCode helper tools', () => {
       OC_SESSION_A,
       () => undefined,
       () => false,
-      { signal: controller.signal, activeTurns },
+      { signal: controller.signal, activeTurns, planCurrent: () => true },
       () => true
     );
     const tools: string[] = [];

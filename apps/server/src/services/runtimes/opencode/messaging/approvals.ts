@@ -5,8 +5,8 @@
  *
  * The event mapper surfaces every `permission.asked` it is handed; MODE
  * enforcement lives here — {@link enforceApprovals} is the pass the runtime
- * facade runs every mapped turn event through: `bypassPermissions` auto-answers
- * everything, `acceptEdits` auto-answers edit-type permissions, and anything
+ * facade runs every mapped turn event through. After mandatory safeguards,
+ * `bypassPermissions` auto-answers eligible requests, `acceptEdits` auto-answers edit-type permissions, and anything
  * else — including unknown future modes and permission keys nobody has seen —
  * falls through to the safe default of asking the user.
  *
@@ -34,14 +34,19 @@
  * a generator over the sidecar's stream with no seam to inject a DorkOS-authored
  * event, so the card and the room lane park identically and the "I am waiting
  * here" sentence is claude-code's only. Named here rather than discovered later.
- * (The one line this pass does write is the load gate's "waiting for the
- * computer" status, and only because the pass itself is what waits:
- * `load-gate-hold.ts` yields it from inside the wait.)
+ * The pass can report its own wait for the computer and lost permission
+ * replies because it observes those events directly.
  *
  * @module services/runtimes/opencode/approvals
  */
 import type { DirectoryGrant, MessageOpts } from '@dorkos/shared/agent-runtime';
-import type { ApprovalEvent, PermissionModeId, StreamEvent } from '@dorkos/shared/types';
+import type { OpencodeClient } from '@opencode-ai/sdk';
+import type {
+  ApprovalEvent,
+  PermissionModeId,
+  StreamEvent,
+  InterruptReceipt,
+} from '@dorkos/shared/types';
 import { logger, logError } from '../../../../lib/logger.js';
 import { logRefusal } from '../../../telemetry/refusals.js';
 import type { OpenCodePermissionState } from '../events/session-event-mapper.js';
@@ -52,8 +57,10 @@ import {
   readOpenCodeTurnMode,
   type OpenCodeTurnOptions,
 } from './turn-options.js';
+import { answerAutomatically, respondPermission } from './permissions/reply.js';
 import { resolveGrantVerdict } from './directory-grants.js';
 import { installedPackageReadGrants } from './package-grants.js';
+import { confirmEarlySearch } from './permissions/early-search.js';
 import { editNeedsPerson, protectedFileVerdict } from './protected-files.js';
 import { turnProtectedRoots } from '../../shared/policy/turn-protected-roots.js';
 import type { ProtectedPathRoots } from '../../../core/protected-paths/protected-path-check.js';
@@ -70,13 +77,6 @@ import { PendingApprovalRegistry } from '../../shared/timing/pending-approval-re
 
 export type { ApprovalDecision };
 export { effectiveApprovalMode };
-
-/**
- * The only OpenCode permission responses DorkOS ever sends. `always` is
- * deliberately excluded: it would persist a rule in OpenCode's own store and
- * diverge from DorkOS's approval model (NOTES.md §2).
- */
-export type PermissionResponse = 'once' | 'reject';
 
 /**
  * Permission keys `acceptEdits` auto-approves. `edit` is the exact string the
@@ -278,6 +278,13 @@ export interface ApprovalRouting extends Pick<
   grants?: readonly DirectoryGrant[];
   /** Native file refusals precede grants and Full mode. */
   protectedRoots?: ProtectedPathRoots;
+  /** The original client and turn. A lost reply must never stop a replacement turn. */
+  automaticReply?: {
+    answered?: Set<string>;
+    client: OpencodeClient;
+    ownsSession: () => boolean;
+    stop: () => Promise<InterruptReceipt>;
+  };
   /** The turn's own stop: it ends a heavy `bash` ask's wait for the machine's line. */
   signal?: AbortSignal;
 }
@@ -300,38 +307,6 @@ export interface ApprovalGateDeps {
   loadGate?: RuntimeWaitDeps;
   /** The shell guard's check a `bash` ask goes through (tests; the server's own otherwise). */
   shellCheck?: ShellChecker;
-}
-
-/**
- * Answer one permission request on the sidecar (`once` approve / `reject`
- * deny). `POST /session/{id}/permissions/{permissionID}` is the route the
- * SDK client exposes, and 1.18.15 still serves it: a live approve and a live
- * deny were both accepted (200) and both echoed back as `permission.replied`
- * (2026-08-11, DOR-1147). It names the session, so OpenCode routes it to the
- * session's own folder. The sidecar has since grown a second spelling
- * (`POST /permission/{requestID}/reply`) that the SDK does not expose yet and
- * that names no session. Only a refusal that must tell the model why uses it
- * ({@link rejectPermissionWithReason}); everything else answers here.
- *
- * @param provider - Sidecar client source, routed by `target.cwd`
- * @param target - The OpenCode session that RAISED the request, and its cwd
- * @param permissionID - `Permission.id` to answer
- * @param response - `once` to approve, `reject` to deny
- */
-export async function respondPermission(
-  provider: OpenCodeClientProvider,
-  target: { ocSessionId: string; cwd: string },
-  permissionID: string,
-  response: PermissionResponse
-): Promise<void> {
-  const client = await provider.getClient(target.cwd);
-  const result = await client.postSessionIdPermissionsPermissionId({
-    path: { id: target.ocSessionId, permissionID },
-    body: { response },
-  });
-  if (result.error !== undefined) {
-    throw new Error(`OpenCode permission respond failed: ${JSON.stringify(result.error)}`);
-  }
 }
 
 /**
@@ -548,10 +523,22 @@ async function* decideApproval(
     // which is exactly why they DO report it. Do not "align" this one with them.
     // This turn's folder grants answer first, and in every mode: a refusal
     // inside a `read` grant has to beat `bypassPermissions`, which would
-    // otherwise approve the write below. A refusal that cannot be delivered
-    // falls to the person's card, never to the mode's auto-approve.
+    // otherwise approve the write below. Failure to confirm a refusal cannot undo it.
     const roots = turn.protectedRoots ?? turnProtectedRoots(cwd);
-    const fileVerdict = protectedFileVerdict(approval, roots);
+    // A resumed session can run in a stored directory different from the launch folder.
+    // Resolve native requests there as well, preserving denials under either spelling.
+    const checked = turn.permissions.earlySearch?.has(approval.toolCallId)
+      ? await confirmEarlySearch(turn, approval, askedIn)
+      : approval;
+    const launchVerdict = protectedFileVerdict(checked, roots);
+    const fileVerdict =
+      launchVerdict === 'deny' || !turn.directory || turn.directory === roots.cwd
+        ? launchVerdict
+        : protectedFileVerdict(checked, {
+            ...roots,
+            cwd: turn.directory,
+            agentFolders: [...roots.agentFolders, turn.directory],
+          });
     if (fileVerdict !== undefined) {
       if (fileVerdict === 'deny')
         logger.warn('[ProtectedFiles] Refused an OpenCode native file operation', {
@@ -559,9 +546,10 @@ async function* decideApproval(
           toolName: approval.toolName,
         });
       // Do not turn a failed refusal into an answerable approval card.
-      await respondPermission(
+      yield* answerAutomatically(
         deps.provider,
-        { ocSessionId: askedIn, cwd },
+        turn,
+        askedIn,
         approval.toolCallId,
         fileVerdict === 'deny' ? 'reject' : 'once'
       );
@@ -635,43 +623,19 @@ async function* decideApproval(
       ...(turn.grants ?? []),
       ...installedPackageReadGrants(roots.data),
     ]);
-    if (grantVerdict !== undefined) {
-      try {
-        await respondPermission(
-          deps.provider,
-          { ocSessionId: askedIn, cwd },
-          approval.toolCallId,
-          grantVerdict === 'allow' ? 'once' : 'reject'
-        );
-        return; // Answered by the grant — never surfaces as a card.
-      } catch (err) {
-        logger.warn(
-          '[OpenCodeRuntime] folder-grant answer failed — forwarding to the user',
-          logError(err)
-        );
-      }
-    }
     if (
-      grantVerdict !== 'deny' &&
-      resolveApprovalDecision(mode, approval.toolName) === 'auto-approve' &&
-      !editNeedsPerson(turn, approval)
+      grantVerdict !== undefined ||
+      (resolveApprovalDecision(mode, approval.toolName) === 'auto-approve' &&
+        !editNeedsPerson(turn, approval))
     ) {
-      try {
-        await respondPermission(
-          deps.provider,
-          { ocSessionId: askedIn, cwd },
-          approval.toolCallId,
-          'once'
-        );
-        return; // Auto-answered — never surfaces as a card.
-      } catch (err) {
-        // Degrade safely: a failed auto-approve falls back to asking the
-        // user rather than leaving the turn blocked on a ghost permission.
-        logger.warn(
-          '[OpenCodeRuntime] auto-approve failed — forwarding to the user',
-          logError(err)
-        );
-      }
+      yield* answerAutomatically(
+        deps.provider,
+        turn,
+        askedIn,
+        approval.toolCallId,
+        grantVerdict === 'deny' ? 'reject' : 'once'
+      );
+      return;
     }
     deps.approvals.register(
       sessionId,

@@ -19,7 +19,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import type { OpencodeClient } from '@opencode-ai/sdk';
-import { afterAll, expect, it, vi } from 'vitest';
+import { afterAll, expect, it, onTestFinished, vi } from 'vitest';
 // Computer-side code reads agent facts through the port, wired as boot does.
 import '../../../../core/agent-identity/__tests__/wire-test-facts.js';
 import type { AgentRuntime } from '@dorkos/shared/agent-runtime';
@@ -109,7 +109,55 @@ it('binds the DorkOS chat id before dispatching an ordinary guest turn', async (
   );
 });
 
-runtimeConformance(() => makeComputer().runtime, {
+// The usual script queues idle before the first read. A stop must target a
+// genuinely live guest, even if the host is still draining a completed turn.
+const guests = new WeakMap<
+  AgentRuntime,
+  { client: ReturnType<typeof makeConformanceClient>; events: OpenCodeWireEvent[] }
+>();
+function guestRuntime() {
+  const events = [...SIMPLE_TURN];
+  const { runtime, client } = makeComputer(events);
+  guests.set(runtime, { client, events });
+  return runtime;
+}
+
+async function liveGuest(runtime: AgentRuntime, sessionId: string, hang = false) {
+  const guest = guests.get(runtime);
+  if (!guest) throw new Error('Missing guest fixture.');
+  const { client, events } = guest;
+  // Pause mid-reply. Keeping the terminal event in this script would
+  // close the native turn before the consumer even sees the first chunk.
+  const first = events.findIndex((event) => event.type === 'message.part.delta');
+  expect(first).toBeGreaterThan(-1);
+  events.splice(first + 1);
+  if (hang) client.session.abort.mockImplementation(() => new Promise<never>(() => {}));
+  const active = runtime.sendMessage(sessionId, CONFORMANCE_PROMPT, { cwd: ANCHOR });
+  onTestFinished(async () => {
+    await active.return(undefined);
+  });
+  expect((await active.next()).done).toBe(false);
+  await vi.waitFor(() => expect(client.session.promptAsync).toHaveBeenCalledOnce());
+  return client;
+}
+
+it('only stops the selected live guest and reports its acknowledgement', async () => {
+  const runtime = guestRuntime();
+  const id = startSession(runtime);
+  const client = await liveGuest(runtime, id);
+  expect(await runtime.endSessionsWhere(() => false)).toEqual([]);
+  expect(client.session.abort).not.toHaveBeenCalled();
+  expect(await runtime.endSessionsWhere((s) => s.sessionId === id)).toEqual([id]);
+  expect(client.session.abort).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({ path: { id: OC_SESSION_A } })
+  );
+});
+
+runtimeConformance(guestRuntime, {
+  hangingInterrupt: async (runtime, sessionId) => {
+    await liveGuest(runtime, sessionId, true);
+    return { outcome: 'unconfirmed', reason: 'ack-timeout', runtime: 'computer-local' };
+  },
   name: 'computer-local (faked guest) — AgentRuntime conformance',
   projectDir: ANCHOR,
   messageContent: CONFORMANCE_PROMPT,
