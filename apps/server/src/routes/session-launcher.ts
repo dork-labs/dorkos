@@ -16,6 +16,7 @@ import { markedBoundOf } from '../services/core/turn-power/chat-row/chat-key-lim
 import { carriedHoldOf } from '../services/core/turn-power/turn-levels.js';
 import type { MeshCore } from '@dorkos/mesh';
 import { problemBody } from '@dorkos/http-kit';
+import type { LaunchChangeAction } from '@dorkos/shared/computer-records';
 import type { Problem } from '@dorkos/shared/problem';
 import { boundaryRefusal } from '../lib/route-utils.js';
 import { DEFAULT_CWD } from '../lib/resolve-root.js';
@@ -272,7 +273,7 @@ export async function chatPlaceRefusal(
   facts: RequestFacts,
   meshCore: Pick<MeshCore, 'listWithPaths'> | undefined,
   sessionId: string,
-  action = 'session.queue',
+  action: LaunchChangeAction = 'session.queue',
   named?: string
 ): Promise<LaunchPlaceRefusal | null> {
   const launcher = sessionLauncherOf(facts);

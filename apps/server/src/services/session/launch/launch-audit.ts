@@ -14,7 +14,8 @@
  * installs {@link computerLaunchChanges}: each row becomes a `launch_change`
  * record of closed lists and ids, its paths only digests (Security's S7
  * ruling), on the chat's live run when it has one, and its home writes the row
- * in its own words. A row that could not be sent goes to the writer, if any.
+ * in its own words. A row that could not be sent goes to the writer, which there
+ * only logs it.
  *
  * @module services/session/launch/launch-audit
  */
@@ -25,6 +26,7 @@ import {
   LAUNCH_CHANGE_FIELDS,
   LAUNCH_REFUSAL_CODES,
   type ComputerRecordOf,
+  type LaunchChangeAction,
 } from '@dorkos/shared/computer-records';
 import type { AuditChange } from '@dorkos/shared/audit-schemas';
 import {
@@ -38,13 +40,16 @@ import type { LaunchPlace, LaunchPlaceRefusal } from './launch-caller.js';
 /** The action every launch row is recorded under. */
 export const SESSION_LAUNCH_ACTION = 'session.launch';
 
+/** Which rule refused a launch: the closed list its home reads, so one missing from it does not compile. */
+type LaunchRefusalCode = (typeof LAUNCH_REFUSAL_CODES)[number];
+
 /** One launch row, as this module hands it to its writer: plain data, no audit store named. */
 export interface LaunchAuditRow {
-  action: string;
+  action: LaunchChangeAction;
   operation: 'execute';
   target: { type: 'session'; id: string; name?: string };
   outcome: 'ok' | 'refused';
-  error?: string;
+  error?: LaunchRefusalCode;
   change?: AuditChange[];
   summary: string;
 }
@@ -141,15 +146,17 @@ recordProducer(LAUNCH_CHANGES, ['launch_change']);
 /**
  * The computer's half of the launch slot, for its entry to install (W20): each
  * row as a `launch_change` on the chat's live run, its actor the run's own, as
- * a claim its home checks. With no live run, the computer's own record with no
- * run or chat, which its home writes as DorkOS's.
+ * a claim its home checks. With no live run, or one that cannot be read, the
+ * computer's own record with no run or chat, which its home writes as DorkOS's.
  *
  * @param warn - Where a row that cannot be sent is said.
  * @param now - The computer's clock.
  * @returns The reporter {@link setLaunchChangeReporter} takes.
  */
 export function computerLaunchChanges(warn: NoticeWarn, now?: () => number): LaunchChangeReporter {
-  const report = runRecordProducer(LAUNCH_CHANGES, ['launch_change'], warn, now);
+  const report = runRecordProducer(LAUNCH_CHANGES, ['launch_change'], warn, now, {
+    unreadable: 'runless',
+  });
   return (sessionId, change) =>
     report(
       sessionId,
@@ -181,7 +188,7 @@ export function auditRefusedLaunch(
   refusal: LaunchPlaceRefusal,
   launchedBy: string | undefined,
   place: LaunchPlace = {},
-  action: string = SESSION_LAUNCH_ACTION
+  action: LaunchChangeAction = SESSION_LAUNCH_ACTION
 ): void {
   const change = [
     ...(launchedBy ? [{ field: 'launchedBy', after: launchedBy }] : []),
