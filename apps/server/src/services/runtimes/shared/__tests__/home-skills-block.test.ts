@@ -4,6 +4,7 @@
  */
 import fs from 'node:fs';
 import os from 'node:os';
+import { PACKAGE_TEXT_MAX_BYTES } from '@dorkos/shared/bounded-read';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { AgentHome } from '../../../core/agent-identity/index.js';
@@ -77,11 +78,22 @@ describe('the agent’s own skills outside its home', () => {
     expect(buildHomeSkillsBlock(tempDir() as AgentHome, tempDir())).toBe('');
   });
 
-  it(`lists at most ${HOME_SKILLS_LIMIT} and says how many more there are`, () => {
+  it(`counts only model-visible skills toward the ${HOME_SKILLS_LIMIT} rows and overflow`, () => {
     const home = tempDir() as AgentHome;
-    for (let i = 0; i <= HOME_SKILLS_LIMIT; i++) addSkill(home, `skill-${100 + i}`, 'Does a thing');
+    const manual = addSkill(home, 'manual', 'For a person.\ndisable-model-invocation: true');
+    expect(buildHomeSkillsBlock(home, tempDir())).toBe('');
+    addSkill(home, 'automatic', 'For the model.\nuser-invocable: false');
+    for (let i = 0; i < HOME_SKILLS_LIMIT; i++) addSkill(home, `skill-${100 + i}`, 'Does a thing');
+    fs.appendFileSync(addSkill(home, 'z-size', 'Too big.'), 'x'.repeat(PACKAGE_TEXT_MAX_BYTES));
     const lines = buildHomeSkillsBlock(home, tempDir()).split('\n');
     expect(lines.filter((line) => line.startsWith('- '))).toHaveLength(HOME_SKILLS_LIMIT);
+    expect(lines.some((line) => line.startsWith('- automatic:'))).toBe(true);
+    expect(lines.join('\n')).not.toContain('manual');
+    const cwd = tempDir();
+    addSkill(cwd, 'manual', 'Model only.\nuser-invocable: false');
+    expect(buildHomeSkillsBlock(home, cwd, 'manual')).toContain(manual);
+    addSkill(cwd, 'manual', 'Local choice.');
+    expect(buildHomeSkillsBlock(home, cwd, 'manual')).not.toContain(manual);
     expect(lines.at(-2)).toMatch(/^\(1 more in /);
   });
 

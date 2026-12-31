@@ -55,8 +55,9 @@ import {
  * Both modes need a `runtimes.opencode` config section to boot a sidecar at all,
  * and neither may touch the operator's real one: this file writes a THROWAWAY
  * `DORK_HOME` and points the config manager at it. The `opencode` binary is
- * found at `DORKOS_OPENCODE_BINARY`, else the DorkOS-provisioned install under
- * `~/.dork`, else plain `opencode` on `PATH`.
+ * selected by absolute path in `DORKOS_OPENCODE_BINARY` or provisioned under
+ * `~/.dork` on Linux and macOS. On macOS, supply the reviewed
+ * custody observer directory and manifest digest (see `custody/global-setup.ts`).
  *
  * Under either flag the vi.mock factory below returns `importOriginal()` (the
  * real dependency probe), the runtime is constructed over a real
@@ -248,13 +249,6 @@ function opencodeAuthFailedStore(sessionID: string): StoredMessages {
   ];
 }
 
-// A real sidecar spawns `opencode serve` with the session's directory, which
-// must exist; mocked turns never touch the filesystem, so the fixed fake path
-// keeps them hermetic.
-const PROJECT_DIR = LIVE
-  ? fs.mkdtempSync(path.join(os.tmpdir(), 'dorkos-opencode-live-'))
-  : '/projects/conformance';
-
 /**
  * The cheap OpenRouter model the PAID smoke pins, in OpenCode's own
  * `provider/model` spelling.
@@ -274,6 +268,10 @@ const sidecar = LIVE
   ? await (await import('./live-sidecar.js')).prepareLiveSidecar(LIVE_MODE, PAID_MODEL)
   : undefined;
 const liveManager = sidecar?.manager;
+// Create the session directory only after live setup succeeds.
+const PROJECT_DIR = LIVE
+  ? fs.mkdtempSync(path.join(os.tmpdir(), 'dorkos-opencode-live-'))
+  : '/projects/conformance';
 
 /**
  * Where the conformance runtime keeps images, in mocked mode.
@@ -288,9 +286,8 @@ const ATTACHMENT_HOME = LIVE
   : fs.mkdtempSync(path.join(os.tmpdir(), 'dorkos-opencode-conformance-media-'));
 
 afterAll(async () => {
-  if (liveManager) await liveManager.shutdown();
+  await sidecar?.shutdown();
   if (LIVE) fs.rmSync(PROJECT_DIR, { recursive: true, force: true });
-  if (sidecar) fs.rmSync(sidecar.home, { recursive: true, force: true });
   if (ATTACHMENT_HOME) fs.rmSync(ATTACHMENT_HOME, { recursive: true, force: true });
 });
 
@@ -592,18 +589,18 @@ runtimeConformance(
           // nothing but a grant auto-answers either ask.
           directoryGrantTurns: async (runtime, sessionId, grants) => {
             const client = lastClient;
-            if (!client) {
-              throw new Error('OpenCode conformance: no mocked client to script grant asks on');
-            }
+            if (!client) throw new Error('OpenCode grant fixture needs a client.');
             const probed = [...new Set(grants.flat().map((grant) => grant.path))];
             const askId = (turn: number, kind: string, index: number) =>
               `per_grant_${turn}_${kind}_${index}`;
             let turn = 0;
+            let finish: () => void;
             vi.mocked(client.global.event).mockImplementation(
               async (options?: { signal?: AbortSignal }) => {
                 const queue = new TurnEventQueue<GlobalEvent>();
                 options?.signal?.addEventListener('abort', () => queue.end(), { once: true });
                 queue.push(globalEvent(PROJECT_DIR, serverConnected()));
+                finish = () => queue.push(globalEvent(PROJECT_DIR, sessionIdle(OC_SESSION_A)));
                 const events: OpenCodeWireEvent[] = [
                   statusEvent(OC_SESSION_A, { type: 'busy' }),
                   messageUpdated(assistantMessage(OC_SESSION_A)),
@@ -629,8 +626,6 @@ runtimeConformance(
                     ];
                   }),
                   messageUpdated(assistantMessage(OC_SESSION_A, { completed: true })),
-                  statusEvent(OC_SESSION_A, { type: 'idle' }),
-                  sessionIdle(OC_SESSION_A),
                 ];
                 for (const event of events) queue.push(globalEvent(PROJECT_DIR, event));
                 return { stream: queue };
@@ -640,11 +635,11 @@ runtimeConformance(
             const handed: HandedGrants[] = [];
             for (const additionalDirectories of grants) {
               respond.mockClear();
-              for await (const _event of runtime.sendMessage(sessionId, CONFORMANCE_PROMPT, {
+              for await (const event of runtime.sendMessage(sessionId, CONFORMANCE_PROMPT, {
                 cwd: PROJECT_DIR,
                 additionalDirectories,
               })) {
-                // Drained: the answers are the observation.
+                if (event.type === 'session_status' && 'usage' in event.data) finish!();
               }
               const calls = respond.mock.calls as unknown as Array<
                 [{ path: { permissionID: string }; body: { response: string } }]

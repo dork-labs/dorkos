@@ -320,6 +320,11 @@ export function InboxDecisionRow({
   const reducedMotion = useReducedMotion();
   const busy = pending !== null;
   const history = actions === undefined;
+  // Three 36px icons beside the text leave it too narrow on a phone, so there they go under it.
+  const iconsBelow = actions?.kind === 'yes-no' && !actions.words;
+  // Asks whether the field is drawn, not only wanted: a request can stop taking a note while open.
+  const noteOpen =
+    actions?.kind === 'yes-no' && answering === 'note' && actions.rejectNote !== undefined;
   const networkGrant = answerContext?.onNetwork === true && requestCode !== undefined;
 
   const titleText = onOpen ? (
@@ -354,7 +359,15 @@ export function InboxDecisionRow({
       data-unread={unread ? 'true' : undefined}
       className="min-w-0"
     >
-      <div className={cn('flex min-w-0 items-start gap-2.5 px-2', history ? 'py-1' : 'py-1.5')}>
+      <div
+        className={cn(
+          'flex min-w-0 items-start gap-2.5 px-2',
+          history ? 'py-1' : 'py-1.5',
+          iconsBelow && 'max-md:flex-wrap max-md:gap-y-1.5',
+          // Room for the note's Send and Cancel, whose tap areas reach down too.
+          iconsBelow && noteOpen && 'max-md:gap-y-3'
+        )}
+      >
         <span
           aria-hidden
           className={cn(
@@ -445,7 +458,7 @@ export function InboxDecisionRow({
           )}
           {actions?.kind === 'choice' && !networkGrant && (
             <div className="mt-1.5" data-slot="inbox-decision-choices">
-              <div className="flex flex-wrap gap-1.5">
+              <div className="flex flex-wrap gap-1.5 max-md:gap-2">
                 {actions.choices.map((choice) => {
                   const pick = choice.id === actions.defaultChoiceId;
                   return (
@@ -457,7 +470,7 @@ export function InboxDecisionRow({
                       responsive={false}
                       disabled={busy}
                       onClick={() => actions.onChoose(choice.id)}
-                      className={cn('rounded-full', pick && 'border-foreground')}
+                      className={cn('rounded-full max-md:h-9', pick && 'border-foreground')}
                     >
                       <bdi>{choice.label}</bdi>
                       {pick && (
@@ -477,7 +490,7 @@ export function InboxDecisionRow({
                     ref={replyRef}
                     disabled={busy}
                     onClick={() => setAnswering('reply')}
-                    className="rounded-full"
+                    className="rounded-full max-md:h-9"
                   >
                     Reply…
                   </Button>
@@ -527,7 +540,12 @@ export function InboxDecisionRow({
         </div>
         {actions && (
           <TooltipProvider>
-            <div className="flex shrink-0 items-center gap-1 pt-0.5">
+            <div
+              className={cn(
+                'flex shrink-0 items-center gap-2 pt-0.5 md:gap-1',
+                iconsBelow && 'max-md:basis-full max-md:justify-end'
+              )}
+            >
               {more !== undefined && (
                 <IconAction
                   label="More about this"
@@ -552,7 +570,8 @@ export function InboxDecisionRow({
                       label={actions.approveLabel}
                       icon={ThumbsUp}
                       onClick={actions.onApprove}
-                      disabled={busy}
+                      // Off while a "no" is being written, so nobody approves by mistake.
+                      disabled={busy || noteOpen}
                     />
                   )}
                 </>

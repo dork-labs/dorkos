@@ -38,6 +38,7 @@ import {
 import { GUARD_CAPABILITIES } from './runtime-capability-guards.js';
 import { CLAUDE_CLI_PROBE, MEDIA_CAPABILITIES } from './runtime-capability-media.js';
 import {
+  CLAUDE_WAKE_EVIDENCE,
   CODEX_RESUME_EVIDENCE,
   CODEX_SESSION_ID_EVIDENCE,
   DORKOS_TOOL_CAPABILITY,
@@ -561,16 +562,11 @@ export const RUNTIME_CAPABILITIES: readonly RuntimeCapability[] = [
     expected:
       'A background shell or helper that finishes after the turn ended delivers its result into the chat as a new turn, as it does in the runtime’s own CLI.',
     cells: {
-      'claude-code': {
-        status: 'partial',
-        reason:
-          'Helpers, shells and session timers report back on a warm session; async hooks and durable timers do not.',
-        ticket: 'DOR-2717',
-      },
+      'claude-code': CLAUDE_WAKE_EVIDENCE,
       codex: {
         status: 'partial',
         reason:
-          'Background commands wake the chat; a helper agent that outlives its turn is tracked but not yet proven against Codex.',
+          'Background commands wake the chat. In an [offline Linux ARM64 test](../../apps/e2e/codex-native/subagent.journey.ts), a Codex helper finished after its parent and woke the same chat. The reply survived a reload. Live models remain unverified.',
         evidence: U,
         ticket: 'DOR-2717',
       },

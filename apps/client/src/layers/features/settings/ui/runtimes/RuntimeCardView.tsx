@@ -384,7 +384,10 @@ export function RuntimeCardView({
                 <button
                   type="button"
                   onClick={onMakeDefault}
-                  className="focus-ring text-muted-foreground hover:text-foreground rounded-sm text-xs underline-offset-2 transition-colors hover:underline"
+                  className={cn(
+                    TOUCH_HIT_AREA,
+                    'focus-ring text-muted-foreground hover:text-foreground rounded-sm text-xs underline-offset-2 transition-colors hover:underline'
+                  )}
                   data-testid={`runtime-make-default-compact-${type}`}
                 >
                   Make default

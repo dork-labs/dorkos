@@ -325,6 +325,48 @@ describe('InboxDecisionRow, answers that must go through (client review 3, 6)', 
     expect(screen.queryByLabelText('What needs to change?')).not.toBeInTheDocument();
   });
 
+  it('cannot approve while a “no” is being written', async () => {
+    const user = userEvent.setup();
+    const onApprove = vi.fn();
+    renderRow({
+      actions: {
+        kind: 'yes-no',
+        approveLabel: 'Looks good',
+        rejectLabel: 'Needs changes',
+        onApprove,
+        onReject: vi.fn(),
+        rejectNote: { onSubmit: vi.fn() },
+      },
+    });
+    await user.click(screen.getByLabelText('Needs changes'));
+    expect(screen.getByLabelText('Looks good')).toBeDisabled();
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.getByLabelText('Looks good')).toBeEnabled();
+    expect(onApprove).not.toHaveBeenCalled();
+  });
+
+  it('turns 👍 back on when the request stops taking a note', async () => {
+    const user = userEvent.setup();
+    const actions = {
+      kind: 'yes-no' as const,
+      approveLabel: 'Looks good',
+      rejectLabel: 'Needs changes',
+      onApprove: vi.fn(),
+      onReject: vi.fn(),
+    };
+    const { rerender } = render(
+      <InboxDecisionRow
+        icon={Puzzle}
+        title="A request"
+        actions={{ ...actions, rejectNote: { onSubmit: vi.fn() } }}
+      />
+    );
+    await user.click(screen.getByLabelText('Needs changes'));
+    expect(screen.getByLabelText('Looks good')).toBeDisabled();
+    rerender(<InboxDecisionRow icon={Puzzle} title="A request" actions={actions} />);
+    expect(screen.getByLabelText('Looks good')).toBeEnabled();
+  });
+
   it('sends focus back to 👎 on Cancel', async () => {
     const user = userEvent.setup();
     renderRow({

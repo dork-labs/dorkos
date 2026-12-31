@@ -21,7 +21,7 @@ import type {
 } from './types.js';
 import type { AdditionalContext, ContextKind } from './additional-context.js';
 import type { SessionSnapshot, SessionEvent, SessionListEvent } from './session-stream.js';
-import type { RuntimeCommandIntentId } from './command-intents.js';
+import type { HomeSkillReference, RuntimeCommandIntentId } from './command-intents.js';
 import type { InterruptReceipt, MessageDisposition } from './types.js';
 import type { ChatProcessOwner, ProcessCapacity } from './running-chats.js';
 import type { DispatchHoldHandshake, TurnSlotAnswer, TurnSlotAsk } from './dispatch-hold.js';
@@ -1171,7 +1171,7 @@ export class PackageCommandUnavailableError extends Error {
 }
 
 /** Options for sending a message to a session. */
-export interface MessageOpts extends SessionSettings {
+export interface MessageOpts extends SessionSettings, HomeSkillReference {
   /** Verified package choice; the runtime still owns the native turn boundary. */
   packageCommand?: PackageCommandInvocation;
   /** The current send’s starter, for notices only. Never read from message content or persisted as a session origin. */

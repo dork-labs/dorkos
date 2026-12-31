@@ -6,7 +6,7 @@
  * as healthy. Two folders on one Claude login share one plan, so the second
  * says so and shows no bars of its own.
  */
-import { describe, it, expect, vi, beforeAll, afterEach } from 'vitest';
+import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vitest';
 import { act, render, screen, cleanup, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import '@testing-library/jest-dom/vitest';
@@ -17,18 +17,33 @@ import { TransportProvider } from '@/layers/shared/model';
 import { TooltipProvider } from '@/layers/shared/ui';
 import { ClaudeAccountRow } from '../sections/ClaudeAccountRow';
 
+/** Whether the window is phone-sized: what every width query answers from. */
+let phone = false;
+type Listener = (event: { matches: boolean }) => void;
+const listeners = new Map<Listener, string>();
+const matches = (query: string) => (query.includes('max-width') ? phone : !phone);
+
+/** Cross the phone width while the row is on screen, as turning a phone does. */
+function resizeTo(next: 'phone' | 'desktop') {
+  phone = next === 'phone';
+  act(() => listeners.forEach((query, listener) => listener({ matches: matches(query) })));
+}
+
 beforeAll(() => {
+  // jsdom has no pointer capture; the phone's dialog sheet asks for it on press.
+  Element.prototype.setPointerCapture = vi.fn();
   Object.defineProperty(window, 'matchMedia', {
     writable: true,
-    // Desktop: the waiting list opens as a popover.
     value: vi.fn().mockImplementation((query: string) => ({
-      matches: true,
+      get matches() {
+        return matches(query);
+      },
       media: query,
       onchange: null,
       addListener: vi.fn(),
       removeListener: vi.fn(),
-      addEventListener: vi.fn(),
-      removeEventListener: vi.fn(),
+      addEventListener: (_: string, listener: Listener) => listeners.set(listener, query),
+      removeEventListener: (_: string, listener: Listener) => listeners.delete(listener),
       dispatchEvent: vi.fn(),
     })),
   });
@@ -38,7 +53,7 @@ afterEach(cleanup);
 
 const FOUR = '/Users/dev/.claude4';
 
-function renderRow(signInState: AccountUsage['signInState']) {
+function renderRow(signInState: AccountUsage['signInState'], { isAccountRoot = true } = {}) {
   const transport = createMockTransport({
     getAccountWaits: vi.fn().mockResolvedValue({
       accounts: [{ accountId: 'four', agentIds: ['a-scribe', 'a-ledger'] }],
@@ -55,7 +70,7 @@ function renderRow(signInState: AccountUsage['signInState']) {
     <ClaudeAccountRow
       name="Claude4"
       signInState={signInState}
-      account={{ path: FOUR, color: '#aabbcc', colorIsDefault: true, isAccountRoot: true }}
+      account={{ path: FOUR, color: '#aabbcc', colorIsDefault: true, isAccountRoot }}
       isActive={false}
       onChooseColor={vi.fn()}
       rule={{ accountId: 'four', onlyProjects: null }}
@@ -185,5 +200,63 @@ describe('two folders on one Claude login', () => {
     expect(within(spare).getByText('5h')).toBeInTheDocument();
     expect(within(work).getByText('5h')).toBeInTheDocument();
     expect(screen.queryByTestId('claude-account-same-login')).not.toBeInTheDocument();
+  });
+});
+
+/** Whether `first` comes before `second` on the page. */
+function isBefore(first: HTMLElement, second: HTMLElement) {
+  return !!(first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING);
+}
+
+describe.each(['phone', 'desktop'] as const)('a folder with no account yet, on a %s', (width) => {
+  beforeEach(() => {
+    phone = width === 'phone';
+  });
+  afterEach(() => {
+    phone = false;
+  });
+
+  it('says so before the rules, not after them', () => {
+    renderRow('unknown', { isAccountRoot: false });
+    const limit = screen.getByRole('button', { name: 'Limit to projects…' });
+    expect(isBefore(screen.getByTestId('claude-account-not-ready'), limit)).toBe(true);
+  });
+});
+
+describe('an account row on a phone', () => {
+  beforeEach(() => {
+    phone = true;
+  });
+  afterEach(() => {
+    phone = false;
+  });
+
+  it('keeps the limits dialog and its choice when the phone turns sideways', async () => {
+    renderRow('signed-in');
+    await userEvent.click(screen.getByRole('button', { name: 'Limit to projects…' }));
+    await userEvent.click(await screen.findByRole('radio', { name: /Only these/ }));
+
+    resizeTo('desktop');
+
+    expect(await screen.findByText('5h')).toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: /Only these/ })).toBeChecked();
+  });
+
+  it('writes out the usage a desktop keeps in a tooltip, under the name', async () => {
+    renderRow('signed-in');
+    const row = screen.getByTestId('claude-account-row');
+    const fiveHour = await within(row).findByText('5-hour');
+    expect(isBefore(within(row).getByText('Claude4'), fiveHour)).toBe(true);
+    expect(
+      isBefore(fiveHour, within(row).getByRole('button', { name: 'Limit to projects…' }))
+    ).toBe(true);
+    expect(within(row).getByText('Weekly')).toBeInTheDocument();
+    expect(within(row).queryByTestId('claude-account-remove-spacer')).not.toBeInTheDocument();
+  });
+
+  it('puts Sign in again in place of the bars once signed out', async () => {
+    renderRow('signed-out');
+    expect(await screen.findAllByRole('button', { name: 'Sign in to Claude4' })).toHaveLength(1);
+    expect(screen.queryByText('5-hour')).not.toBeInTheDocument();
   });
 });

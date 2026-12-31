@@ -124,6 +124,58 @@ describe('withLinuxGlobMatches', () => {
     }
   );
 
+  it.skipIf(process.platform !== 'linux' || !codexVendoredRg())(
+    'DOR-3781: protects an empty settings folder before its first file, including nested projects',
+    async () => {
+      const folder = path.join(base, '..nested', '.opencode');
+      fs.mkdirSync(folder, { recursive: true });
+      fs.mkdirSync(path.join(base, 'other'));
+      fs.mkdirSync(path.join(base, 'node_modules', '.opencode'), { recursive: true });
+      const entries = {
+        [`${base}/**/.opencode`]: 'deny',
+        [`${base}/**/.opencode/**`]: 'deny',
+      } as const;
+      expect(await run(entries, ripgrepScanner)).toEqual({ ...entries, [folder]: 'deny' });
+    }
+  );
+
+  it.skipIf(process.platform !== 'linux')(
+    'protects empty settings in a folder moved into a watched home',
+    async () => {
+      const other = path.join(root, 'home');
+      fs.mkdirSync(other);
+      const { scanner } = fakeScanner([]);
+      let changed!: (name: string) => void;
+      scanner.watch = (_base, listener) => {
+        changed = listener.change;
+        return { close: () => undefined };
+      };
+      const entries = {
+        [`${other}/**/.opencode`]: 'deny',
+        [`${other}/**/.opencode/**`]: 'deny',
+      } as const;
+      const profile = () => run(entries, scanner, { writable: 'everywhere' });
+      expect(await profile()).toEqual(entries);
+      const folder = path.join(other, 'new', '.opencode');
+      fs.mkdirSync(folder, { recursive: true });
+      const direct = path.join(root, 'direct');
+      const nested = path.join(root, 'nested');
+      fs.mkdirSync(direct);
+      fs.mkdirSync(nested);
+      fs.mkdirSync(path.join(other, 'new', 'child'));
+      fs.symlinkSync(direct, path.join(other, '.opencode'));
+      fs.symlinkSync(nested, path.join(other, 'new', 'child', '.opencode'));
+      changed('.opencode');
+      changed('new');
+      expect(await profile()).toEqual({
+        ...entries,
+        [folder]: 'deny',
+        [direct]: 'deny',
+        [nested]: 'deny',
+      });
+    }
+  );
+
   it('leaves a node_modules match to its glob alone', async () => {
     const glob = `${base}/**/*.pem`;
     const { scanner } = fakeScanner([`${base}/node_modules/pkg/test.pem`]);

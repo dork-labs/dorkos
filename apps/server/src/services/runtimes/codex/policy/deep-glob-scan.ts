@@ -282,7 +282,12 @@ function applyChanges(
   changed: Iterable<string>,
   young?: { folders: Map<string, number>; at: number }
 ): boolean {
-  const matches = (relative: string) => patterns.some((p) => matchOf(p, relative) !== undefined);
+  // The Linux scan also includes empty folders and links that name a
+  // protected folder. Collect the link itself without walking through it.
+  const protectedFolder = (dir: string) =>
+    process.platform === 'linux' && patterns.some((p) => p.folder && matchOf(p, dir + '/') === dir);
+  const matches = (relative: string, link: boolean) =>
+    patterns.some((p) => matchOf(p, relative) !== undefined) || (link && protectedFolder(relative));
   for (const relative of changed) {
     const full = `${base}/${relative}`;
     let stat: fs.Stats;
@@ -294,7 +299,7 @@ function applyChanges(
       continue;
     }
     if (!stat.isDirectory()) {
-      if (matches(relative)) files.add(full);
+      if (matches(relative, stat.isSymbolicLink())) files.add(full);
       continue;
     }
     if (young !== undefined && !young.folders.has(relative)) young.folders.set(relative, young.at);
@@ -302,6 +307,7 @@ function applyChanges(
     let seen = 0;
     while (stack.length > 0) {
       const dir = stack.pop()!;
+      if (protectedFolder(dir)) files.add(`${base}/${dir}`);
       let names: fs.Dirent[];
       try {
         names = fs.readdirSync(`${base}/${dir}`, { withFileTypes: true });
@@ -314,7 +320,7 @@ function applyChanges(
         const inner = `${dir}/${entry.name}`;
         if (neverScanned(inner)) continue;
         if (entry.isDirectory()) stack.push(inner);
-        else if (matches(inner)) files.add(`${base}/${inner}`);
+        else if (matches(inner, entry.isSymbolicLink())) files.add(`${base}/${inner}`);
       }
     }
   }

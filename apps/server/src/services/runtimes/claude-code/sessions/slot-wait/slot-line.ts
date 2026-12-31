@@ -55,7 +55,7 @@ export interface SlotLineDeps {
   occupied(): number;
   /** Whether a process is closing now, so its slot is seconds away. */
   isClosing(): boolean;
-  /** Close one warm process for `key`, which has waited `waitedMs`. False when none could be. */
+  /** Close one warm process for `key`; `waitedMs` is how long the line has waited. False when none could be. */
   reclaim(key: string, skipsGrace: boolean, waitedMs: number): Promise<boolean>;
 }
 
@@ -81,6 +81,8 @@ export interface SlotAsk {
 interface Place {
   readonly key: string;
   readonly since: number;
+  /** When it began to wait here, epoch ms. */
+  readonly askedAt: number;
 }
 
 /** The line, and who holds a slot that is not a process yet. */
@@ -182,7 +184,8 @@ export class SlotLine {
           // wakes this wait. Reclaiming meanwhile would take a second chat's
           // process for one turn.
           if (!this.deps.isClosing()) {
-            const reclaimed = await this.reclaim(ask.key, goesFirst, Date.now() - askedAt);
+            const from = goesFirst ? askedAt : this.waitingSince(askedAt);
+            const reclaimed = await this.reclaim(ask.key, goesFirst, Date.now() - from);
             if (!ask.isWanted() || this.closed || era !== this.era) return false;
             if (this.grant(ask)) return true;
             // It freed a slot somebody else took: look again, do not sleep.
@@ -192,7 +195,7 @@ export class SlotLine {
         const left = ask.deadline - Date.now();
         if (left <= 0) return false;
         if (!place) {
-          place = this.join(ask, since);
+          place = this.join(ask, since, askedAt);
           // Queued behind somebody: their turn comes first, so look again
           // knowing that, rather than sleep on a check made before it.
           continue;
@@ -307,6 +310,15 @@ export class SlotLine {
     return this.book.grant(ask.key, this.deps.occupied(), ask.ceiling());
   }
 
+  /**
+   * When the longest wait in the line began. An older message may join late and
+   * go ahead; on its own clock it would hold up a launch near its deadline. A
+   * person's ask keeps its own, or it would inherit agent work's long wait.
+   */
+  private waitingSince(askedAt: number): number {
+    return Math.min(askedAt, ...this.places.map((place) => place.askedAt));
+  }
+
   /** Whether nobody goes before this ask: nobody goes first, and no older message waits. */
   private isNext(place: Place | undefined, since: number): boolean {
     if (this.first.size > 0) return false;
@@ -316,8 +328,8 @@ export class SlotLine {
   }
 
   /** Take a place behind every message sent before this one, or at the same moment. */
-  private join(ask: SlotAsk, since: number): Place {
-    const place: Place = { key: ask.key, since };
+  private join(ask: SlotAsk, since: number, askedAt: number): Place {
+    const place: Place = { key: ask.key, since, askedAt };
     const behind = this.places.findIndex((other) => other.since > since);
     const at = behind < 0 ? this.places.length : behind;
     this.places.splice(at, 0, place);

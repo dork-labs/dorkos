@@ -156,6 +156,17 @@ describe('portable control contract', () => {
     }
   });
 
+  it('draws the 20px glyph below md at the two smallest sizes, and 12px past it', () => {
+    for (const size of ['xs', 'icon-xs'] as const) {
+      const { getByRole, unmount } = render(<Button size={size}>x</Button>);
+      const classes = getByRole('button').className.split(' ');
+      const glyph = "[&_svg:not([class*='size-'])]:size-";
+      expect(classes, size).toContain(`${glyph}(--dui-size-icon-sm)`);
+      expect(classes, size).toContain(`md:${glyph}(--dui-size-icon-xs)`);
+      unmount();
+    }
+  });
+
   it('keeps the box and adds a hit area when responsive is off', () => {
     const { getByRole } = render(
       <Button size="xs" responsive={false}>

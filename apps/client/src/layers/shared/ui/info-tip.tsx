@@ -8,6 +8,7 @@ import {
   ResponsivePopoverTitle,
   useResponsivePopover,
 } from './responsive-popover';
+import { TOUCH_HIT_AREA } from './touch-target';
 
 /** Props for {@link InfoTip}. */
 export interface InfoTipProps {
@@ -75,15 +76,16 @@ export function InfoTip({
           aria-label={label}
           className={cn(
             // The glyph is 14px so it sits on a text line without pushing it
-            // apart; the `after:` box widens the hit area to 30px around it
-            // without moving anything, so a thumb can still find it.
-            'text-muted-foreground hover:text-foreground focus-ring relative inline-flex size-4 shrink-0 items-center justify-center rounded-full align-middle transition-colors duration-150',
-            "after:absolute after:-inset-2 after:content-['']",
+            // apart, 20px on a phone; the `after:` box widens the hit area to
+            // 32px, 44px on a phone, without moving anything.
+            TOUCH_HIT_AREA,
+            'text-muted-foreground hover:text-foreground focus-ring inline-flex size-5 shrink-0 items-center justify-center rounded-full align-middle transition-colors duration-150 md:size-4',
+            "md:after:absolute md:after:-inset-2 md:after:content-['']",
             'data-[state=open]:text-foreground',
             className
           )}
         >
-          <Info aria-hidden className="size-3.5" />
+          <Info aria-hidden className="size-(--size-icon-sm) md:size-3.5" />
         </button>
       </ResponsivePopoverTrigger>
       <ResponsivePopoverContent

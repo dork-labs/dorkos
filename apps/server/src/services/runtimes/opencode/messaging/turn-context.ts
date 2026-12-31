@@ -15,6 +15,7 @@
  * @module services/runtimes/opencode/turn-context
  */
 import { buildAgentContextAppend } from '../../shared/agent-context.js';
+import { resolveInstalledCommand } from './installed-command-dispatch.js';
 import { openCodeHomeSkillsBlock } from './skill-menu.js';
 import type { AgentHome } from '@dorkos/shared/agent-facts';
 import type { AgentContextSource } from '../../shared/source/agent-context-source.js';
@@ -75,6 +76,7 @@ export async function buildOpenCodeTurnContext(
  * @param source - Where the facts are read from; only the context viewer
  *   passes one (`shared/source/agent-context-source.ts`).
  * @param offeredAgentTools - The DorkOS tools listed by this turn's DorkOS entry.
+ * @param named - The exact Home command the owner named, subject to installed command precedence.
  * @param blockedNote - The Blocked-area lines from the turn's rules object, or `''`.
  */
 export async function buildOpenCodeTurnParts(
@@ -84,10 +86,12 @@ export async function buildOpenCodeTurnParts(
   roomTurn = false,
   source?: AgentContextSource,
   offeredAgentTools?: ReadonlySet<string>,
-  blockedNote = ''
+  blockedNote = '',
+  named?: string
 ): Promise<ContextPart[]> {
+  const reference = named && !(await resolveInstalledCommand(cwd, named)) ? named : undefined;
   const append = await buildAgentContextAppend(agentPath, cwd, source, {
-    homeSkills: openCodeHomeSkillsBlock,
+    homeSkills: (home, folder) => openCodeHomeSkillsBlock(home, folder, reference),
   });
   // Package skills DorkOS left out so they could not replace a skill with the
   // same name (DOR-4387). Carried whether or not the DorkOS tools are here: it

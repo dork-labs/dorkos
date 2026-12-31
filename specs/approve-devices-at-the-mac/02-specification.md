@@ -231,7 +231,7 @@ One signed test build answers these. Security read the test plan, and its condit
 
 **If 1, 2, 3, 5, 9, 10 or 11 fails, Touch ID is dropped from this part.** Everything else ships with §6.3. If 4, 6, 7 or 8 surprises us, this spec changes before build step 3.
 
-Row 11 matters because the app's program can also run as plain Node, and `electron-builder.yml` plans to turn that off before the app uses the Keychain (DOR-3358). If row 11 passes, DOR-3358 need not come first: this group holds only keys that need a finger.
+Row 11 matters because the app's program can also run as plain Node, and `electron-builder.yml` plans to turn that off before the app uses the Keychain (DOR-3358). If row 11 passes, Security decides at its second look, when it reads the test's results, whether DOR-3358 must come first.
 
 ### 6.3 The fallback table (R1, R2)
 

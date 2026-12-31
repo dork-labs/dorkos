@@ -11,6 +11,7 @@ import {
   peekDoeCreditsPick,
 } from '../auto-model.js';
 import { creditsFormatOf } from '../../../core/cloud/credits-protocols.js';
+import { resolveDoeInference } from '../credentials.js';
 
 /** The stored credits settings `doeCreditsInUse` reads. */
 const stored = vi.hoisted(() => ({
@@ -134,6 +135,59 @@ describe('DorkOS picks the model', () => {
     });
     expect(choice.inference.model).toBe('a-best');
     expect(choice.replaced).toEqual({ from: 'gone', fromName: 'gone', toName: 'Name a-best' });
+  });
+
+  it.each([
+    ['orchard', 'orchard[1m]'],
+    ['orchard[1m]', 'orchard'],
+  ])('keeps %s and its limits even when %s is listed first', async (requested, first) => {
+    const limits = { contextWindow: 32000, maxOutputTokens: 4000 };
+    const catalog = [
+      model(first, ['openaiChat']),
+      { ...model(requested, ['openaiChat']), ...limits },
+    ];
+    const choice = await chooseDoeCreditsInference([requested], {
+      token: async () => chatOnly,
+      models: asyncInFormat(catalog),
+      launchModel: async () => ({ kind: 'as-named', model: requested }),
+    });
+    expect(choice.replaced).toBeUndefined();
+    expect(choice.inference).toMatchObject({ model: requested, ...limits });
+    const descriptor = await resolveDoeInference(choice.inference, {
+      creditsModels: async () => catalog,
+      credits: async (protocol) => ({
+        protocol,
+        baseUrl: chatOnly.endpoints.openaiChat!,
+        token: chatOnly.token,
+        tokenId: chatOnly.tokenId,
+        expiresAt: chatOnly.expiresAt,
+      }),
+    });
+    expect(descriptor).toMatchObject({ id: requested, payer: 'dorkos-credits', ...limits });
+  });
+
+  it('keeps the exact menu choice across served formats before using a base match', async () => {
+    const models = asyncInFormat([
+      model('orchard', ['anthropicMessages']),
+      model('orchard[1m]', ['openaiChat'], ['openaiChat']),
+    ]);
+    const menu = await listDoeCreditsModels({ token: () => everyFormat, models });
+    expect(menu[0]?.value).toBe('orchard[1m]');
+    const choose = (...candidates: string[]) =>
+      chooseDoeCreditsInference(candidates, {
+        token: async () => everyFormat,
+        models,
+        launchModel: async (_, id) => ({ kind: 'as-named', model: id }),
+      });
+    expect((await choose(menu[0]!.value)).inference).toMatchObject({
+      protocol: 'openai-chat-completions',
+      model: 'orchard[1m]',
+      endpoint: everyFormat.endpoints.openaiChat,
+    });
+    expect((await choose('orchard[old]', 'orchard[1m]')).inference).toMatchObject({
+      protocol: 'anthropic-messages',
+      model: 'orchard',
+    });
   });
 
   it('matches a variant id by its base model, and freezes the catalog id', async () => {

@@ -175,6 +175,8 @@ export function createFrameConnection(options: FrameOptions): FrameConnection {
       }
       if (data?.type === 'ready') {
         clearTimeout(timeout);
+        // The right panel's "Save as PDF…" waits for this.
+        iframe.dataset.printSource = 'true';
         resolve();
         return;
       }

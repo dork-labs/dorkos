@@ -61,6 +61,7 @@ import {
 } from './slot-hold.js';
 import { withRunTurn } from './turn-deps.js';
 import { watchPersonWaits } from './person-wait.js';
+import { homeSkillReference } from '@dorkos/shared/command-intents';
 import { isOwnersCleanSend } from './owner-send.js';
 import { withKeptCeiling } from './carried-limits.js';
 import { checkRunSend, feedRun, handBackRun, launchVerdictOf } from './run-feed.js';
@@ -236,17 +237,19 @@ function launchWithProgram(
     packageCommand !== 'invalid' &&
     packageCommand?.explicitlySelected === true;
   let selectedCommandSubmitted = false;
-  // A sender's outside words go with its message into the turn it starts (DOR-4029), noted before
-  // the turn runs so memory, the browser and the narrowing gate read them on its first call. Only
-  // ever adds: a refused launch leaves the chat noted. Under the runtime's own id too (Security M1
-  // on #3587). The note is per turn, and an owner's clean send ends it (DOR-4693).
+  // Note outside words before the first call under both chat ids. Only a clean owner send clears them (DOR-4693).
   const carriesWords = launchCarriesWords(clientId, messageId);
   // What the row kept of the turn's limits (DOR-4350): a plan rebuilt after a pause or a restart
   // carries none of its own, so the row's go with it. They only add.
   const kept = row?.carriedLimits ?? null;
   const ownersClean = isOwnersCleanSend(plan);
-  // The verdicts the turn seam reads, by the id the runtime gets, decided afresh on every launch:
-  // whether it clears a held chat (DOR-4515), and what a carried hold read from (Fewer asks §8.2).
+  // Only an owner's explicit leading /name can identify a Home file for this turn.
+  // A queued edit replaces the old reference. No command or read is approved here.
+  // The runtime resolves the name against this turn's current Home and working folder.
+  const content = row?.content ?? plan.content;
+  const plain = !packageCommand && !turn.wordsFrom && !kept?.continues && !kept?.outsider;
+  // Decide again for each launch. The turn entry uses these notes to clear a held
+  // chat (DOR-4515) and keep the source of a carried hold (Fewer asks §8.2).
   if (ownersClean)
     spaceTurns().ownersCleanSend.note(runtimeMessageIdFor(messageId), plan.sessionId);
   else spaceTurns().ownersCleanSend.forget(runtimeMessageIdFor(messageId));
@@ -274,11 +277,8 @@ function launchWithProgram(
       ...(turn.turnStarter !== undefined ? { turnStarter: turn.turnStarter } : {}),
       ...(turn.wordsFrom !== undefined ? { wordsFrom: turn.wordsFrom } : {}),
       clientId,
-      // The ROW's words, not the ones the plan was built with: a message that
-      // waited may have been reworded while it waited, and running what the
-      // person first typed instead of what they left in the queue would make
-      // the edit a lie.
-      content: row?.content ?? plan.content,
+      content,
+      ...(ownersClean && plain && !carriesHold ? homeSkillReference(content) : {}),
       ...(selectedOpenCodeCommand
         ? {
             beforeSelectedCommandDispatch: () => {
