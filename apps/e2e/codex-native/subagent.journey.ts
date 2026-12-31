@@ -20,14 +20,21 @@ test(title, async ({ page, request }) => {
   const id = randomUUID();
   const sent = await request.post(`/api/sessions/${id}/messages`, {
     data: {
-      content: 'Delegate one confirmation and finish.',
+      content: '/codex-helpers Delegate one confirmation and finish.',
       cwd: project,
       create: true,
       runtime: 'codex',
+      disposition: 'steer',
     },
   });
   expect(sent.status()).toBe(202);
-  const { sessionId } = (await sent.json()) as { sessionId: string };
+  const receipt = await sent.json();
+  expect(receipt.outcome).toMatchObject({
+    requested: 'steer',
+    applied: 'queue',
+    degradedBecause: 'not-steerable',
+  });
+  const { sessionId } = receipt as { sessionId: string };
   await expect.poll(status).toMatchObject({ parentRequests: 1, spawnHeld: true, childRequests: 0 });
   const session = await request.get(`/api/sessions/${sessionId}`);
   expect(session.ok()).toBe(true);

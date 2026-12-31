@@ -62,6 +62,22 @@ Some changes need a fresh start of the agent: its folder, its instructions, its 
 
 A command the agent started in the background. Codex can also start helpers, but DorkOS does not promise yet that a helper reports back.
 
+### Ask Codex to use helpers
+
+In a Codex chat, start your message with `/codex-helpers`, then say what you want the helper to do.
+
+```text
+/codex-helpers Ask a helper to check the tests while you review the changes.
+```
+
+Send a new message. You can't add the command by editing a queued message. **Add context** only passes along the words. Even if you choose **Steer**, the request waits for its own turn.
+
+For that turn, Codex can use at most **Workspace write**. If you use the command in the first message, the limit applies even while DorkOS is choosing a runtime. **Ask first** stays in effect if you chose it. Your chat keeps its usual setting for later messages.
+
+Mini app folders and folders linked for development stay read-only. DorkOS declines requests to run commands outside those limits. If you need to edit a mini app, do that separately.
+
+Without the command, DorkOS may stop the turn when a helper starts. Codex can't add those file protections partway through a turn.
+
 ### When the reply ends
 
 The command keeps running. When it finishes, the chat picks up again on its own: Codex reads the result and carries on. Several commands that finish close together wake the chat once.
