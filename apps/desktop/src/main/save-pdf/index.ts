@@ -73,7 +73,7 @@ export interface SavePdfOptions {
  * @param title - The title, as the client sent it.
  * @returns The name, ending in `.pdf`.
  */
-export function pdfFileName(title: string): string {
+function pdfFileName(title: string): string {
   const cleaned = title
     // Characters Windows or macOS refuse, and control characters.
     // eslint-disable-next-line no-control-regex -- control characters are what this removes

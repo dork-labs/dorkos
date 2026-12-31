@@ -29,7 +29,7 @@ const POLL_MS = 50;
  */
 const PRINT_CSS = `
 :root { --background: 0 0% 100% !important; }
-html, body { height: auto !important; min-height: 0 !important; overflow: visible !important; background: #fff !important; }
+html, body { height: auto !important; min-height: 0 !important; overflow: visible !important; background: hsl(var(--background)) !important; }
 *, *::before, *::after { animation: none !important; transition: none !important; }
 h1, h2, h3, h4 { break-after: avoid; }
 svg, img { break-inside: avoid; }

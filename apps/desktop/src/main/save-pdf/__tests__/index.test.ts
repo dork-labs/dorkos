@@ -124,7 +124,7 @@ describe('Save as PDF', () => {
   });
 });
 
-describe('pdfFileName', () => {
+describe('the suggested file name', () => {
   it.each([
     ['Q4: plan / draft?', 'Q4 plan draft.pdf'],
     ['../../.ssh/config', 'ssh config.pdf'],
@@ -132,7 +132,14 @@ describe('pdfFileName', () => {
     ['CON', 'Page.pdf'],
     ['a'.repeat(200), `${'a'.repeat(80)}.pdf`],
   ])('%j becomes %j', async (title, expected) => {
-    const { pdfFileName } = await import('../index');
-    expect(pdfFileName(title)).toBe(expected);
+    const { save } = await setup([frame('page')]);
+    showSaveDialog.mockResolvedValue({ canceled: true, filePath: '' });
+
+    await save({ frameIndex: 0, frameCount: 1, title });
+
+    // The dialog may or may not be given its owner window first.
+    expect(showSaveDialog.mock.lastCall!.at(-1)).toMatchObject({
+      defaultPath: path.join(dir, expected),
+    });
   });
 });
