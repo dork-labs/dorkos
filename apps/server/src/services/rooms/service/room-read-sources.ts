@@ -24,7 +24,12 @@ import type { RoomEntry } from '@dorkos/shared/room-schemas';
 import { env } from '../../../env.js';
 import { readOwnerAccount } from '../../core/auth/index.js';
 import { authorOrigin, type AuthorRegistry } from '../author-registry.js';
-import { entrySourcesOf, storedEntrySourcesOf } from '../limits/chain-origin.js';
+import type { PassedOn } from '../../core/capabilities/mark-caller-turn.js';
+import {
+  entrySourcesOf,
+  savedEntrySourcesOf,
+  storedEntrySourcesOf,
+} from '../limits/chain-origin.js';
 import {
   answersOutsideWords,
   postCarriesWriterWords,
@@ -108,15 +113,47 @@ function postSources(
 }
 
 /**
- * The sources of everything a room read returned, each room judged by who is in it now.
+ * What one post passes on, with what its writer chats' saved records named. Where that was kept it
+ * speaks for an unknown source, which may only mean the writer's process had restarted.
+ */
+function withSaved(
+  roomId: string,
+  entries: readonly RoomEntry[],
+  sources: readonly ReadMarkSource[]
+): PassedOn {
+  const kept = entries.map((entry) => savedEntrySourcesOf(entry.id, roomId));
+  const all = kept.every((one) => one !== null);
+  return {
+    sources: sources.map((source) => ({
+      source,
+      carried: all && source.kind === 'unknown' ? 'recorded' : true,
+    })),
+    saved: kept.flatMap((one) => one ?? []),
+  };
+}
+
+/**
+ * Several reads' answers as one: each source once, kept as the reader's own when any says so.
+ *
+ * @param all - What each part of the read passes on.
+ */
+export function passedOnTogether(all: readonly PassedOn[]): PassedOn {
+  const sources = new Map<string, PassedOn['sources'][number]>();
+  for (const passed of all.flatMap((one) => one.sources)) {
+    const key = JSON.stringify(passed.source);
+    if (sources.get(key)?.carried !== true) sources.set(key, passed);
+  }
+  return { sources: [...sources.values()], saved: all.flatMap((one) => one.saved) };
+}
+
+/**
+ * The sources of everything a room read returned, each room judged by who is in it now, and what
+ * its writer chats' saved records named.
  *
  * @param rooms - The rooms service, for its author records and who is in each room.
  * @param read - The messages, each with its room.
  */
-export function roomReadSources(
-  rooms: RoomService,
-  read: readonly ReadMessage[]
-): readonly ReadMarkSource[] {
+export function roomReadPassedOn(rooms: RoomService, read: readonly ReadMessage[]): PassedOn {
   try {
     const authors = rooms.authorRegistry;
     const ownerId = readOwnerAccount()?.id ?? null;
@@ -125,14 +162,16 @@ export function roomReadSources(
     const byRoom = new Map<string, RoomEntry[]>();
     for (const { roomId, entry } of read)
       byRoom.set(roomId, [...(byRoom.get(roomId) ?? []), entry]);
-    const sources = [...byRoom].flatMap(([roomId, entries]) => {
+    const passed = [...byRoom].flatMap(([roomId, entries]) => {
       const team = teamOf(rooms, roomId);
-      if (!team) return holds(roomId, entries) ? [ROOM] : [];
-      return entries.flatMap((entry) => postSources(authors, roomId, entry, team, holds));
+      if (!team) return [withSaved(roomId, entries, holds(roomId, entries) ? [ROOM] : [])];
+      return entries.map((entry) =>
+        withSaved(roomId, [entry], postSources(authors, roomId, entry, team, holds))
+      );
     });
     // One of each: a hundred posts from one chat pass on its sources once.
-    return [...new Map(sources.map((source) => [JSON.stringify(source), source])).values()];
+    return passedOnTogether(passed);
   } catch {
-    return [ROOM];
+    return { sources: [{ source: ROOM, carried: true }], saved: [] };
   }
 }

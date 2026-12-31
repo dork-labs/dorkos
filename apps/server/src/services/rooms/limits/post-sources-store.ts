@@ -1,8 +1,9 @@
 /**
  * Room posts' writer sources on disk (spec `fewer-asks` §8.2.1): the `room_entries.writer_sources`
- * column behind `chain-origin.ts`'s {@link PostSourcesStore}, so a reader of a post still gets the
- * sources of the chats that wrote it after a restart. The writer fills the column in the insert's
- * own transaction (`post-row-facts.ts`); this only reads it.
+ * column, and `writer_ever_outside` beside it, behind `chain-origin.ts`'s {@link PostSourcesStore},
+ * so a reader of a post still gets the sources of the chats that wrote it after a restart. The
+ * writer (`messages/room-entry-writer.ts`) fills both columns in the insert's own transaction; this
+ * only reads them.
  *
  * @module server/services/rooms/limits/post-sources-store
  */
@@ -24,6 +25,14 @@ export function createPostSourcesStore(db: Db): PostSourcesStore {
         .where(and(eq(roomEntries.roomId, roomId), eq(roomEntries.id, entryId)))
         .get();
       return row?.writerSources ?? null;
+    },
+    readSaved(roomId, entryId) {
+      const row = db
+        .select({ saved: roomEntries.writerEverOutside })
+        .from(roomEntries)
+        .where(and(eq(roomEntries.roomId, roomId), eq(roomEntries.id, entryId)))
+        .get();
+      return row?.saved ?? null;
     },
   };
 }

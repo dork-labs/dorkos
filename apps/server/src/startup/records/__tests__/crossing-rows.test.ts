@@ -141,7 +141,7 @@ const ROWS = {
   },
   'a room file that changed while it was read': {
     report: () => {
-      setRoomAttachmentReadSources(() => ({ sources: [], unchanged: () => false }));
+      setRoomAttachmentReadSources(() => ({ sources: [], saved: [], unchanged: () => false }));
       reportOutsideRead(
         chat,
         { kind: 'file-place', tool: 'Read', place: 'room-attachments', path: ROOM_FILE },
@@ -350,7 +350,7 @@ describe('a chat this process has run no turn of', () => {
   });
 
   it('a room file read before a rename is checked again under the chat’s new id', () => {
-    setRoomAttachmentReadSources(() => ({ sources: [], unchanged: () => false }));
+    setRoomAttachmentReadSources(() => ({ sources: [], saved: [], unchanged: () => false }));
     const [born, now] = [chat, randomUUID()];
     const read = { kind: 'file-place', tool: 'Read', place: 'room-attachments' } as const;
     recordPorts().outsider!(born, HOME, { ...read, path: ROOM_FILE }, 'call-1');

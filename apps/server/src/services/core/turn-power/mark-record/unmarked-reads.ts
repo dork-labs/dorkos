@@ -15,7 +15,7 @@
  *
  * @module services/core/turn-power/mark-record/unmarked-reads
  */
-import { noteTrustedRead, type ReadMarkSource } from '../live-outsider-turns.js';
+import { noteTrustedRead, type CarriedIn, type ReadMarkSource } from '../live-outsider-turns.js';
 import { recordTurnMarked } from './mark-record.js';
 import { outsideTextStopFor } from './outside-text-switch.js';
 import { noteSwitchRead } from './switch-reads.js';
@@ -38,7 +38,7 @@ export function readLeavesTurnUnmarked(
   chat: string,
   agentPath: string | undefined,
   source: ReadMarkSource,
-  carried = false
+  carried: CarriedIn = false
 ): boolean {
   const trusted = trustedSourceFor(source, { agentPath });
   if (trusted) {

@@ -303,6 +303,7 @@
       "sessionChainOrigins",
       "sessionConnectionOverrides",
       "sessionDraftSources",
+      "sessionEverOutside",
       "sessionMessageAcceptanceReceipts",
       "sessionOutsideWords",
       "sessionOwnRoom",

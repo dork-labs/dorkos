@@ -10,12 +10,17 @@
  *
  * @module services/core/turn-power/mark-record/tied-reads
  */
-import { firstIdOf } from '../chat-outside-words.js';
+import { addEverOutside, firstIdOf } from '../chat-outside-words.js';
 import type { ReadMarkSource } from './mark-source.js';
 import { roomFileReadSources } from './own-room-words.js';
 
 /** Marks a chat's running turn (`markRunningTurnOutsider`). */
-type Mark = (sessionId: string, agentPath: string | undefined, source: ReadMarkSource) => void;
+type Mark = (
+  sessionId: string,
+  agentPath: string | undefined,
+  source: ReadMarkSource,
+  options?: { carried?: 'recorded' }
+) => void;
 
 /** A tied read of a room's file, waiting for its call to end so the file can be checked again. */
 interface TiedRead {
@@ -53,8 +58,13 @@ export function markRuntimeRead(
 ): void {
   const tie = roomFileReadSources(read);
   // Without the call's id the file can't be checked again after the read, so the read is not tied.
-  const sources = tie.unchanged && !callId ? [read] : tie.sources;
-  for (const source of sources) mark(sessionId, agentPath, source);
+  const tied = tie.unchanged !== undefined && callId !== undefined;
+  if (tied) addEverOutside(sessionId, tie.saved ?? []);
+  for (const source of tie.unchanged && !callId ? [read] : tie.sources) {
+    if (tied && tie.recorded?.has(source))
+      mark(sessionId, agentPath, source, { carried: 'recorded' });
+    else mark(sessionId, agentPath, source);
+  }
   if (!tie.unchanged || !callId) return;
   const key = keyOf(sessionId, callId);
   tiedReads.delete(key);

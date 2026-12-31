@@ -6,6 +6,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ChatMessageService } from '../../../conversations/chat-messages/chat-message-service.js';
 import { agentKey } from '../../room-claims.js';
 import type { RoomTriggerDispatcher } from '../../room-trigger.js';
+import {
+  addEverOutside,
+  setEverOutsideDb,
+} from '../../../core/turn-power/mark-record/ever-outside.js';
 
 import {
   bo,
@@ -267,4 +271,20 @@ describe('DOR-4547: who may send a seat a private message', () => {
     expect(turns.map((t) => t.sessionId)).toEqual(['seat-chat', 'cy-seat']);
     expect(receipts.get(toCy!)).toMatchObject({ status: 'delivered', replyToId: null });
   });
+});
+
+it('a private message hands the seat’s turn what its sender’s saved record names', async () => {
+  setEverOutsideDb(harness.db);
+  try {
+    const page = { kind: 'web' as const, host: 'example.com' };
+    await chats.send(caller, { to: 'seat-chat', message: 'Beans are up.' });
+    await seatInbox!.idle();
+    addEverOutside(caller.sessionId, [page]);
+    await chats.send(caller, { to: 'seat-chat', message: 'Peas are up.' });
+    await seatInbox!.idle();
+    expect(turns.map((turn) => turn.everOutside)).toEqual([[], [page]]);
+    expect(turns[1]!.outsideWords).toBeUndefined();
+  } finally {
+    setEverOutsideDb(undefined);
+  }
 });

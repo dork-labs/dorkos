@@ -44,3 +44,50 @@ export function carriedSourceKey(source: ReadMarkSource): string {
   }
   return source.kind;
 }
+
+/** The most sources one chat's ever-read set keeps; past it, the set holds an unknown one. */
+export const EVER_SOURCES_MAX = 256;
+
+/** The fields of a source that trust or a carried hold reads; the rest (a tool's name) never split one. */
+const EVER_KEY_FIELDS = [
+  'kind',
+  'connectionId',
+  // Two places inside one account are two sources: a read proven in a trusted team never hides
+  // a read of the same account that proved none.
+  'scope',
+  'host',
+  'repo',
+  'soleHost',
+  'soleRepo',
+  'server',
+  'endpoint',
+  'place',
+  'path',
+  // Two rooms' words are two sources, and neither is a room read that names no room.
+  'roomId',
+] as const;
+
+/**
+ * One key per source wherever trust may judge it (a turn's reads, the ever-read set, a carried
+ * start): the fields trust or a carried hold can read, so two hosts are two sources. A trusted
+ * host read first never hides an untrusted one read after it (spec `fewer-asks` §8.2.1).
+ *
+ * @param source - The source.
+ */
+export function sourceIdentity(source: ReadMarkSource): string {
+  const fields = source as unknown as Record<string, unknown>;
+  return JSON.stringify(EVER_KEY_FIELDS.map((name) => fields[name] ?? null));
+}
+
+/**
+ * A source as a chat's saved record keeps it: the fields {@link sourceIdentity} reads and nothing
+ * else, so a tool's name never reaches the row.
+ *
+ * @param source - The source.
+ */
+export function savedSourceOf(source: ReadMarkSource): ReadMarkSource {
+  const fields = source as unknown as Record<string, unknown>;
+  return Object.fromEntries(
+    EVER_KEY_FIELDS.flatMap((name) => (fields[name] === undefined ? [] : [[name, fields[name]]]))
+  ) as unknown as ReadMarkSource;
+}

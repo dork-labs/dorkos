@@ -23,12 +23,11 @@ import {
 } from '../../services/mesh/send-policy/send-policy-capabilities.js';
 import { recordAudit } from '../../services/record/audit/audit-trail.js';
 import { liveProgramIds, programNamesOf } from '../../services/core/auth/programs/program-store.js';
-import { markCallerTurnWithSources } from '../../services/core/capabilities/mark-caller-turn.js';
+import { markCallerTurnReadingChats } from '../../services/core/capabilities/mark-caller-turn.js';
 import { runtimeRegistry } from '../../services/core/runtime-registry.js';
 import { peekProjector } from '../../services/session/session-state-projector.js';
 import {
   chatHoldsOutsideText,
-  chatReadSources,
   sendingChatHolds,
 } from '../../services/core/turn-power/chat-outside-words.js';
 import { renderChatMessage } from '../../services/conversations/chat-messages/chat-message-fence.js';
@@ -202,9 +201,9 @@ export function directSendDepsFor(
         ).text,
       holdsOutsideWords: chatHoldsOutsideText,
       markChatRead: (reader, chatId) =>
-        markCallerTurnWithSources(
+        markCallerTurnReadingChats(
           { sessionId: reader.chatId, identity: { agentPath: reader.agentPath } },
-          chatReadSources(chatId),
+          [chatId],
           'runs.get'
         ),
     },

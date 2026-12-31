@@ -57,8 +57,11 @@ import {
   readChat,
   type ChatReadDeps,
 } from './chat-read.js';
-import { markCallerTurnWithSources } from '../../core/capabilities/mark-caller-turn.js';
-import { chatHoldsOutsideText, chatReadSources } from '../../core/turn-power/chat-outside-words.js';
+import {
+  markCallerTurnReadingChats,
+  markCallerTurnWithSources,
+} from '../../core/capabilities/mark-caller-turn.js';
+import { chatHoldsOutsideText } from '../../core/turn-power/chat-outside-words.js';
 import { viewReceivedMessageCapability } from './chat-received-message.js';
 
 declare module '../../core/capabilities/capability-definition.js' {
@@ -354,7 +357,7 @@ export const chatDomain: CapabilityDomain = {
           const read = await readChat(requireChatDeps(deps).read, caller, input);
           // Another chat's words carry where that chat's words came from (fewer-asks §8.2.1).
           if (input.include !== 'status') {
-            markCallerTurnWithSources(context, chatReadSources(input.chat), 'chat.read');
+            markCallerTurnReadingChats(context, [input.chat], 'chat.read');
           }
           return { ok: true as const, ...read };
         });
@@ -409,7 +412,7 @@ export const chatDomain: CapabilityDomain = {
     // A script in a chat's own turn reads one message sent to it, with its sender (DOR-3040).
     viewReceivedMessageCapability({
       chatHoldsOutsideText,
-      chatReadSources,
+      markCallerTurnReadingChats,
       markCallerTurnWithSources,
     }),
   ],

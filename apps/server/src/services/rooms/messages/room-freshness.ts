@@ -30,13 +30,18 @@
  * @module server/services/rooms/messages/room-freshness
  */
 import type { RoomEntry } from '@dorkos/shared/room-schemas';
-import { entryMarksOf, markRunningTurn } from '../../core/turn-power/turn-levels.js';
+import {
+  addEverOutside,
+  entryMarksOf,
+  markRunningTurn,
+} from '../../core/turn-power/turn-levels.js';
 import {
   hasMarks,
   mergeMarks,
   NO_MARKS,
   type TurnMarks,
 } from '../../core/turn-power/turn-marks.js';
+import { savedEntrySourcesOf } from '../limits/chain-origin.js';
 import { isTeammateEntry } from '../limits/space-teammates.js';
 import { agentKey } from '../room-claims.js';
 import type { RoomService } from '../room-service.js';
@@ -191,9 +196,13 @@ export function holdIfStale(
   const unseen = unseenPosts(rooms, roomId, authorId);
   if (unseen.length === 0) return null;
   const marks = marksOfUnseen(rooms, roomId, unseen);
-  if (hasMarks(marks)) {
-    const sessions = new Set([callerSessionId, rooms.activeTurn(roomId, authorId)?.sessionId]);
-    for (const sessionId of sessions) if (sessionId) markRunningTurn(sessionId, marks);
+  const saved = unseen.flatMap((entry) => savedEntrySourcesOf(entry.id, roomId) ?? []);
+  const sessions = new Set([callerSessionId, rooms.activeTurn(roomId, authorId)?.sessionId]);
+  for (const sessionId of sessions) {
+    if (!sessionId) continue;
+    if (hasMarks(marks)) markRunningTurn(sessionId, marks);
+    // And what the posts kept of their writer chats' saved records, for the reader's own.
+    addEverOutside(sessionId, saved);
   }
   // Handed back now, so they count as read: a revised post goes through.
   for (const entry of unseen) noteSeen(roomId, authorId, entry.seq, callerSessionId);

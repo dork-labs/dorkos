@@ -12,6 +12,7 @@ import type { MeshCore } from '@dorkos/mesh';
 import { logger } from '../lib/logger.js';
 import type { ChatDevtoolsControl } from '../services/core/runtime-doors/chat-doors/chat-devtools-capabilities.js';
 import type { ChatProcessControl } from '../services/core/runtime-doors/chat-doors/chat-process-capabilities.js';
+import { carryEverOutside } from '../services/core/turn-power/mark-record/ever-outside.js';
 import { recordsForCopy } from '../services/core/turn-power/seat-marks.js';
 import { devtoolsCaptureStore } from '../services/session/index.js';
 import { recordChatFork } from '../services/work-graph/index.js';
@@ -54,6 +55,8 @@ export function sessionProcessControl(
         if (!forked) return { refused: copied ? 'FORK_FAILED' : 'FORK_CHAT_NOT_FOUND' };
         if (copied !== forked.id) keepRecords(forked.id);
         recordChatFork(internalId, forked.id);
+        // `keepRecords` gave it the record kept under this chat's id; its runtime id may hold one too.
+        carryEverOutside(internalId, forked.id);
         carryOriginRecord(internalId, forked.id);
         return forked;
       } catch (err) {

@@ -180,6 +180,7 @@ export function toEntry(row: RoomEntryRow): RoomEntry {
     turnMarks: _turnMarks,
     heldToDefault: _heldToDefault,
     writerSources: _writerSources,
+    writerEverOutside: _writerEverOutside,
     chainOrigin: _chainOrigin,
     ...rest
   } = row;

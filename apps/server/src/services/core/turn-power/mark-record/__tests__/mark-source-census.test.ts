@@ -14,13 +14,13 @@ const SRC = path.resolve(import.meta.dirname, '../../../../..');
 
 /** The calls that mark a turn as one that read outside text. */
 const MARKING_CALL =
-  /\b(markCallerTurnOutsider|markRunningTurnOutsider|noteReadMark|markChatTurnOutsideText|markCallerTurnWithSources|markRuntimeRead|reportOutsideRead|(?<=spaceTurns\(\)\.)markOutsideText)\(/g;
+  /\b(markCallerTurnOutsider|markRunningTurnOutsider|noteReadMark|markChatTurnOutsideText|markCallerTurnWithSources|markCallerTurnReadingChats|markRuntimeRead|reportOutsideRead|(?<=spaceTurns\(\)\.)markOutsideText)\(/g;
 
 /**
  * A DorkOS read that passes on the sources of what it returned (spec `fewer-asks` §8.2.1) names
  * them from what the server keeps, and names itself last, as a written-out tool name.
  */
-const PASSES_ON_SOURCES = 'markCallerTurnWithSources';
+const PASSES_ON_SOURCES = ['markCallerTurnWithSources', 'markCallerTurnReadingChats'];
 
 /** Kinds a reader may name; `unknown` only where {@link UNKNOWN_ALLOWED} says why. */
 const READ_KINDS = [
@@ -81,7 +81,7 @@ function argumentsAt(text: string, open: number): string {
 
 /** Why one call fails the census, or `null` when it names its source. */
 function problemWith(file: string, args: string, call: string): string | null {
-  if (call === PASSES_ON_SOURCES) {
+  if (PASSES_ON_SOURCES.includes(call)) {
     return /,\s*'[\w.-]+'\s*,?\s*$/.test(args) ? null : 'names no tool';
   }
   const literal = /kind: '([\w-]+)'/.exec(args)?.[1];

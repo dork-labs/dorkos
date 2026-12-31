@@ -102,6 +102,13 @@ import { checkClaudeLaunchAccount } from '../../../../runtimes/claude-code/launc
 import type { AgentToolDeps } from '../../../../core/agent-tool-kit/agent-tool-kit.js';
 import { createSessionStartHandler } from '../../../../../startup/agent-tool-reach/session-start.js';
 import { installSpinOffPort } from './session-tools-port.fixture.js';
+import { createTestDb } from '@dorkos/test-utils/db';
+import { roomTurnReadOutsideWords } from '../../../../core/turn-power/outside-words.js';
+import {
+  addEverOutside,
+  everOutsideOf,
+  setEverOutsideDb,
+} from '../../../../core/turn-power/mark-record/ever-outside.js';
 import { registerClaudeCodeFacts } from '../../../../../startup/register-claude-code-facts.js';
 
 // What the server's startup registers (DOR-4928): unregistered, the protected-path policy
@@ -289,5 +296,53 @@ describe('session_start — the account rules', () => {
     const result = await asScout()(BASE);
     expect(result.isError).toBeUndefined();
     expect(dispatchMessage).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('session_start — the starter’s saved record', () => {
+  const PAGE = { kind: 'web' as const, host: 'example.com' };
+  /** The started chat's record when its first turn was sent. */
+  let atDispatch: unknown;
+
+  beforeEach(() => {
+    setEverOutsideDb(createTestDb());
+    vi.mocked(dispatchMessage).mockImplementationOnce(async (opts) => {
+      atDispatch = everOutsideOf(opts.sessionId);
+      return {
+        accepted: true,
+        canonicalId: `canon-${opts.sessionId}`,
+        outcome: { kind: 'started', messageId: 'm-1' },
+        queued: false,
+        queuePosition: 0,
+      } as never;
+    });
+  });
+  afterEach(() => setEverOutsideDb(undefined));
+
+  /** Start a chat from `starter`; the id it settled on. */
+  async function startFrom(starter: string): Promise<string> {
+    const result = await createSessionStartHandler(makeDeps(), () => ({
+      agentPath: AGENT_HOME,
+      sessionId: starter,
+      runtime: 'claude-code',
+      permissionMode: 'acceptEdits',
+    }))({ ...BASE, account: 'work' });
+    expect(result.isError, result.content[0]!.text).toBeUndefined();
+    return payloadOf(result).sessionId as string;
+  }
+
+  it('goes to the chat before its first turn, and to the id it settles on; it marks nothing', async () => {
+    addEverOutside('starter-with-page', [PAGE]);
+    const started = await startFrom('starter-with-page');
+    expect(started).toMatch(/^canon-/);
+    expect(atDispatch).toEqual([PAGE]);
+    expect(everOutsideOf(started)).toEqual([PAGE]);
+    expect(roomTurnReadOutsideWords(started)).toBe(false);
+  });
+
+  it('leaves a chat started from one with no record with none', async () => {
+    const started = await startFrom('starter-with-none');
+    expect(atDispatch).toEqual([]);
+    expect(everOutsideOf(started)).toEqual([]);
   });
 });

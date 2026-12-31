@@ -85,6 +85,7 @@ const BASELINE: Record<string, number> = {
   'server/services/core/runtime-seam/session-metadata-columns.ts': 2,
   'server/services/core/runtime-seam/spin-off-start.ts': 1,
   'server/services/core/session-relay/relay-serves.ts': 16,
+  'server/services/core/turn-power/mark-record/ever-outside.ts': 2,
   'server/services/heartbeats/raises/cut-beat.ts': 1, // only holds back a restart's carry-on
   'server/services/notifications/emitters/run-lifecycle.ts': 2,
   'server/services/record/audit/session-visibility.ts': 1,

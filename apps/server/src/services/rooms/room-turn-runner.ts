@@ -309,6 +309,7 @@ export function createSessionRoomTurnRunner(
     power.noteRoomChainOrigin(canvasTurnId, request.savedOrigin, request.chainOrigin ?? 'unknown');
     // Whether its outside words were all this room's own, for the same-room reply rule (§8.2.1).
     if (request.ownRoomWords) power.noteRoomOwnWords(canvasTurnId, request.room.id);
+    power.addEverOutside(sessionId, request.everOutside ?? []);
     // Stop landed before the hand-over (in an await above): nothing is handed over, so
     // the stopped turn does no work at all. A trigger's run is taken back (DOR-5555).
     if (turn.stopOwed) {

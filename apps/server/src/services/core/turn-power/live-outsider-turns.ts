@@ -37,13 +37,16 @@ import type { StreamEvent } from '@dorkos/shared/types';
 import { homeOf, resolveAgentHome } from '../agent-identity/agent-home.js';
 import type { TurnMarks } from './turn-marks.js';
 import {
+  EVER_SOURCES_MAX,
   UNKNOWN_READ_SOURCE,
+  sourceIdentity,
   type MarkRecordSource,
   type ReadMarkSource,
 } from './mark-record/mark-source.js';
 import { noteInheritedAtStart, recordTurnMarked } from './mark-record/mark-record.js';
 import { endSwitchReads, resetSwitchReads } from './mark-record/switch-reads.js';
 import { chatMarkRose, lateMarksOf } from './running-turn-marks.js';
+import { keepEverOutside } from './mark-record/ever-outside.js';
 import { keepOwnRoomRecord, ownRoomSource, savedOwnRoom } from './mark-record/own-room-words.js';
 
 /** The key a turn whose agent could not be resolved is counted under. */
@@ -121,7 +124,7 @@ export function countWhileRunning(
  */
 const readMarks = new Map<string, { key: string; token: { readonly marks: TurnMarks } } | null>();
 
-export { sourceKey, type ReadMarkSource } from './mark-record/mark-source.js';
+export { sourceIdentity, sourceKey, type ReadMarkSource } from './mark-record/mark-source.js';
 
 /** Session (by its first id) → every distinct source its read record holds, oldest first. */
 const readSources = new Map<string, ReadMarkSource[]>();
@@ -193,6 +196,23 @@ export function readSourcesOf(sessionId: string): readonly ReadMarkSource[] {
 }
 
 /**
+ * How a source reached a chat: `false` for the chat's own read, `true` with another chat's words,
+ * `'recorded'` when that chat's saved record was copied and speaks for this source.
+ */
+export type CarriedIn = boolean | 'recorded';
+
+/**
+ * How a source another chat passes on is noted, once that chat's saved record was copied
+ * (`mark-record/ever-outside.ts`). An unknown one may only mean this process forgot, so the copied
+ * record speaks for it; a named one is kept as itself.
+ *
+ * @param source - The source passed on.
+ */
+export function carriedWithRecord(source: ReadMarkSource): true | 'recorded' {
+  return source.kind === 'unknown' ? 'recorded' : true;
+}
+
+/**
  * Record that a session's running turn read outside text mid-turn (DOR-3969), and count it
  * against its agent for callers that know the agent but not the session (external `/mcp`,
  * path-trust). The agent-wide entry marks the agent's other running turns too: more marked, never
@@ -210,7 +230,7 @@ export function noteReadMark(
   sessionId: string,
   agentPath: string | undefined,
   source: ReadMarkSource = UNKNOWN_READ_SOURCE,
-  carried = false
+  carried: CarriedIn = false
 ): void {
   noteEverRead(sessionId);
   // Every read adds its source, the first and each later one, before the early return below.
@@ -251,7 +271,11 @@ function placeReadMark(sessionId: string, agentPath: string | undefined): void {
  * @param source - What it read.
  * @param carried - Whether it came in with another chat's words rather than by this chat's read.
  */
-export function noteTrustedRead(sessionId: string, source: ReadMarkSource, carried = false): void {
+export function noteTrustedRead(
+  sessionId: string,
+  source: ReadMarkSource,
+  carried: CarriedIn = false
+): void {
   noteEverRead(sessionId);
   noteEverSource(sessionId, source, carried);
 }
@@ -292,40 +316,6 @@ export function carryEverRead(from: string, to: string): void {
  */
 const everSources = new Map<string, ReadMarkSource[]>();
 
-/** The fields of a source that trust or a carried hold reads; the rest (a tool's name) never split one. */
-const EVER_KEY_FIELDS = [
-  'kind',
-  'connectionId',
-  // Two places inside one account are two sources: a read proven in a trusted team never hides
-  // a read of the same account that proved none.
-  'scope',
-  'host',
-  'repo',
-  'soleHost',
-  'soleRepo',
-  'server',
-  'endpoint',
-  'place',
-  'path',
-  // Two rooms' words are two sources, and neither is a room read that names no room.
-  'roomId',
-] as const;
-
-/** The most sources one chat's ever-read set keeps; past it, the set holds an unknown one. */
-const EVER_SOURCES_MAX = 256;
-
-/**
- * One key per source wherever trust may judge it (a turn's reads, the ever-read set, a carried
- * start): the fields trust or a carried hold can read, so two hosts are two sources. A trusted
- * host read first never hides an untrusted one read after it (spec `fewer-asks` §8.2.1).
- *
- * @param source - The source.
- */
-export function sourceIdentity(source: ReadMarkSource): string {
-  const fields = source as unknown as Record<string, unknown>;
-  return JSON.stringify(EVER_KEY_FIELDS.map((name) => fields[name] ?? null));
-}
-
 /**
  * Chat (by its first id) → when the first source entered its ever-read set, this process, for a
  * chat whose set was known empty until then. Anything a chat wrote after it may hold those words
@@ -357,7 +347,11 @@ export function firstOutsideAtOf(sessionId: string): number | undefined {
  * Past {@link EVER_SOURCES_MAX} the oldest are kept and the set holds an unknown source, so a
  * chat that read too many places to list never passes for one app's words.
  */
-function noteEverSource(sessionId: string, source: ReadMarkSource, carried = false): void {
+function noteEverSource(
+  sessionId: string,
+  source: ReadMarkSource,
+  carried: CarriedIn = false
+): void {
   const known = everSources.get(sessionId);
   if (carried) {
     carriedIn.delete(sessionId);
@@ -377,6 +371,7 @@ function noteEverSource(sessionId: string, source: ReadMarkSource, carried = fal
   everSources.set(sessionId, sources);
   if (everSources.size > EVER_READ_MAX) everSources.delete(everSources.keys().next().value!);
   keepOwnRoomRecord(sessionId, sources);
+  if (carried !== 'recorded') keepEverOutside(sessionId, source);
 }
 
 /**
@@ -412,10 +407,15 @@ const everStartWords = new Set<string>();
  *
  * @param sessionId - The chat, by its first id.
  * @param sources - The start's sources.
+ * @param carriedAs - How each is noted; by default as one the saved record keeps too.
  */
-export function addEverSources(sessionId: string, sources: readonly ReadMarkSource[]): void {
+export function addEverSources(
+  sessionId: string,
+  sources: readonly ReadMarkSource[],
+  carriedAs: (source: ReadMarkSource) => true | 'recorded' = () => true
+): void {
   // What a turn started with came from elsewhere: a carried hold, a stranger's message.
-  for (const source of sources) noteEverSource(sessionId, source, true);
+  for (const source of sources) noteEverSource(sessionId, source, carriedAs(source));
   if (sources.length === 0) return;
   everStartWords.delete(sessionId);
   everStartWords.add(sessionId);
