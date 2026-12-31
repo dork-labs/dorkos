@@ -5,7 +5,7 @@
  * (`runs/__tests__/watcher-wake-delivery.test.ts`); this pins which origins say so.
  */
 import { describe, expect, it } from 'vitest';
-import { wordsFromOrigin, wordsFromSender, type TurnOrigin } from '../turn-origin.js';
+import { wordsFromSender, type TurnOrigin } from '../turn-origin.js';
 
 describe('wordsFromOrigin', () => {
   it.each([
@@ -15,7 +15,7 @@ describe('wordsFromOrigin', () => {
     ['an outside agent (A2A)', 'outside-sender'],
     ['a connected app’s event', 'connector-event'],
   ] as const)('says %s is from outside', (_name, kind) => {
-    expect(wordsFromOrigin(kind)).toBe('outside');
+    expect(wordsFromSender({ kind } as TurnOrigin, 'person')).toBe('outside');
   });
 
   it.each([
@@ -26,7 +26,7 @@ describe('wordsFromOrigin', () => {
     ['a room post, which its marks decide', 'room'],
     ['a bridged chat, which its marks decide', 'relay-binding'],
   ] as const)('says nothing for %s', (_name, kind) => {
-    expect(wordsFromOrigin(kind)).toBeUndefined();
+    expect(wordsFromSender({ kind } as TurnOrigin, 'person')).toBeUndefined();
   });
 });
 
