@@ -14,6 +14,7 @@ import { withKeyRecord } from '@dorkos/shared/permission-semantics';
 import { spaceTurns } from '@dorkos/shared/space-turn-port';
 import { resetRecordedToolCalls } from '../../../../shared/tools/record-tool-use.js';
 import { createHeldTurnHook } from '../../held-turn-hook.js';
+import { LOWEST_LEVEL } from '../../../../../../lib/program-reach/program-reach.js';
 import { heldTestTurn } from '../../../../../../__tests__/setup/turn-rules-wiring.js';
 import { DECIDE_LIMIT_MS, withOwnCard } from '../own-card.js';
 import { KEY_LEVEL_ASK_REASON } from '../rules-in-force.js';
@@ -29,6 +30,8 @@ const ASK_FIRST: TurnPermissionCeiling = withKeyRecord({ asks: 'always', reach: 
 const ACT_LEVEL = { asks: 'when-risky', reach: 'edit' } as const;
 const ACT: TurnPermissionCeiling = withKeyRecord(ACT_LEVEL);
 const FULL: TurnPermissionCeiling = withKeyRecord({ asks: 'never', reach: 'everything' });
+/** What work gets when its caller can't be identified. */
+const UNKNOWN_CALLER: TurnPermissionCeiling = withKeyRecord(LOWEST_LEVEL);
 const TEAMMATE: TurnPermissionCeiling = { asks: 'always', reach: 'edit' };
 /** The level of an agent its owner set to Plan. */
 const PLAN: TurnPermissionCeiling = { asks: 'always', reach: 'read' };
@@ -155,6 +158,38 @@ describe('a limited key’s level decides each call', () => {
     expect(await asks(session('Skill(ship)'), call('Skill', { skill: 'ship' }))).toBe(true);
     expect(await asks(session('Bash'), call('Skill', { skill: 'ship' }))).toBe(false);
   });
+
+  it.each([
+    ['Ask first', 'default', ASK_FIRST],
+    ['Act', 'acceptEdits', ACT],
+    ['Unknown caller', 'default', UNKNOWN_CALLER],
+  ] as const)(
+    '%s: reads tool families the way Claude Code does',
+    async (_name, permissionMode, ceiling) => {
+      const session = (rule: string): TestSession => ({
+        permissionMode,
+        turnPermissionCeiling: ceiling,
+        activeQuery: live([rule]),
+      });
+      const reads = (folder: string) => [
+        call('Read', { file_path: path.join(folder, 'notes.md') }),
+        call('Grep', { pattern: 'x', path: folder }),
+        call('Glob', { pattern: '*.md', path: folder }),
+      ];
+      const answers = (rule: string, folder: string) =>
+        Promise.all(reads(folder).map((read) => asks(session(rule), read)));
+      for (const rule of [`Edit(/${elsewhere}/**)`, 'Edit(~/**)', 'Edit(**/notes.md)']) {
+        expect(await answers(rule, elsewhere), rule).toEqual([true, true, true]);
+        expect(await answers(rule, home), rule).toEqual([false, false, false]);
+      }
+      expect(await answers('Edit', elsewhere)).toEqual([false, false, false]);
+      // A relative path starts where the shell stands now, and `~` may be any folder.
+      const ruled = session(`Edit(/${elsewhere}/**)`);
+      const moved = { ...call('Read', { file_path: 'notes.md' }), cwd: elsewhere } as HookInput;
+      expect(await asks(ruled, moved)).toBe(true);
+      expect(await asks(ruled, call('Read', { file_path: '~/notes.md' }))).toBe(true);
+    }
+  );
 
   it('leaves to Act what Act runs by itself', async () => {
     const act = (allow: string[]): TestSession => ({
