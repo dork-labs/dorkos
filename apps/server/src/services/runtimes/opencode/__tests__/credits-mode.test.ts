@@ -72,7 +72,7 @@ afterEach(() => {
 describe('saving an OpenCode credits suggestion', () => {
   const other = 'dorkos-credits/other';
 
-  async function chat(saved: string, bound = true) {
+  async function chat(saved: string, bound = true, prepareTurn = planOpenCodeTurn) {
     choice.credits = true;
     __setCreditsStateForTests({ token: TOKEN });
     __setCreditsCatalogForTests([
@@ -89,7 +89,7 @@ describe('saving an OpenCode credits suggestion', () => {
       provider: {
         getClient: async () => sidecar.sdk,
         peekClient: () => sidecar.sdk,
-        prepareTurn: planOpenCodeTurn,
+        prepareTurn,
       },
       sessionMap: new OpenCodeSessionMap(db),
     });
@@ -117,6 +117,7 @@ describe('saving an OpenCode credits suggestion', () => {
 
   it.each([
     ['other', 'other'],
+    ['other[1m]', 'other'],
     ['maker/other', 'maker/other'],
     [other, 'other'],
   ])(
@@ -153,6 +154,62 @@ describe('saving an OpenCode credits suggestion', () => {
         model: saved,
         modelLaunchState: 'established-v1',
       });
+    }
+  );
+
+  it('asks for a model without sending or changing the saved choice when none is recommended', async () => {
+    const { id, cwd, runtime, prompt, sessions } = await chat('previous/model');
+    __setCreditsCatalogForTests(
+      ['first', 'second'].map((id) => ({
+        ...model(id, true),
+        protocols: ['openaiChat'],
+        recommendedOn: [],
+      }))
+    );
+    const events = [];
+    for await (const event of runtime.sendMessage(id, 'Hello', { cwd })) events.push(event);
+    expect(
+      events.filter((event) => event.type === 'error' || event.type === 'model_substituted')
+    ).toMatchObject([{ type: 'error', data: { category: 'model_unavailable' } }]);
+    expect(prompt).not.toHaveBeenCalled();
+    expect(await sessions.getSessionSettings(id)).toMatchObject({ model: 'previous/model' });
+  });
+
+  it.each(['prompt', 'summary', 'prompt on a busy legacy sidecar'])(
+    'refuses a %s when the prepared plan lost the model',
+    async (kind) => {
+      const { id, cwd, runtime, prompt, sidecar, sessions } = await chat(
+        'other',
+        true,
+        async () => {
+          if (kind === 'prompt on a busy legacy sidecar')
+            return {
+              mode: 'credits',
+              fingerprint: 'credits:old',
+              models: [model('old', true)],
+              currentModels: (await planOpenCodeTurn()).models,
+            };
+          __setCreditsCatalogForTests([{ ...model('new', true), protocols: ['openaiChat'] }]);
+          return planOpenCodeTurn();
+        }
+      );
+      const summarize = vi.fn(async () => {
+        throw new Error('Unexpected summary');
+      });
+      Object.assign(sidecar.client.session, { summarize });
+      const turn =
+        kind !== 'summary'
+          ? runtime.sendMessage(id, 'Hello', { cwd })
+          : runtime.executeCommandIntent(id, 'compact', { cwd });
+      const events = [];
+      for await (const event of turn) events.push(event);
+      expect(events.filter((event) => event.type === 'error')).toMatchObject([
+        { data: { category: 'model_unavailable', reason: 'model-unverified' } },
+      ]);
+      expect(prompt).not.toHaveBeenCalled();
+      expect(summarize).not.toHaveBeenCalled();
+      expect(runtime.hasRunningTurns()).toBe(false);
+      expect(await sessions.getSessionSettings(id)).toMatchObject({ model: 'other' });
     }
   );
 
@@ -293,13 +350,18 @@ describe('the credits sidecar’s config', () => {
 });
 
 describe('which model a credits turn runs on', () => {
-  const available = [model('a', false), model('b', true)];
+  const available = [model('a', false), model('b', true)].map((row) => ({
+    ...row,
+    protocols: ['openaiChat'],
+  }));
   it('keeps the session’s model when it is a credits model', () => {
     expect(creditsModelFor(`${CREDITS_PROVIDER_ID}/a`, available)).toBe('a');
   });
-  it('falls back to the first that can call tools, never to another provider’s model', () => {
-    expect(creditsModelFor('openrouter/some-model', available)).toBe('b');
-    expect(creditsModelFor(`${CREDITS_PROVIDER_ID}/gone`, available)).toBe('b');
+  it('uses a default only for an unnamed choice and prefers exact variants', () => {
+    expect(creditsModelFor('openrouter/some-model', available)).toBeNull();
+    expect(creditsModelFor(`${CREDITS_PROVIDER_ID}/gone`, available)).toBeNull();
+    expect(creditsModelFor('a[1m]', [...available, model('a[1m]', true)])).toBe('a[1m]');
+    expect(creditsModelFor(undefined, available)).toBe('b');
     expect(creditsModelFor(undefined, [model('only', false)])).toBe('only');
     expect(creditsModelFor(undefined, [])).toBeNull();
   });

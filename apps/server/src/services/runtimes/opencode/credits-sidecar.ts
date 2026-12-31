@@ -43,8 +43,7 @@
  *
  * Models are not known to OpenCode for a custom provider, so the credits
  * provider is given the list the service publishes for this link
- * (`GET /v1/inference/models`). A turn picks the session's model when it is
- * one of those, else the first one that can call tools, else the first.
+ * (`GET /v1/inference/models`). A named choice must match a format-aware list.
  *
  * This module is the pure half (the plan, the config, the environment), so the
  * sidecar manager can build a boot from it without loading the cloud client;
@@ -57,6 +56,7 @@ import type { InferenceModel } from '@dork-labs/cloud-api';
 import type { StreamEvent } from '@dorkos/shared/types';
 import { CreditsUnavailableError, isCreditsTokenVar } from '../../core/cloud/credits-protocols.js';
 import { creditsIsDefaultFor } from '../../core/cloud/credits-defaults.js';
+import { findCreditsModel } from '../../../lib/credits/model-match.js';
 import { CREDITS_PROVIDER_ID, scrubForCredits } from '../shared/credits/environment.js';
 
 /** The provider package OpenCode loads for the chat-completions format (bundled with OpenCode). */
@@ -120,19 +120,23 @@ export function creditsModelIdOf(selected: string | undefined): string | undefin
 }
 
 /**
- * The model a credits turn runs on: the session's when it names one of the
- * credits models, else the first that can call tools, else the first.
+ * A format-aware catalog may only default an unnamed turn. A legacy list
+ * without any formats keeps the original sidecar fallback (DOR-2636).
  *
  * @param selected - The session's catalog id or OpenCode selection, if any.
  * @param available - The credits models.
- * @returns The model id, or `null` when there are none.
+ * @returns The model id, or `null` when no model matches.
  */
 export function creditsModelFor(
   selected: string | undefined,
   available: readonly InferenceModel[]
 ): string | null {
   const id = creditsModelIdOf(selected);
-  if (id !== undefined && available.some((model) => model.id === id)) return id;
+  if (id !== undefined) {
+    const match = findCreditsModel(available, id);
+    if (match) return match.id;
+    if (available.some((model) => model.protocols !== undefined)) return null;
+  }
   return (available.find((model) => model.supports.tools) ?? available[0])?.id ?? null;
 }
 
@@ -192,6 +196,8 @@ export interface OpenCodeSidecarPlan {
   fingerprint: string;
   /** The credits models, on credits when credits can pay; else empty. */
   models: InferenceModel[];
+  /** Current choices when another turn keeps an older model list loaded. */
+  currentModels?: readonly InferenceModel[];
 }
 
 /**

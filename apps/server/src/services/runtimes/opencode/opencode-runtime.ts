@@ -142,18 +142,9 @@ import type {
   RevokeConnectorTurnReason,
 } from '../../core/connections-lease/index.js';
 import { ConnectorTurnLeaseManager, type ConnectorTurnLease } from './mcp/connector-turn-lease.js';
-import {
-  OPENCODE_LABEL,
-  OPENCODE_OWN_PLAN,
-  openCodeRunsOnCredits,
-  type OpenCodeSidecarPlan,
-} from './credits-sidecar.js';
-import {
-  CreditsUnavailableError,
-  asCreditsStopped,
-  creditsRefusalEvent,
-} from '../../core/cloud/credits-protocols.js';
-import { prepareOpenCodeChoice } from './credits-mode.js';
+import { OPENCODE_LABEL, planTurnWithoutCloud, openCodeRunsOnCredits } from './credits-sidecar.js';
+import { asCreditsStopped, creditsRefusalEvent } from '../../core/cloud/credits-protocols.js';
+import { creditsPromptModel, prepareOpenCodeChoice } from './credits-mode.js';
 import {
   connectorInjectionForTurn,
   openTurnOrSkip,
@@ -418,6 +409,7 @@ export class OpenCodeRuntime implements AgentRuntime {
       sessionId,
       cwd,
       opts?.title,
+      settings.model,
       (dispatch) =>
         dispatchOpenCodePrompt({ sessionId, content, cwd, forAgent, settings, opts }, dispatch, {
           commandInputs: this.commandInputs,
@@ -474,7 +466,7 @@ export class OpenCodeRuntime implements AgentRuntime {
     // the first rung of the compaction model ladder.
     const settings = await this.turnSettings(sessionId, opts);
     const { cwd } = this.launchFolders(sessionId, opts);
-    yield* this.runOpenCodeTurn(sessionId, cwd, undefined, (dispatch) =>
+    yield* this.runOpenCodeTurn(sessionId, cwd, undefined, settings.model, (dispatch) =>
       dispatchOpenCodeCompaction(dispatch, cwd, settings.model)
     );
   }
@@ -491,22 +483,19 @@ export class OpenCodeRuntime implements AgentRuntime {
   /**
    * What the sidecar runs this turn on, made so before anything is sent.
    *
-   * @param sessionId - The session about to send.
    * @param own - This turn's own setting-up marker, which is not "another".
+   * @param selected - The resolved model the prompt or summary will request.
    * @throws {CreditsUnavailableError} On credits, when credits cannot pay.
    */
-  private async prepareSidecar(
-    sessionId: string,
-    own: SettingUpTurn
-  ): Promise<OpenCodeSidecarPlan> {
+  private async prepareSidecar(own: SettingUpTurn, selected?: string) {
     const othersActive =
-      [...this.activeTurns.keys()].some((id) => id !== sessionId) ||
-      [...this.settingUp].some((other) => other !== own && other.sessionId !== sessionId);
-    if (this.provider.prepareTurn) return this.provider.prepareTurn(othersActive);
-    // A provider that cannot be made right for credits never runs a turn the
-    // person set to credits: refused, not sent on whatever it holds.
-    if (this.runsOnCredits()) throw new CreditsUnavailableError('not-supported', OPENCODE_LABEL);
-    return OPENCODE_OWN_PLAN;
+      [...this.activeTurns.keys()].some((id) => id !== own.sessionId) ||
+      [...this.settingUp].some((other) => other.sessionId !== own.sessionId);
+    const plan = await (this.provider.prepareTurn?.(othersActive) ??
+      planTurnWithoutCloud(this.runsOnCredits));
+    // Refuse a changed plan during setup, before registration or inference.
+    if (plan.mode === 'credits') creditsPromptModel(selected, plan);
+    return plan;
   }
 
   /**
@@ -523,6 +512,7 @@ export class OpenCodeRuntime implements AgentRuntime {
    * @param sessionId - DorkOS session id.
    * @param cwd - Working directory used to resolve the client and session.
    * @param title - Optional title used only when a new OpenCode session is created.
+   * @param selected - The model to check against the prepared credits plan.
    * @param trigger - Fires after MCP registration and gets its actual result.
    *   The prompt publishes live facts when its native request starts and returns
    *   true if the accepted turn should explain why helpers are off.
@@ -533,6 +523,7 @@ export class OpenCodeRuntime implements AgentRuntime {
     sessionId: string,
     cwd: string,
     title: string | undefined,
+    selected: string | undefined,
     trigger: (dispatch: PromptDispatch) => Promise<boolean | void>,
     opts?: OpenCodeTurnOptions
   ): AsyncGenerator<StreamEvent> {
@@ -559,7 +550,7 @@ export class OpenCodeRuntime implements AgentRuntime {
     const ready = yield* setUpOpenCodeTurn(settingUp, {
       // **Who pays** (ADR 261001-000811), decided before anything is sent: a
       // credits turn that credits cannot pay for is REFUSED, with nothing sent.
-      prepareSidecar: () => this.prepareSidecar(sessionId, settingUp),
+      prepareSidecar: () => this.prepareSidecar(settingUp, selected),
       resolveSession: () => this.resolveOpenCodeSession(sessionId, cwd, title),
       getClient: () => this.provider.getClient(cwd),
       // The shells' chat id, plus its agent and space for signatures (provenance v2).

@@ -7,11 +7,8 @@ import { RUNTIME_CREDITS_PROTOCOLS, type RuntimeCapabilities } from '@dorkos/sha
 import { credentialProvider, type CredentialProvider } from '../../core/credential-provider.js';
 import { configReader } from '../../core/config-port.js';
 import { heldCreditsToken, resolveCreditsLaunch } from '../../core/cloud/credits-inference.js';
-import {
-  baseModelId,
-  creditsModelsFor,
-  peekCreditsModelsFor,
-} from '../../core/cloud/credits-models.js';
+import { creditsModelsFor, peekCreditsModelsFor } from '../../core/cloud/credits-models.js';
+import { findCreditsModel } from '../../../lib/credits/model-match.js';
 import {
   creditsFormatOf,
   creditsProtocolServed,
@@ -94,20 +91,6 @@ export function freezeDoeInference(input: {
   });
 }
 
-/**
- * Keep the exact entry and its limits when a format lists several variants.
- * Older saved choices may carry a marker the catalog omits, such as `[1m]`.
- */
-export function findDoeCreditsModel(
-  models: readonly InferenceModel[],
-  id: string
-): InferenceModel | undefined {
-  return (
-    models.find((model) => model.id === id) ??
-    models.find((model) => baseModelId(model.id) === baseModelId(id))
-  );
-}
-
 /** Resolve one frozen session's inference. Credits refusal never calls another source. */
 export async function resolveDoeInference(
   input: DoeInferenceConfig,
@@ -143,7 +126,7 @@ export async function resolveDoeInference(
     deps.credits ??
     ((protocol) => resolveCreditsLaunch(capabilities, 'DorkOS', undefined, protocol));
   const models = await (deps.creditsModels ?? creditsModelsFor)(config.protocol);
-  const model = findDoeCreditsModel(models, config.model);
+  const model = findCreditsModel(models, config.model);
   if (!model) throw new CreditsUnavailableError('no-models', 'DorkOS');
   const first = await launch(config.protocol);
   const metadata = {

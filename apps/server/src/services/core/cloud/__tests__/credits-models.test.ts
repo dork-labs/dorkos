@@ -28,7 +28,6 @@ vi.mock('../../../../lib/logger.js', () => ({
 
 import {
   __resetCreditsModelsForTests,
-  baseModelId,
   creditsLinkKey,
   creditsMenuFor,
   peekCreditsModelsFor,
@@ -38,6 +37,7 @@ import {
   readCreditsCatalogWithContext,
   resolveCreditsLaunchModel,
 } from '../credits-models.js';
+import { baseModelId } from '../../../../lib/credits/model-match.js';
 
 const CLAUDE = {
   credits: { protocol: 'anthropic-messages' as const, scope: 'conversation' as const },
@@ -389,6 +389,25 @@ describe('a runtime on credits, end to end against the fake service', () => {
       answer({ catalogVersion: 'cv', models: [model('md_gpt', { protocols: ['openaiChat'] })] })
     ).context;
     expect(await resolveCreditsLaunchModel(CLAUDE, 'opus')).toEqual({ kind: 'none-served' });
+  });
+
+  it('keeps serving cached choices after restart without replacing an unlisted one', async () => {
+    cloud.context = fakeCloud(() => answer(LIST)).context;
+    await readCreditsCatalog();
+    restart();
+    cloud.context = fakeCloud(() => answer({}, 500)).context;
+    expect(await resolveCreditsLaunchModel(CLAUDE, 'md_both')).toEqual({
+      kind: 'as-named',
+      model: 'md_both',
+    });
+    expect(await resolveCreditsLaunchModel(CLAUDE, 'new-model')).toEqual({ kind: 'unverified' });
+  });
+
+  it('does not replace an alias whose target has no format information', async () => {
+    cloud.context = fakeCloud(() => answer(LIST)).context;
+    expect(await resolveCreditsLaunchModel(CLAUDE, 'alias', 'md_unsaid[1m]')).toEqual({
+      kind: 'unverified',
+    });
   });
 
   it('offers nothing on credits to a runtime that declares no credits protocol', async () => {

@@ -170,18 +170,21 @@ export async function* prepareOpenCodeChoice(
 }
 
 /**
- * The `{providerID, modelID}` a credits turn sends: the session's model when it
- * is one of the credits models, else the default one.
+ * Resolve a credits prompt or summary against the prepared sidecar plan.
  *
  * @param selected - The session's model setting.
  * @param plan - The credits plan the sidecar runs on.
- * @throws {CreditsUnavailableError} When the plan has no model at all.
+ * @throws {CreditsUnavailableError} When the prepared plan cannot serve the choice.
  */
 export function creditsPromptModel(
   selected: string | undefined,
   plan: OpenCodeSidecarPlan
 ): { providerID: string; modelID: string } {
-  const modelID = creditsModelFor(selected, plan.models);
-  if (modelID === null) throw new CreditsUnavailableError('unreachable', OPENCODE_LABEL);
+  const modelID = creditsModelFor(selected, plan.currentModels ?? plan.models);
+  if (modelID === null || !plan.models.some((row) => row.id === modelID))
+    throw new CreditsUnavailableError(
+      selected === undefined ? 'unreachable' : 'model-unverified',
+      OPENCODE_LABEL
+    );
   return { providerID: CREDITS_PROVIDER_ID, modelID };
 }
