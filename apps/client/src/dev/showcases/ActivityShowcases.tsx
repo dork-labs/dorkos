@@ -43,6 +43,15 @@ const FEED_ROWS: ActivityRowItem[] = [
     summary: 'Ran “Morning briefing”',
     linkPath: null,
   },
+  {
+    // A time the server wrote into the sentence, and a summary past one phone line.
+    id: 'act-3',
+    occurredAt: minutesAgo(55),
+    actorType: 'agent',
+    actorLabel: 'Quarterly Report Helper',
+    summary: `Held an urgent message until ${minutesAgo(-5)}: this person had six urgent messages this hour.`,
+    linkPath: sessionHref({ session: 'sess-3' }),
+  },
 ];
 
 /** Audit events, read through the same mapping the All actions view uses. */

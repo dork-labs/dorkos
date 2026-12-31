@@ -57,7 +57,7 @@ import {
   type PersistProviderDeps,
   type ProviderCredentialInput,
 } from './persist-provider-credential.js';
-import { pipeSecretToChild, type SpawnFn } from './delegated-login.js';
+import { noteLoginLanded, pipeSecretToChild, type SpawnFn } from './delegated-login.js';
 
 /** Injectable dependencies for {@link storeRuntimeCredential} (production defaults resolve the singletons). */
 export interface StoreCredentialDeps {
@@ -152,6 +152,8 @@ export async function storeRuntimeCredential(
   if (!applied.ok) {
     throw new ConnectError(applied.error ?? 'Could not save the Codex API key.', 502);
   }
+  // The same proof as a finished `codex login`: it wrote Codex's one credential.
+  noteLoginLanded('codex');
   return { ref: null };
 }
 

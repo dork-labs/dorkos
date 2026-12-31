@@ -26,7 +26,6 @@ import {
 } from '@/layers/shared/model';
 import type { DependencyCheck } from '@dorkos/shared/agent-runtime';
 
-import { deadSigninRuntimes } from '../lib/dead-runtime-signins';
 import { useAppBanners } from '../model/use-app-banners';
 import { RuntimeSigninBanner } from '../ui/RuntimeSigninBanner';
 import { BANNER_PRIORITY, type BannerDescriptor } from '../model/banner-descriptor';
@@ -93,24 +92,6 @@ function recoveryRow(runtime: string, at: string): NotificationDTO {
     readAt: at,
   });
 }
-
-describe('deadSigninRuntimes', () => {
-  it('names a runtime whose newest row is a raise', () => {
-    expect(deadSigninRuntimes([signinRow('claude-code', '2026-09-01T10:00:00.000Z')])).toEqual([
-      'claude-code',
-    ]);
-  });
-
-  it('reads the newest row by timestamp, not by arrival order', () => {
-    // A refetch can interleave a page with rows that arrived live. Taking the
-    // first row per runtime would resurrect a sign-in that is fixed.
-    const rows = [
-      signinRow('claude-code', '2026-09-01T10:00:00.000Z'),
-      recoveryRow('claude-code', '2026-09-01T10:05:00.000Z'),
-    ];
-    expect(deadSigninRuntimes(rows)).toEqual([]);
-  });
-});
 
 /** A provider tree with a transport whose Inbox page the test controls. */
 function harness(transport: ReturnType<typeof createMockTransport>) {
@@ -221,16 +202,6 @@ function render(node: ReactNode) {
 }
 
 describe('account-targeted sign-in', () => {
-  it('keeps Claude5 standing after Claude4 recovers', () => {
-    expect(
-      deadSigninRuntimes([
-        signinRow('claude-code:/accounts/five', '2026-09-01T10:00:00.000Z'),
-        signinRow('claude-code:/accounts/four', '2026-09-01T10:00:00.000Z'),
-        recoveryRow('claude-code:/accounts/four', '2026-09-01T10:05:00.000Z'),
-      ])
-    ).toEqual(['claude-code:/accounts/five']);
-  });
-
   it('says why signing in did not work, and what to do (DOR-4426)', async () => {
     const reason = 'Sign-in timed out. Finish it in the browser within 3 minutes, then try again.';
     const login = vi.fn().mockResolvedValue({ ok: false, error: reason });

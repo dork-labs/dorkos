@@ -484,11 +484,7 @@ export * from './sidebar-glyph';
 export { CountPill, COUNT_PILL_CAP, CORNER_COUNT_CAP, MENTION_COUNT_CAP } from './count-pill';
 export { formatPillCount, type CountPillProps, type CountTone } from './count-pill';
 export { Chip, chipVariants, type ChipProps } from './chip';
-export {
-  TOUCH_TARGET_MIN_H,
-  TOUCH_TARGET_RESPONSIVE_H,
-  TOUCH_TARGET_RESPONSIVE_SIZE,
-} from './touch-target';
+export * from './touch-target';
 export type {
   RowDragBindings,
   SidebarRowMenu,

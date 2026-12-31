@@ -173,6 +173,7 @@ function StatusBoardSection() {
             type="claude-code"
             isDefault
             sectionValues={{ 'claude-accounts': 'Acme Corp' }}
+            reconnect={{ kind: 'login', onOpen: () => {} }}
           />
           <LiveRuntimeCard type="codex" model="gpt-5-codex" effort="medium" models={[]} />
           <LiveRuntimeCard type="opencode" ready={false} connectSlot={openCodeConnect()} />
@@ -210,6 +211,7 @@ function OpenedSection() {
             expanded
             renderSection={accountsSection}
             sectionValues={{ 'claude-accounts': 'Acme Corp' }}
+            reconnect={{ kind: 'login', onOpen: () => {} }}
           />
         </MockedQueryProvider>
       </ShowcaseDemo>
@@ -271,6 +273,16 @@ function SomethingWrongSection() {
         <LiveRuntimeCard type="opencode" isDefault ready={false} connectSlot={openCodeConnect()} />
       </ShowcaseDemo>
 
+      <ShowcaseLabel>A sign-in that failed: said in place of Ready</ShowcaseLabel>
+      <ShowcaseDemo responsive>
+        <LiveRuntimeCard
+          type="claude-code"
+          isDefault
+          signInBroken
+          reconnect={{ kind: 'login', onOpen: () => {} }}
+        />
+      </ShowcaseDemo>
+
       <ShowcaseLabel>A model that is no longer offered, still the one that is set</ShowcaseLabel>
       <ShowcaseDemo>
         <LiveRuntimeCard type="claude-code" expanded model={MOCK_RETIRED_MODEL_ID} effort={null} />
@@ -314,7 +326,7 @@ function PhoneSection() {
   return (
     <PlaygroundSection
       title="Runtime cards: on a phone"
-      description="Switch the viewport to Mobile. The cards stay a single column and expand in place rather than opening a second screen; the summary drops to whatever fits without ever breaking a value — or its separator — across two lines; and the two quiet header affordances, Make default and Fix sign-in, move into the opened body, where there is room for them. The runtime's name never yields to any of it."
+      description="Switch the viewport to Mobile. The cards stay a single column and expand in place rather than opening a second screen; the summary drops to whatever fits without ever breaking a value — or its separator — across two lines; and the two quiet header affordances, Make default and Sign in again, move into the opened body, where there is room for them. The runtime's name never yields to any of it."
     >
       <ShowcaseLabel>The board, then one card opened</ShowcaseLabel>
       <ShowcaseDemo responsive>

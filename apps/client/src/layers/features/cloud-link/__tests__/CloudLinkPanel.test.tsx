@@ -14,6 +14,7 @@ import type { Transport } from '@dorkos/shared/transport';
 import { TransportProvider } from '@/layers/shared/model';
 import { connectorKeys } from '@/layers/entities/connectors';
 import { accountSignInKeys } from '@/layers/entities/community';
+import { publishedPagesKey } from '@/layers/entities/config';
 import { CloudLinkPanel } from '../ui/CloudLinkPanel';
 
 /** Not linked, with the name the server would link under: the form's Link needs one. */
@@ -62,6 +63,7 @@ describe('CloudLinkPanel', () => {
     cache.setQueryData(connectorKeys.catalog('gmail'), { pages: [] });
     cache.setQueryData(connectorKeys.providers(), []);
     cache.setQueryData(accountSignInKeys.all, { available: false });
+    cache.setQueryData(publishedPagesKey, { pages: [] });
 
     await flush();
     const linkBtn = screen.getByRole('button', { name: /link this computer/i });
@@ -95,6 +97,7 @@ describe('CloudLinkPanel', () => {
     expect(cache.getQueryState(connectorKeys.providers())?.isInvalidated).toBe(true);
     // Where the account signs in to spaces is the account's; a new link reads it fresh.
     expect(cache.getQueryState(accountSignInKeys.all)?.isInvalidated).toBe(true);
+    expect(cache.getQueryState(publishedPagesKey)?.isInvalidated).toBe(true);
   });
 
   it.each([
@@ -122,6 +125,7 @@ describe('CloudLinkPanel', () => {
     cache.setQueryData(connectorKeys.catalog('gmail'), { pages: [] });
     cache.setQueryData(connectorKeys.providers(), []);
     cache.setQueryData(accountSignInKeys.all, { available: false });
+    cache.setQueryData(publishedPagesKey, { pages: [] });
 
     // Linked view from the settled summary: the account line, the caller's
     // signed-in sections, and no signed-out page.
@@ -140,6 +144,7 @@ describe('CloudLinkPanel', () => {
     expect(cache.getQueryState(connectorKeys.providers())?.isInvalidated).toBe(true);
     // Where the account signs in to spaces is the account's; a new link reads it fresh.
     expect(cache.getQueryState(accountSignInKeys.all)?.isInvalidated).toBe(true);
+    expect(cache.getQueryState(publishedPagesKey)?.isInvalidated).toBe(true);
     // Returns to the unlinked/idle entry point.
     expect(await screen.findByRole('button', { name: /link this computer/i })).toBeInTheDocument();
   });

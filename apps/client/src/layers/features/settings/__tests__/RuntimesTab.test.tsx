@@ -18,7 +18,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { AgentManifest } from '@dorkos/shared/mesh-schemas';
 import type { SystemRequirements } from '@dorkos/shared/agent-runtime';
 import { createMockTransport } from '@dorkos/test-utils/mock-factories';
-import { TransportProvider } from '@/layers/shared/model';
+import { EventStreamProvider, TransportProvider } from '@/layers/shared/model';
 import { RuntimesTab } from '../ui/runtimes/RuntimesTab';
 
 // The tab composes the exceptions strip, whose rows close the Settings dialog on
@@ -149,7 +149,9 @@ function renderTab(transportOverrides: Record<string, unknown> = {}) {
   render(
     <QueryClientProvider client={queryClient}>
       <TransportProvider transport={transport}>
-        <RuntimesTab />
+        <EventStreamProvider>
+          <RuntimesTab />
+        </EventStreamProvider>
       </TransportProvider>
     </QueryClientProvider>
   );

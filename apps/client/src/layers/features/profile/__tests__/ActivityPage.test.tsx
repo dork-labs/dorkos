@@ -83,8 +83,8 @@ describe('the profile Activity page', () => {
 
     await renderPage(transport);
 
-    expect(await screen.findByText('Warden edited README.md')).toBeInTheDocument();
-    expect(screen.getByText('Warden ran a shell command')).toBeInTheDocument();
+    expect(await screen.findByText('Edited README.md')).toBeInTheDocument();
+    expect(screen.getByText('Ran a shell command')).toBeInTheDocument();
     expect(transport.getAccountTimeline).toHaveBeenCalledWith(
       WARDEN.agent!.manifestId,
       expect.objectContaining({ limit: 50 })
@@ -121,8 +121,8 @@ describe('the profile Activity page', () => {
         expect.objectContaining({ cursor: 'page-2' })
       )
     );
-    const older = await screen.findByText('Warden ran a shell command');
-    const first = screen.getByText('Warden edited README.md');
+    const older = await screen.findByText('Ran a shell command');
+    const first = screen.getByText('Edited README.md');
     expect(first.compareDocumentPosition(older) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Load 50 more' })).not.toBeInTheDocument();
   });

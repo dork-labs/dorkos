@@ -90,7 +90,14 @@ const MEMBERS = [
   { id: OPS.agentId, kind: 'agent', displayName: 'Ops', emoji: '🛠️', color: '#8fbfa8' },
 ] as unknown as TeamMember[];
 
-type State = 'ready' | 'loading' | 'error';
+type State = 'ready' | 'loading' | 'error' | 'no-account' | 'not-enabled' | 'plan-needed';
+
+/** Why the server refuses in each state that can't publish. */
+const REFUSED: Partial<Record<State, string>> = {
+  'no-account': 'no_account',
+  'not-enabled': 'no_account',
+  'plan-needed': 'plan_required',
+};
 
 /**
  * A transport whose page list answers from `pages` (by room or agent when asked,
@@ -104,6 +111,14 @@ function pagesTransport(pages: PageRow[], state: State): Transport {
         return async (query: { roomId?: string; agentId?: string } = {}) => {
           if (state === 'loading') return new Promise(() => {});
           if (state === 'error') throw new Error('DorkOS Publish didn’t answer.');
+          const reason = REFUSED[state];
+          if (reason) {
+            throw Object.assign(new Error('Publishing is unavailable.'), {
+              status: 503,
+              code: 'publishing_unavailable',
+              body: { reason },
+            });
+          }
           const items = pages.filter(
             (p) =>
               (!query.roomId || p.room?.roomId === query.roomId) &&
@@ -111,6 +126,13 @@ function pagesTransport(pages: PageRow[], state: State): Transport {
           );
           return { items, nextCursor: null };
         };
+      }
+      if (prop === 'getCloudStatus') {
+        return async () => ({
+          linked: state === 'not-enabled' || state === 'plan-needed',
+          accountLabel: null,
+          lastHeartbeatAt: null,
+        });
       }
       if (prop === 'getTeamRoster') {
         return async () => ({ ...(await target.getTeamRoster()), members: MEMBERS });
@@ -173,6 +195,12 @@ export function PublishedPagesShowcases() {
       <Demo testId="pages-loading" state="loading" />
       <ShowcaseLabel>No pages yet</ShowcaseLabel>
       <Demo testId="pages-empty" pages={[]} />
+      <ShowcaseLabel>No account linked yet</ShowcaseLabel>
+      <Demo testId="pages-no-account" state="no-account" />
+      <ShowcaseLabel>Linked, but publishing isn’t on: the email isn’t confirmed</ShowcaseLabel>
+      <Demo testId="pages-not-enabled" state="not-enabled" />
+      <ShowcaseLabel>The account needs a plan</ShowcaseLabel>
+      <Demo testId="pages-plan-needed" state="plan-needed" />
       <ShowcaseLabel>A room with none</ShowcaseLabel>
       <Demo
         testId="pages-room-empty"

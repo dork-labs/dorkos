@@ -2,7 +2,7 @@
  * Latest unresolved sign-in subjects. An account-scoped subject clears only
  * itself; legacy runtime-only rows remain readable. Read state never clears a
  * live condition. Arrival order is not trusted across refetches and live events.
- * @module widgets/app-banner/lib/dead-runtime-signins
+ * @module entities/notifications/lib/dead-signins
  */
 import type { NotificationDTO } from '@dorkos/shared/notification-schemas';
 

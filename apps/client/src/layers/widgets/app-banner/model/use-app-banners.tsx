@@ -1,10 +1,8 @@
-import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useMemoryProviderStatus } from '@/layers/entities/memory-provider-status';
 import { useTransport } from '@/layers/shared/model';
-import { useNotifications, type NotificationLens } from '@/layers/entities/notifications';
+import { useDeadSignins } from '@/layers/entities/notifications';
 
-import { deadSigninRuntimes } from '../lib/dead-runtime-signins';
 import { MemoryProviderBenchedBanner } from '../ui/MemoryProviderBenchedBanner';
 import { RuntimeSigninBanner } from '../ui/RuntimeSigninBanner';
 import { SHELL_CHECK_STATUS_KEY, ShellCheckBanner } from '../ui/ShellCheckBanner';
@@ -41,23 +39,6 @@ function useMemoryProviderBenchedDescriptor(): BannerDescriptor | null {
 }
 
 /**
- * The Inbox lens this widget reads: `signin.required` rows and nothing else.
- *
- * Module-level so every render asks for the same lens — the lens is the query
- * key, and its own paged request rather than a sieve over the bell's first page
- * (see `NotificationLens.kinds`), so a busy morning cannot push the one row that
- * matters off the end of a page this hook never scrolls.
- *
- * It reads only the first page (25 rows) and never calls `loadMore`, which
- * bounds this: a runtime whose newest sign-in row has 25 newer sign-in rows
- * above it — more than a dozen full break-and-fix episodes on OTHER runtimes,
- * with none of its own — would fall off the page and stop being drawn. Silence
- * is the right direction to fail in for a row that cannot be dismissed, and the
- * next failing turn on that runtime puts a fresh row back at the top.
- */
-const SIGNIN_LENS: NotificationLens = { kinds: ['signin.required'] };
-
-/**
  * Runtime-sign-in descriptor — critical severity, eligible while any runtime's
  * newest `signin.required` row is not a `cleared` one.
  *
@@ -71,11 +52,10 @@ const SIGNIN_LENS: NotificationLens = { kinds: ['signin.required'] };
  * Inbox row IS the record: `signin.required` is `standing-recorded`, so the
  * server writes a row at the raise edge and another at the recovery, and the
  * memory-held watch behind them does not survive a restart. See
- * {@link deadSigninRuntimes} for why the test is `outcome`, never unread.
+ * {@link useDeadSignins} for why the test is `outcome`, never unread.
  */
 function useRuntimeSigninDescriptor(): BannerDescriptor | null {
-  const { notifications } = useNotifications(SIGNIN_LENS);
-  const runtimes = useMemo(() => deadSigninRuntimes(notifications), [notifications]);
+  const runtimes = useDeadSignins();
   // The same rows say when an account is back: a toast names who picked up (DOR-3115).
   useSigninRecoveryToast(runtimes);
   if (runtimes.length === 0) return null;
