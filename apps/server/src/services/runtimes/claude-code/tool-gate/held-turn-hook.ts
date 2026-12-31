@@ -27,7 +27,8 @@
  * **In work a limited key started, the key's level decides**, and the lowest level does for a caller
  * DorkOS can't identify (`keyLimitsTurn`): a call an allow rule or a hook in force might run,
  * every call of a helper, and every call once the chat has used a skill, gets the same `ask`
- * (`key-level/rules-in-force.ts`), and the same calls pass through.
+ * (`key-level/rules-in-force.ts`), and the same calls pass through. In Plan every other call gets
+ * it too.
  *
  * @module services/runtimes/claude-code/tool-gate/held-turn-hook
  */
@@ -132,7 +133,11 @@ export function createHeldTurnHook(
     const byHelper = hookInput.agent_id !== undefined;
     // A held turn runs at Default or stricter, a mode that asks. A key's level decides on a skill.
     if (PASS_THROUGH_TOOLS.has(toolName) && !(byKey && toolName === 'Skill')) return {};
+    // The model can turn Plan on during a turn, which only the call itself says.
+    const keyPlans =
+      byKey && [gatePermissionMode(session), hookInput.permission_mode].includes('plan');
     const mustAsk = async () =>
+      keyPlans ||
       (await folderAllows?.mustAsk(toolName, input, hookInput.cwd)) ||
       (byKey &&
         (await ruleMightRun(

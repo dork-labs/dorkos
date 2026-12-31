@@ -183,7 +183,9 @@ describe('a limited key’s level decides each call', () => {
         expect(await answers(rule, elsewhere), rule).toEqual([true, true, true]);
         expect(await answers(rule, home), rule).toEqual([false, false, false]);
       }
-      expect(await answers('Edit', elsewhere)).toEqual([false, false, false]);
+      // An unknown caller's work runs in Plan, where a read outside the agent's folders asks too.
+      const inPlan = ceiling === UNKNOWN_CALLER;
+      expect(await answers('Edit', elsewhere)).toEqual([inPlan, inPlan, inPlan]);
       // A relative path starts where the shell stands now, and `~` may be any folder.
       const ruled = session(`Edit(/${elsewhere}/**)`);
       const moved = { ...call('Read', { file_path: 'notes.md' }), cwd: elsewhere } as HookInput;
@@ -299,6 +301,31 @@ describe('a limited key’s level decides each call', () => {
       expect(await asksWith({ event, matcher: '', disabled: true })).toBe(false);
     }
     expect(await asksWith({ event: 'Stop', matcher: '' })).toBe(false);
+  });
+});
+
+describe('in Plan', () => {
+  it('puts a limited key’s calls to a person, and leaves Plan’s own steps alone', async () => {
+    const inPlan = (turnPermissionCeiling?: TurnPermissionCeiling) => ({
+      permissionMode: 'plan' as const,
+      turnPermissionCeiling,
+      activeQuery: live([]),
+    });
+    const calls = [bash('npm test'), call('Write', { file_path: 'a.txt' }), call('Skill', {})];
+    for (const ceiling of [UNKNOWN_CALLER, ASK_FIRST, ACT]) {
+      for (const input of calls) expect(await asks(inPlan(ceiling), input)).toBe(true);
+      for (const input of [
+        call('AskUserQuestion', {}),
+        call('ExitPlanMode', {}),
+        call('Read', { file_path: 'notes.md' }),
+        bash('ls'),
+      ]) {
+        expect(await asks(inPlan(ceiling), input)).toBe(false);
+      }
+    }
+    for (const free of [undefined, FULL, TEAMMATE, PLAN]) {
+      for (const input of calls) expect(await asks(inPlan(free), input)).toBe(false);
+    }
   });
 });
 

@@ -79,7 +79,7 @@ function linked(): boolean {
 
 /** One turn whose cards all get a no: what ran, what was asked, and what the chat was told. */
 async function turn(
-  permissionMode: 'default' | 'acceptEdits',
+  permissionMode: 'default' | 'acceptEdits' | 'plan',
   ceiling: TurnPermissionCeiling | undefined,
   prompt?: string,
   extra: Partial<Options> = {},
@@ -293,6 +293,46 @@ describe.skipIf(BINARY === null)('a limited key’s level, on the real Claude Co
         expect(await turn(mode, ceiling)).toMatchObject({ ran: false, asked: ['Bash'] });
         fs.rmSync(file);
       }
+    },
+    60_000
+  );
+
+  it.each([
+    ['Read only', UNKNOWN_CALLER],
+    ['Ask first', ASK_FIRST],
+    ['Act', ACT],
+  ] as const)(
+    '%s in Plan: a person decides on every call but a plain read',
+    async (_name, ceiling) => {
+      expect(await turn('plan', ceiling)).toMatchObject({ ran: false, asked: ['Bash'] });
+      const yes = () => ({ behavior: 'allow' }) as const;
+      expect(await turn('plan', ceiling, undefined, {}, yes)).toMatchObject({
+        ran: true,
+        asked: ['Bash'],
+      });
+      for (const free of [undefined, FULL]) {
+        expect(await turn('plan', free)).toMatchObject({ ran: false, asked: [] });
+      }
+      const notes = path.join(folder, 'notes.md');
+      fs.writeFileSync(notes, 'made-up-word');
+      await model.close();
+      model = await fakeModel([
+        { name: 'Bash', input: { command: 'cat notes.md' } },
+        { name: 'Read', input: { file_path: notes } },
+      ]);
+      expect((await turn('plan', ceiling)).asked).toEqual([]);
+      expect(MODEL_BODIES.at(-1)!.split('made-up-word')).toHaveLength(3);
+    },
+    60_000
+  );
+
+  it.each(LEVELS)(
+    '%s: a person decides once the model turns Plan on',
+    async (_name, mode, ceiling) => {
+      await model.close();
+      model = await fakeModel([{ name: 'EnterPlanMode', input: {} }, LINK]);
+      expect(await turn(mode, ceiling)).toMatchObject({ ran: false, asked: ['Bash'] });
+      expect(await turn(mode, undefined)).toMatchObject({ ran: false, asked: [] });
     },
     60_000
   );
