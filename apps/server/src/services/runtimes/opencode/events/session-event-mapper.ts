@@ -41,6 +41,7 @@
  * @module services/runtimes/opencode/session-event-mapper
  */
 import { z } from 'zod';
+import { searchRootFor, type NativeToolInput } from './permission-input.js';
 import type { AssistantMessage, Event, SessionStatus, Todo } from '@opencode-ai/sdk';
 import type { SessionTaskStatus, StreamEvent, TaskItem } from '@dorkos/shared/types';
 import {
@@ -161,9 +162,7 @@ export function mapMessageUpdated(
 
 /**
  * The live `permission.asked` payload (sidecar OpenAPI `PermissionRequest`).
- * `always` and `tool` are accepted but unused: DorkOS never sends OpenCode's
- * `always` response, and the approval is keyed by the PERMISSION id rather
- * than the tool call id.
+ * The permission id routes the reply. The tool identifies the call that requested it.
  */
 export const PermissionAskedPropertiesSchema = z.object({
   id: z.string(),
@@ -208,9 +207,9 @@ export interface OpenCodePermissionState {
   /** Permission id → the OpenCode session that raised it (the reply's target). */
   readonly pendingPermissionSessions: Map<string, string>;
   /** Latest native tool input, keyed by session and call id, including children. */
-  readonly nativeToolInputs?: Map<string, Record<string, unknown>>;
-  /** The calls whose input has been seen in full, by the same key. */
-  readonly startedToolCalls?: Set<string>;
+  readonly nativeToolInputs?: Map<string, NativeToolInput>;
+  /** Search asks delivered before the running tool snapshot, keyed by permission. */
+  earlySearch?: Map<string, { messageID: string; callID: string }>;
   /**
    * Permission id → the tool call it gates, when the ask names one: how a heavy `bash` call's
    * slot finds its call's end (`messaging/load-gate-hold.ts`, DOR-4209).
@@ -270,15 +269,14 @@ export function mapPermissionAsked(
   const filepath = metadata['filepath'];
   const tool = parsed.data.tool;
   if (tool) state.permissionCallIds?.set(id, tool.callID);
-  const call = tool ? `${sessionID}:${tool.callID}` : undefined;
-  const nativeInput = call ? state.nativeToolInputs?.get(call) : undefined;
-  const inputComplete = call !== undefined && state.startedToolCalls?.has(call) === true;
-  const searchRoot =
-    nativeInput && ['grep', 'glob'].includes(permission)
-      ? typeof nativeInput.path === 'string'
-        ? nativeInput.path
-        : '.'
-      : undefined;
+  const part = tool && state.nativeToolInputs?.get(JSON.stringify([sessionID, tool.callID]));
+  state.earlySearch?.delete(id);
+  if (!part && tool?.messageID && tool.callID && (permission === 'grep' || permission === 'glob')) {
+    (state.earlySearch ??= new Map()).set(id, tool);
+  }
+  const call = part && part.messageID === tool?.messageID ? part : undefined;
+  const nativeInput = call?.input;
+  const inputComplete = nativeInput !== undefined;
   // Where a `bash` call runs: its `workdir`, or `null` for the session's folder. Left out unless
   // the call's own input has been seen in full, which is when it carries the command: a pending
   // call's input is empty, and an ask can come before the rest (DOR-5469, Security F1).
@@ -308,7 +306,7 @@ export function mapPermissionAsked(
           ...(patterns.length > 0 && !bare ? { patterns } : {}),
           ...metadata,
           ...args,
-          dorkosSearchRoot: searchRoot,
+          dorkosSearchRoot: searchRootFor(permission, call),
           ...workdir,
         }),
         ...(inputComplete ? { inputComplete: true } : {}),
@@ -358,6 +356,7 @@ export function mapPermissionReplied(
     return [];
   }
   state.pendingPermissionSessions.delete(parsed.data.requestID);
+  state.earlySearch?.delete(parsed.data.requestID);
   const reason = APPROVAL_REASON_BY_REPLY[parsed.data.reply];
   return [
     {
@@ -396,6 +395,7 @@ export function* closeOpenPermissions(state: OpenCodePermissionState): Generator
     yield { type: 'interaction_cancelled', data: { interactionId: permissionId } };
   }
   state.pendingPermissionSessions.clear();
+  state.earlySearch?.clear();
 }
 
 /**

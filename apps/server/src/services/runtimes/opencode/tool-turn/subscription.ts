@@ -30,6 +30,8 @@ function announcedChild(event: OpenCodeWireEvent): string | undefined {
 
 interface TurnOwner {
   readonly signal: AbortSignal;
+  /** Only first-response attribution depends on the next turn's billing preference. */
+  readonly planCurrent: () => boolean;
   readonly activeTurns: ReadonlyMap<string, { readonly ocSessionId: string }>;
 }
 
@@ -85,7 +87,7 @@ function helperAdmission(
  * @param atEvent - Asked for every event the turn admits; `true` drops it, as
  *   the project-plugin check does once the sidecar is restarting (DOR-4412).
  * @param owner - The local Stop signal and this sidecar's live root sessions.
- * @param ownsSession - Whether this turn still owns the original native session, client and plan.
+ * @param ownsSession - Whether this turn still owns the original native session and client.
  * @param command - The installed command this turn runs, when it runs one.
  */
 export function subscribeOpenCodeTurn(
@@ -112,7 +114,10 @@ export function subscribeOpenCodeTurn(
   const request = command && new OpenCodeCommandRequest(command, emit);
   // Stop cancels handoff immediately. An unconfirmed stop leaves the native
   // turn running, so its observed helper results still belong in the audit.
-  const response = firstOpenCodeResponse(ocSessionId, () => !owner.signal.aborted && ownsSession());
+  const response = firstOpenCodeResponse(
+    ocSessionId,
+    () => !owner.signal.aborted && ownsSession() && owner.planCurrent()
+  );
   const subscription = hub.subscribe({
     cwd,
     onEvent(event) {
