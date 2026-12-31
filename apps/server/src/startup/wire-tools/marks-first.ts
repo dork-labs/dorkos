@@ -11,7 +11,11 @@ import { WIRE_TOOL_CALL_ENDINGS } from '@dorkos/shared/wire/tools';
 import { logger } from '../../lib/logger.js';
 import { remoteRunRules } from '../../services/core/hub-relay/rules-copy/remote-run-rules.js';
 import { marksNow } from '../../services/core/turn-power/turn-rules/held-marks.js';
+import { hasMarks } from '../../services/core/turn-power/turn-marks.js';
+import { getRunRecord } from '../../services/runs/index.js';
+import { runMarksOf } from '../../services/runs/remote-runs/run-bounds.js';
 import { everyIdOf } from '../../services/session/resolution/session-key-registry.js';
+import { chatMarksKept } from '../computers/remote-chat-marks.js';
 
 /** Whether anything marks a chat now, by the home's own stores. */
 function chatIsMarkedNow(sessionId: string, agentPath: string): boolean {
@@ -25,6 +29,13 @@ function chatIsMarkedNow(sessionId: string, agentPath: string): boolean {
   );
 }
 
+/** Whether the run's row or its chat's keeps a mark; one that cannot be read counts as marked. */
+function rowsAreMarked(run: { readonly id: string; readonly sessionId: string }): boolean {
+  const store = getRunRecord()?.store;
+  const own = store && runMarksOf(store.frozen, run.id);
+  return own === undefined || hasMarks(own) || hasMarks(chatMarksKept(run.sessionId));
+}
+
 /** Whether the computer holds every mark the run carries; what cannot be told counts as not. */
 async function marksAreThere(
   run: { readonly id: string; readonly sessionId: string },
@@ -32,8 +43,10 @@ async function marksAreThere(
 ): Promise<boolean> {
   const kept = remoteRunRules();
   try {
-    // After a restart the home keeps no rules for a run until its computer's next status.
-    if (!kept?.keeps(run.id)) return !chatIsMarkedNow(run.sessionId, agentPath);
+    // After a restart the home keeps no rules for a run until its computer's next status, and
+    // what it noted in memory is gone: only the saved rows still say what the run read.
+    if (!kept?.keeps(run.id))
+      return !rowsAreMarked(run) && !chatIsMarkedNow(run.sessionId, agentPath);
     return await kept.marksArrived(run.id);
   } catch (error) {
     logger.warn('[wire-tools] could not tell whether a computer holds a run’s marks', {
