@@ -2,7 +2,7 @@
 
 ## Overview
 
-DorkOS has one identity core — [Better Auth](https://better-auth.com) — embedded in two independent instances: a **local** instance in `apps/server` (optional single-owner login for self-hosted servers) and a **cloud** instance in `apps/site` (durable "DorkOS accounts" that local instances device-link to). This guide covers the local instance in depth (the P1 foundation) and points forward to the cloud instance (P2). The two share the library but never share a database and never migrate identities between them.
+DorkOS has two independent sets of accounts. The **local** login is a [Better Auth](https://better-auth.com) instance in `apps/server` (optional single-owner login for self-hosted servers). **DorkOS accounts** (the "cloud" side, which local instances device-link to) moved from the website (`apps/site`) to the DorkOS Cloud service. The website still holds its old account code (DOR-2442 tracks deleting it). This guide covers the local instance in depth (the P1 foundation) and points forward to accounts (P2). The two never share a database and never migrate identities between them.
 
 ## Key Files
 
@@ -21,7 +21,7 @@ DorkOS has one identity core — [Better Auth](https://better-auth.com) — embe
 | Config migrations + upgrade floor          | `apps/server/src/services/core/config-migrations/`, `apps/server/src/services/core/config/upgrade-floor.ts` (the 0.49–0.51 auth migrations are retired) |
 | CLI `dorkos auth <enable\|reset-password>` | `packages/cli/src/commands/auth-dispatcher.ts`                                                                                                          |
 | Client auth slice                          | `apps/client/src/layers/features/auth/`                                                                                                                 |
-| Cloud Better Auth instance (P2)            | `apps/site/src/lib/auth.ts`                                                                                                                             |
+| Old account copy in the website (P2)       | `apps/site/src/lib/auth.ts`                                                                                                                             |
 | Cloud device-link client (P2)              | `apps/server/src/services/core/auth/cloud-link.ts`                                                                                                      |
 
 ## When to Use What
@@ -239,11 +239,13 @@ app.all('/api/auth/*', (c) => auth.handler(c.req.raw)); // body already consumed
 
 ## Cloud instance (P2): DorkOS accounts
 
-The cloud identity is a **second, fully independent Better Auth instance** in `apps/site` (`apps/site/src/lib/auth.ts`), running on Next.js and Neon Postgres via the Drizzle `pg` adapter. It is the durable **"DorkOS account"** that local instances device-link to. It shares the Better Auth library with the local instance but **never shares a database**, and identities are **never migrated** between the two.
+The **"DorkOS account"** is the durable identity that local instances device-link to. The DorkOS Cloud service runs it. It **never shares a database** with the local instance, and identities are **never migrated** between the two.
+
+The website still holds the old copy: a second, independent Better Auth instance in `apps/site` (`apps/site/src/lib/auth.ts`), on Next.js and Neon Postgres via the Drizzle `pg` adapter. It runs only when the hand-over below is off. Apart from the hand-over, the rest of this section, and "Cloud account management", describe that old copy, not the live service.
 
 ### Handing accounts to the DorkOS Cloud service (DOR-2441)
 
-Accounts are moving from `apps/site` to the DorkOS Cloud service, which serves the same pages and API paths. `DORKOS_CLOUD_ACCOUNTS_ORIGIN` in `apps/site/src/env.ts` controls the hand-over. **Unset (the default, and what every test and credential-free build runs), the site serves everything below itself, exactly as described.** Set to the service's https origin, the site's edge proxy (`apps/site/src/proxy.ts`, decision in `apps/site/src/lib/cloud-accounts/forward.ts`) sends the account surface there:
+Accounts moved from `apps/site` to the DorkOS Cloud service, which serves the same pages and API paths. `DORKOS_CLOUD_ACCOUNTS_ORIGIN` in `apps/site/src/env.ts` controls the hand-over. **Unset (the default, and what every test and credential-free build runs), the site serves everything below itself, exactly as described.** Set to the service's https origin, the site's edge proxy (`apps/site/src/proxy.ts`, decision in `apps/site/src/lib/cloud-accounts/forward.ts`) sends the account surface there:
 
 | Request                                                                                                               | What happens                                                                                                                       | Why                                                                                                                                                                    |
 | --------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -260,7 +262,7 @@ On Vercel, a changed environment variable reaches traffic only with a new deploy
 
 |                              | Local login (P1)                      | DorkOS account (P2)                        |
 | ---------------------------- | ------------------------------------- | ------------------------------------------ |
-| Where                        | `apps/server`, SQLite (`packages/db`) | `apps/site`, Neon Postgres                 |
+| Where                        | `apps/server`, SQLite (`packages/db`) | DorkOS Cloud (old copy in `apps/site`)     |
 | Purpose                      | Gate one self-hosted instance         | Durable cloud identity instances attach to |
 | Email verification           | Never (identifier only, no SMTP)      | Required (Resend)                          |
 | Social sign-in               | No                                    | GitHub + Google                            |
