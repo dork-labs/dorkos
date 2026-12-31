@@ -2650,6 +2650,13 @@
       "title": "One account, one app: the programme order for one DorkOS account that says who you are, a Mac that still says yes, and one app with Spaces inside it",
       "created": "2026-12-30",
       "status": "specified"
+    },
+    {
+      "id": "261231-041237",
+      "slug": "approve-devices-at-the-mac",
+      "title": "Approve a device at the Mac: one typed code, confirmed with Touch ID, and one Your devices screen",
+      "created": "2026-12-30",
+      "status": "draft"
     }
   ]
 }
