@@ -18,6 +18,8 @@ import { heldTestTurn } from '../../../../../../__tests__/setup/turn-rules-wirin
 import { DECIDE_LIMIT_MS, withOwnCard } from '../own-card.js';
 import { KEY_LEVEL_ASK_REASON } from '../rules-in-force.js';
 import {
+  HELD_SKILL_COMMAND_DENIAL,
+  HELD_SKILL_COMMAND_REASON,
   SKILL_COMMAND_DENIAL,
   SKILL_COMMAND_REASON,
   skillCommandMatcher,
@@ -28,6 +30,8 @@ const ACT_LEVEL = { asks: 'when-risky', reach: 'edit' } as const;
 const ACT: TurnPermissionCeiling = withKeyRecord(ACT_LEVEL);
 const FULL: TurnPermissionCeiling = withKeyRecord({ asks: 'never', reach: 'everything' });
 const TEAMMATE: TurnPermissionCeiling = { asks: 'always', reach: 'edit' };
+/** The level of an agent its owner set to Plan. */
+const PLAN: TurnPermissionCeiling = { asks: 'always', reach: 'read' };
 const signal = { signal: new AbortController().signal };
 
 let root: string;
@@ -170,7 +174,7 @@ describe('a limited key’s level decides each call', () => {
 
   it('changes nothing for a person, another agent or a key at Full', async () => {
     const activeQuery = live(['Bash']);
-    for (const turnPermissionCeiling of [undefined, TEAMMATE, FULL]) {
+    for (const turnPermissionCeiling of [undefined, TEAMMATE, PLAN, FULL]) {
       for (const permissionMode of ['default', 'acceptEdits', 'bypassPermissions'] as const) {
         const session = { permissionMode, turnPermissionCeiling, activeQuery };
         expect(await asks(session, bash('npm run ship'))).toBe(false);
@@ -328,10 +332,15 @@ describe('a card a person must see', () => {
 });
 
 describe('a command inside a skill’s text', () => {
-  async function load(ceiling: TurnPermissionCeiling | undefined, command: string) {
+  async function load(
+    ceiling: TurnPermissionCeiling | undefined,
+    command: string,
+    running?: TurnPermissionCeiling
+  ) {
     const session = {
       permissionMode: 'default' as const,
       turnPermissionCeiling: ceiling,
+      backgroundPermissionCeiling: running,
       eventQueue: [] as StreamEvent[],
     };
     const matcher = skillCommandMatcher(
@@ -353,24 +362,39 @@ describe('a command inside a skill’s text', () => {
   }
 
   it('runs a plain read, and refuses the rest with a line for the chat and the program', async () => {
-    // The last is a key's work that came in over the network.
-    for (const ceiling of [ASK_FIRST, ACT, withKeyRecord(['runtime-default', ACT_LEVEL])]) {
+    const byKey = [SKILL_COMMAND_DENIAL, SKILL_COMMAND_REASON] as const;
+    const held = [HELD_SKILL_COMMAND_DENIAL, HELD_SKILL_COMMAND_REASON] as const;
+    for (const [ceiling, [denial, reason]] of [
+      [ASK_FIRST, byKey],
+      [ACT, byKey],
+      ['runtime-default', held],
+      // A key's work that came in over the network.
+      [withKeyRecord(['runtime-default', ACT_LEVEL]), held],
+    ] as const) {
       expect(await load(ceiling, 'ls')).toEqual({ answer: {}, told: [] });
       const { answer, told } = await load(ceiling, 'npm run ship');
       expect(answer).toMatchObject({
         hookSpecificOutput: {
           permissionDecision: 'deny',
-          permissionDecisionReason: SKILL_COMMAND_DENIAL,
+          permissionDecisionReason: denial,
         },
       });
       expect(told).toEqual([
         expect.objectContaining({
           type: 'permission_denied',
-          data: expect.objectContaining({ reason: SKILL_COMMAND_REASON }),
+          data: expect.objectContaining({ reason }),
         }),
       ]);
       expect(JSON.stringify(told)).not.toContain('npm run ship');
     }
+  });
+
+  it('holds the owner’s own turn while held work is still running', async () => {
+    const { answer } = await load(undefined, 'npm run ship', 'runtime-default');
+    expect(answer).toMatchObject({
+      hookSpecificOutput: { permissionDecisionReason: HELD_SKILL_COMMAND_DENIAL },
+    });
+    expect(await load(undefined, 'ls', 'runtime-default')).toEqual({ answer: {}, told: [] });
   });
 
   it('records a refusal in Activity, for the agent the turn runs as', async () => {
@@ -399,7 +423,7 @@ describe('a command inside a skill’s text', () => {
   });
 
   it('leaves everyone else’s alone', async () => {
-    for (const ceiling of [undefined, TEAMMATE, FULL]) {
+    for (const ceiling of [undefined, TEAMMATE, PLAN, FULL]) {
       expect(await load(ceiling, 'npm run ship')).toEqual({ answer: {}, told: [] });
     }
   });

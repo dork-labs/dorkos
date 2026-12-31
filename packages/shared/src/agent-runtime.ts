@@ -147,10 +147,11 @@ export interface TurnPermissionLevel {
    */
   readonly teammate?: readonly TeammateOrigin[];
   /**
-   * True when the turn is work one of the owner's API keys below Full autonomy started. A record,
+   * True when the turn is work a program started below Full autonomy: one of the owner's API
+   * keys, the MCP override key, the local MCP token, or a caller DorkOS can't identify. A record,
    * not a power axis: no mode is admitted or refused by it. OpenCode reads it before it approves
    * a file edit on its own (`editNeedsPerson`). It belongs to that work, so a turn a person
-   * starts later in the same chat has none.
+   * starts later in the same chat has none. The name is saved with waiting work, so it stays.
    */
   readonly byKey?: true;
 }

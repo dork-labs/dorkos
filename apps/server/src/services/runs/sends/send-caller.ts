@@ -167,7 +167,7 @@ export function sendCallerOf(
         name: PEER_NAMES[identity.credential],
         wordsTrusted: false,
         marked: false,
-        ceiling: LOWEST_LEVEL,
+        ceiling: withKeyRecord(LOWEST_LEVEL),
         level: LOWEST_LEVEL,
       };
   }

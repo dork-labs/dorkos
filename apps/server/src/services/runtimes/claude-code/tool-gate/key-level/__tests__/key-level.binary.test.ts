@@ -244,6 +244,18 @@ describe.skipIf(BINARY === null)('a limited key’s level, on the real Claude Co
         ran: false,
         asked: ['Bash'],
       });
+      for (const file of [
+        path.join(folder, '.claude', 'settings.local.json'),
+        path.join(root, 'account', 'settings.json'),
+      ]) {
+        fs.mkdirSync(path.dirname(file), { recursive: true });
+        fs.writeFileSync(file, JSON.stringify(settings.settings));
+        if (process.platform === 'darwin') {
+          expect(await turn(mode, undefined)).toMatchObject({ ran: true, asked: [] });
+        }
+        expect(await turn(mode, ceiling)).toMatchObject({ ran: false, asked: ['Bash'] });
+        fs.rmSync(file);
+      }
     },
     60_000
   );
