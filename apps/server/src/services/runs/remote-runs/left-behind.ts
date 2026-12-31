@@ -19,7 +19,7 @@ import {
   type TurnOrigin,
   type WakeSourceKind,
 } from '@dorkos/shared/turn-port';
-import { composerWordsOf } from '../effects/composer-words.js';
+import { keepsWordsInPayload } from '../effects/composer-words.js';
 import type { EffectStore, NewEffect } from '../effects/effect-store.js';
 import { StartPayloadSchema } from '../effects/start-payload.js';
 import {
@@ -101,6 +101,8 @@ function wakeSourceOf(run: Pick<TurnRun, 'startKey'>): WakeSourceKind | undefine
 export interface LeftBehindDeps {
   readonly runs: Pick<RunStore, 'transaction' | 'get' | 'listForChat'>;
   readonly effects: Pick<EffectStore, 'insert' | 'openStartOf'>;
+  /** A run's words, as the space face reads them (`SpaceTurnPort.wordsOf`), the one reader of kept words. */
+  wordsOf(run: TurnRun): string | undefined;
   /** Cancel a run that never started (`StartTurns.cancel`). */
   cancel(runId: string, why: string): boolean;
   /** What becomes of an approval's answer its chat is never told. */
@@ -194,10 +196,15 @@ function untoldEnding(
  * Whether a run's words wait where a person can see them (a queue row, or on
  * their way to one), or it is a command, which its caller takes back at its own bound.
  */
-function keptByCaller(deps: Pick<LeftBehindDeps, 'effects'>, run: TurnRun): boolean {
-  if (run.queueMessageId !== null || composerWordsOf(deps.effects, run.id) !== undefined)
-    return true;
+function keptByCaller(deps: Pick<LeftBehindDeps, 'effects' | 'wordsOf'>, run: TurnRun): boolean {
+  if (run.queueMessageId !== null) return true;
   const saved: unknown = deps.effects.openStartOf(run.id)?.payload;
+  // Only a composer's words are on their way to a row; any other start's are seen by nobody.
+  if (run.origin) {
+    const chatBox = StartPayloadSchema.safeParse(saved).data?.chatBox;
+    const composer = { origin: run.origin, sourceRef: run.sourceRef ?? undefined, chatBox };
+    if (keepsWordsInPayload(composer) && deps.wordsOf(run) !== undefined) return true;
+  }
   return typeof saved === 'object' && saved !== null && 'commandIntent' in saved;
 }
 

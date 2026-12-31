@@ -143,6 +143,22 @@ describe.each([
     expect(cards()).toEqual([expect.objectContaining({ what: 'hand-back' })]);
   });
 
+  it('keeps typed words whose saved start no longer reads', async () => {
+    const runId = start({ origin: { kind: 'interactive' } });
+    record.effects.rewriteStartOf(runId, { content: 'Go on.', chatBox: 'garbled' });
+    await letGo(runId);
+    expect(run(runId).status).toBe('queued');
+    expect(cards()).toEqual([]);
+  });
+
+  it('ends an agent’s start whose words nobody can see, with a card', async () => {
+    const runId = start({ origin: { kind: 'agent-launch' } });
+    expect(record.port.wordsOf(run(runId))).toBe('Go on.');
+    await letGo(runId);
+    expect(run(runId).status).toBe('cancelled');
+    expect(cards()).toHaveLength(1);
+  });
+
   it('leaves a command to its caller, who takes it back', async () => {
     const runId = start({
       origin: { kind: 'interactive' },

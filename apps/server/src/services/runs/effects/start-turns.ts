@@ -370,7 +370,8 @@ export class StartTurns implements HandedStarts {
   ): boolean {
     const { runs, effects, now } = this;
     const cancel = (id: string, why: string) => this.cancel(id, why);
-    return endLeftBehind({ runs, effects, cancel, answers, now }, runId, staysWhere);
+    const wordsOf = (run: TurnRun) => this.port()?.wordsOf(run);
+    return endLeftBehind({ runs, effects, wordsOf, cancel, answers, now }, runId, staysWhere);
   }
 
   /**
