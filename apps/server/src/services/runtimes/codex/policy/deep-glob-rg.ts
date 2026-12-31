@@ -1,5 +1,5 @@
 /**
- * How the macOS profile finds the files its deep deny globs match (DOR-4358):
+ * How the macOS and Linux profiles find the files its deep deny globs match (DOR-4358):
  * Codex's own vendored `rg`, run with no shell and fixed flags, and a
  * recursive folder watch that keeps a background base's last result current
  * between its scans. The base and globs come from DorkOS's own protected list,
@@ -7,8 +7,8 @@
  *
  * `rg` never follows a symlink (no `-L`), and its `--null` output is split on
  * NUL, so a newline in a name can't split one path into two. `rg` lists no
- * link either, so on Linux a `find` run beside it lists the links that match;
- * the Linux profile names each by its real path.
+ * links or empty folders. Linux uses `find` to include both kinds of match.
+ * The Linux profile names each link by its real path.
  *
  * @module services/runtimes/codex/policy/deep-glob-rg
  */
@@ -158,22 +158,23 @@ function rgOutcome(
 }
 
 /**
- * The `find` arguments that list the links under `base` whose path matches one
- * of `globs`, or that sit inside a folder a folder glob matches, skipping what
- * they skip. `rg` lists no link, so on Linux this runs beside it; the caller
- * reads each link's real path.
+ * Linux also needs the paths that `rg --files` omits. List matching folders
+ * even when empty, matching links, and links inside protected folders. Keep
+ * the same exclusions and never follow a link during the walk.
  *
  * @param base - The folder scanned.
  * @param globs - The same `rg` globs.
  */
-function linkArgs(base: string, globs: readonly string[]): string[] {
+function linuxExtraArgs(base: string, globs: readonly string[]): string[] {
   const tail = (glob: string) => glob.replace(/^\*\*\//, '').replace(/\/\*\*$/, '');
   // `!**/x/**` skips x anywhere; `!x/**` skips the one folder x in the base.
   const skip = globs
     .filter((glob) => glob.startsWith('!'))
     .map((glob) => glob.slice(1))
     .map((glob) => (glob.startsWith('**/') ? `*/${tail(glob)}` : `${base}/${tail(glob)}`));
-  // A folder pattern lists the folder, and any link inside it.
+  const folders = globs
+    .filter((glob) => !glob.startsWith('!') && glob.endsWith('/**'))
+    .map((glob) => `*/${tail(glob)}`);
   const find = globs
     .filter((glob) => !glob.startsWith('!'))
     .flatMap((glob) =>
@@ -190,6 +191,7 @@ function linkArgs(base: string, globs: readonly string[]): string[] {
     ...any('-path', find),
     ')',
     '-print0',
+    ...(folders.length ? ['-o', '-type', 'd', '(', ...any('-path', folders), ')', '-print0'] : []),
   ];
 }
 
@@ -214,8 +216,8 @@ function findOutcome(
 }
 
 /** Each run's files together, or `null` when either did not finish. */
-const together = (rg: string[] | null, links: string[] | null) =>
-  rg === null || links === null ? null : [...rg, ...links];
+const together = (rg: string[] | null, extra: string[] | null) =>
+  rg === null || extra === null ? null : [...rg, ...extra];
 
 /** `rg --null` output as absolute paths: split on NUL, so a newline in a name can't. */
 function outputFiles(base: string, out: string): string[] {
@@ -298,20 +300,20 @@ export const ripgrepScanner: DeepGlobScanner = {
     };
     const files = run(rg, rgArgs(base, globs), (error, out) => rgOutcome(base, error, out));
     if (process.platform !== 'linux') return files;
-    return together(files, run('find', linkArgs(base, globs), findOutcome));
+    return together(files, run('find', linuxExtraArgs(base, globs), findOutcome));
   },
   async filesLater(base, globs) {
     const rg = codexVendoredRg();
     if (!rg) return null;
-    const [files, links] = await Promise.all([
+    const [files, extra] = await Promise.all([
       runLater(base, rg, rgArgs(base, globs, BACKGROUND_SCAN_THREADS), (error, out) =>
         rgOutcome(base, error, out)
       ),
       process.platform === 'linux'
-        ? runLater(base, 'find', linkArgs(base, globs), findOutcome)
+        ? runLater(base, 'find', linuxExtraArgs(base, globs), findOutcome)
         : Promise.resolve([]),
     ]);
-    return together(files, links);
+    return together(files, extra);
   },
   trackedNpmrc: trackedUnchangedNpmrc,
   // Linux watches each folder on its own, and starts on a new one only after

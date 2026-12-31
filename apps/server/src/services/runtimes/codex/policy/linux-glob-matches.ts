@@ -209,10 +209,18 @@ function deepMatches(
   const found: string[] = [];
   for (const file of files) {
     const relative = path.relative(base, file).split(path.sep).join('/');
-    if (relative.startsWith('..') || path.isAbsolute(relative) || neverScanned(relative)) continue;
+    if (
+      relative === '..' ||
+      relative.startsWith('../') ||
+      path.isAbsolute(relative) ||
+      neverScanned(relative)
+    )
+      continue;
     if (deniedWhole.some((dir) => within(relative, dir))) continue;
     for (const pattern of patterns) {
-      const match = matchOf(pattern, relative);
+      // Folder patterns include the slash before their contents. The scan
+      // also returns the folder itself, even when it has no files yet.
+      const match = matchOf(pattern, pattern.folder ? relative + '/' : relative);
       if (match === undefined) continue;
       found.push(`${base}/${match}`);
       if (match !== relative && isLink(file)) found.push(file);
