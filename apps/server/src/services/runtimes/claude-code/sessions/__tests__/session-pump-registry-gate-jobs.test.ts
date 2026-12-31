@@ -117,6 +117,24 @@ describe('a chat with a job in the load gate, when every slot is taken', () => {
     expect(SESSIONS.GATE_JOB_SPARED_MS).toBeLessThan(SESSIONS.WARM_SLOT_WAIT_MS);
   });
 
+  it('is closed last of all once its job runs', async () => {
+    await chatWithShell('running', 0);
+    await chatWithShell('joined-last', 900);
+    await chatWithShell('joined-first', 100);
+
+    const left: string[][] = [];
+    for (const id of ['new-1', 'new-2', 'new-3']) {
+      void registry.acquire(id, opts(id)).warm();
+      await vi.advanceTimersByTimeAsync(SESSIONS.GATE_JOB_SPARED_MS + RECHECK_MS + CLOSED_MS);
+      // A helper at work, so the next launch cannot take this chat instead.
+      queries.get(id)!.emit(backgroundTasksMessage([{ id: `${id}-helper`, type: 'local_agent' }]));
+      await vi.advanceTimersByTimeAsync(0);
+      left.push(open('running', 'joined-last', 'joined-first'));
+    }
+
+    expect(left).toEqual([['running', 'joined-first'], ['running'], []]);
+  });
+
   it('is spared a shorter time when a person waits', async () => {
     for (const id of ['a', 'b', 'c']) await chatWithShell(id, 100);
 
