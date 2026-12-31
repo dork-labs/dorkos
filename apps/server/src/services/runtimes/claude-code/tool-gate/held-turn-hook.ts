@@ -1,8 +1,8 @@
 /**
  * A held turn asks about the calls the folder's own allow rules would have run (DOR-3204).
  *
- * A turn held for words DorkOS cannot vouch for (a stranger's message, a network sign-in, a teammate,
- * a chat or spin-off one of those reached: `heldForOutsider`) runs Claude Code in Default mode. Default
+ * A turn held to the runtime's default (`heldForOutsider`: a stranger's message, or one from a device
+ * on the network the owner has not let run agents) runs Claude Code in Default mode. Default
  * still honours the `permissions.allow` lines in the folder's `.claude/settings*.json`, so a rule
  * such as `Bash(python3 *)` would run that command without ever reaching `canUseTool`, and the
  * held turn would get no card.
@@ -24,8 +24,10 @@
  * or not. The same calls pass through, plus, under Accept edits, an edit
  * inside the working folder, which that mode runs anyway.
  *
- * **In work a limited key started, the key's level decides**: a call an allow rule or a hook in force
- * might run, and every call of a helper, gets the same `ask` (`key-level/rules-in-force.ts`), and the same calls pass through.
+ * **In work a limited key started, the key's level decides**, and the lowest level does for a caller
+ * DorkOS can't identify (`keyLimitsTurn`): a call an allow rule or a hook in force might run, and
+ * every call of a helper, gets the same `ask` (`key-level/rules-in-force.ts`), and the same calls
+ * pass through.
  *
  * @module services/runtimes/claude-code/tool-gate/held-turn-hook
  */

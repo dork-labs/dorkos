@@ -14,6 +14,7 @@ import { Hono, type MiddlewareHandler } from 'hono';
 import { agents, type Db } from '@dorkos/db';
 import type { AgentRuntime, TurnPermissionCeiling } from '@dorkos/shared/agent-runtime';
 import { PROGRAM_LEVELS } from '@dorkos/shared/program-schemas';
+import { noopLogger } from '@dorkos/shared/logger';
 import type { StreamEvent } from '@dorkos/shared/types';
 import { FakeAgentRuntime } from '@dorkos/test-utils';
 import { swappableServer } from '@dorkos/test-utils/listening-server';
@@ -25,9 +26,13 @@ import { honoRequestFacts } from '../../http/request-facts.js';
 import { initBoundary } from '../../lib/boundary.js';
 import { AGENT_IDENTITY_HEADER } from '../../lib/http/agent-identity-header.js';
 import { installPrograms } from '../../lib/program-reach/__tests__/program-fixture.js';
-import { installProgramReach } from '../../lib/program-reach/program-reach.js';
+import { installProgramReach, LOWEST_LEVEL } from '../../lib/program-reach/program-reach.js';
 import { resolveAgentIdentityFromHeaders } from '../../middleware/agent-identity.js';
-import { httpLaunchOf, limitedTurnQueueRefusal } from '../../routes/session-launcher.js';
+import {
+  httpLaunchOf,
+  launcherTurnCeiling,
+  limitedTurnQueueRefusal,
+} from '../../routes/session-launcher.js';
 import {
   clearTestHomes,
   registerTestHomes,
@@ -50,7 +55,7 @@ import { setAgentPathLookup } from '../../services/mesh/agent-path-lookup.js';
 import { writeSendPolicy } from '../../services/mesh/send-policy/send-policy-store.js';
 import { CLAUDE_CODE_CAPABILITIES } from '../../services/runtimes/claude-code/runtime-constants.js';
 import { getRunRecord, installRunRecord, uninstallRunRecord } from '../../services/runs/index.js';
-import { agentSendDomain } from '../../services/runs/sends/send-capability.js';
+import { agentSendDomain, sendToAgent } from '../../services/runs/sends/send-capability.js';
 import { dispatchSessionMessage } from '../../services/session/launch/launch-session.js';
 import { resetMessageDispatcher } from '../../services/session/message-dispatcher.js';
 import {
@@ -72,6 +77,8 @@ const KEY = 'key-build-bot';
 /** What a key at each level hands the turn it starts. */
 const ASK = { ...PROGRAM_LEVELS['Ask first'], byKey: true } as const;
 const ACT = { ...PROGRAM_LEVELS.Act, byKey: true } as const;
+/** What a caller with no key of its own hands the turn it starts. */
+const READ = { ...LOWEST_LEVEL, byKey: true } as const;
 
 const site = swappableServer();
 let db: Db;
@@ -79,6 +86,7 @@ let root: string;
 let foxHome: string;
 let owlHome: string;
 let runtime: FakeAgentRuntime;
+let send: ReturnType<typeof directSendDepsFor>;
 /** The chats running now, each with what ends its turn. */
 let running: Map<string, () => void>;
 
@@ -233,7 +241,7 @@ beforeEach(async () => {
       createComputerTurnPort({ meshCore: () => mesh, roomSessionPlace: () => undefined }),
   });
   const { chatTurnDeps } = chatTurnCapabilityDeps(() => mesh as never);
-  const send = directSendDepsFor(db, () => mesh as never, chatTurnDeps);
+  send = directSendDepsFor(db, () => mesh as never, chatTurnDeps);
   const own = new Hono<ApiEnv>().get('/own-message', (c) => {
     const facts = honoRequestFacts(c as never);
     return c.json({ launch: httpLaunchOf(facts), queue: limitedTurnQueueRefusal(facts) });
@@ -279,6 +287,31 @@ it('runs the other agent’s turn within the key’s limit, from a first turn an
 });
 
 describe.each(DOORS)('%s', (_door, limitOf) => {
+  it('stays read only from a turn a caller DorkOS can’t identify started', async () => {
+    const chat = crypto.randomUUID();
+    const token = await foxToken(chat);
+    const { permissionCeiling } = launcherTurnCeiling({ kind: 'unidentified' }, {} as never);
+    await foxTurn(chat, permissionCeiling, false);
+    expect(await limitOf(token)).toEqual(READ);
+  });
+
+  it.each(['override-key', 'local-token'] as const)(
+    'stays read only from a turn the MCP %s started',
+    async (credential) => {
+      const policy = { programs: { mode: 'all' }, agents: { mode: 'none' }, outsidePeers: true };
+      writeSendPolicy(db, FOX, policy as never, 'owner-1');
+      const caller = { kind: 'peer', credential } as const;
+      const sent = await sendToAgent(
+        { logger: noopLogger, ...send },
+        { to: FOX, words: 'Ask Owl.' },
+        { caller } as never
+      );
+      await getRunRecord()!.worker.runOnce();
+      await vi.waitFor(() => expect(running.size).toBe(1));
+      expect(await limitOf(await foxToken(sent.chat.slice('dork:chat:'.length)))).toEqual(READ);
+    }
+  );
+
   it.each([
     ['Ask first', ASK, true],
     ['Act', ACT, true],

@@ -156,7 +156,7 @@ describe('the level and the marks, by caller (§7.3)', () => {
       const answer = await send({ kind: 'peer', credential });
       expect(world.store.ofRun(answer.runId)!.caller.key).toBe(`peer:${credential}`);
       expect(runRow(world.db, answer.runId).marks).toEqual({ outsider: true });
-      expect(ceilingOf(world, answer.runId)).toEqual(LOWEST_LEVEL);
+      expect(ceilingOf(world, answer.runId)).toEqual({ ...LOWEST_LEVEL, byKey: true });
     }
   });
 });
