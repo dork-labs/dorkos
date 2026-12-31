@@ -13,6 +13,7 @@ import {
   ResponsivePopoverContent,
   ResponsivePopoverTitle,
   ResponsivePopoverTrigger,
+  TOUCH_HIT_AREA,
 } from '@/layers/shared/ui';
 
 /** The palette's names, in `DEFAULT_ACCOUNT_COLORS` order: each swatch's accessible name. */
@@ -91,7 +92,10 @@ export function AccountColorControl({
           aria-label={`Color for ${name}`}
           aria-haspopup="dialog"
           disabled={disabled}
-          className="focus-visible:ring-ring -m-1 inline-flex shrink-0 rounded-full p-1 focus-visible:ring-2 focus-visible:outline-none"
+          className={cn(
+            TOUCH_HIT_AREA,
+            'focus-visible:ring-ring -m-1 inline-flex shrink-0 rounded-full p-1 focus-visible:ring-2 focus-visible:outline-none'
+          )}
         >
           <AccountDot color={color} name={name} size="md" />
         </button>

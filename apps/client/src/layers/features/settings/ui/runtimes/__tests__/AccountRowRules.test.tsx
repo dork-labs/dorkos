@@ -40,6 +40,10 @@ describe('AccountRowRules — automatic moves', () => {
     const transport = renderRules({ accountId: 'work', onlyProjects: null, noAutoMove: false });
     const toggle = screen.getByRole('switch', SWITCH);
     expect(toggle).toBeChecked();
+    expect(toggle).toHaveAccessibleName(SWITCH.name);
+    expect(toggle).toHaveAccessibleDescription(
+      'When an agent runs out in a room, it can continue here.'
+    );
     expect(
       screen.getByText('When an agent runs out in a room, it can continue here.')
     ).toBeInTheDocument();
@@ -139,6 +143,8 @@ describe('AccountRowRules — agents may pick this account (DOR-5033)', () => {
     expect(screen.queryByText('Used when Flow is off or still loading.')).not.toBeInTheDocument();
 
     await userEvent.click(toggle);
+    // The label is the row's tap area on a phone, so it must do nothing too.
+    await userEvent.click(screen.getByText(PICK_SWITCH.name), { pointerEventsCheck: 0 });
     expect(transport.setAccountAgentsMayPick).not.toHaveBeenCalled();
   });
 

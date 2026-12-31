@@ -235,7 +235,8 @@ export const MOCK_SERVER_CONFIG_MULTI_ACCOUNT: ServerConfig = {
       {
         id: 'just-signed-up',
         path: '/Users/dev/.claude-new',
-        label: 'Just signed up',
+        // Long on purpose: a name wraps under itself, never past the row.
+        label: 'Northwind Traders research and design',
         color: DEFAULT_ACCOUNT_COLORS[3]!,
         colorIsDefault: true,
         isAccountRoot: false,
