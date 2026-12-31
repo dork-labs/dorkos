@@ -242,6 +242,7 @@ function PreviewFrame({
         ref={iframeRef}
         src={src}
         sandbox={sandbox}
+        data-print-source={loaded || undefined}
         onLoad={(event) => {
           setLoaded(true);
           onFrameLoad(event.currentTarget);

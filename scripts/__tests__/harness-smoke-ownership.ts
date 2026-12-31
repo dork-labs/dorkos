@@ -67,6 +67,16 @@ export function smokeProcessEnv() {
   };
 }
 
+/** Run ownership tests on Linux or when Darwin has an explicit observer setting. */
+export function canProbe() {
+  if (process.platform !== 'darwin') return process.platform === 'linux';
+  const env = smokeProcessEnv();
+  return (
+    env.DORKOS_TEST_CUSTODY_DARWIN_OBSERVER_DIR !== undefined ||
+    env.DORKOS_TEST_CUSTODY_DARWIN_OBSERVER_MANIFEST_SHA256 !== undefined
+  );
+}
+
 /** Prove the shell PID owns both fixture processes while a separate child stays alive. */
 export async function proveMainLoss() {
   const dir = mkdtempSync('/tmp/smoke-');

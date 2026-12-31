@@ -55,8 +55,9 @@ import {
  * Both modes need a `runtimes.opencode` config section to boot a sidecar at all,
  * and neither may touch the operator's real one: this file writes a THROWAWAY
  * `DORK_HOME` and points the config manager at it. The `opencode` binary is
- * found at `DORKOS_OPENCODE_BINARY`, else the DorkOS-provisioned install under
- * `~/.dork`, else plain `opencode` on `PATH`.
+ * selected by absolute path in `DORKOS_OPENCODE_BINARY` or provisioned under
+ * `~/.dork` on Linux and macOS. On macOS, supply the reviewed
+ * custody observer directory and manifest digest (see `custody/global-setup.ts`).
  *
  * Under either flag the vi.mock factory below returns `importOriginal()` (the
  * real dependency probe), the runtime is constructed over a real
@@ -248,13 +249,6 @@ function opencodeAuthFailedStore(sessionID: string): StoredMessages {
   ];
 }
 
-// A real sidecar spawns `opencode serve` with the session's directory, which
-// must exist; mocked turns never touch the filesystem, so the fixed fake path
-// keeps them hermetic.
-const PROJECT_DIR = LIVE
-  ? fs.mkdtempSync(path.join(os.tmpdir(), 'dorkos-opencode-live-'))
-  : '/projects/conformance';
-
 /**
  * The cheap OpenRouter model the PAID smoke pins, in OpenCode's own
  * `provider/model` spelling.
@@ -274,6 +268,10 @@ const sidecar = LIVE
   ? await (await import('./live-sidecar.js')).prepareLiveSidecar(LIVE_MODE, PAID_MODEL)
   : undefined;
 const liveManager = sidecar?.manager;
+// Create the session directory only after live setup succeeds.
+const PROJECT_DIR = LIVE
+  ? fs.mkdtempSync(path.join(os.tmpdir(), 'dorkos-opencode-live-'))
+  : '/projects/conformance';
 
 /**
  * Where the conformance runtime keeps images, in mocked mode.
@@ -288,9 +286,8 @@ const ATTACHMENT_HOME = LIVE
   : fs.mkdtempSync(path.join(os.tmpdir(), 'dorkos-opencode-conformance-media-'));
 
 afterAll(async () => {
-  if (liveManager) await liveManager.shutdown();
+  await sidecar?.shutdown();
   if (LIVE) fs.rmSync(PROJECT_DIR, { recursive: true, force: true });
-  if (sidecar) fs.rmSync(sidecar.home, { recursive: true, force: true });
   if (ATTACHMENT_HOME) fs.rmSync(ATTACHMENT_HOME, { recursive: true, force: true });
 });
 

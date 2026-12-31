@@ -52,6 +52,9 @@ const knownCommands = new Set([
   'shape',
   'doctor',
   'feedback',
+  'sign-in',
+  'sign-out',
+  'computer',
   'auth',
   'cloud',
   'telemetry',
@@ -242,7 +245,7 @@ if (process.argv[2] === 'shape') {
 }
 
 // Resolve the data directory once (explicit env var > ~/.dork; the CLI always
-// runs in production mode). Shared by the early `auth` interception here and the
+// runs in production mode). Shared by the early sign-in interception here and the
 // main command flow below.
 const DORK_HOME = env.DORK_HOME || defaultDorkHome();
 
@@ -340,30 +343,16 @@ if (process.argv[2] === 'feedback') {
   process.exit(await runFeedback(DORK_HOME, __CLI_VERSION__, process.argv.slice(3)));
 }
 
-// `auth` subcommand has its own flag namespace (`--email`, `--password`).
-// Intercept before the top-level parseArgs call so those flags aren't rejected
-// as unknown options. Operates directly on the local SQLite database and
-// ~/.dork/config.json — no running server and no SMTP required (no-SMTP owner
-// setup + password recovery). The data directory is created by buildAuthRuntime.
-// Dispatch + help text live in commands/auth-dispatcher.ts.
-if (process.argv[2] === 'auth') {
+// `sign-in` and `sign-out` are about the DorkOS account; `computer` holds the
+// computer password. `auth` and `cloud` are their old names. Intercept before
+// the top-level parseArgs call so their flags (`--email`, `--name`, `--status`)
+// aren't rejected as unknown options. All of them work on the data directory
+// with no running server. Routing lives in commands/sign-in-routes.ts.
+if (['sign-in', 'sign-out', 'computer', 'auth', 'cloud'].includes(process.argv[2] ?? '')) {
   // eslint-disable-next-line no-restricted-syntax -- hands the data folder to the modules this command loads, which read process.env
   process.env.DORK_HOME = DORK_HOME;
-  const { runAuthDispatcher } = await import('./commands/auth-dispatcher.js');
-  process.exit(await runAuthDispatcher(DORK_HOME, process.argv[3], process.argv.slice(4)));
-}
-
-// `cloud` subcommand has its own subcommand namespace (`login`/`logout`/
-// `status`). Intercept before the top-level parseArgs call so its args aren't
-// rejected as unknown options. Runs the device-link flow DIRECTLY against the
-// cloud (no running server, works headless) and persists the instance token via
-// the config layer. Dispatch + help text live in commands/cloud-dispatcher.ts.
-if (process.argv[2] === 'cloud') {
-  // eslint-disable-next-line no-restricted-syntax -- hands the data folder to the modules this command loads, which read process.env
-  process.env.DORK_HOME = DORK_HOME;
-  fs.mkdirSync(DORK_HOME, { recursive: true });
-  const { runCloudDispatcher } = await import('./commands/cloud-dispatcher.js');
-  process.exit(await runCloudDispatcher(DORK_HOME, process.argv[3], process.argv.slice(4)));
+  const { runSignInRoute } = await import('./commands/sign-in-routes.js');
+  process.exit(await runSignInRoute(DORK_HOME, process.argv.slice(2)));
 }
 
 // `telemetry` subcommand has its own subcommand namespace (`status`/`enable`/
@@ -515,7 +504,7 @@ Commands:
   browser <sub>        Inspect older saved sign-ins (status|forget)
   agent <sub>          Manage agents (list|show|create|update|permissions) — add --json for machine output
   permissions <sub>    See and change what agents may do (list|set|reset|history)
-  program list         List your programs: your API keys and what each may do
+  program list         List your programs and what each may do
   ask <agent> [words]  Send to an agent and print its reply (--key keeps a conversation)
   ask --attach <run>   Follow a run you started
   run <show|stop> <r>  Read or stop a run that ask started
@@ -529,11 +518,14 @@ Commands:
   debug <subject>      Read live state: dispatches|refusals|projectors|session|room|trace
   version --check      Show server + latest version (falls back to local cache)
   harness sync         Project agent files across harnesses (--check|--fix)
-  auth enable          Create the owner account and require login
-  auth reset-password  Reset the owner account's password
-  cloud login          Link this instance to a DorkOS account
-  cloud logout         Unlink this instance from its DorkOS account
-  cloud status         Show the linked account, or 'not linked'
+  sign-in              Sign this computer in to your DorkOS account
+                       (--name <name> sets what your account calls it)
+  sign-in --status     Show the account this computer is signed in to
+  sign-out             Sign this computer out of your DorkOS account
+  computer password set
+                       Choose the computer password, and ask for it here too
+  computer password reset
+                       Choose a new computer password, and end every sign-in
   telemetry status     Show what anonymous data DorkOS sends, and env overrides
   telemetry enable     Turn on telemetry channels (all, or --channel <c>)
   telemetry disable    Turn off telemetry channels (all, or --channel <c>)
@@ -544,7 +536,7 @@ Commands:
 
 Options:
   -p, --port <port>      Port to listen on (default: ${DEFAULT_PORT})
-  -t, --tunnel           Enable ngrok tunnel
+  -t, --tunnel           Reach this computer from anywhere, through ngrok
   -d, --dir <path>       Working directory (default: current directory)
   -b, --boundary <path>  Directory boundary (default: home directory)
       --tasks              Turn scheduled tasks on
@@ -608,7 +600,7 @@ if (values['post-install-check']) {
   process.exit(0);
 }
 
-// DORK_HOME is resolved once above, before the `auth` interception.
+// DORK_HOME is resolved once above, before the sign-in interception.
 
 // Handle cleanup before creating directories — cleanup should see existing state, not dirs we just created
 const subcommand = positionals[0];

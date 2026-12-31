@@ -90,7 +90,7 @@ function helloTab(panel: RightPanelPage) {
 
 /** Open the panel header's "⋯" menu. */
 async function openMenu(page: Page, panel: RightPanelPage) {
-  await panel.header.getByRole('button', { name: 'Add-on tab options' }).click();
+  await panel.header.getByRole('button', { name: 'Tab options' }).click();
   return page.getByRole('menu');
 }
 
@@ -237,7 +237,7 @@ test.describe('Mini app tab placement — hide here, show here, open full page',
       await page.getByRole('menuitem', { name: 'Hello', exact: true }).tap();
       await expect(helloTab(panel)).toHaveAttribute('aria-selected', 'true');
 
-      const options = panel.header.getByRole('button', { name: 'Add-on tab options' });
+      const options = panel.header.getByRole('button', { name: 'Tab options' });
       await expect(options).toBeInViewport();
       await options.tap();
       const fullPage = page.getByRole('menuitem', { name: 'Open full page' });

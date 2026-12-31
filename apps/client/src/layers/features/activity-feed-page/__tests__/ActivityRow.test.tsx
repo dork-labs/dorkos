@@ -75,6 +75,15 @@ describe('ActivityRow', () => {
     fireEvent.keyDown(row, { key: 'Enter' });
     expect(navigate).not.toHaveBeenCalled();
   });
+
+  it('names the actor once, and lets a phone row wrap to two lines', () => {
+    renderRow(item({ summary: 'Scout finished a run' }));
+
+    const summary = screen.getByText('Finished a run');
+    expect(summary).toHaveTextContent(/^ScoutFinished a run$/);
+    expect(summary).toHaveClass('max-sm:line-clamp-2', 'sm:truncate');
+  });
+
   // -------------------------------------------------------------------------
   // A server-written path is not a route until it is checked (DOR-924)
   // -------------------------------------------------------------------------

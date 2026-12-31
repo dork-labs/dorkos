@@ -66,7 +66,7 @@ function SelectTrigger({ className, children, density = 'default', ...props }: S
         FIELD_CONTROL,
         'data-[placeholder]:text-dui-muted-foreground data-[state=open]:border-dui-control-edge-hover flex items-center justify-between py-2 whitespace-nowrap [&>span]:line-clamp-1',
         density === 'compact'
-          ? 'relative h-10 after:absolute after:inset-x-0 after:-inset-y-0.5 md:h-8 md:after:hidden'
+          ? 'relative h-10 after:absolute after:inset-x-0 after:-inset-y-0.75 md:h-8 md:after:hidden'
           : TOUCH_TARGET_RESPONSIVE_H,
         className
       )}

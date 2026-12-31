@@ -348,18 +348,18 @@ describe('runCloudLogout', () => {
     expect(configStore.getDot('cloud.previousLinkProof')).toBe('kept-proof');
   });
 
-  it('is a no-op when not linked', async () => {
+  it('is a no-op when not signed in', async () => {
     const client = fakeClient();
     const io = captureIo();
     const code = await runCloudLogout({ client, configStore: memoryConfigStore(), io });
     expect(code).toBe(0);
     expect(client.revokeInstanceKey).not.toHaveBeenCalled();
-    expect(io.logs.join('\n')).toMatch(/not linked/i);
+    expect(io.logs.join('\n')).toMatch(/not signed in/i);
   });
 });
 
 describe('runCloudStatus', () => {
-  it('prints the linked account label and instance name', () => {
+  it('prints the account label and the name of this computer', () => {
     const io = captureIo();
     const configStore = memoryConfigStore({
       'cloud.instanceToken': 'dork_inst_live',
@@ -372,10 +372,10 @@ describe('runCloudStatus', () => {
     expect(io.logs.join('\n')).toContain('kai-mbp');
   });
 
-  it('prints "not linked" when there is no token', () => {
+  it('prints "not signed in" when there is no token', () => {
     const io = captureIo();
     const code = runCloudStatus({ configStore: memoryConfigStore(), io });
     expect(code).toBe(0);
-    expect(io.logs.join('\n')).toMatch(/not linked/i);
+    expect(io.logs.join('\n')).toMatch(/not signed in/i);
   });
 });

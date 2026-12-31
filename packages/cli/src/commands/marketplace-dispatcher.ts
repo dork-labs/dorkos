@@ -105,7 +105,7 @@ Usage: dorkos marketplace install <name> [options]
 Install a marketplace package on the running DorkOS server. It shows what the
 package will be allowed to do and asks before installing.
 
-An agent, or a script's API key, may need a person's yes first. The command then
+An agent, or a script's key, may need a person's yes first. The command then
 says where to answer and prints the line to run once they have.
 
 Options:
@@ -133,7 +133,7 @@ servers, programs) and asks. Each package is updated where it is installed,
 exactly as printed: if a new version changes what it runs in the meantime,
 nothing is updated.
 
-An agent, or a script's API key, may need a person's yes first. The command then
+An agent, or a script's key, may need a person's yes first. The command then
 says where to answer and prints the line to run once they have.
 
 Options:

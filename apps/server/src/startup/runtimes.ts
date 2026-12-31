@@ -396,6 +396,7 @@ export async function registerRuntimes(deps: RuntimeStartupDeps): Promise<Regist
 function registerAgentComputerRuntimes(deps: RuntimeStartupDeps): RegisteredRuntimes {
   const sessionAttachmentStore = new LocalSessionAttachmentStore(deps.dorkHome);
   setSessionAttachmentStore(sessionAttachmentStore);
+  openCodeServerManager.useCustody(composeOpenCodeSidecarOwnership(deps.dorkHome));
   openCodeServerManager.usePlanners({
     planSidecar: planOpenCodeSidecar,
     planTurn: planOpenCodeTurn,

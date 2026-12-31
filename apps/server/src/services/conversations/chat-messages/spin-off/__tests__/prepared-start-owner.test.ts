@@ -381,6 +381,24 @@ it('keeps a crash between claim and dispatch uncertain without replaying the era
   }
 });
 
+it('cancels a disconnected release before claim and never replays it', async () => {
+  const controller = new AbortController();
+  const { start } = service({
+    revalidate: async () => {
+      controller.abort();
+      return { mode: 'plan' };
+    },
+  });
+  const key = prepare(start);
+  await expect(start.release(owner(), key, controller.signal)).resolves.toMatchObject({
+    state: 'canceled',
+  });
+  expect(lease(key)).toMatchObject({ plan: null, attemptId: null });
+  expect(settings(key.sessionId)).toBeUndefined();
+  await expect(start.release(owner(), key)).resolves.toMatchObject({ state: 'canceled' });
+  expect(launched).toHaveLength(0);
+});
+
 it('does not hand over after revalidation refuses or the first settings have changed', async () => {
   const refusal = service({ revalidate: async () => null });
   const refused = prepare(refusal.start);

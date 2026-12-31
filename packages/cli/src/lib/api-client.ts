@@ -296,7 +296,7 @@ const LOGIN_GATE_CODES = new Set(['AUTH_REQUIRED', 'unauthenticated']);
 /**
  * Turn the login gate's bare `Unauthorized` into something a person can act on.
  *
- * That gate's 401 means one thing: this instance has login turned on and the
+ * That gate's 401 means one thing: this DorkOS asks for a password and the
  * call carried no key the server accepts. Say that, and say where the key comes
  * from. It is NOT the only 401 the API can answer — see the caller, which checks
  * the code before reaching for this.
@@ -309,16 +309,16 @@ const LOGIN_GATE_CODES = new Set(['AUTH_REQUIRED', 'unauthenticated']);
  */
 function buildUnauthorizedMessage(presentedKey: boolean, baseUrl: string): string {
   const where =
-    'Create one in DorkOS under Settings → Login & security → Programs, then either ' +
+    'Make a program in DorkOS Settings to get one, then either ' +
     `set ${API_KEY_ENV_VAR}=<your key> or save the key in ${apiKeyFilePath()} ` +
     '(and run `chmod 600` on it).';
   if (presentedKey) {
     return (
-      `The DorkOS at ${baseUrl} did not accept your API key. It may have been revoked, ` +
-      `or it may belong to a different instance. ${where}`
+      `The DorkOS at ${baseUrl} did not accept your key. It may have been revoked, ` +
+      `or it may belong to a different computer. ${where}`
     );
   }
-  return `The DorkOS at ${baseUrl} has login turned on, so the CLI needs your API key. ${where}`;
+  return `The DorkOS at ${baseUrl} asks for a password, so commands need a key. ${where}`;
 }
 
 /**
@@ -427,7 +427,7 @@ export async function apiRequest(
     // Only the LOGIN gate's 401 is rewritten. A route that answers 401 for its
     // own reason — an `X-DorkOS-Agent` token the server could not verify, which
     // every room address refuses since DOR-1361 — already said something true
-    // and specific, and replacing it with "the CLI needs your API key" would
+    // and specific, and replacing it with "commands need a key" would
     // send an agent whose identity expired to mint the wrong credential.
     if (res.status === 401 && (parsed.code === undefined || LOGIN_GATE_CODES.has(parsed.code))) {
       throw new ApiError(res.status, parsed, buildUnauthorizedMessage(presentedKey, baseUrl));

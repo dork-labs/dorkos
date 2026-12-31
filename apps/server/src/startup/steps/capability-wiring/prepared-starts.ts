@@ -1,4 +1,8 @@
 /** Connect a local prepared chat to the same services as an ordinary spin-off. */
+import { isDeepStrictEqual } from 'node:util';
+import { ceilingBounds } from '@dorkos/shared/permission-semantics';
+import { joinCeilings } from '@dorkos/shared/merged-holds';
+import { markedBoundOf } from '../../../services/core/turn-power/chat-row/chat-key-limit.js';
 import type { Db } from '@dorkos/db';
 import { noteSpinOffLaunch } from '../../../services/core/turn-power/mark-record/start-kind.js';
 import { getAgentIdentityService } from '../../../services/core/agent-identity/index.js';
@@ -47,14 +51,36 @@ export function wirePreparedStarts(
     hasRunForKey: runs.store.hasRunForKey,
     computer: preparedComputer,
     ownerIsCurrent: (owner) => current(owner) !== null,
-    revalidate: (owner, start, review) => {
+    revalidate: async (owner, start, review) => {
       const registry = refs.capabilityRegistry;
-      if (!registry) return Promise.resolve(null);
-      return recheckRegisteredSpinOff(registry, async (agent) => current(agent), tools)(
-        owner,
-        start,
-        review
-      );
+      if (!registry) return null;
+      // The token's chat may have taken a stricter turn since preparation, even if
+      // it is idle now. It can only narrow the stored plan, never become its parent.
+      const callerLimit = () => {
+        const chat = owner.binding && getAgentIdentityService()?.chats.chatOf(owner.binding);
+        // An unnamed token must still carry limits from the agent's running turns.
+        return markedBoundOf(undefined, owner.path, chat);
+      };
+      const permissionCeiling = joinCeilings(start.permissionCeiling, callerLimit());
+      const checked = await recheckRegisteredSpinOff(
+        registry,
+        async (agent) => current(agent),
+        tools
+      )(owner, { ...start, permissionCeiling }, review);
+      if (!checked) return null;
+      const held = checked.permissionCeiling ? ceilingBounds(checked.permissionCeiling) : [];
+      return {
+        ...checked,
+        stillCurrent: () => {
+          const limit = callerLimit();
+          return (
+            !limit ||
+            ceilingBounds(limit).every((bound) =>
+              held.some((prior) => isDeepStrictEqual(bound, prior))
+            )
+          );
+        },
+      };
     },
     hasLiveSession: (id) =>
       runtimeRegistry.listRuntimes().some((runtime) => runtime.hasSession(id)),

@@ -5,8 +5,7 @@ import type {
   ConnectorCatalogService,
 } from '@dorkos/shared/connector-resource-schemas';
 import { TOUR_ANCHORS } from '@/layers/shared/config';
-import { cn } from '@/layers/shared/lib';
-import { Button, Input, QueryErrorState, Skeleton } from '@/layers/shared/ui';
+import { Button, Chip, Input, QueryErrorState, Skeleton } from '@/layers/shared/ui';
 import {
   appsOnShelf,
   appUses,
@@ -151,23 +150,16 @@ export function AppList({
             <div
               role="group"
               aria-label="Show apps by kind"
-              className="-mx-4 flex scrollbar-none gap-1.5 overflow-x-auto px-4 sm:mx-0 sm:flex-wrap sm:px-0"
+              className="-mx-4 flex scrollbar-none gap-1.5 overflow-x-auto px-4 max-md:py-0.5 sm:mx-0 sm:flex-wrap sm:px-0"
             >
               {shelves.map((candidate) => (
-                <button
+                <Chip
                   key={candidate}
-                  type="button"
-                  aria-pressed={candidate === activeShelf}
+                  pressed={candidate === activeShelf}
                   onClick={() => setShelf(candidate)}
-                  className={cn(
-                    'focus-ring shrink-0 rounded-full px-3 py-1 text-xs font-medium transition-colors',
-                    candidate === activeShelf
-                      ? 'bg-foreground text-background'
-                      : 'bg-muted/60 text-muted-foreground hover:bg-muted hover:text-foreground'
-                  )}
                 >
                   {SHELF_LABELS[candidate]}
-                </button>
+                </Chip>
               ))}
             </div>
           )}

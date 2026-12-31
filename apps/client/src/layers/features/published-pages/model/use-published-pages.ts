@@ -18,10 +18,8 @@ import type {
 } from '@dorkos/shared/publishing-schemas';
 import { responseErrorDetails } from '@/layers/shared/lib';
 import { useTransport } from '@/layers/shared/model';
+import { publishedPagesKey } from '@/layers/entities/config';
 import { refusalText, shareRefusalText } from '../lib/page-copy';
-
-/** TanStack Query key for the person's published pages. */
-const publishedPagesKey = ['published-pages'] as const;
 
 /** The biggest page the server answers, so a list is one call for nearly everyone. */
 const PAGE = 200;

@@ -88,7 +88,7 @@ describe('checkAuthConfig', () => {
       secretEnvSet: false,
     });
     expect(result.status).toBe('warn');
-    expect(result.fix).toContain('dorkos auth enable');
+    expect(result.fix).toContain('dorkos computer password set');
   });
 
   it('passes when login is on and a secret file exists', () => {

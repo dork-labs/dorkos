@@ -1,6 +1,6 @@
 import { spawnSync } from 'node:child_process';
 import type { ProbeCommand, SmokeHarnessId } from './harnesses.js';
-import { ownedProbe, usesOwnedProbe } from './owned-probe.js';
+import { ownedProbe } from './owned-probe.js';
 import type { ProbeResult } from './probe-report.js';
 import { runWindowsSmokeProbe } from './windows-smoke-probe.js';
 
@@ -39,11 +39,13 @@ export function runDirectProbe(
   };
 }
 
-/** Windows OpenCode turns always use the prepared owner after admission. */
+/** OpenCode probes on supported hosts need an owner after admission. */
 export function selectTurnProbe(harness: SmokeHarnessId, platform = process.platform) {
   if (harness === 'opencode' && platform === 'win32') {
     return { owned: true, run: runWindowsSmokeProbe };
   }
-  if (harness === 'opencode' && usesOwnedProbe()) return { owned: true, run: ownedProbe };
+  if (harness === 'opencode' && (platform === 'darwin' || platform === 'linux')) {
+    return { owned: true, run: ownedProbe };
+  }
   return { owned: false, run: runDirectProbe };
 }

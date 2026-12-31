@@ -148,7 +148,7 @@ export function heldEscalationNotice(heldBy: FolderHold): string {
  * turn checks its own restrictions when it launches.
  */
 export const HELD_TURN_STOPPED_NOTICE =
-  'Outside text may affect setup folders. Review your request before sending again.';
+  'Review outside text. To protect setup folders, start your request with /codex-helpers.';
 
 /**
  * Records what DorkOS did to a held turn as a whole (DOR-5023): the folders it made read-only

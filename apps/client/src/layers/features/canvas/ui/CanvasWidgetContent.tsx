@@ -35,7 +35,7 @@ export function CanvasWidgetContent({ content, documentId, channel }: CanvasWidg
   // downstream receipt/state updates must preserve the user's draft and caret.
   const contentKey = useMemo(() => JSON.stringify(content.definition), [content.definition]);
   return (
-    <div className="p-4">
+    <div className="p-4" data-print-source={result.ok || undefined}>
       {result.ok ? (
         <WidgetRenderer
           key={channel ? (documentId ?? channel.documentId) : contentKey}

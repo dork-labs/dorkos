@@ -99,7 +99,7 @@ export type QuietnessBlocker =
    * dispatched it, so the state machine never left WARM.
    */
   | 'runtime-turn-open'
-  /** A helper agent, Monitor or unknown background task is still working. */
+  /** A helper agent, shell (a Monitor is one) or unknown background task is still working. */
   | 'background-work'
   /** A settled notification has not been delivered yet, bounded by the owed-delivery clock. */
   | 'delivery-owed'

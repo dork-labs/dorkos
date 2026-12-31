@@ -30,6 +30,7 @@ import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-quer
 import { cloudCreditsKeys, configKeys, useTransport } from '@/layers/shared/model';
 import { connectorKeys } from '@/layers/entities/connectors';
 import { accountSignInKeys } from '@/layers/entities/community';
+import { publishedPagesKey } from '@/layers/entities/config';
 import type {
   CloudLinkStatus,
   CloudLinkSummary,
@@ -68,8 +69,8 @@ export function useCloudStatus() {
 
 /**
  * Refresh everything read through the DorkOS account once the link changes
- * hands: the connections that came through it, and which space sites sign in
- * with it.
+ * hands: the connections that came through it, which space sites sign in with
+ * it, and the pages published with it.
  *
  * @param queryClient - The app's query client.
  */
@@ -77,6 +78,7 @@ function invalidateAccountReads(queryClient: QueryClient): Promise<unknown> {
   return Promise.all([
     queryClient.invalidateQueries({ queryKey: connectorKeys.all }),
     queryClient.invalidateQueries({ queryKey: accountSignInKeys.all }),
+    queryClient.invalidateQueries({ queryKey: publishedPagesKey }),
   ]);
 }
 
@@ -255,6 +257,8 @@ function land(queryClient: QueryClient): Promise<unknown> {
     queryClient.invalidateQueries({ queryKey: connectorKeys.all }),
     // Which space sites sign in with the account belongs to the account.
     queryClient.invalidateQueries({ queryKey: accountSignInKeys.all }),
+    // Published pages can show once an account is linked, so they are asked for again.
+    queryClient.invalidateQueries({ queryKey: publishedPagesKey }),
     // Whether credits can be chosen, and the Runs on entry, move with the link.
     queryClient.invalidateQueries({ queryKey: cloudCreditsKeys.status() }),
     queryClient.invalidateQueries({ queryKey: configKeys.all }),

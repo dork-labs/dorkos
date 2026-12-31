@@ -1,5 +1,7 @@
 import { Sparkles, X } from 'lucide-react';
 import type { NotificationDTO } from '@dorkos/shared/notification-schemas';
+import { cn } from '@/layers/shared/lib';
+import { TOUCH_HIT_AREA } from '@/layers/shared/ui';
 
 export interface ShiftReportCardProps {
   /** The unread `report.daily` row this card draws. */
@@ -34,7 +36,7 @@ export function ShiftReportCard({ notification, onDismiss }: ShiftReportCardProp
   return (
     <div
       data-slot="shift-report-card"
-      className="border-border/60 bg-background/60 relative rounded-lg border p-3 pr-8"
+      className="border-border/60 bg-background/60 relative rounded-lg border p-3 pr-10 md:pr-8"
     >
       <div className="flex items-start gap-2.5">
         <Sparkles aria-hidden className="text-muted-foreground mt-0.5 size-3.5 shrink-0" />
@@ -53,9 +55,12 @@ export function ShiftReportCard({ notification, onDismiss }: ShiftReportCardProp
         type="button"
         onClick={onDismiss}
         aria-label="Dismiss"
-        className="text-muted-foreground hover:text-foreground focus-ring absolute top-2 right-2 rounded-md p-1 transition-colors"
+        className={cn(
+          TOUCH_HIT_AREA,
+          'text-muted-foreground hover:text-foreground focus-ring absolute top-2 right-2 rounded-md p-1 transition-colors'
+        )}
       >
-        <X className="size-3.5" />
+        <X className="size-(--size-icon-sm) md:size-3.5" />
       </button>
     </div>
   );

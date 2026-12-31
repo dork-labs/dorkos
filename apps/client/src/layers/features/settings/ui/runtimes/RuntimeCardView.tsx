@@ -25,11 +25,12 @@ import { useId, useState, type CSSProperties, type ReactNode } from 'react';
 import { CircleAlert } from 'lucide-react';
 import type { RuntimeSettingsSection } from '@dorkos/shared/agent-runtime';
 import { cn } from '@/layers/shared/lib';
-import { CollapsibleFieldCard } from '@/layers/shared/ui';
+import { CollapsibleFieldCard, TOUCH_HIT_AREA } from '@/layers/shared/ui';
 import { getRuntimeDescriptor, type ExpiringSignIn } from '@/layers/entities/runtime';
 import {
-  RECONNECT_TRIGGERS,
+  reconnectTrigger,
   RuntimeCardHeader,
+  SIGN_IN_BROKEN_LABEL,
   type RuntimeCardReconnect,
 } from './RuntimeCardHeader';
 import type { RuntimeSummarySegment } from './RuntimeCardSummary';
@@ -107,6 +108,11 @@ export interface RuntimeCardViewProps {
    * no deadline at all, and silence is the honest reading of an unknown one.
    */
   expiringSignIn?: ExpiringSignIn | undefined;
+  /**
+   * Whether the sign-in new chats would use has failed. The card then says so in
+   * place of Ready, and drops the "runs out soon" line it has overtaken.
+   */
+  signInBroken?: boolean | undefined;
   /**
    * Make this runtime the default. Omit to render no such affordance — a card
    * that already is the default, or a surface where the choice is not offered.
@@ -198,6 +204,7 @@ export function RuntimeCardView({
   setupDetails,
   setupBadge,
   expiringSignIn,
+  signInBroken = false,
   className,
 }: RuntimeCardViewProps) {
   const descriptor = getRuntimeDescriptor(type);
@@ -225,6 +232,26 @@ export function RuntimeCardView({
       : [];
   });
 
+  // The phone's copy of the header's sign-in trigger. Drawn once: beside the
+  // failed mark when there is one, otherwise inside the opened body.
+  const trigger = reconnect ? reconnectTrigger(reconnect.kind, signInBroken) : null;
+  const compactReconnect = reconnect && trigger && (
+    <button
+      type="button"
+      onClick={reconnect.onOpen}
+      className={cn(
+        TOUCH_HIT_AREA,
+        'focus-ring rounded-sm text-xs underline-offset-2 transition-colors hover:underline',
+        signInBroken
+          ? 'text-foreground font-medium underline'
+          : 'text-muted-foreground hover:text-foreground'
+      )}
+      data-testid={`runtime-${trigger.id}-compact-${type}`}
+    >
+      {trigger.label}
+    </button>
+  );
+
   return (
     <article
       // The runtime's accent is a theme variable, so it is bound once here and
@@ -241,6 +268,7 @@ export function RuntimeCardView({
         type={type}
         subtitle={subtitle}
         ready={ready}
+        signInBroken={signInBroken}
         isDefault={isDefault}
         onMakeDefault={onMakeDefault}
         reconnect={reconnect}
@@ -309,7 +337,22 @@ export function RuntimeCardView({
         </p>
       )}
 
-      {expiringSignIn && (
+      {/* A phone's copy of the header's failed mark, with its fix beside it: the
+          way out can't wait until somebody opens the card. */}
+      {ready && signInBroken && (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 pb-3 text-xs sm:hidden">
+          <span
+            className="text-status-warning-fg flex items-center gap-1.5"
+            data-testid={`runtime-sign-in-broken-compact-${type}`}
+          >
+            <CircleAlert className="size-(--size-icon-sm) shrink-0" aria-hidden />
+            {SIGN_IN_BROKEN_LABEL}
+          </span>
+          {compactReconnect}
+        </div>
+      )}
+
+      {expiringSignIn && !signInBroken && (
         <p
           className="text-status-warning-fg flex items-start gap-1.5 px-4 pb-3 text-xs"
           data-testid={`runtime-sign-in-expiring-${type}`}
@@ -334,23 +377,17 @@ export function RuntimeCardView({
               place a phone does: the opened body (design §6). Both are
               `sm:hidden` twins of the header's own, never a second control at
               the same width. */}
-          {ready && (reconnect || (!isDefault && onMakeDefault)) && (
+          {ready && ((reconnect && !signInBroken) || (!isDefault && onMakeDefault)) && (
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2 sm:hidden">
-              {reconnect && (
-                <button
-                  type="button"
-                  onClick={reconnect.onOpen}
-                  className="focus-ring text-muted-foreground hover:text-foreground rounded-sm text-xs underline-offset-2 transition-colors hover:underline"
-                  data-testid={`runtime-${RECONNECT_TRIGGERS[reconnect.kind].id}-compact-${type}`}
-                >
-                  {RECONNECT_TRIGGERS[reconnect.kind].label}
-                </button>
-              )}
+              {!signInBroken && compactReconnect}
               {!isDefault && onMakeDefault && (
                 <button
                   type="button"
                   onClick={onMakeDefault}
-                  className="focus-ring text-muted-foreground hover:text-foreground rounded-sm text-xs underline-offset-2 transition-colors hover:underline"
+                  className={cn(
+                    TOUCH_HIT_AREA,
+                    'focus-ring text-muted-foreground hover:text-foreground rounded-sm text-xs underline-offset-2 transition-colors hover:underline'
+                  )}
                   data-testid={`runtime-make-default-compact-${type}`}
                 >
                   Make default

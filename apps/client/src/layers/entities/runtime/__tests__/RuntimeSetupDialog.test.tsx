@@ -195,9 +195,9 @@ function reconnectSlotStub({ type, connect, onConnected }: RuntimeConnectSlotPro
 }
 
 describe('RuntimeSetupPanel — ready-state reconnect (DOR-438)', () => {
-  it('offers a quiet Fix sign-in on a ready login runtime and reveals the login flow', async () => {
+  it('offers a quiet Sign in again on a ready login runtime and reveals the login flow', async () => {
     // Purpose: a ready credential can still be stale, so a ready login runtime keeps a calm
-    // reconnect path — the Ready badge stays, a small Fix sign-in link expands the SAME login
+    // reconnect path — the Ready badge stays, a small Sign in again link expands the SAME login
     // connect flow, and Cancel restores the calm.
     const user = userEvent.setup();
     renderPanel(
@@ -214,8 +214,10 @@ describe('RuntimeSetupPanel — ready-state reconnect (DOR-438)', () => {
     expect(within(section).getByText('Ready')).toBeInTheDocument();
     expect(within(section).queryByTestId('reconnect-slot-claude-code')).not.toBeInTheDocument();
 
-    // The quiet affordance expands the injected login flow.
-    await user.click(within(section).getByTestId('runtime-reconnect-claude-code'));
+    // The quiet affordance expands the injected login flow. Beside Ready it never says "Fix".
+    const trigger = within(section).getByTestId('runtime-reconnect-claude-code');
+    expect(trigger).toHaveTextContent('Sign in again');
+    await user.click(trigger);
     expect(within(section).getByTestId('reconnect-slot-claude-code')).toBeInTheDocument();
     expect(within(section).getByTestId('reconnect-slot-kind-claude-code')).toHaveTextContent(
       'login'

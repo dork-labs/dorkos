@@ -7,7 +7,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ModelOption } from '@dorkos/shared/types';
 import type { SystemRequirements } from '@dorkos/shared/agent-runtime';
 import { createMockTransport } from '@dorkos/test-utils/mock-factories';
-import { TransportProvider } from '@/layers/shared/model';
+import { EventStreamProvider, TransportProvider } from '@/layers/shared/model';
 import { RuntimeCard, type RuntimeCardProps } from '../RuntimeCard';
 
 beforeAll(() => {
@@ -160,18 +160,13 @@ function renderCard(
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false, gcTime: 0 }, mutations: { retry: false } },
   });
+  const given = { isDefault: false, trustStop: null, onChangeTrustStop, onMakeDefault, ...props };
   render(
     <QueryClientProvider client={queryClient}>
       <TransportProvider transport={transport}>
-        <RuntimeCard
-          type="codex"
-          isDefault={false}
-          trustStop={null}
-          globalStop="ask"
-          onChangeTrustStop={onChangeTrustStop}
-          onMakeDefault={onMakeDefault}
-          {...props}
-        />
+        <EventStreamProvider>
+          <RuntimeCard type="codex" globalStop="ask" {...given} />
+        </EventStreamProvider>
       </TransportProvider>
     </QueryClientProvider>
   );

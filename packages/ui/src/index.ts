@@ -23,6 +23,7 @@ export {
   TOUCH_TARGET_MIN_H,
   TOUCH_TARGET_RESPONSIVE_H,
   TOUCH_TARGET_RESPONSIVE_SIZE,
+  TOUCH_HIT_AREA,
 } from './touch-target.js';
 export { Textarea } from './textarea.js';
 export { Checkbox } from './checkbox.js';

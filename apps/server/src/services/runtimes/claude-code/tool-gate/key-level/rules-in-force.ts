@@ -20,7 +20,8 @@ import {
   PERMISSION_RULES_ACK_TIMEOUT_MS,
   requestWithinBound,
 } from '../../sessions/bounded-control.js';
-import { editTargetOf, reachesFiles, ruleMayAllowCall, runsShell } from '../folder-rule-match.js';
+import { editTargetOf, reachesFiles, ruleWordsMayFit, runsShell } from '../folder-rule-match.js';
+import { ruleMayAllowCall } from '../folder-rules/folder-rule-call.js';
 import { inside, type ReadFolders } from '../held-turn-reads.js';
 
 /** What the model is told when a key's level puts a call to a person. */
@@ -48,6 +49,8 @@ interface RuledCall {
   input: Record<string, unknown>;
   /** Whether a helper makes it. */
   byHelper: boolean;
+  /** Where its shell stands now. */
+  runsIn: string;
 }
 
 /** One hook Claude Code holds, as its listing names it. */
@@ -150,16 +153,20 @@ async function rulesInForce(
  */
 export async function ruleMightRun(
   session: LiveRules,
-  { toolName, input, byHelper }: RuledCall,
+  { toolName, input, byHelper, runsIn }: RuledCall,
   folders: ReadFolders
 ): Promise<boolean> {
   if (byHelper) return true;
   try {
     const { rules, workspaceDirectories } = await rulesInForce(session);
+    const call = { toolName, input, runsIn: [folders.cwd, runsIn] };
     if (
       rules.some(
         ({ behavior, notInEffect, rule }) =>
-          behavior === 'allow' && !notInEffect && ruleMayAllowCall(rule, toolName, input)
+          behavior === 'allow' &&
+          !notInEffect &&
+          ruleMayAllowCall(rule, call) &&
+          ruleWordsMayFit(rule, input)
       )
     ) {
       return true;

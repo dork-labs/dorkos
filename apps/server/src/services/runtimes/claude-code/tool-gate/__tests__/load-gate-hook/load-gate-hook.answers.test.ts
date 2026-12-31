@@ -36,6 +36,7 @@ describe('every answer is no answer', () => {
       occupy: vi.fn(() => null),
       waitWhileBusy: vi.fn(async () => {}),
       waitingJobs: () => [],
+      lineJobs: () => [],
       letThrough: () => 'not-found',
       markUrgent: () => 'not-found',
       moveToFront: () => 'not-found',

@@ -365,7 +365,7 @@ export async function delegateRuntimeLogin(
         ? confirmInFlow(signedInAccount(type, deps.accountRoot))
         : undefined;
     if (confirmed && !confirmed.ok) return confirmed;
-    if (result.ok) noteSigninRepaired(type, signedInAccount(type, deps.accountRoot), 'login');
+    if (result.ok) noteLoginLanded(type, deps.accountRoot);
     return confirmed ?? result;
   })();
 
@@ -377,6 +377,17 @@ export async function delegateRuntimeLogin(
     // — so a login that never completed cannot wedge the runtime forever.
     inFlightLogins.delete(type);
   }
+}
+
+/**
+ * End a standing "sign-in stopped working" condition: the vendor's own CLI just
+ * wrote a working credential, from a browser login or a pasted key.
+ *
+ * @param type - Runtime type the credential is for.
+ * @param accountRoot - The caller's explicit pin, when it had one.
+ */
+export function noteLoginLanded(type: string, accountRoot?: string): void {
+  noteSigninRepaired(type, signedInAccount(type, accountRoot), 'login');
 }
 
 /**

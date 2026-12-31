@@ -112,7 +112,7 @@ export interface LivenessChange {
  * path's stdin hold and the stall watchdog count only agents, while the warm
  * quiet predicate counts all three (spec `warm-process-lifecycle` D1, widened to
  * shells by DOR-2065). An unrecognised `task_type` counts as
- * `other` on purpose — a Monitor, or whatever the CLI ships next, is work
+ * `other` on purpose — a Workflow, or whatever the CLI ships next, is work
  * somebody would be upset to lose, and guessing "harmless" about a type nobody
  * has watched is the guess that throws work away.
  */
@@ -120,7 +120,9 @@ export interface LiveTaskCounts {
   /** `local_agent` — a background subagent. Holds the process. */
   agents: number;
   /**
-   * `local_bash` — a background shell. Holds a warm process (DOR-2065); never
+   * `local_bash` — a background shell, or a Monitor's command: the CLI stamps
+   * both the same (`sessions/__tests__/background-shell-types.binary.test.ts`).
+   * Holds a warm process (DOR-2065); never
    * holds the resume path's stdin, where the CLI ends shells itself at EOF.
    */
   shells: number;

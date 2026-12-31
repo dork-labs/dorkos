@@ -94,6 +94,8 @@ export function McpAppFrame({
   // bridge, and only then does the srcdoc load — so a fast app that posts
   // ui/initialize on its first script tick can never beat the listener.
   const [attachedDoc, setAttachedDoc] = useState<string | undefined>(undefined);
+  // The document that has finished loading, not the blank one before it.
+  const [loadedDoc, setLoadedDoc] = useState<string | undefined>(undefined);
 
   useEffect(() => {
     const iframe = iframeRef.current;
@@ -143,6 +145,8 @@ export function McpAppFrame({
         {...(allow ? { allow } : {})}
         // Loads only after the bridge listener is attached (see attachedDoc).
         srcDoc={attachedDoc}
+        onLoad={() => setLoadedDoc(attachedDoc)}
+        data-print-source={(loadedDoc !== undefined && loadedDoc === attachedDoc) || undefined}
         className="bg-background h-full w-full border-0"
       />
       <LinkSafetyModal

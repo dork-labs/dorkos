@@ -15,6 +15,9 @@ describe('CLI dispatch preserves unrelated settings', () => {
     ['--port', '4899', 'not-a-command'],
     ['--version'],
     ['--port', '4899', 'capabilities'],
+    ['sign-in', 'status'],
+    ['sign-out', 'now'],
+    ['computer', 'nope'],
   ])('does not initialize storage for %j', (...args) => {
     const home = mkdtempSync(path.join(os.tmpdir(), 'dorkos-dispatch-'));
     try {
@@ -41,6 +44,9 @@ describe('CLI dispatch preserves unrelated settings', () => {
       expect(result.stderr).not.toContain('Corrupt config');
       if (args.includes('capabilities'))
         expect(result.stderr).toContain('Place the command before global options');
+      // A first word the command line knows gets that command's own usage line.
+      else if (['sign-in', 'sign-out', 'computer'].includes(args[0]))
+        expect(result.stderr).toContain(`Usage: dorkos ${args[0]}`);
       else if (args[0] !== '--version')
         expect(result.stderr).toContain('Unknown command: not-a-command');
       expect(readFileSync(config, 'utf8')).toBe(original);

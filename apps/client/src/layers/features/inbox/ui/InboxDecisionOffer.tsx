@@ -20,7 +20,10 @@ export function InboxDecisionOffer({ offer }: { offer: InboxDecisionOfferProps }
       data-slot="inbox-decision-follow-up"
       className={cn(
         'bg-status-success-bg text-status-success-fg border-status-success-border mx-2 mb-1.5 ml-9 flex justify-between gap-2 rounded-md border px-2.5 py-1.5 text-xs',
-        remote ? 'flex-col items-stretch sm:flex-row sm:items-center' : 'items-center'
+        // On a phone the buttons go under the text, so it keeps the full width.
+        remote
+          ? 'flex-col items-stretch sm:flex-row sm:items-center'
+          : 'max-md:flex-col md:items-center'
       )}
     >
       <div className="min-w-0 break-words">
@@ -28,7 +31,12 @@ export function InboxDecisionOffer({ offer }: { offer: InboxDecisionOfferProps }
         {offer.requestCode && <RequestCode code={offer.requestCode} />}
         <ApprovalAnswerNote context={offer.answerContext} />
       </div>
-      <span className={cn('flex shrink-0 items-center gap-1', remote && 'w-full sm:w-auto')}>
+      <span
+        className={cn(
+          'flex shrink-0 items-center gap-1',
+          remote ? 'w-full sm:w-auto' : 'max-md:justify-end'
+        )}
+      >
         <Button
           type="button"
           variant="secondary"
@@ -36,7 +44,7 @@ export function InboxDecisionOffer({ offer }: { offer: InboxDecisionOfferProps }
           responsive={false}
           disabled={offer.pending}
           aria-busy={offer.pending || undefined}
-          className={remote ? 'min-h-11 flex-1 sm:min-h-0 sm:flex-initial' : undefined}
+          className={remote ? 'min-h-11 flex-1 sm:min-h-0 sm:flex-initial' : 'max-md:h-9'}
           onClick={offer.onAccept}
         >
           Always do this
@@ -52,7 +60,7 @@ export function InboxDecisionOffer({ offer }: { offer: InboxDecisionOfferProps }
           onClick={offer.onDismiss}
           className={cn(
             'text-muted-foreground',
-            remote && 'min-h-11 flex-1 sm:min-h-0 sm:flex-initial'
+            remote ? 'min-h-11 flex-1 sm:min-h-0 sm:flex-initial' : 'max-md:h-9'
           )}
         >
           No thanks

@@ -58,6 +58,7 @@ import {
   useRuntimeReadiness,
   useRuntimeRequirements,
 } from '@/layers/entities/runtime';
+import { useSigninBroken } from '@/layers/entities/notifications';
 import { modelsQueryOptions } from '@/layers/entities/session';
 // UI composition across sibling features, which the layer rule allows: there is
 // exactly one connect flow and one power-source wording in the product, and this
@@ -122,20 +123,26 @@ interface CardReconnect {
  *
  * `Ready` is a fingerprint check — it cannot see a stale key or an expired host
  * login — so a connected runtime keeps a small way to redo it. OpenCode with no
- * DorkOS provider on record has nothing for the picker to change FROM, and a
- * runtime outside the three we know how to sign in to would get a flow that
- * cannot work; both answer `null` rather than a misleading affordance.
+ * DorkOS provider on record has nothing for the picker to change FROM, unless its
+ * own sign-in failed: then picking a source is the way out. A runtime outside the
+ * three we know how to sign in to would get a flow that cannot work. Both answer
+ * `null` rather than a misleading affordance.
  *
  * @param type - Runtime type id.
  * @param provider - The provider `GET /api/system/requirements` reports, if any.
+ * @param signInBroken - Whether the sign-in new chats would use has failed.
  */
-function selectReconnect(type: string, provider: string | undefined): CardReconnect | null {
+function selectReconnect(
+  type: string,
+  provider: string | undefined,
+  signInBroken: boolean
+): CardReconnect | null {
   if (runtimeAuthConnectKind(type) === 'provider-picker') {
-    if (!provider) return null;
+    if (!provider && !signInBroken) return null;
     return {
       kind: 'provider-picker',
       connect: { kind: 'provider-picker', label: 'Change power source' },
-      currentProvider: provider,
+      ...(provider ? { currentProvider: provider } : {}),
     };
   }
   if (!(PRIMARY_RUNTIME_TYPES as readonly string[]).includes(type)) return null;
@@ -209,6 +216,8 @@ export function RuntimeCard({
   // Null nearly always: only a credential that reports a real deadline, close
   // enough to act on, says anything here.
   const expiringSignIn = selectExpiringSignIn(requirements, type);
+  // Ready can't see a sign-in that failed mid-turn; the Inbox's record can.
+  const signInBroken = useSigninBroken(type, type === 'claude-code' ? resolvedAccount : undefined);
 
   // Late, and only when there is a question to answer: an open card offers a
   // model picker, and a collapsed one with a model set needs the catalog to name
@@ -341,7 +350,7 @@ export function RuntimeCard({
       </div>
     ) : null;
 
-  const reconnect = ready ? selectReconnect(type, requirementsEntry?.provider) : null;
+  const reconnect = ready ? selectReconnect(type, requirementsEntry?.provider, signInBroken) : null;
   // A requirements refetch that drops this runtime out of ready closes the panel
   // with it, so a later return to ready shows the settled header rather than a
   // flow that opened itself.
@@ -418,6 +427,7 @@ export function RuntimeCard({
         onToggleExpanded={() => setExpanded((open) => !open)}
         summary={summary}
         {...(expiringSignIn ? { expiringSignIn } : {})}
+        signInBroken={signInBroken}
         connectSlot={connectSlot}
         {...(reconnect && !reconnecting
           ? { reconnect: { kind: reconnect.kind, onOpen: () => setReconnecting(true) } }

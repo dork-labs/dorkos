@@ -576,9 +576,9 @@ try:
 
         h = new_home('owner')
         pw = hashlib.sha256(os.urandom(32)).hexdigest()
-        r = sh(['node', str(NEW['cli']), 'auth', 'enable', '--email', 'qa-owner@example.invalid', '--password', pw], env=env(h), timeout=120)
-        made = 'Owner account created' in (r.stdout + r.stderr)
-        if not made: row(False, 'owner-setup', f'auth enable exit {r.returncode}: {(r.stdout + r.stderr).strip()[-200:]}')
+        r = sh(['node', str(NEW['cli']), 'computer', 'password', 'set', '--email', 'qa-owner@example.invalid', '--password', pw], env=env(h), timeout=120)
+        made = 'Computer password set' in (r.stdout + r.stderr)
+        if not made: row(False, 'owner-setup', f'computer password set exit {r.returncode}: {(r.stdout + r.stderr).strip()[-200:]}')
         for signin in (False, True):
             cp = h / 'config.json'; cfg = json.loads(cp.read_text()) if cp.exists() else {}
             cfg.setdefault('auth', {})['enabled'] = signin; cp.write_text(json.dumps(cfg, indent=2))

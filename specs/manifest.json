@@ -2657,6 +2657,20 @@
       "title": "Approve a device at the Mac: one typed code, confirmed with Touch ID, and one Your devices screen",
       "created": "2026-12-30",
       "status": "draft"
+    },
+    {
+      "id": "261231-065720",
+      "slug": "sign-in-words",
+      "title": "Sign-in words: one name for each sign-in thing in the app, the guides and the command line",
+      "created": "2026-12-30",
+      "status": "draft"
+    },
+    {
+      "id": "261231-043224",
+      "slug": "manage-a-space-from-the-app",
+      "title": "Manage a space from the app: where each of the 69 gaps between the Spaces pages and the app goes, in thirteen build steps",
+      "created": "2026-12-30",
+      "status": "draft"
     }
   ]
 }

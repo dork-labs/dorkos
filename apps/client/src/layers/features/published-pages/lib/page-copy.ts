@@ -105,12 +105,21 @@ export const NO_ANSWER = 'DorkOS Publish didn’t answer. Try again in a minute.
  * @param error - What the call threw.
  */
 export function unavailableText(error: unknown): string | null {
+  const reason = unavailableReason(error);
+  return reason === null ? null : (UNAVAILABLE[reason] ?? UNAVAILABLE.no_account);
+}
+
+/**
+ * Which `publishing_unavailable` refusal this is (`no_account`, `plan_required`…),
+ * `''` when the server named none, or `null` for any other failure.
+ *
+ * @param error - What the call threw.
+ */
+export function unavailableReason(error: unknown): string | null {
   const details = responseErrorDetails(error);
   if (details?.code !== 'publishing_unavailable') return null;
   const body = details.body;
-  const reason =
-    body !== null && typeof body === 'object' && 'reason' in body ? String(body.reason) : '';
-  return UNAVAILABLE[reason] ?? UNAVAILABLE.no_account;
+  return body !== null && typeof body === 'object' && 'reason' in body ? String(body.reason) : '';
 }
 
 /** What the screen says when all of Published pages, or just this action in it, is Blocked. */

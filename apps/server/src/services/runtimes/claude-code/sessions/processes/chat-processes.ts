@@ -48,6 +48,16 @@ export function holdChatProcess(session: AgentSession, pid: number | undefined):
 }
 
 /**
+ * The pids running a session now, by number alone: enough to look for a job
+ * under them, never enough to signal one ({@link chatProcessesOf}).
+ *
+ * @param session - The session.
+ */
+export function chatPidsOf(session: AgentSession): readonly number[] {
+  return [...(pidsOf.get(session) ?? [])];
+}
+
+/**
  * The session's own processes, or `undefined` when one may run that cannot be
  * named: a turn on the resume path, whose process the SDK starts itself, one
  * still booting, or one whose start time was never read.

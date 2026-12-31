@@ -14,6 +14,7 @@ import type { CanUseTool, Options, PermissionResult, Query } from '@anthropic-ai
 import type { TurnPermissionCeiling } from '@dorkos/shared/agent-runtime';
 import type { StreamEvent } from '@dorkos/shared/types';
 import { withKeyRecord } from '@dorkos/shared/permission-semantics';
+import { LOWEST_LEVEL } from '../../../../../../lib/program-reach/program-reach.js';
 import { heldTestTurn } from '../../../../../../__tests__/setup/turn-rules-wiring.js';
 import {
   BINARY,
@@ -40,6 +41,8 @@ const LINK: ToolCall = { name: 'Bash', input: { command: COMMAND } };
 const ASK_FIRST: TurnPermissionCeiling = withKeyRecord({ asks: 'always', reach: 'edit' });
 const FULL: TurnPermissionCeiling = withKeyRecord({ asks: 'never', reach: 'everything' });
 const ACT: TurnPermissionCeiling = withKeyRecord({ asks: 'when-risky', reach: 'edit' });
+/** What work gets when its caller can't be identified. */
+const UNKNOWN_CALLER: TurnPermissionCeiling = withKeyRecord(LOWEST_LEVEL);
 
 let root: string;
 let folder: string;
@@ -357,6 +360,51 @@ describe.skipIf(BINARY === null)('a limited key’s level, on the real Claude Co
       expect(await turn('default', free, '/stated')).toMatchObject({ ran: true, told: [] });
     }
   }, 60_000);
+
+  it.each([...LEVELS, ['Unknown caller', 'default', UNKNOWN_CALLER] as const])(
+    '%s: reads tool families the way Claude Code does',
+    async (_name, mode, ceiling) => {
+      const outside = path.join(root, 'outside');
+      fs.mkdirSync(outside);
+      const WORD = 'made-up-word';
+      for (const dir of [folder, outside]) fs.writeFileSync(path.join(dir, 'notes.md'), WORD);
+      const tools = ['Read', 'Grep', 'Glob'];
+      const RAN = { asked: [], read: 3 };
+      const ASKED = { asked: tools, read: 0 };
+      /** Read, search and list `dir` under one rule: what was asked, and how many reads ran. */
+      const reads = async (rule: string, dir: string, who?: TurnPermissionCeiling) => {
+        allow(path.join(root, 'account', 'settings.json'), [rule]);
+        await model.close();
+        model = await fakeModel([
+          { name: 'Read', input: { file_path: path.join(dir, 'notes.md') } },
+          { name: 'Grep', input: { pattern: WORD, path: dir, output_mode: 'files_with_matches' } },
+          { name: 'Glob', input: { pattern: '*.md', path: dir } },
+        ]);
+        const { asked } = await turn(mode, who, undefined, { tools });
+        const { messages } = JSON.parse(MODEL_BODIES.at(-1)!) as {
+          messages: { content: unknown }[];
+        };
+        const results = messages
+          .flatMap(({ content }) => (Array.isArray(content) ? content : []))
+          .filter(({ type, is_error }) => type === 'tool_result' && !is_error);
+        return { asked, read: results.length };
+      };
+      const named = `Edit(/${outside}/**)`;
+      for (const free of [undefined, FULL]) {
+        expect(await reads(named, outside, free)).toEqual(RAN);
+        expect(await reads(named, folder, free)).toEqual(RAN);
+      }
+      expect(await reads(named, outside, ceiling)).toEqual(ASKED);
+      expect(await reads(named, folder, ceiling)).toEqual(RAN);
+      // A rule for every edit opens no read, so Claude Code asks by itself.
+      for (const rule of ['Edit', 'Edit(**)']) {
+        for (const who of [undefined, FULL, ceiling]) {
+          expect(await reads(rule, outside, who), rule).toEqual(ASKED);
+        }
+      }
+    },
+    120_000
+  );
 
   it('Act still runs a command Act runs by itself', async () => {
     allow(path.join(folder, '.claude', 'settings.local.json'), ['Bash(npm:*)']);

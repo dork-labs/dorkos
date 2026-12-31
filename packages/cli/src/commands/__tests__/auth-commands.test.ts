@@ -215,7 +215,9 @@ describe('auth-commands', () => {
       });
 
       expect(code).toBe(1);
-      expect(second.errors.some((e) => e.includes('already exists'))).toBe(true);
+      expect(second.errors).toEqual([
+        'This computer already has an owner. To choose a new password, run: dorkos computer password reset',
+      ]);
       // No second user created, and the second store's config.json was never written.
       expect(db.select().from(user).all()).toHaveLength(1);
       expect(fs.existsSync(path.join(secondDir, 'config.json'))).toBe(false);
@@ -234,7 +236,7 @@ describe('auth-commands', () => {
         io,
       });
       expect(code).toBe(1);
-      expect(errors.some((e) => e.includes('No owner account'))).toBe(true);
+      expect(errors.some((e) => e.includes('dorkos computer password set'))).toBe(true);
     });
 
     it('resets the credential so the owner can sign in with the new password', async () => {
@@ -310,7 +312,7 @@ describe('auth-commands', () => {
       const output = logs.join('\n');
       expect(output).toMatch(/Signed out everywhere/);
       expect(output).toMatch(/up to 5 minutes/);
-      expect(output).toMatch(/API keys keep working/);
+      expect(output).toMatch(/keys keep working/);
       expect(output).toMatch(/shell history/);
     });
 

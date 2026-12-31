@@ -8,6 +8,9 @@ import { responseErrorDetails } from '@/layers/shared/lib';
 import { useTransport } from '@/layers/shared/model';
 import { usePublishedPagesState } from './use-experiment-enabled';
 
+/** TanStack Query key for the person's published pages. Everything read about them sits under it. */
+export const publishedPagesKey = ['published-pages'] as const;
+
 /**
  * Whether published pages can show: the feature is on and DorkOS Publish
  * answers with an account. A room's Pages tab and an agent's Published pages
@@ -19,7 +22,7 @@ export function usePublishedPagesAvailable(): boolean {
   const flag = usePublishedPagesState();
   const probe = useQuery({
     // Under the published pages key, so a change to any page asks again.
-    queryKey: ['published-pages', 'available'],
+    queryKey: [...publishedPagesKey, 'available'],
     queryFn: () => transport.listPages({ limit: 1 }),
     enabled: flag.enabled,
     retry: false,

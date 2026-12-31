@@ -1,5 +1,5 @@
 /**
- * Core logic for the `dorkos auth` subcommands (`enable`, `reset-password`).
+ * Core logic for `dorkos computer password` (`set`, `reset`).
  *
  * These are the pure, dependency-injected handlers: they take an already-built
  * Better Auth instance, the `@dorkos/db` database, a config store, an I/O sink,
@@ -84,23 +84,23 @@ export interface AuthResetPasswordDeps {
   io: CommandIO;
 }
 
-/** Parsed flags for `dorkos auth enable`. */
+/** Parsed flags for `dorkos computer password set`. */
 export interface AuthEnableArgs {
   email?: string;
   password?: string;
   help: boolean;
 }
 
-/** Parsed flags for `dorkos auth reset-password`. */
+/** Parsed flags for `dorkos computer password reset`. */
 export interface AuthResetPasswordArgs {
   password?: string;
   help: boolean;
 }
 
 /**
- * Parse the argv slice after `dorkos auth enable`.
+ * Parse the argv slice after `dorkos computer password set`.
  *
- * @param args - Arguments following the `enable` subcommand.
+ * @param args - Arguments following the `set` subcommand.
  */
 export function parseAuthEnableArgs(args: string[]): AuthEnableArgs {
   const { values } = parseArgs({
@@ -116,9 +116,9 @@ export function parseAuthEnableArgs(args: string[]): AuthEnableArgs {
 }
 
 /**
- * Parse the argv slice after `dorkos auth reset-password`.
+ * Parse the argv slice after `dorkos computer password reset`.
  *
- * @param args - Arguments following the `reset-password` subcommand.
+ * @param args - Arguments following the `reset` subcommand.
  */
 export function parseAuthResetPasswordArgs(args: string[]): AuthResetPasswordArgs {
   const { values } = parseArgs({
@@ -149,14 +149,14 @@ export function createStdinPrompt(raw: string): CredentialPrompt {
   };
 }
 
-/** The owner account, when one exists. */
+/** The owner of this computer's DorkOS, when there is one. */
 interface OwnerRow {
   id: string;
   email: string;
 }
 
 /**
- * Find the owner account in the local database.
+ * Find the owner in the local database.
  *
  * Prefers the user stamped `role: 'owner'`; falls back to the sole user when a
  * single account exists without the stamp (defensive — the P1 instance is
@@ -181,8 +181,8 @@ function errorMessage(err: unknown): string {
 }
 
 /**
- * `dorkos auth enable`: create the owner account, then turn on "Ask for a
- * password on this computer too". Other devices always sign in as the owner.
+ * `dorkos computer password set`: create the owner with a computer password,
+ * then turn on asking for it on this computer too. Other devices always ask.
  *
  * Registration is owner-only: if any user already exists this fails fast
  * without prompting and without writing config. On success it creates the owner
@@ -198,8 +198,10 @@ export async function runAuthEnable(deps: AuthEnableDeps): Promise<number> {
   // Fast-fail before prompting: registration is closed once an owner exists.
   const existing = db.select({ id: user.id }).from(user).limit(1).get();
   if (existing) {
-    io.error('An owner account already exists for this DorkOS instance.');
-    io.error('To reset its password, run: dorkos auth reset-password');
+    io.error(
+      'This computer already has an owner. ' +
+        'To choose a new password, run: dorkos computer password reset'
+    );
     return 1;
   }
 
@@ -224,7 +226,7 @@ export async function runAuthEnable(deps: AuthEnableDeps): Promise<number> {
       body: { name: '', email, password },
     }));
   } catch (err) {
-    io.error(`Could not create the owner account: ${errorMessage(err)}`);
+    io.error(`Could not set the computer password: ${errorMessage(err)}`);
     return 1;
   }
 
@@ -235,7 +237,7 @@ export async function runAuthEnable(deps: AuthEnableDeps): Promise<number> {
   configStore.setDot('auth.enabled', true);
 
   // Sign-up also signs in, and nothing here ever uses that sign-in: kept, it
-  // shows in Signed-in devices as a device nobody holds (DOR-3097). Only that
+  // shows in the owner's devices as one nobody holds (DOR-3097). Only that
   // one ends, through Better Auth, so its own delete hooks run. Best effort:
   // the server sweeps a leftover one on start.
   if (signUpToken) {
@@ -247,14 +249,15 @@ export async function runAuthEnable(deps: AuthEnableDeps): Promise<number> {
     }
   }
 
-  io.log(`Owner account created for ${email}.`);
-  io.log('This computer now asks for a password too. Other devices always do.');
+  // `scripts/release-qa/rows/rows.py` looks for "Computer password set".
+  io.log(`Computer password set for ${email}.`);
+  io.log('This computer now asks for it too. Other devices always do.');
   io.log('Restart any running DorkOS server for the change to take effect.');
   return 0;
 }
 
 /**
- * `dorkos auth reset-password`: set a new password on the owner account and
+ * `dorkos computer password reset`: give the owner a new computer password and
  * end every sign-in made with the old one.
  *
  * Works with no running server and no SMTP: it hashes the new password with the
@@ -269,7 +272,7 @@ export async function runAuthResetPassword(deps: AuthResetPasswordDeps): Promise
 
   const owner = findOwnerUser(db);
   if (!owner) {
-    io.error('No owner account found. Run `dorkos auth enable` first.');
+    io.error('This computer has no owner yet. Run `dorkos computer password set` first.');
     return 1;
   }
 
@@ -311,14 +314,14 @@ export async function runAuthResetPassword(deps: AuthResetPasswordDeps): Promise
   // made with the old one ends here, on every browser and device (DOR-2968).
   const signedOut = db.delete(session).where(eq(session.userId, owner.id)).run().changes;
 
-  io.log(`Password reset for ${owner.email}.`);
+  io.log(`Computer password reset for ${owner.email}.`);
   io.log(
     `Signed out everywhere (${signedOut} ${signedOut === 1 ? 'sign-in' : 'sign-ins'} ended). ` +
-      'Sign in again with the new password.'
+      'Open DorkOS again with the new password.'
   );
   io.log('A running DorkOS closes their open chat streams and terminals within a minute.');
   io.log('What this cannot cut off yet:');
   io.log('  - a window already open may keep working for up to 5 minutes;');
-  io.log('  - API keys keep working. Revoke them in Settings > Login & security.');
+  io.log('  - keys keep working. Revoke them in DorkOS Settings.');
   return 0;
 }

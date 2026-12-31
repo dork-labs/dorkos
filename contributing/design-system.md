@@ -1232,7 +1232,9 @@ Usage:
 
 **Parentheses, not brackets.** `size-(--size-icon-sm)` is Tailwind v4's syntax for "this arbitrary value is a custom property". The v3 spelling `size-[--size-icon-sm]` compiles to `width: --size-icon-sm`, which is not valid CSS — the browser drops it and the icon falls back to its intrinsic 24px. Two files shipped that way until DOR-1750; if an icon looks too big, check the brackets first.
 
-The shared `Button` applies its namespaced `--dui-size-icon-sm` to any `<svg>` a caller hands it unsized, so most icons inside a button need no class at all. Client-owned icon examples above keep the local token names. Every size uses it except the compact `xs` and `icon-xs`, which use `--dui-size-icon-xs`, so their glyphs step from 12px to 15px on a phone with the rest of the icon scale.
+The shared `Button` applies its namespaced `--dui-size-icon-sm` to any `<svg>` a caller hands it unsized, so most icons inside a button need no class at all. Client-owned icon examples above keep the local token names. The compact `xs` and `icon-xs` draw `--dui-size-icon-xs` (12px) from `md` up and `--dui-size-icon-sm` (20px) below it, because 15px is under the floor for a glyph a thumb aims at.
+
+**A small control on a phone gets a 20px glyph and a 44px hit area.** Use `Button` when you can. For a control that must keep a small box, add `TOUCH_HIT_AREA` from `@/layers/shared/ui`: an invisible 44px area centred on it, below `md` only. It needs room, so two areas never overlap: 8px between two 36px buttons, 20px between two 24px ones, and never put it inside a scrolling row, which clips it (use `Chip`).
 
 ### Hover Pattern Mobile Alternatives
 

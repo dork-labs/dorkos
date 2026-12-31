@@ -208,7 +208,7 @@ describe('LoginConnect — Codex (task 2.4)', () => {
   });
 });
 
-describe('LoginConnect — Fix sign-in from Ready (DOR-438)', () => {
+describe('LoginConnect — Sign in again from Ready (DOR-438)', () => {
   const CLAUDE_READY: SystemRequirements = {
     runtimes: {
       'claude-code': {
@@ -220,7 +220,7 @@ describe('LoginConnect — Fix sign-in from Ready (DOR-438)', () => {
 
   it('replaces a stale key from a ready runtime and refetches requirements', async () => {
     // Purpose: "Ready" only fingerprints the credential, so a stale key still
-    // reads Ready. The Fix sign-in affordance reopens the SAME login flow, and
+    // reads Ready. The Sign in again affordance reopens the SAME login flow, and
     // the key path OVERWRITES the stored credential, then invalidates
     // ['requirements'] so readiness is re-checked (no manual "Check again").
     const user = userEvent.setup();
@@ -230,7 +230,7 @@ describe('LoginConnect — Fix sign-in from Ready (DOR-438)', () => {
       storeRuntimeCredential: vi.fn().mockResolvedValue({ ref: 'file:anthropic' }),
     });
 
-    // Ready — the calm state — but a quiet Fix sign-in is offered.
+    // Ready — the calm state — but a quiet Sign in again is offered.
     await screen.findByTestId('runtime-ready-claude-code');
     await user.click(screen.getByTestId('runtime-reconnect-claude-code'));
 
