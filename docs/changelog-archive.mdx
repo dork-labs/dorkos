@@ -1,11 +1,33 @@
 ---
 title: Changelog archive
-description: Older DorkOS releases (v0.1.0 – v0.158.1), aged out of the main changelog.
+description: Older DorkOS releases (v0.1.0 – v0.159.0), aged out of the main changelog.
 ---
 
 Older DorkOS releases, following [Semantic Versioning](https://semver.org/spec/v2.0.0.html). For recent releases see the [Changelog](/changelog).
 
 Backup names below describe those releases. Newer backups start with `dork-auto-` instead of `dork-`; both forms work with the restore steps. See [database snapshots](/docs/self-hosting/docker#database-snapshots) for both filename forms and how to restore them.
+
+## [0.159.0] - 2026-12-22
+
+### Added
+
+- The audit log now says why a turn was marked as having read words DorkOS can't vouch for: which app, web page, command, folder or message it read, or how the turn started. One line per reason per turn, never the words themselves. Nothing about when DorkOS asks changes.
+- The audit log now says what it cost when a turn read words DorkOS can't vouch for: each action DorkOS refused, and each card it asked you, with your answer. Each line points to the reads that caused it. Nothing about when DorkOS asks changes.
+- DorkOS can keep a list of sources you trust, such as one connected account or one host. When an agent you made reads from one, it doesn't count as outside text, so the agent asks you less. The list starts empty, only you can change it, and each change has an Undo.
+
+### Changed
+
+- When one agent sends a message to another and everything it read came from one connected app, the second agent can now write back to that app without an approval card, if you turned on "Let agents write back without asking" for it. Anything else either agent read still asks first.
+- Agents ask you less often. Reading DorkOS's own lists, such as the actions an agent may take in a connected app, no longer counts as reading outside text. Nor does reading a scheduled run whose chat never read anything from outside, or a canvas document the agent wrote itself before it read anything from outside.
+- When an agent's other chat hands it a post for a room where everyone is on your team, the post goes up within two minutes even if that chat read something from outside your team. Rooms with a guest or a Telegram or Slack connection still wait for the agent's own room chat.
+- When an agent reads another chat, or a list of chat titles, it no longer counts as outside text just for that. It counts only if that chat read something from outside your team. So an agent that reads its teammates' chats asks you less.
+- When an agent tries to change or remove one of its memory notes right after reading words DorkOS can't vouch for, the change is no longer thrown away. It waits, and the agent's next turn that read nothing like that can save it or drop it. A saved change still says it came from that turn.
+- The audit log now shows, for every turn, how many of the agent's memory notes came from a turn that read words DorkOS can't vouch for, and how many memory edits were waiting. It records numbers only, never the notes themselves.
+
+### Fixed
+
+- An agent set to Full through your preset or the default can now edit its own skills and settings, as an agent set to Full by hand already could. You can also keep that level for one agent by picking it on its permissions page.
+- Agents still ask first after reading a scheduled run whose chat is older than DorkOS's record of its turns, and after reading a connected app's action list whose version text reads like a sentence.
 
 ## [0.158.1] - 2026-12-21
 

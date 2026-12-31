@@ -5,6 +5,73 @@ description: All notable changes to DorkOS, following Keep a Changelog format an
 
 All notable changes to DorkOS are documented here. This project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.169.0] - 2026-12-31
+
+### Note for people upgrading
+
+- A script that uses an API key below **Full autonomy** may wait for your approval more often, and a skill or slash command it starts may be refused. If it runs unattended, check it after you update. If you'd trust it to run anything without asking, you can set its key to Full autonomy in Settings → Login & security → Programs.
+- A chat route limited to direct messages answers the direct messages it covers, ahead of a route for every chat. Only that route's agent can start direct chats there, and only if the route allows it. A route for one exact chat still comes first in that chat. If you have one, check that its agent and settings are what you want.
+- A chat route can take direct messages, groups or every kind of chat. A route saved as "Broadcast channel" or "Thread" keeps its setting and gets no messages. The app says so and how to change it. For channels and threads, choose Group. The API refuses `channel` and `thread` on a new route.
+- If the experimental Agent computer stayed on during the update, choose **Stop**, then **Start**. This lets OpenCode commands identify the chat that ran them (DOR-4391).
+- **Agent work a script starts without a key of its own is Read only.** That means a script that uses `MCP_API_KEY` or the local MCP token, or one that sends no key once DorkOS has an owner account. The agent can read and answer. When a skill loads, only the commands in its text that are plain reads run.
+- **That work may wait for you.** When a card shows in its chat in the app, the script's run stays open until you answer.
+- **To let a script do more, give it its own key.** Make a program in Settings → Login & security → Programs and raise its level. Then use its key in the script.
+- **When you use a skill from a device on your own network, only commands in it that are plain reads run, unless the chat is at Full autonomy.** To run the others, turn on "Run agents from this device" for it in Settings → Login & security → Signed-in devices, or use the skill in a new chat on the computer running DorkOS. Some other turns DorkOS limits follow the same rule. The chat tells you when a command didn't run.
+
+### Added
+
+- Agents you made can create and edit Linear issues and comments without asking you each time. It starts off. DorkOS first checks that your issues aren't synced to another app, then shows one card on the Connections page where you can turn it on. Each change shows in Activity, and deleting still asks. Signing in to Linear again turns it off until DorkOS has checked the account again.
+- With it on, when DorkOS can't tell who started an agent's work, it asks once. That yes covers all the Linear issue and comment changes in that piece of work, until the agent finishes or gets a new message. The card says so before you answer.
+- Once an agent has changed Linear this way, reading any connected Linear account counts as outside text, even one on your trusted list, so agents may ask you more often about other things. Turning it off doesn't undo that. Your trusted sources list says so.
+- More actions in Settings → Permissions can be set to Allow, such as changing which model an agent runs on, changing its safety boundaries or running a package from a folder. Only you can choose Allow for those; an agent can't. Moving an agent to another account still asks. Switching to a Shape and an extension's delete tools stay at Block and Ask
+- If you host spaces, `POST /api/v1/host/accounts/lookup` also takes `{ communityId, memberId }`, so you can find an account when all you know is its membership. It needs `accounts:close`, and every answered lookup is logged
+- The DorkOS menu in your Mac menu bar or Windows tray now names the chats waiting on you. Click one to open it
+- In a space, each flagged message shows its ID, with a copy button
+- Save an open document, page or mini app as a PDF in the desktop app. Open the "…" menu at the top of the right panel and pick "Save as PDF…". Documents always save as dark text on white. In a page or mini app, parts that scroll inside it may be cut off.
+
+### Changed
+
+- If you had set one of those actions to Allowed before, it goes back to Ask once when you update, because it was still asking you. Choose Allow again if you want it. Settings → Permissions shows the change
+- Running a package from a folder and switching to a Shape now follow Tools & packages, so blocking that area blocks them too
+- Activity shows at most three lines an hour for a package whose automatic commands keep changing, then one line that counts the rest
+- If you host spaces, the takedown form starts with no reason chosen. Each reason says whether a copy is kept and who is told
+- Mac notifications from the same chat now stack together, and a request leads with the agent's name. After you restart DorkOS, clicking an old notification still opens the right chat, and ones you've already dealt with go away
+- DorkOS now saves where a chat's outside text came from. An action you set to Allow gives the same answer in that chat after a restart, and in a chat that carries it on
+- The saved record of where a chat's outside text came from now goes along with schedules, to-dos, heartbeats and messages between agents. An action you set to Allow can still ask in the chats they reach
+- Sign in to your DorkOS account with `dorkos sign-in`, check it with `dorkos sign-in --status` and sign out with `dorkos sign-out`. Set or reset the password DorkOS asks for on your computer with `dorkos computer password set` and `dorkos computer password reset`. The old `dorkos cloud` and `dorkos auth` commands still work and tell you the new name
+- A message a program sends with an API key below Full autonomy now waits until a turn you started ends. This includes a key with **Trust its words** on. It can still join a turn an API key started
+
+### Fixed
+
+- With "Let agents write back without asking" on, an agent that read only one Linear account can now update that account without a card when Outside text is set to Flag only or Don't ask. Before, only Ask first skipped the card. Cards can still show, for example if the agent has several chats.
+- Setting `telemetry.usage`, `telemetry.heartbeat` or `telemetry.install` to `false` in `config.json` now stops that data from being sent, even if you never made a choice about sharing. Before, DorkOS ignored it until you did.
+- If you never made a choice, sharing stops when you update, and DorkOS tells you about it once more before it starts again. If you had set one of these to `false` in the file, set it again after you update, because DorkOS can't tell it from its own old default.
+- Docker: if DorkOS was sharing from your container and you never made a choice, sharing stays off after the update until you turn it on with `dorkos telemetry enable --channel <name>`, or see the card in the app while signed in as the owner.
+- If `config.json` is damaged so badly that DorkOS can't read it, usage-data sharing is off until you choose again.
+- A notice printed in an agent's shell no longer counts as you having seen it.
+- When a chat that started in Telegram or Slack moves to a new chat, agents may ask you before sending something it passed on outside DorkOS.
+- When you fork a chat that started in Telegram or Slack, agents may ask you before sending something from the copy outside DorkOS.
+- Read plain shell commands more precisely before running them without asking
+- Only a person can turn sharing on with `dorkos telemetry enable`. An agent that runs it is refused, and can still turn sharing off or check its status.
+- `dorkos telemetry enable` and `dorkos telemetry disable` now leave a record in your audit log and Activity.
+- When Published pages can’t load, it now gives you the next step: link an account, open your account or try again.
+- Activity shows times the way you read them and no longer says an agent’s name twice. On a phone, long entries wrap instead of being cut off.
+- A runtime whose sign-in failed says “Sign-in needs fixing” instead of “Ready”, with a button to fix it.
+- In a Codex chat, start a request with `/codex-helpers` to use helpers with setup folders protected from the start. This turn can use at most Workspace write. Your chat keeps its usual setting.
+- Show missing OpenCode helper actions under the right agent on the Activity page (DOR-3609).
+- Small buttons, switches, filters and info marks are easier to tap on a phone, and their icons are bigger. This covers the Inbox, Connections, Settings and filter bars.
+- On a phone, the Inbox’s yes and no buttons now sit under the text, so words no longer break in half.
+- While you write what needs to change, the Inbox’s yes button is off, so you can’t approve by mistake.
+- Group tools the same way Claude Code does
+- A chat with a background job waiting for its turn, or already running, is no longer the first one closed when another chat needs room. Before, the job stopped with the chat and had to start again at the back of the line
+- On macOS, OpenCode now checks again if macOS briefly blocks confirmation that it stopped (DOR-5259).
+- Activity now tells you to keep Claude Code account folders outside the Codex home without suggesting that Codex might fail to start (DOR-3963).
+- Codex keeps project settings protected on a Mac while you edit ordinary files (DOR-3781).
+- Claude Code and OpenCode skip project instructions inside linked folders (DOR-4405).
+- Doe keeps your latest model choice if you change it while a chat starts (DOR-1692).
+- When an agent prepares a chat, the new chat keeps any tighter limits the original chat receives before it starts. If the caller disconnects during the final checks, DorkOS cancels the pending start. Once DorkOS commits to starting the chat, a disconnect leaves it running.
+- Stop OpenCode on Linux and macOS agent computers if DorkOS exits unexpectedly (DOR-5259).
+
 ## [0.168.0] - 2026-12-30
 
 ### Note for people upgrading
@@ -623,26 +690,4 @@ All notable changes to DorkOS are documented here. This project follows [Semanti
 - Hardening for turns an agent picks up on its own after DorkOS restarts.
 - Hardening for turns an agent starts on its own, such as when a task it left running finishes.
 
-## [0.159.0] - 2026-12-22
-
-### Added
-
-- The audit log now says why a turn was marked as having read words DorkOS can't vouch for: which app, web page, command, folder or message it read, or how the turn started. One line per reason per turn, never the words themselves. Nothing about when DorkOS asks changes.
-- The audit log now says what it cost when a turn read words DorkOS can't vouch for: each action DorkOS refused, and each card it asked you, with your answer. Each line points to the reads that caused it. Nothing about when DorkOS asks changes.
-- DorkOS can keep a list of sources you trust, such as one connected account or one host. When an agent you made reads from one, it doesn't count as outside text, so the agent asks you less. The list starts empty, only you can change it, and each change has an Undo.
-
-### Changed
-
-- When one agent sends a message to another and everything it read came from one connected app, the second agent can now write back to that app without an approval card, if you turned on "Let agents write back without asking" for it. Anything else either agent read still asks first.
-- Agents ask you less often. Reading DorkOS's own lists, such as the actions an agent may take in a connected app, no longer counts as reading outside text. Nor does reading a scheduled run whose chat never read anything from outside, or a canvas document the agent wrote itself before it read anything from outside.
-- When an agent's other chat hands it a post for a room where everyone is on your team, the post goes up within two minutes even if that chat read something from outside your team. Rooms with a guest or a Telegram or Slack connection still wait for the agent's own room chat.
-- When an agent reads another chat, or a list of chat titles, it no longer counts as outside text just for that. It counts only if that chat read something from outside your team. So an agent that reads its teammates' chats asks you less.
-- When an agent tries to change or remove one of its memory notes right after reading words DorkOS can't vouch for, the change is no longer thrown away. It waits, and the agent's next turn that read nothing like that can save it or drop it. A saved change still says it came from that turn.
-- The audit log now shows, for every turn, how many of the agent's memory notes came from a turn that read words DorkOS can't vouch for, and how many memory edits were waiting. It records numbers only, never the notes themselves.
-
-### Fixed
-
-- An agent set to Full through your preset or the default can now edit its own skills and settings, as an agent set to Full by hand already could. You can also keep that level for one agent by picking it on its permissions page.
-- Agents still ask first after reading a scheduled run whose chat is older than DorkOS's record of its turns, and after reading a connected app's action list whose version text reads like a sentence.
-
-Older releases (v0.1.0 – v0.158.1) live in the [Changelog archive](/docs/changelog-archive).
+Older releases (v0.1.0 – v0.159.0) live in the [Changelog archive](/docs/changelog-archive).
