@@ -33,9 +33,8 @@ export function prepareDoeChoice(
   }
   if (snapshot?.model != null && snapshot.model !== durable && snapshot.attempt) throw changed();
 
-  function rememberOwned(owner: NonNullable<Snapshot>, model: string) {
-    // The settings row owns the choice. Mirror its winning write in Doe's separate store.
-    if (!owner.replaceIfCurrent(model)) throw changed();
+  // The settings row owns the choice. Mirror only its winning write in Doe's separate store.
+  function mirror(model: string) {
     if (!host.sessions.update(id, { model })) throw changed();
     host.settingsRevision.set(id, (host.settingsRevision.get(id) ?? 0) + 1);
     expected = model;
@@ -46,7 +45,10 @@ export function prepareDoeChoice(
   async function remember(model: string) {
     if (temporary) return;
     check();
-    if (snapshot) return rememberOwned(snapshot, model);
+    if (snapshot) {
+      if (!snapshot.replaceIfCurrent(model)) throw changed();
+      return mirror(model);
+    }
     // A suggestion cannot create a binding or write through a recovery alias.
     if (host.settingsPort?.captureRuntimeModel) return;
     await host.runtime.updateSession(id, { model });
@@ -70,16 +72,21 @@ export function prepareDoeChoice(
       choice.verify();
       // Credentials and protocol setup can yield to a newer selection. Only the
       // first guarded handoff may narrow the picker to the discovered format.
-      if (discovered?.replacement) rememberOwned(snapshot, discovered.replacement);
+      const replacement = discovered?.replacement;
       // Credits resolve variants to a catalog id. A named profile may instead force
       // its own model, in which case this request cannot prove the saved choice.
-      if (durable !== undefined && selected !== durable) return;
-      establish ??= attempt();
+      const intended = replacement ?? durable;
+      if (intended !== undefined && selected !== intended) return;
+      establish ??= attempt(replacement);
       if (!establish) throw changed();
       if (discovered) {
+        // The choice is durable now. A local store failure must not hide its
+        // notice, and a retry can repair the copy from the same guarded row.
+        discovered.announce();
+        if (replacement !== undefined || (snapshot.model === selected && expected !== selected))
+          mirror(selected);
         host.sessions.setInference(id, discovered.inference);
         check();
-        discovered.announce();
         discovered = undefined;
       }
       if (request.scope !== 'main' || request.purpose !== 'run' || request.modelId !== resolved)
