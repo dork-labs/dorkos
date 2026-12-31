@@ -94,10 +94,12 @@ export interface ExpandDeepGlobsOptions {
   working: readonly string[];
   /** How to scan; the vendored `rg` by default. */
   scanner?: DeepGlobScanner;
+  /** Project settings to keep protected at each base before the first write. */
+  projectSettings?: readonly { path: string }[];
   /** The clock; tests pass their own. */
   now?: () => number;
   /**
-   * Told each base whose globs became exact rules, with the paths they name.
+   * Report scanned matches for each expanded base, excluding absent settings.
    *
    * @param base - The base folder.
    * @param keys - The paths, as written (not as spelled for the profile).
@@ -172,6 +174,23 @@ function exactKeys(
   return keys;
 }
 
+function includeProjectSettings(
+  settings: readonly { path: string }[],
+  base: string,
+  patterns: ReadonlyMap<string, DeepPattern>,
+  keys: Map<string, string[]>
+): boolean {
+  for (const { path: name } of settings) {
+    const pattern = patterns.get(name);
+    if (!pattern) continue;
+    const literal = `${base}/${name}`;
+    const spelled = explicitDenyKeys(literal, pattern.folder);
+    if (!spelled) return false;
+    keys.set(literal, spelled);
+  }
+  return true;
+}
+
 /**
  * Replace each deep deny glob with exact denies for the files it matches.
  * Only on macOS; every other platform keeps the profile as it is.
@@ -203,13 +222,18 @@ export function expandDeepGlobs(
         : new Set<string>();
     const keys = exactKeys(base, files, patterns, tracked);
     if (keys === null) continue;
+    // A project's settings are protected before the first write, even if the
+    // folder is empty. Count these rules against the same Seatbelt budget.
+    // Only matches from the scan belong in the change notification.
+    const observed = new Set(keys.keys());
+    if (!includeProjectSettings(options.projectSettings ?? [], base, byTail, keys)) continue;
     let cost = 0;
     for (const spelled of keys.values()) for (const key of spelled) cost += exactRuleBytes(key);
     if (cost > budget) continue;
     budget -= cost;
     for (const pattern of patterns) for (const key of pattern.keys) delete result[key];
     for (const spelled of keys.values()) for (const key of spelled) result[key] = 'deny';
-    options.onExact?.(base, new Set(keys.keys()));
+    options.onExact?.(base, observed);
   }
   return result;
 }
