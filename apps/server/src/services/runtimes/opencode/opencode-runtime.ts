@@ -110,7 +110,7 @@ import {
   type ApprovalRouting,
 } from './messaging/approvals.js';
 import { OPENCODE_CAPABILITIES, STREAM_LIVE_TIMEOUT_MS } from './runtime-constants.js';
-import { awaitAbortAck, delay } from './messaging/bounded-abort.js';
+import { abortNativeSession, stopOpenCodeSession, delay } from './messaging/bounded-abort.js';
 import {
   publishOpenCodeSessions,
   listOpenCodeSessions,
@@ -582,8 +582,6 @@ export class OpenCodeRuntime implements AgentRuntime {
       controller,
       phase: this.connectorRuntimeTools || this.provider.installedCommands ? 'waiting' : 'setup',
     };
-    this.activeTurns.get(sessionId)?.toolTurn?.close();
-    this.activeTurns.set(sessionId, turn);
     const current = () => this.activeTurns.get(sessionId) === turn && turn.phase === 'running';
     const mode = () => readOpenCodeTurnMode(this.registry, sessionId, opts?.sendPermissionMode);
     const toolTurn = new OpenCodeToolTurnContext(current, mode, opts, controller.signal, sessionId);
@@ -592,7 +590,6 @@ export class OpenCodeRuntime implements AgentRuntime {
       logger.warn('[OpenCodeRuntime] Setup observation unavailable', { sessionId });
     };
     turn.toolTurn = toolTurn;
-    this.settingUp.delete(settingUp);
     let lease: ConnectorTurnLease | undefined;
     let commandRequest: OpenCodeCommandRequest | undefined;
     let connectorInjection: ConnectorRuntimeMcpInjection | undefined;
@@ -616,6 +613,11 @@ export class OpenCodeRuntime implements AgentRuntime {
         turn.phase = 'setup';
       }
 
+      // The lease holder still owns native asks and Stop while another send waits.
+      controller.signal.throwIfAborted();
+      this.activeTurns.get(sessionId)?.toolTurn?.close();
+      this.activeTurns.set(sessionId, turn);
+      this.settingUp.delete(settingUp);
       const meshAgent = opts?.connectorTurn ? registeredAgent() : undefined;
       const opened =
         this.connectorRuntimeTools && meshAgent && agentPath
@@ -681,20 +683,28 @@ export class OpenCodeRuntime implements AgentRuntime {
       controller.signal.throwIfAborted();
 
       this.contextWindows.prefetch(client, directory);
+      let nativeOpen = true;
+      const ownsSession = () =>
+        this.activeTurns.get(sessionId) === turn &&
+        this.mapper.getOpenCodeSessionId(sessionId) === ocSessionId &&
+        this.provider.peekClient() === client;
+      const active = () => nativeOpen && ownsSession();
+      turn.abortNative = async (signal) =>
+        active() && abortNativeSession(client, ocSessionId, signal);
+      const planCurrent = () => this.runsOnCredits() === (plan.mode === 'credits');
       const tap = subscribeOpenCodeTurn(
         this.hub,
         sessionId,
         cwd,
         directory,
         ocSessionId,
-        () => toolTurn.close(),
+        () => {
+          nativeOpen = false;
+          toolTurn.close();
+        },
         () => pluginTurn.atEvent(directory),
-        { signal: controller.signal, activeTurns: this.activeTurns },
-        () =>
-          this.activeTurns.get(sessionId) === turn &&
-          this.mapper.getOpenCodeSessionId(sessionId) === ocSessionId &&
-          this.provider.peekClient() === client &&
-          this.runsOnCredits() === (plan.mode === 'credits'),
+        { signal: controller.signal, activeTurns: this.activeTurns, planCurrent },
+        ownsSession,
         command
       );
       const { queue, ctx } = tap;
@@ -746,6 +756,15 @@ export class OpenCodeRuntime implements AgentRuntime {
         cwd,
         directory,
         permissions: ctx,
+        // Never call interruptQuery here: it would also cancel newer setups for the same chat.
+        automaticReply: {
+          client,
+          ownsSession: active,
+          stop: () => {
+            void this.cancelTurn(sessionId, turn);
+            return stopOpenCodeSession(sessionId, this.type, turn.abortNative!);
+          },
+        },
         protectedRoots: turnProtectedRoots(cwd, agentPath, this.meshCore),
         // A Stop ends a heavy shell job's wait for the machine's line (DOR-4209).
         signal: controller.signal,
@@ -784,6 +803,7 @@ export class OpenCodeRuntime implements AgentRuntime {
     } finally {
       // First, before anything waits: a folder may have gained plugins as the
       // turn ran; restart before any other turn is sent (DOR-4412).
+      this.settingUp.delete(settingUp);
       pluginTurn.afterTurn(directory);
       await releaseCommandRequest(commandRequest);
       toolTurn.close();
@@ -903,7 +923,7 @@ export class OpenCodeRuntime implements AgentRuntime {
    * @inheritdoc
    *
    * Aborts the in-flight turn via `POST /session/{id}/abort`, bounded by
-   * {@link awaitAbortAck} (DOR-1299): a wedged sidecar drops the request the
+   * {@link stopOpenCodeSession} (DOR-1299): a wedged sidecar drops the request the
    * same way an ended stdin drops claude-code's, and nothing then answers it,
    * ever. Past {@link INTERRUPT_ACK_TIMEOUT_MS} this gives up; see
    * {@link INTERRUPT_ACK_TIMEOUT_MS} for why there is nothing session-scoped to
@@ -935,6 +955,15 @@ export class OpenCodeRuntime implements AgentRuntime {
     const turn = this.activeTurns.get(sessionId);
     if (!turn && settingUp.length > 0) return { outcome: 'closed', runtime: this.type };
     if (!turn) return { outcome: 'not-running', reason: 'no-open-turn', runtime: this.type };
+    await this.cancelTurn(sessionId, turn);
+    if (turn.phase !== 'running' || !turn.abortNative) {
+      logger.debug('[OpenCodeRuntime] cancelled turn before sidecar trigger', { sessionId });
+      return { outcome: 'closed', runtime: this.type };
+    }
+    return stopOpenCodeSession(sessionId, this.type, turn.abortNative);
+  }
+
+  private async cancelTurn(sessionId: string, turn: ActiveTurn): Promise<void> {
     turn.controller.abort();
     try {
       await this.revokeConnectorTurn(turn, 'turn_cancelled');
@@ -947,40 +976,6 @@ export class OpenCodeRuntime implements AgentRuntime {
         '[OpenCodeRuntime] connector revocation persistence failed during interrupt; continuing with sidecar abort',
         { sessionId, ...logError(err) }
       );
-    }
-    if (turn.phase !== 'running') {
-      logger.debug('[OpenCodeRuntime] cancelled turn before sidecar trigger', { sessionId });
-      return { outcome: 'closed', runtime: this.type };
-    }
-    const ack = await awaitAbortAck(async () => {
-      const client = await this.provider.getClient(turn.cwd);
-      return (
-        unwrap(await client.session.abort({ path: { id: turn.ocSessionId } }), 'session.abort') ===
-        true
-      );
-    });
-    // The tri-state is worth telling apart in the log: REFUSED means the
-    // sidecar answered and said no (a bug or a race, not a wedge); UNACKED
-    // means the bound itself fired, which is the wedge this whole path
-    // exists for.
-    switch (ack.kind) {
-      case 'settled':
-        if (ack.aborted) {
-          logger.debug('[OpenCodeRuntime] interrupted in-flight turn', { sessionId });
-          return { outcome: 'acked', runtime: this.type };
-        }
-        logger.warn('[OpenCodeRuntime] interrupt returned false', { sessionId });
-        return { outcome: 'unconfirmed', reason: 'runtime-declined', runtime: this.type };
-      case 'refused':
-        // The call itself blew up — the sidecar is down, or the network is. The
-        // turn is untouched and nothing DorkOS did ended it, which is `failed`
-        // rather than `unconfirmed`: this one reads as an error and asks the
-        // person to try again.
-        logger.warn('[OpenCodeRuntime] interrupt call failed', { sessionId });
-        return { outcome: 'failed', reason: 'delivery-failed', runtime: this.type };
-      case 'unacked':
-        logger.warn('[OpenCodeRuntime] interrupt timed out waiting for an ack', { sessionId });
-        return { outcome: 'unconfirmed', reason: 'ack-timeout', runtime: this.type };
     }
   }
 

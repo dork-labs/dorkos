@@ -13,6 +13,12 @@ import os from 'node:os';
 import path from 'node:path';
 import type { HookInput } from '@anthropic-ai/claude-agent-sdk';
 import { afterAll, describe, expect, it, vi } from 'vitest';
+import { noteToolInput, type NativeToolInput } from '../../../opencode/events/permission-input.js';
+import {
+  toolPart,
+  toolStateRunning,
+  toolStatePending,
+} from '../../../opencode/__tests__/opencode-sse-fixtures.js';
 import { mapPermissionAsked } from '../../../opencode/events/session-event-mapper.js';
 import { resolveApprovalDecision as openCodeDecision } from '../../../opencode/messaging/approvals.js';
 import { resolveApprovalDecision } from '../../../shared/policy/approvals.js';
@@ -212,6 +218,14 @@ describe('where an OpenCode `bash` call starts', () => {
 
   it('carries the call’s workdir on its ask, and says nothing when the call wasn’t seen', () => {
     const ask = (input?: Record<string, unknown>, started = input !== undefined) => {
+      const nativeToolInputs = new Map<string, NativeToolInput>();
+      if (input) {
+        const state = started ? toolStateRunning(input) : toolStatePending(input);
+        noteToolInput(
+          nativeToolInputs,
+          toolPart('oc', 'call', 'bash', state, { messageID: 'message' })
+        );
+      }
       const mapped = mapPermissionAsked(
         {
           id: 'ask',
@@ -223,8 +237,7 @@ describe('where an OpenCode `bash` call starts', () => {
         },
         {
           pendingPermissionSessions: new Map(),
-          nativeToolInputs: new Map(input ? [['oc:call', input]] : []),
-          startedToolCalls: new Set(started ? ['oc:call'] : []),
+          nativeToolInputs,
         }
       );
       return JSON.parse((mapped[0]!.data as { input: string }).input) as Record<string, unknown>;
