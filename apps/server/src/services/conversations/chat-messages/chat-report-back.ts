@@ -101,7 +101,7 @@ import {
   type ReportNotice,
   type ReportReason,
 } from './report-back/report-words.js';
-import { deliverReport } from './report-back/deliver-report.js';
+import { deliverReport, parentStaysOn } from './report-back/deliver-report.js';
 import { isBusy, isHolding, stoppedByParent } from './report-back/report-chat-state.js';
 import { HeldWorkWatch, type HeldWatchHooks } from './report-back/held-work-watch.js';
 import { wentToParent } from './report-back/wait-asks.js';
@@ -726,7 +726,8 @@ export class ChatReportBack {
         });
         return true;
       } catch (err) {
-        const wait = this.deps.staysOn?.(parent) ? undefined : DELIVERY_RETRY_MS[attempt];
+        const stays = parentStaysOn(this.deps.staysOn, parent) !== undefined;
+        const wait = stays ? undefined : DELIVERY_RETRY_MS[attempt];
         const fields = { sessionId, parent, reason, attempt: attempt + 1, ...logError(err) };
         if (wait === undefined) {
           logger.error('[chat report-back] gave up on a report; its parent never got it', fields);

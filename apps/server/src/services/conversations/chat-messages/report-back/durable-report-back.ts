@@ -15,7 +15,7 @@ import type {
   TurnWindow,
 } from '../chat-report-back.js';
 import { ChatMessageError } from '../chat-message-error.js';
-import { assertParentTakesTurns } from './deliver-report.js';
+import { assertParentTakesTurns, parentStaysOn } from './deliver-report.js';
 import { cutReportDetail } from './report-words.js';
 
 /** Journal transitions and effects owned by one report producer lifetime. */
@@ -233,7 +233,7 @@ export class DurableReportBack {
       const state = current?.state;
       // The seat it was saved for is gone (the agent left while the report waited): the old chat
       // takes it now. Or it was saved for the chat, whose account moves lead to a seat.
-      const stays = this.deps.staysOn?.(parent) !== undefined;
+      const stays = parentStaysOn(this.deps.staysOn, parent) !== undefined;
       const followed = current && state === 'ready' && !stays ? journal.followSeat(current) : null;
       if (followed) return this.deliverSaved(journal.get(row.id)!, followed, parent);
       const wait = stays ? undefined : this.retrySteps[saved.attempt];
