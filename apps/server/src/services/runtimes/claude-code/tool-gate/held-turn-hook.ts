@@ -24,6 +24,9 @@
  * or not. The same calls pass through, plus, under Accept edits, an edit
  * inside the working folder, which that mode runs anyway.
  *
+ * **In work a limited key started, the key's level decides**: a call an allow rule or a hook in force
+ * might run, and every call of a helper, gets the same `ask` (`key-level/rules-in-force.ts`), and the same calls pass through.
+ *
  * @module services/runtimes/claude-code/tool-gate/held-turn-hook
  */
 import type { HookCallback, HookCallbackMatcher } from '@anthropic-ai/claude-agent-sdk';
@@ -33,6 +36,7 @@ import {
   chosenFullAutonomy,
   gatePermissionMode,
   heldForOutsider,
+  keyLimitsTurn,
   type CeilingedMode,
 } from '../turn-permission.js';
 import { NEVER_ASK_MODE_ID } from '../runtime-constants.js';
@@ -40,6 +44,8 @@ import { allowanceSkipsClaudeCard, isAllowanceTool } from './allowance-skips-car
 import { APP_ACTION_ASK_REASON, isAppActionTool } from './app-actions/app-action-tools.js';
 import { approvedReadFor, type ApprovedReadSession } from './approved-connector-reads.js';
 import { dorkosAutoAllows } from './auto-allow.js';
+import { editTargetOf } from './folder-rule-match.js';
+import { KEY_LEVEL_ASK_REASON, ruleMightRun, type LiveRules } from './key-level/rules-in-force.js';
 import { failClosed } from './mcp-tool-guards.js';
 import {
   fileReadStaysInside,
@@ -92,7 +98,7 @@ export const HELD_TURN_ASK_REASON =
  * @param sentSessionId - The id the turn was sent under, where its rules object is held (C16).
  */
 export function createHeldTurnHook(
-  session: ApprovedReadSession,
+  session: ApprovedReadSession & LiveRules,
   resolveIdentity: () => Promise<unknown>,
   log: ToolGateLogger,
   folders: ReadFolders,
@@ -111,14 +117,19 @@ export function createHeldTurnHook(
         ? (hookInput.tool_input as Record<string, unknown>)
         : {};
     const held = heldForOutsider(session);
-    // A held turn runs at Default or stricter, a mode that asks.
-    if (PASS_THROUGH_TOOLS.has(toolName)) return {};
+    const byKey = !held && keyLimitsTurn(session);
+    const byHelper = hookInput.agent_id !== undefined;
+    // A held turn runs at Default or stricter, a mode that asks. A key's level decides on a skill.
+    if (PASS_THROUGH_TOOLS.has(toolName) && !(byKey && toolName === 'Skill')) return {};
+    const mustAsk = async () =>
+      (await folderAllows?.mustAsk(toolName, input)) ||
+      (byKey && (await ruleMightRun(session, { toolName, input, byHelper }, folders)));
     if (
       !held &&
       (acceptEditsRunsIt(session, toolName, input, folders.cwd) ||
         // An `ask` would beat the Never ask hook's own yes to a schedule's exact read (DOR-4832).
         approvedReadFor(session, toolName, input, hookInput.mcp_server) !== null ||
-        !(await folderAllows?.mustAsk(toolName, input)))
+        !(await mustAsk()))
     ) {
       return {};
     }
@@ -154,17 +165,10 @@ export function createHeldTurnHook(
       return {};
     }
     if (held) return ASK;
+    if (byKey) return askFor(KEY_LEVEL_ASK_REASON);
     return askFor(isAppActionTool(toolName) ? APP_ACTION_ASK_REASON : FOLDER_RULE_ASK_REASON);
   };
 }
-
-/** The file tools Accept edits runs inside the working folder, and the field each names its file in. */
-const EDIT_PATHS: Readonly<Record<string, string>> = {
-  Edit: 'file_path',
-  Write: 'file_path',
-  MultiEdit: 'file_path',
-  NotebookEdit: 'notebook_path',
-};
 
 /**
  * Whether the turn's mode is Accept edits and the call edits a file inside the working folder, by
@@ -177,14 +181,15 @@ function acceptEditsRunsIt(
   input: Record<string, unknown>,
   cwd: string
 ): boolean {
-  const field = EDIT_PATHS[toolName];
-  const target = field === undefined ? undefined : input[field];
-  if (gatePermissionMode(session) !== 'acceptEdits' || typeof target !== 'string' || !target) {
-    return false;
-  }
+  const target = editTargetOf(toolName, input);
+  if (gatePermissionMode(session) !== 'acceptEdits' || target === undefined) return false;
   const { at, known } = locate(path.resolve(cwd, target));
   if (!known || target !== target.trim()) return false;
   const rel = path.relative(realLocation(path.resolve(cwd)), at);
+  // The mode asks about some dot folders (`.git`, `.claude`), so a key's level leaves those to it.
+  if (keyLimitsTurn(session) && rel.split(path.sep).some((part) => part.startsWith('.'))) {
+    return false;
+  }
   return rel !== '' && rel !== '..' && !rel.startsWith(`..${path.sep}`) && !path.isAbsolute(rel);
 }
 

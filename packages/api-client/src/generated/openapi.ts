@@ -15842,6 +15842,8 @@ export interface components {
             alwaysAllowBreadth?: components["schemas"]["AlwaysAllowBreadth"];
             /** @description What Always allow adds, one entry per change. */
             alwaysAllowAdds?: string[];
+            /** @description True when a program's key started this work, so each answer covers one call. */
+            startedByProgram?: boolean;
         } | {
             /** @enum {string} */
             type: "question";
@@ -16519,6 +16521,8 @@ export interface components {
             approvalAlwaysAllowBreadth?: components["schemas"]["AlwaysAllowBreadth"] & unknown;
             /** @description What Always allow adds, one entry per change. */
             approvalAlwaysAllowAdds?: string[];
+            /** @description True when a program's key started this work, so each answer covers one call. */
+            approvalStartedByProgram?: boolean;
             /** @description True when the runtime received the call's arguments. */
             approvalInputComplete?: boolean;
             /**
@@ -17104,6 +17108,7 @@ export interface components {
             alwaysAllowScope?: components["schemas"]["AlwaysAllowScope"];
             alwaysAllowBreadth?: components["schemas"]["AlwaysAllowBreadth"];
             alwaysAllowAdds?: string[];
+            startedByProgram?: boolean;
         } | {
             seq: number;
             /** @enum {string} */
@@ -27011,6 +27016,7 @@ export interface operations {
                         alwaysAllowScope?: components["schemas"]["AlwaysAllowScope"];
                         alwaysAllowBreadth?: components["schemas"]["AlwaysAllowBreadth"];
                         alwaysAllowAdds?: string[];
+                        startedByProgram?: boolean;
                     } | {
                         seq: number;
                         /** @enum {string} */
@@ -97768,6 +97774,7 @@ export interface operations {
                         alwaysAllowScope?: components["schemas"]["AlwaysAllowScope"];
                         alwaysAllowBreadth?: components["schemas"]["AlwaysAllowBreadth"];
                         alwaysAllowAdds?: string[];
+                        startedByProgram?: boolean;
                     } | {
                         seq: number;
                         /** @enum {string} */

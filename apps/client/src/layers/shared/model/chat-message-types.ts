@@ -207,6 +207,8 @@ export interface ToolCallState {
   approvalAlwaysAllowBreadth?: AlwaysAllowBreadth;
   /** What Always allow adds, one entry per change. */
   approvalAlwaysAllowAdds?: string[];
+  /** Whether a program's key started this work, so each answer covers one call. */
+  approvalStartedByProgram?: boolean;
   /** Hook executions attached to this tool call (pre-tool and post-tool hooks). */
   hooks?: HookState[];
   /** Timestamp (ms since epoch) when tool_call_start was received. */

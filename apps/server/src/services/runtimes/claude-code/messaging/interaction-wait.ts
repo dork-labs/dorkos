@@ -78,6 +78,8 @@ export interface ApprovalSnapshot {
   alwaysAllowBreadth?: AlwaysAllowBreadth;
   /** What Always allow adds, one entry per change. */
   alwaysAllowAdds?: string[];
+  /** Whether a program's key started this work, so each answer covers one call. */
+  startedByProgram?: boolean;
 }
 
 /**

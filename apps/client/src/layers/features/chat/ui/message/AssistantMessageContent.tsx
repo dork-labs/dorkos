@@ -393,6 +393,7 @@ export function AssistantMessageContent({
           approvalAlwaysAllowScope={toolPart.approvalAlwaysAllowScope}
           approvalAlwaysAllowBreadth={toolPart.approvalAlwaysAllowBreadth}
           approvalAlwaysAllowAdds={toolPart.approvalAlwaysAllowAdds}
+          approvalStartedByProgram={toolPart.approvalStartedByProgram}
           approvalRequestCode={toolPart.approvalRequestCode}
           isActive={isActive}
           onDecided={onToolDecided ? () => onToolDecided(toolPart.toolCallId) : undefined}

@@ -486,6 +486,16 @@ function InlineApprovalPrompt() {
           approvalAlwaysAllowAdds={['mcp__github']}
         />
       </ShowcaseDemo>
+      <ShowcaseLabel>Work a program started</ShowcaseLabel>
+      <ShowcaseDemo>
+        <ApprovalPrompt
+          sessionId={MOCK_SESSION_ID}
+          toolCallId={`${TOOL_CALL_APPROVAL.toolCallId}-program`}
+          toolName={TOOL_CALL_APPROVAL.toolName}
+          input={TOOL_CALL_APPROVAL.input}
+          approvalStartedByProgram
+        />
+      </ShowcaseDemo>
     </TransportProvider>
   );
 }

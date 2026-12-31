@@ -176,6 +176,12 @@ export const LIVE_SETTING_ACK_TIMEOUT_MS = 3_000;
 export const PLUGIN_RELOAD_ACK_TIMEOUT_MS = 8_000;
 
 /**
+ * How long the permission rules in force (`listPermissionRules`) may take to read while a tool call
+ * waits on them. The CLI answers from memory, in milliseconds; past this the call goes to a person.
+ */
+export const PERMISSION_RULES_ACK_TIMEOUT_MS = 3_000;
+
+/**
  * How long a new process may take to connect its in-process MCP servers before
  * its external servers are handed over regardless (DOR-3882). The CLI handles a
  * server swap in order and stops reading their connect answers while it waits, so

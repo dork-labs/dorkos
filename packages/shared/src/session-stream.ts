@@ -501,6 +501,7 @@ export const SessionEventSchema = z
       alwaysAllowScope: AlwaysAllowScopeSchema.optional(),
       alwaysAllowBreadth: AlwaysAllowBreadthSchema.optional(),
       alwaysAllowAdds: z.array(z.string()).optional(),
+      startedByProgram: z.boolean().optional(),
     }),
     // A structured question awaiting the operator (PendingInteractionDTO `question` shape).
     z.object({
