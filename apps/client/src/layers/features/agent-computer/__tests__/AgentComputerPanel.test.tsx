@@ -406,7 +406,7 @@ describe('AgentComputerPanel', () => {
   it('does not offer start or create when resource ownership is uncertain', async () => {
     transport.getComputer.mockResolvedValue({ ...ready, phase: 'uncertain', ready: false });
     mount();
-    await screen.findByText('Couldn’t confirm its state. Reconnect before continuing.');
+    await screen.findByText('Couldn’t confirm its state. Try Stop, then Start once it stops.');
     expect(screen.queryByRole('button', { name: 'Start' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Create computer' })).not.toBeInTheDocument();
   });
