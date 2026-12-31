@@ -22,7 +22,7 @@
  *
  * @module services/runtimes/codex/scan-skill-commands
  */
-import { readFileSync } from 'node:fs';
+import { PACKAGE_TEXT_MAX_BYTES, readTextFileWithinSync } from '@dorkos/shared/bounded-read';
 import { join } from 'node:path';
 import { scanSkillDirs, AGENTS_SKILLS_DIR } from '@dorkos/harness/scan';
 import { SkillFrontmatterSchema, SKILL_FILENAME, isUserInvocable } from '@dorkos/skills';
@@ -51,7 +51,7 @@ export function scanSkillCommands(cwd: string): CommandEntry[] {
   })) {
     const filePath = join(skillsRoot, skill.name, SKILL_FILENAME);
     try {
-      const content = readFileSync(filePath, 'utf-8');
+      const content = readTextFileWithinSync(filePath, PACKAGE_TEXT_MAX_BYTES, 'The SKILL.md');
       // Consumption path, so a frontmatter name that differs from the directory
       // is tolerated rather than fatal. It differs by construction for every
       // projected plugin skill: the projection namespaces the DIRECTORY to

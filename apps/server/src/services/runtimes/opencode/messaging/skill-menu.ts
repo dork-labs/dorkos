@@ -1,10 +1,16 @@
-import { readFileSync, realpathSync } from 'node:fs';
+import { realpathSync } from 'node:fs';
+import { PACKAGE_TEXT_MAX_BYTES, readTextFileWithinSync } from '@dorkos/shared/bounded-read';
 import path from 'node:path';
 import { AGENTS_SKILLS_DIR, scanSkillDirs } from '@dorkos/harness/scan';
 import { homeOf, type AgentHome } from '@dorkos/shared/agent-facts';
 import { resolveCommandIntent } from '@dorkos/shared/command-intents';
 import type { CommandRegistry } from '@dorkos/shared/types';
-import { isUserInvocable, SKILL_FILENAME, SkillFrontmatterSchema } from '@dorkos/skills';
+import {
+  isModelInvocable,
+  isUserInvocable,
+  SKILL_FILENAME,
+  SkillFrontmatterSchema,
+} from '@dorkos/skills';
 import { parseSkillFile } from '@dorkos/skills/parser';
 import { runtimeFacts } from '../../agent-facts.js';
 import {
@@ -23,6 +29,7 @@ interface Skill {
   file: string;
   target: string;
   userInvocable: boolean;
+  modelInvocable: boolean;
 }
 
 // These compatibility roots still load in OpenCode with project config disabled.
@@ -40,9 +47,14 @@ function readSkills(
       for (const entry of scanSkillDirs(root, relativeRoot, { includeManagedProjections: true })) {
         const file = path.join(root, entry.name, SKILL_FILENAME);
         try {
-          const parsed = parseSkillFile(file, readFileSync(file, 'utf-8'), SkillFrontmatterSchema, {
-            requireNameMatch: false,
-          });
+          const parsed = parseSkillFile(
+            file,
+            readTextFileWithinSync(file, PACKAGE_TEXT_MAX_BYTES, 'The SKILL.md'),
+            SkillFrontmatterSchema,
+            {
+              requireNameMatch: false,
+            }
+          );
           if (!parsed.ok) continue;
           const { meta } = parsed.definition;
           const target = realpathSync(file);
@@ -59,6 +71,7 @@ function readSkills(
             file,
             target,
             userInvocable: isUserInvocable(meta),
+            modelInvocable: isModelInvocable(meta),
           });
         } catch {
           // Vanished or unreadable skills leave no menu entry.
@@ -73,21 +86,31 @@ function projectSkills(cwd: string): Map<string, Skill | null> {
   return readSkills(openCodeProjectChain(cwd), PROJECT_SKILL_ROOTS);
 }
 
-/** Keep the same names and budget on both the menu and the outside-home turn. */
-function outsideSkills(home: AgentHome, project: ReadonlyMap<string, unknown>): Skill[] {
-  return [...readSkills([home], [AGENTS_SKILLS_DIR]).values()]
-    .filter(
-      (skill): skill is Skill =>
-        skill !== null && !project.has(skill.name) && !/[\r\n<>]/u.test(skill.file)
-    )
-    .slice(0, HOME_SKILLS_LIMIT);
+/** Resolve collisions before applying the audience's visibility rules and row limit. */
+function outsideSkills(
+  home: AgentHome,
+  project: ReadonlyMap<string, unknown>,
+  audience: 'menu' | 'prompt',
+  named?: string
+): Skill[] {
+  const candidates = [...readSkills([home], [AGENTS_SKILLS_DIR]).values()].filter(
+    (skill): skill is Skill =>
+      skill !== null && !project.has(skill.name) && !/[\r\n<>]/u.test(skill.file)
+  );
+  const menu = candidates.filter((s) => s.userInvocable).slice(0, HOME_SKILLS_LIMIT);
+  if (audience === 'menu') return menu;
+  const selected =
+    named && !resolveCommandIntent(named) ? menu.find((s) => s.name === named) : undefined;
+  const automatic = candidates.filter((s) => s !== selected && s.modelInvocable);
+  if (selected) automatic.unshift(selected);
+  return automatic.slice(0, HOME_SKILLS_LIMIT);
 }
 
 /** Name the home files OpenCode can read using its ordinary tool permission flow. */
-export function openCodeHomeSkillsBlock(home: AgentHome, cwd: string): string {
+export function openCodeHomeSkillsBlock(home: AgentHome, cwd: string, named?: string): string {
   if (isInsideHome(home, cwd)) return '';
   return formatHomeSkillsBlock(
-    outsideSkills(home, projectSkills(cwd)).map((skill) =>
+    outsideSkills(home, projectSkills(cwd), 'prompt', named).map((skill) =>
       formatHomeSkillLine(skill.name, skill.description, skill.file)
     )
   );
@@ -104,7 +127,7 @@ export async function openCodeSkillMenu(
   const home = homeOf(runtimeFacts().home(cwd, agentPath));
   const homeSkills =
     home && !isInsideHome(home, cwd) && (await diskContextSource.manifest(home).catch(() => null))
-      ? outsideSkills(home, project)
+      ? outsideSkills(home, project, 'menu')
       : [];
   const taken = new Set(installed.commands.map((entry) => entry.command));
   const skills = [...project.values(), ...homeSkills]
