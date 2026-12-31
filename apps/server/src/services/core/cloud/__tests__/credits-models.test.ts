@@ -30,6 +30,7 @@ import {
   __resetCreditsModelsForTests,
   creditsLinkKey,
   creditsMenuFor,
+  decideCreditsLaunchModel,
   peekCreditsModelsFor,
   readCreditsCatalog,
   creditsModelOptions,
@@ -249,6 +250,40 @@ const OLD_LIST = {
 };
 
 describe('a runtime on credits, end to end against the fake service', () => {
+  it('announces a different replacement even when the requested model stays the same', async () => {
+    let clock = Date.now();
+    restart(() => clock);
+    let pick = 'first';
+    cloud.context = fakeCloud(() =>
+      answer({
+        catalogVersion: pick,
+        models: [
+          model(pick, { protocols: ['anthropicMessages'], recommendedOn: ['anthropicMessages'] }),
+        ],
+      })
+    ).context;
+    // A one-turn request can keep naming the same model across catalog refreshes.
+    async function notice() {
+      const { swap } = await decideCreditsLaunchModel({
+        capabilities: CLAUDE,
+        runtimeLabel: 'Claude Code',
+        sessionId: 'changing-pick',
+        model: 'requested',
+        remember: async () => {},
+      });
+      expect(swap?.from).toBe('requested');
+      await swap!.commit();
+      return swap!.notice;
+    }
+    expect(await notice()).toMatchObject({ data: { from: 'requested', to: 'first' } });
+    expect(await notice()).toBeUndefined();
+    for (pick of ['second', 'first']) {
+      clock += 6 * 60_000;
+      expect(await notice()).toMatchObject({ data: { from: 'requested', to: pick } });
+      expect(await notice()).toBeUndefined();
+    }
+  });
+
   it('checks cached protocol metadata without a new catalog request, and forgets an unlinked account', async () => {
     const service = fakeCloud(() => answer(LIST));
     cloud.context = service.context;

@@ -343,8 +343,8 @@ interface CapturedSessionModel {
   /** Recheck the captured owner and choice at model handoff without a write. */
   isCurrent?(): boolean;
   replaceIfCurrent(model: string): boolean;
-  /** Commit an owned attempt. Only its attributed reply can use the returned callback. */
-  attempt?(): (() => void) | undefined;
+  /** Commit the attempt and any replacement together. Only the attributed reply may confirm it. */
+  attempt?(replacement?: string): (() => void) | undefined;
 }
 
 /**

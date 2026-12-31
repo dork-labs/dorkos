@@ -109,6 +109,7 @@ export function __resetCreditsModelsForTests(
   cached = null;
   inflight = null;
   lastGood = undefined;
+  creditsModelSwapsSaid.clear();
   now = opts.now ?? (() => Date.now());
   if (opts.storePath !== undefined) {
     const where = opts.storePath;
@@ -431,25 +432,21 @@ export async function resolveCreditsLaunchModel(
   return { kind: 'replaced', model: pick.value, from: model, toName: pick.displayName };
 }
 
-/** Which sessions were already told their model was replaced on credits. */
-const creditsModelSwapsSaid = new Set<string>();
+/** Last replacement announced for each chat and requested model, including one-turn choices. */
+const creditsModelSwapsSaid = new Map<string, string>();
 /** How many of those {@link creditsModelSwapsSaid} remembers at most. */
 const CREDITS_MODEL_SWAPS_KEPT = 1_000;
 
 /** The key one session-and-model swap is remembered under. */
 function swapKey(sessionId: string, model: string): string {
-  return `${sessionId}\u0000${model}`;
+  return JSON.stringify([sessionId, model]);
 }
 
-/**
- * Remember that a session was told credits ran another model than `model`,
- * bounded: the oldest is forgotten first. The swap also becomes the session's
- * own model, so a forgotten key costs at most one repeated notice.
- */
-function markCreditsSwapTold(sessionId: string, model: string): void {
-  creditsModelSwapsSaid.add(swapKey(sessionId, model));
+/** A refreshed catalog may recommend a different replacement for the same request. */
+function markCreditsSwapTold(key: string, replacement: string): void {
+  creditsModelSwapsSaid.set(key, replacement);
   if (creditsModelSwapsSaid.size > CREDITS_MODEL_SWAPS_KEPT) {
-    const oldest = creditsModelSwapsSaid.values().next().value;
+    const oldest = creditsModelSwapsSaid.keys().next().value;
     if (oldest !== undefined) creditsModelSwapsSaid.delete(oldest);
   }
 }
@@ -538,7 +535,8 @@ export async function decideCreditsLaunchModel(opts: {
     case 'suggested':
       return { model: decided.model };
     case 'replaced': {
-      const told = creditsModelSwapsSaid.has(swapKey(opts.sessionId, decided.from));
+      const key = swapKey(opts.sessionId, decided.from);
+      const told = creditsModelSwapsSaid.get(key) === decided.model;
       const fromName = told ? undefined : await opts.nameOf?.();
       return {
         model: decided.model,
@@ -557,7 +555,7 @@ export async function decideCreditsLaunchModel(opts: {
                 },
               },
           commit: async () => {
-            markCreditsSwapTold(opts.sessionId, decided.from);
+            if (!told) markCreditsSwapTold(key, decided.model);
             await opts.remember(decided.model);
           },
         },
