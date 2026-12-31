@@ -18,6 +18,7 @@ import {
 import type { ServerConfig } from '@dorkos/shared/types';
 import {
   claudeAccountOptions,
+  cn,
   CREDITS_ACCOUNT_LABEL,
   isAbsoluteAccountPath,
   shortenHomePath,
@@ -35,11 +36,13 @@ import {
   SelectTrigger,
   SelectValue,
   SettingRow,
+  TOUCH_HIT_AREA,
 } from '@/layers/shared/ui';
 import {
   accountKeys,
   useAccountUsage,
   useClaudeAccounts,
+  useIsMobile,
   useSetCreditsDefault,
   useSettingsDeepLink,
   useSlotContributions,
@@ -191,6 +194,7 @@ export function ClaudeAccountsSection() {
   const updateConfig = useUpdateConfig();
   const setCreditsDefault = useSetCreditsDefault();
   const queryClient = useQueryClient();
+  const isMobile = useIsMobile();
 
   const [newPath, setNewPath] = useState('');
   const [newLabel, setNewLabel] = useState('');
@@ -393,7 +397,7 @@ export function ClaudeAccountsSection() {
         <Button
           variant="ghost"
           size="sm"
-          className="text-muted-foreground h-auto px-1 py-0 text-xs"
+          className={cn(TOUCH_HIT_AREA, 'text-muted-foreground h-auto px-1 py-0 text-xs')}
           onClick={() => setAdding((open) => !open)}
           aria-expanded={adding}
         >
@@ -415,6 +419,8 @@ export function ClaudeAccountsSection() {
           overrule it. Calling it "Account" would read as the answer when it is
           only the fallback. */}
       <SettingRow
+        // The menu is too wide to sit beside its text on a phone.
+        orientation={isMobile ? 'vertical' : 'horizontal'}
         label="Default account"
         description="New chats run on this unless the agent or the chat picks another."
       >
@@ -424,7 +430,7 @@ export function ClaudeAccountsSection() {
           disabled={setCreditsDefault.isPending}
         >
           <SelectTrigger
-            className="w-52"
+            className="w-52 max-md:w-full"
             aria-label="Default account"
             data-testid="claude-account-select"
           >

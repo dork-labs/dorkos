@@ -14,13 +14,9 @@ import { useMutation } from '@tanstack/react-query';
 import { CircleAlert } from 'lucide-react';
 import type { ProjectRef } from '@dorkos/shared/project-schemas';
 import { Button, Label, Switch } from '@/layers/shared/ui';
+import { cn } from '@/layers/shared/lib';
 import { useTransport } from '@/layers/shared/model';
-import {
-  LimitToProjectsDialog,
-  messageOf,
-  OnlyForLine,
-  useInvalidateRules,
-} from './AccountProjectRules';
+import { LimitToProjectsDialog, messageOf, useInvalidateRules } from './AccountProjectRules';
 
 /** One account's rules, as its row passes them. */
 export interface AccountRule {
@@ -77,6 +73,70 @@ function useSetAccountAgentsMayPick(accountId: string) {
 }
 
 /**
+ * One on/off rule. The switch leads the text on desktop; on a phone it sits at
+ * the right, level with the label's first line, and the whole row flips it.
+ */
+function RuleSwitch({
+  label,
+  description,
+  checked,
+  onCheckedChange,
+  disabled,
+  error,
+  testId,
+}: {
+  label: string;
+  description: string;
+  checked: boolean;
+  onCheckedChange: (checked: boolean) => void;
+  disabled: boolean;
+  /** Why the last change was refused, if it was. */
+  error: Error | null;
+  testId: string;
+}) {
+  const id = useId();
+  const descriptionId = `${id}-description`;
+  return (
+    <div className="mt-1 space-y-1 max-md:mt-0">
+      <div className="relative flex items-start gap-2 max-md:min-h-11 max-md:flex-row-reverse max-md:gap-3 max-md:py-2">
+        <Switch
+          id={id}
+          size="sm"
+          className="mt-0.5 max-md:mt-0"
+          checked={checked}
+          onCheckedChange={onCheckedChange}
+          disabled={disabled}
+          aria-describedby={descriptionId}
+          data-testid={testId}
+        />
+        <div className="min-w-0 max-md:flex-1">
+          <Label
+            htmlFor={id}
+            // The label covers its row on a phone, so a tap anywhere flips the
+            // switch. A switch that can't change leaves its row inert.
+            className={cn(
+              'text-xs font-normal max-md:min-h-6',
+              disabled ? 'max-md:pointer-events-none' : 'max-md:after:absolute max-md:after:inset-0'
+            )}
+          >
+            {label}
+          </Label>
+          <p id={descriptionId} className="text-muted-foreground text-xs">
+            {description}
+          </p>
+        </div>
+      </div>
+      {error && (
+        <p role="alert" className="text-destructive flex items-start gap-1.5 text-xs">
+          <CircleAlert className="mt-px size-3 shrink-0" aria-hidden />
+          <span>{messageOf(error)}</span>
+        </p>
+      )}
+    </div>
+  );
+}
+
+/**
  * "Agents may pick this account": off until a person opens it. Core's own rule
  * reads it while no mini app such as Flow decides (DOR-5033). On Main's own row
  * it stays off and disabled, and says why: core never lets an agent pick Main.
@@ -92,41 +152,22 @@ function AgentsMayPickSwitch({
   isMain: boolean;
   disabled: boolean;
 }) {
-  const id = useId();
   const save = useSetAccountAgentsMayPick(accountId);
   // While a change is saving, show where it is going rather than where it was.
   // Main reads off whatever is stored: the server refuses agents there anyway.
   const on = !isMain && (save.isPending ? save.variables === true : agentsMayPick);
   return (
-    <div className="mt-1 space-y-1">
-      <div className="flex items-start gap-2">
-        <Switch
-          id={id}
-          size="sm"
-          className="mt-0.5"
-          checked={on}
-          onCheckedChange={(next) => save.mutate(next)}
-          disabled={disabled || isMain || save.isPending}
-          data-testid="claude-account-agents-may-pick"
-        />
-        <div className="min-w-0">
-          <Label htmlFor={id} className="text-xs font-normal">
-            Agents may pick this account
-          </Label>
-          <p className="text-muted-foreground text-xs">
-            {isMain
-              ? 'Agents never pick the main sign-in.'
-              : 'Used when Flow is off or still loading.'}
-          </p>
-        </div>
-      </div>
-      {save.error && (
-        <p role="alert" className="text-destructive flex items-start gap-1.5 text-xs">
-          <CircleAlert className="mt-px size-3 shrink-0" aria-hidden />
-          <span>{messageOf(save.error)}</span>
-        </p>
-      )}
-    </div>
+    <RuleSwitch
+      label="Agents may pick this account"
+      description={
+        isMain ? 'Agents never pick the main sign-in.' : 'Used when Flow is off or still loading.'
+      }
+      checked={on}
+      onCheckedChange={(next) => save.mutate(next)}
+      disabled={disabled || isMain || save.isPending}
+      error={save.error}
+      testId="claude-account-agents-may-pick"
+    />
   );
 }
 
@@ -143,45 +184,26 @@ function AutoMoveSwitch({
   noAutoMove: boolean;
   disabled: boolean;
 }) {
-  const id = useId();
   const save = useSetAccountNoAutoMove(accountId);
   // While a change is saving, show where it is going rather than where it was.
   const on = save.isPending ? save.variables === false : !noAutoMove;
   return (
-    <div className="mt-1 space-y-1">
-      <div className="flex items-start gap-2">
-        <Switch
-          id={id}
-          size="sm"
-          className="mt-0.5"
-          checked={on}
-          onCheckedChange={(next) => save.mutate(!next)}
-          disabled={disabled || save.isPending}
-          data-testid="claude-account-auto-move"
-        />
-        <div className="min-w-0">
-          <Label htmlFor={id} className="text-xs font-normal">
-            Move agents here automatically
-          </Label>
-          <p className="text-muted-foreground text-xs">
-            When an agent runs out in a room, it can continue here.
-          </p>
-        </div>
-      </div>
-      {save.error && (
-        <p role="alert" className="text-destructive flex items-start gap-1.5 text-xs">
-          <CircleAlert className="mt-px size-3 shrink-0" aria-hidden />
-          <span>{messageOf(save.error)}</span>
-        </p>
-      )}
-    </div>
+    <RuleSwitch
+      label="Move agents here automatically"
+      description="When an agent runs out in a room, it can continue here."
+      checked={on}
+      onCheckedChange={(next) => save.mutate(!next)}
+      disabled={disabled || save.isPending}
+      error={save.error}
+      testId="claude-account-auto-move"
+    />
   );
 }
 
 /**
- * The rules under an account's row: the "Only for" line, the "Limit to
- * projects…" dialog, and the automatic-moves and agents-may-pick switches when
- * the account has a registry row.
+ * The rules under an account's row: the "Limit to projects…" dialog, and the
+ * automatic-moves and agents-may-pick switches when the account has a registry
+ * row.
  *
  * @param props.name - What the person calls the account.
  * @param props.rule - Its id and rules.
@@ -199,11 +221,10 @@ export function AccountRowRules({
   const [limiting, setLimiting] = useState(false);
   return (
     <>
-      <OnlyForLine onlyProjects={rule.onlyProjects} />
       <Button
         variant="link"
         size="sm"
-        className="text-muted-foreground h-auto px-0 py-0.5 text-xs"
+        className="text-muted-foreground h-auto px-0 py-0.5 text-xs max-md:h-11"
         onClick={() => setLimiting(true)}
         disabled={disabled}
       >

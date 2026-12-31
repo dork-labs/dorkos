@@ -309,7 +309,7 @@
       "apps/client/src/layers/features/settings/ui/runtimes/RuntimesTab.tsx": 2,
       "apps/client/src/layers/features/settings/ui/runtimes/sections/AccountColorControl.tsx": 2,
       "apps/client/src/layers/features/settings/ui/runtimes/sections/AccountProjectRules.tsx": 3,
-      "apps/client/src/layers/features/settings/ui/runtimes/sections/AccountRowRules.tsx": 2,
+      "apps/client/src/layers/features/settings/ui/runtimes/sections/AccountRowRules.tsx": 1,
       "apps/client/src/layers/features/settings/ui/runtimes/sections/ClaudeAccountRow.tsx": 3,
       "apps/client/src/layers/features/settings/ui/runtimes/sections/ClaudeAccountsSection.tsx": 1,
       "apps/client/src/layers/features/settings/ui/runtimes/sections/FoundAccountsGroup.tsx": 1,
