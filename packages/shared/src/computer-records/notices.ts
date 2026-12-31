@@ -69,6 +69,17 @@ const NoticeSchema = z.discriminatedUnion('notificationKind', [
     resetConfirmedAt: IsoTimeSchema,
     pausedCount: z.number().int().nonnegative().max(100_000),
   }),
+  /** A Claude account folder there holds a sign-in it did not before: never its email, path or label. */
+  z.strictObject({
+    notificationKind: z.literal('account.signin_review'),
+    /** DorkOS's own id for the account on that computer, when it has one a record can carry. */
+    accountId: RecordIdSchema.nullable(),
+    change: z.enum(['new', 'changed']),
+    /** For `changed`: whether it is in a different organization now. */
+    orgChanged: z.boolean().optional(),
+    /** A short hash of the folder and its sign-in, so one is said once. */
+    fingerprint: z.string().regex(/^[0-9a-f]{16}$/u),
+  }),
 ]);
 
 /** The notification kinds computer code raises, and no other. */
