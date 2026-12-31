@@ -19,7 +19,7 @@
  *   not save, and when, by its own clock.
  * - **A plugin reload cost a chat its cached conversation.** By DorkOS; the chat is named only when
  *   it is bound to that computer.
- * - **A refusal in a chat with no run** (`runless-lines.ts`).
+ * - **A refusal, or a new id, in a chat with no run** (`runless-lines.ts`).
  * - **A held turn.** An audit row by the run's own agent, on the run the sink
  *   checked, in the words a Mac's own row has.
  *
@@ -39,7 +39,7 @@ import { agentOfRecord } from './audit.js';
 import { computerWord } from './clean.js';
 import { andMore, LINES_PER_HOUR, lineAllowed, NOTABLE_LINES_PER_HOUR } from './hourly-cap.js';
 import { portOf, type RecordAgent, type RecordContext, type RecordPorts } from './ports.js';
-import { writeRunlessRefusal } from './runless-lines.js';
+import { writeRunlessRefusal, writeRunlessRename } from './runless-lines.js';
 
 /** How many files a line names before "and N more". */
 const NAMED_IN_LINE = 5;
@@ -352,6 +352,7 @@ export const SETUP_LINE_KINDS = {
   full_load: true,
   codex_folder_nested: true,
   runless_refusal: true,
+  runless_rename: true,
   plugin_reloaded: true,
 } as const;
 
@@ -386,6 +387,8 @@ export function writeSetupLine(
       return writeCodexFolderNested(record, ports, hostId);
     case 'runless_refusal':
       return writeRunlessRefusal(record, ports, hostId, chatAgents);
+    case 'runless_rename':
+      return writeRunlessRename(record, ports, hostId);
     case 'plugin_reloaded':
       return writePluginReloaded(record, ports, hostId);
   }

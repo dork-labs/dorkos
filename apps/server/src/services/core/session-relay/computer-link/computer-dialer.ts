@@ -127,6 +127,8 @@ export interface ComputerLink {
   prompts: StartPrompts;
   /** The runs held for the home; `changed` sends the status now. */
   turns: HeldTurns;
+  /** The marks raised here, and the renames, that the home may not have yet. */
+  marks: Pick<LocalMarks, 'renamed' | 'renameOwed'>;
   /** The asks port over the wire (W14). */
   asks: ComputerAsks;
   /** What its status reports. */
@@ -226,7 +228,10 @@ export function composeComputerLink(options: ComputerDialerOptions): ComputerLin
     () => report.bootId(),
     () => sender.kick()
   );
-  const sender = new OutboxSender(outbox, undefined, (entry) => turns.answered(entry));
+  const sender = new OutboxSender(outbox, undefined, (entry) => {
+    turns.answered(entry);
+    localMarks.answered(entry);
+  });
   const intoOutbox = outboxReports(outbox);
   const { chatKeyOf } = options.turns;
   const records = keepRecords({
@@ -266,7 +271,13 @@ export function composeComputerLink(options: ComputerDialerOptions): ComputerLin
   });
   const unwatchRules = live.watch();
   const { chatMarked } = options.turns;
-  const localMarks: LocalMarks = new LocalMarks({ outbox, turns, live, chatMarked });
+  const localMarks: LocalMarks = new LocalMarks({
+    outbox,
+    turns,
+    live,
+    chatKeyOf,
+    chatMarked,
+  });
   const endChats = chatEnder(async (agentId) => {
     const root = agents.agentRootOf(agentId);
     return (root && (await options.endChatsUnder(root, () => {}))) || false;
@@ -364,6 +375,7 @@ export function composeComputerLink(options: ComputerDialerOptions): ComputerLin
     turnRules: rulesHolderFeed(rules, turns, live, chatKeyOf),
     prompts,
     turns,
+    marks: localMarks,
     asks,
     report,
     keepUp: () => dialer.keepUp(),

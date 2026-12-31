@@ -291,6 +291,17 @@ const samples: { [K in ComputerRecordKind]: [Extract<ComputerRecord, { kind: K }
     },
     ['toolRef'],
   ],
+  runless_rename: [
+    {
+      kind: 'runless_rename',
+      actor: { kind: 'runtime', runtime: 'dorkos' },
+      at: AT,
+      fromChatId: 'chat-1',
+      toChatId: 'chat-2',
+      outside: true,
+    },
+    ['toChatId'],
+  ],
   plugin_reloaded: [
     {
       kind: 'plugin_reloaded',

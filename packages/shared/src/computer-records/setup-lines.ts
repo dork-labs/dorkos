@@ -204,6 +204,25 @@ export const RunlessRefusalRecordSchema = z.strictObject({
   moreTimes: z.number().int().min(1).max(COUNT_MAX).optional(),
 });
 
+/**
+ * A chat on another computer goes by a new id, and no run it knows says so: `chat_renamed` with no
+ * run. Its home ties the new id to that computer with every limit its own record of the old one
+ * has, and answers it as taken only then.
+ */
+export const RunlessRenameRecordSchema = z.strictObject({
+  kind: z.literal('runless_rename'),
+  ...byTheComputer,
+  /** Never set: the two ids say which chat. */
+  chatId: z.undefined().optional(),
+  fromChatId: RecordIdSchema,
+  toChatId: RecordIdSchema,
+  /**
+   * The computer raised an outside mark on the old chat that its home may not have yet: this
+   * record can arrive before it.
+   */
+  outside: z.literal(true).optional(),
+});
+
 /** What ended a held plugin reload's wait. */
 const RELOAD_RELEASES = ['cache-cold', 'ceiling', 'hand-triggered'] as const;
 

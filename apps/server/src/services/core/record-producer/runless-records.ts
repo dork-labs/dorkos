@@ -1,7 +1,8 @@
 /**
- * An agent computer's half of a call refused because of a mark, in a chat with
- * no run it knows (step W20 S4a). It goes home as a record that needs no run,
- * and its home decides what it may name (`runs/records/runless-lines.ts`).
+ * An agent computer's half of a call refused because of a mark, and of a chat's
+ * new id, in a chat with no run it knows (step W20 S4a). Each goes home as a
+ * record that needs no run, and its home decides what it may name
+ * (`runs/records/runless-lines.ts`).
  *
  * A gate can refuse the same call over and over, so each chat, gate and tool
  * gets one record an hour, and one more at its end that counts the repeats.
@@ -13,6 +14,7 @@ import { recordProducer } from './record-producer.js';
 
 /** The producer, declared as this module loads so boot's check sees it (R4). */
 const reportRefusal = recordProducer('runless-refusals', ['runless_refusal']);
+const reportRename = recordProducer('runless-renames', ['runless_rename']);
 
 /** The computer itself, as the record's schema names it. */
 const BY_THIS_COMPUTER = { kind: 'runtime', runtime: 'dorkos' } as const;
@@ -79,5 +81,41 @@ export function runlessRefusalsHome(now: () => number = Date.now): RunlessRefusa
     flush: () => {
       for (const [key, hour] of hours) end(key, hour);
     },
+  };
+}
+
+/** What this computer holds of the marks and renames its home may not have (`local-marks.ts`). */
+export interface RenamesHeldHere {
+  /** Hold a chat's new id, and say what to send; `undefined` when the same rename waits already. */
+  renamed(from: string, to: string): { outside: boolean } | undefined;
+  /** Whether the rename that gave a chat its id waits here. */
+  renameOwed(chat: string): boolean;
+}
+
+/**
+ * The writer of a rename in a chat with no run, on an agent computer. One whose run already says it
+ * goes this way too while an earlier rename of the same chat waits: the home's record of the old id
+ * does not hold every limit yet, and this one is sent only after that.
+ *
+ * @param held - What holds the new id until its home takes it.
+ * @param now - The computer's clock.
+ */
+export function runlessRenamesHome(
+  held: RenamesHeldHere,
+  now: () => number = Date.now
+): (from: string, to: string, runSaysSo: boolean) => void {
+  return (from, to, runSaysSo) => {
+    if (runSaysSo && !held.renameOwed(from)) return;
+    // Held first, so a turn under the new id is marked whatever becomes of the record.
+    const rename = held.renamed(from, to);
+    if (!rename) return;
+    reportRename({
+      kind: 'runless_rename',
+      actor: BY_THIS_COMPUTER,
+      at: now(),
+      fromChatId: from,
+      toChatId: to,
+      ...(rename.outside ? { outside: true as const } : {}),
+    });
   };
 }

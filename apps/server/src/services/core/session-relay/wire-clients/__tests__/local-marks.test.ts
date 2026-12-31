@@ -13,12 +13,13 @@ import { LocalMarks } from '../local-marks.js';
 /** The marks of a computer that knows which chat one run ran in. */
 const marks = (marksOwed: () => (string | null)[], held: HeldTurn[] = []) =>
   new LocalMarks({
-    outbox: { marksOwed },
+    outbox: { marksOwed, renamesOwed: () => [] },
     turns: {
       chatRanIn: (runId) => (runId === 'run-tide' ? 'chat-tide' : undefined),
       all: () => held,
     },
     live: { raiseChat: () => undefined },
+    chatKeyOf: (chat) => chat,
     chatMarked: () => undefined,
   });
 

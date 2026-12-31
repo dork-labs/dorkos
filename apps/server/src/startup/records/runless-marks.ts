@@ -66,7 +66,8 @@ export function wireRunlessMarks(db: Db, storeOf: () => RunStore | undefined): v
   setRunlessRefusalWriter((chatId, toolRef, gate) =>
     asChatActor(db, chatId, () => recordMarkRefused({ sessionId: chatId }, toolRef, gate))
   );
-  setRunlessRenameWriter((from, to) => {
+  setRunlessRenameWriter((from, to, runSaysSo) => {
+    if (runSaysSo) return;
     if (!isAnotherChats(from, to, storeOf())) asChatActor(db, from, () => aliasTurnLevel(from, to));
   });
 }

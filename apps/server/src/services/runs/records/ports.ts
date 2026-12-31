@@ -168,6 +168,16 @@ export interface RecordPorts {
     hostId: string,
     who: { agentPath?: string; sessionId?: string }
   ) => boolean;
+  /**
+   * Tie a chat's new id to the computer that reported it, with every limit the old id has.
+   *
+   * @returns `marked` when the new id holds an outside mark it did not hold before.
+   * @throws When it cannot be tied yet, so the computer keeps the rename and sends it again.
+   */
+  carryRename?: (
+    rename: { from: string; to: string; outside: boolean },
+    hostId: string
+  ) => 'marked' | 'tied';
   /** Whether this home placed the agent on that computer. */
   placedOn?: (agentId: string, hostId: string) => boolean;
   /** What this home calls a linked computer, or `undefined` when it has no name for it. */

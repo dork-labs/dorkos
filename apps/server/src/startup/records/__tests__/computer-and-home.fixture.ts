@@ -12,6 +12,8 @@ import {
   keepRecords,
   type RecordKeeper,
 } from '../../../services/core/session-relay/wire-clients/outbox/kept-until-taken.js';
+import type { HeldTurn } from '../../../services/core/session-relay/wire-clients/held-turns.js';
+import { LocalMarks } from '../../../services/core/session-relay/wire-clients/local-marks.js';
 import {
   OutboxSender,
   type OutboxCall,
@@ -24,6 +26,7 @@ import { createRunBackgroundWork } from '../../../services/runs/run-background-w
 import { RunStore } from '../../../services/runs/run-store.js';
 import { createTurnUsageStore } from '../../../services/runs/turn-usage/turn-usage-store.js';
 import { remoteRunOwner } from '../../../services/runs/wire-receipts/remote-owner.js';
+import type { UnreadMarkPorts } from '../../../services/runs/wire-receipts/unread-marks.js';
 import { createWireReceiver } from '../../../services/runs/wire-receipts/wire-receiver.js';
 
 export const HOST = 'dork:host:01HZY8X3K7Q4M2N6P9R5T1V0WH';
@@ -39,7 +42,18 @@ export class ComputerAndHome {
   diskTakes = true;
   outbox!: ComputerOutbox;
   keeper!: RecordKeeper;
+  /** What the computer holds of its marks and renames; none of its runs outlives a boot. */
+  marks!: LocalMarks;
+  /** The same, as the computer's producers reach it across boots. */
+  readonly heldHere: Pick<LocalMarks, 'renamed' | 'renameOwed'> = {
+    renamed: (from, to) => this.marks.renamed(from, to),
+    renameOwed: (chat) => this.marks.renameOwed(chat),
+  };
+  /** The turns taken on the computer and not over. */
+  readonly taken: HeldTurn[] = [];
   private sender!: OutboxSender;
+  /** What marks a chat of the computer's when a report is not written. */
+  unreadMarks: UnreadMarkPorts | undefined;
 
   constructor(readonly computerDb: Db = createTestDb()) {
     this.bootComputer(BOOT);
@@ -48,7 +62,14 @@ export class ComputerAndHome {
   /** The computer's outbox and its sender, as a boot opens them over what is on disk. */
   bootComputer(boot: string): void {
     this.outbox = new ComputerOutbox(this.computerDb, () => boot);
-    this.sender = new OutboxSender(this.outbox, 10);
+    this.sender = new OutboxSender(this.outbox, 10, (entry) => this.marks.answered(entry));
+    this.marks = new LocalMarks({
+      outbox: this.outbox,
+      turns: { chatRanIn: () => undefined, all: () => this.taken },
+      live: { raiseChat: () => undefined },
+      chatKeyOf: (chat) => chat,
+      chatMarked: () => undefined,
+    });
     const sink = outboxReports(this.outbox);
     this.keeper = keepRecords({
       write: (record) => {
@@ -63,6 +84,16 @@ export class ComputerAndHome {
 
   /** The home comes back, and takes everything the outbox holds. */
   async homeIsHere(): Promise<void> {
+    this.connect();
+    await vi.waitFor(() => expect(this.outbox.heads()).toEqual([]));
+  }
+
+  /**
+   * The home comes back, and is sent what the outbox holds.
+   *
+   * @param change - What the link does to a report on its way.
+   */
+  connect(change: (report: Parameters<OutboxCall>[0]) => unknown = (report) => report): void {
     const { db, store } = this;
     const receiver = createWireReceiver({
       db,
@@ -70,10 +101,11 @@ export class ComputerAndHome {
       writers: createRecordWriters({ work: createRunBackgroundWork(db, store), store }),
       facts: remoteFactsOver(store),
       usage: createTurnUsageStore(db, store),
+      marks: this.unreadMarks,
     });
     const call: OutboxCall = async (report) => {
       try {
-        receiver.receive(report, { hostId: HOST });
+        receiver.receive(change(report) as typeof report, { hostId: HOST });
       } catch {
         return { ok: false, error: { code: 'busy', message: 'Try again.' } as never };
       }
@@ -81,7 +113,6 @@ export class ComputerAndHome {
     };
     this.sender.attach(call);
     this.sender.kick();
-    await vi.waitFor(() => expect(this.outbox.heads()).toEqual([]));
   }
 
   /** The home goes away. */

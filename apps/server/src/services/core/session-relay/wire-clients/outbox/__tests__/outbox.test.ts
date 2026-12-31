@@ -240,6 +240,31 @@ describe('the sender', () => {
     expect(outbox.owed().owed).toEqual([RUN_A]);
   });
 
+  it('tries a rename its home does not take ever later, and keeps one it cannot read', async () => {
+    vi.useFakeTimers();
+    outboxReports(outbox).record({
+      kind: 'runless_rename',
+      actor: { kind: 'runtime', runtime: 'dorkos' },
+      at: Date.now(),
+      fromChatId: 'chat-1',
+      toChatId: 'chat-2',
+    });
+    let error: RelayError = OFFLINE;
+    const { got, call } = home(() => ({ ok: false, error }));
+    const sender = new OutboxSender(outbox, 1_000);
+    sender.attach(call);
+    // At 0, 1, 3, 7 and 15 seconds.
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(got).toHaveLength(5);
+    await vi.advanceTimersByTimeAsync(24 * 60 * 60_000);
+    expect(got.length).toBeGreaterThan(5 + 20);
+    sender.detach();
+    error = { status: 501, code: 'needs_update', message: 'cannot read' };
+    sender.attach(call);
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(outbox.renamesOwed()).toEqual([{ from: 'chat-1', to: 'chat-2', outside: false }]);
+  });
+
   it('keeps a mark the home cannot read, and says whose it is until the home takes it', async () => {
     outboxReports(outbox).record({
       kind: 'mark_raised',

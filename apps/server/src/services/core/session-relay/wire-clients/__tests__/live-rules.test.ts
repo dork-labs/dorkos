@@ -201,7 +201,8 @@ it.each([
   const parts = await running();
   parts.turns.report({ kind: 'ended', runId: RUN, ending: 'completed' });
   const marks = new LocalMarks({
-    outbox: { marksOwed: () => [] },
+    outbox: { marksOwed: () => [], renamesOwed: () => [] },
+    chatKeyOf: (chat) => chat,
     turns: parts.turns,
     live: parts.liveRules,
     chatMarked: () => undefined,

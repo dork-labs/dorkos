@@ -360,12 +360,13 @@ const CHAT_RENAMES = 'chat-renames';
 recordProducer(CHAT_RENAMES, ['chat_renamed']);
 
 /** Carries a rename of a chat with no known run; none until startup hands it in. */
-let carryRunless: ((from: string, to: string) => void) | undefined;
+let carryRunless: ((from: string, to: string, runSaysSo: boolean) => void) | undefined;
 
 /**
  * Hand in how a rename is carried when its chat has no known run; `undefined` takes it back.
  *
- * @param next - Carries the old id's level and marks to the new id, and writes their row.
+ * @param next - Carries the old id's level and marks to the new id, and writes their row. Also
+ *   told of a rename the chat's run already says (`runSaysSo`).
  */
 export function setRunlessRenameWriter(next: typeof carryRunless): void {
   carryRunless = next;
@@ -399,9 +400,8 @@ export function chatRenameReporter(warn: NoticeWarn): (from: string, to: string)
     };
     // With no run, each new id is said once: a second rename is never lost behind the first's line.
     report(from, build, undefined, to);
-    if (run) return;
     try {
-      carryRunless?.(from, to);
+      carryRunless?.(from, to, run);
     } catch (error) {
       warn('[record-producer] a rename with no run could not be carried', {
         producer: CHAT_RENAMES,

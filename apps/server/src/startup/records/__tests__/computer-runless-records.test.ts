@@ -68,6 +68,7 @@ beforeEach(() => {
     {
       turns: { agentOf: () => AGENT, get: () => undefined },
       agents: { placementOf: async () => undefined },
+      marks: both.heldHere,
     },
     [
       {

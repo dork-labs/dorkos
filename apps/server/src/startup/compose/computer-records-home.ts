@@ -16,6 +16,7 @@ import { UNWIRED_SPACE_TURNS } from '@dorkos/shared/space-turn-port';
 import { logger } from '../../lib/logger.js';
 import {
   setLiveRunRead,
+  setRunlessRenameWriter,
   type LiveRunRead,
   type NoticeWarn,
 } from '../../services/core/record-producer/record-producer.js';
@@ -27,7 +28,10 @@ import {
   packageHooksHome,
   pluginReloadsHome,
 } from '../../services/core/record-producer/setup-records.js';
-import { runlessRefusalsHome } from '../../services/core/record-producer/runless-records.js';
+import {
+  runlessRefusalsHome,
+  runlessRenamesHome,
+} from '../../services/core/record-producer/runless-records.js';
 import { computerToolCalls } from '../../services/core/record-producer/tool-call-records.js';
 import type { HomeTurnAnswers } from '../../services/core/runtime-seam/computer-space-turns.js';
 import type { ComputerLink } from '../../services/core/session-relay/computer-link/computer-dialer.js';
@@ -65,6 +69,9 @@ type NamedFrom = {
   turns: Pick<ComputerLink['turns'], 'get' | 'agentOf'>;
   agents: Pick<ComputerLink['agents'], 'placementOf'>;
 };
+
+/** The part of the link the records come from, and what holds a renamed chat. */
+type ReportsFrom = NamedFrom & Pick<ComputerLink, 'marks'>;
 
 /** A runtime that holds the port for a paid plugin reload itself, as Claude Code does. */
 interface ReloadsPlugins {
@@ -110,10 +117,13 @@ function agentAtHere({
 /**
  * Fill the slots with producers that send each record home.
  *
- * @param link - The runs held for the home, and the agents it placed here.
+ * @param link - The runs and marks held for the home, and the agents it placed here.
  * @param runtimes - The runtimes this computer runs.
  */
-export function composeRecordsHome(link: NamedFrom, runtimes: readonly object[] = []): RecordsHome {
+export function composeRecordsHome(
+  link: ReportsFrom,
+  runtimes: readonly object[] = []
+): RecordsHome {
   const warn: NoticeWarn = (line, data) => logger.warn(line, data);
   setLiveRunRead(liveRunReadHere(link));
   const agentAt = agentAtHere(link);
@@ -141,6 +151,7 @@ export function composeRecordsHome(link: NamedFrom, runtimes: readonly object[] 
   for (const runtime of reloading) runtime.setPluginReloadActivity(reloaded);
   const refusals = runlessRefusalsHome();
   setRunlessRefusalWriter(refusals.write);
+  setRunlessRenameWriter(runlessRenamesHome(link.marks));
   return {
     spaceTurns: {
       ...UNWIRED_SPACE_TURNS,
@@ -163,6 +174,7 @@ export function composeRecordsHome(link: NamedFrom, runtimes: readonly object[] 
       setAccountLoginNoticeSink(null);
       for (const runtime of reloading) runtime.setPluginReloadActivity(undefined);
       setRunlessRefusalWriter(undefined);
+      setRunlessRenameWriter(undefined);
     },
   };
 }
