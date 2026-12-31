@@ -24,3 +24,26 @@ The eval harness lives in `packages/evals` (README there). `pnpm evals:local` ru
 Every one of them reads its flag at MODULE scope, so no other file's `vi.stubEnv` can blank it (credits read their kill switch the same way, and can only be chosen on a computer linked to a DorkOS account, which no test's temporary data directory is); the Community gate is a standalone executable no test imports, and checks every arm before its first process, profile or network call; the Community's post checks hand theirs to the worker only in the server entry (`apps/server/src/services/spaces/main.ts`), which no test starts. **None of these twenty-one names reaches any task `pnpm test`, `pnpm verify`, pre-push or CI runs**, and none may: turbo runs strict and strips whatever a task was not told to pass, which is the only reason those commands have never been exposed. There is exactly one deliberate exception — `ANTHROPIC_API_KEY` on the `e2e` task, which none of those commands runs — and `packages/evals/src/runner/__tests__/paid-provider.test.ts` pins it by path so the carve-out cannot grow, while walking the WHOLE parsed `turbo.json` for the other names (`globalEnv`, a package-scoped `pkg#task` override and `test:watch` expose a variable just as effectively as the three keys an earlier version of that test checked). Bare vitest strips nothing, so on those paths the flag is the whole protection. And a fake key is not a safe way to run the Anthropic one: the test server inherits your `claude` sign-in and bills that instead, measured with a deliberately invalid key. The harness smoke is the one path that can PROVE which credential paid — Claude Code reports `apiKeySource` on its session-init message, and a turn served by anything but the named key fails the run.
 
 The gate follows the **money**, not the tier name, and it answers WHICH bill a run reaches so the refusal names the right key. `--tier claude-code-cheap --runtime opencode --model openrouter/…` spends on OpenRouter, so it demands `DORKOS_EVALS_PAID_PROVIDER` exactly as `--tier real-provider` does; `--runtime codex` on any tier spends at OpenAI, so it demands `DORKOS_EVALS_PAID_CODEX` instead (`paidPathFor` in `packages/evals/src/runner/credentials.ts`).
+
+## Preparing OpenCode checks on macOS
+
+For live conformance on macOS or Linux, use the OpenCode CLI installed by DorkOS or set `DORKOS_OPENCODE_BINARY` to the absolute path of your installed CLI.
+
+Live conformance, the default child-process eval and a harness smoke turn need a process observer on macOS. It lets the test runner stop its processes even if the worker exits early. Preparing the observer does not authorize a model call. The spend checks above still apply.
+
+Build from the reviewed checkout in a new private directory. Run this from the repository root.
+
+```sh
+pnpm heavy node --input-type=module -e '
+  import { mkdtemp } from "node:fs/promises";
+  import { tmpdir } from "node:os";
+  import { join } from "node:path";
+  import { buildDarwinObserver, validateDarwinObserver } from "./packages/test-utils/src/run-custody/posix/darwin-build.mjs";
+  const parent = await mkdtemp(join(tmpdir(), "opencode-check-"));
+  const build = await buildDarwinObserver({ parent });
+  await validateDarwinObserver(build);
+  console.log(build);
+'
+```
+
+Check the source, architecture and compiler in `darwin-observer.json` against your checkout and toolchain. For the intended check only, set `DORKOS_TEST_CUSTODY_DARWIN_OBSERVER_DIR` to the returned `directory` and `DORKOS_TEST_CUSTODY_DARWIN_OBSERVER_MANIFEST_SHA256` to the returned `manifestSha256`. Keep the values private. If validation fails, stop and inspect the build. Never take a replacement digest from a failed validation.
