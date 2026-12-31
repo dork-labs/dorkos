@@ -11,11 +11,14 @@
  */
 import type { ServerPrincipalProof } from '../connections-lease/index.js';
 import {
+  addEverOutside,
   chatKeyLimit,
+  copySourcesTo,
   lastTurnLevelOf,
   markRunningTurnOutsider,
   type ReadMarkSource,
 } from '../turn-power/outsider-turn.js';
+import type { CarriedIn } from '../turn-power/live-outsider-turns.js';
 import { principalTurnOf } from './marked-turn-holds.js';
 
 /** What a verified call says about the turn it ran in. */
@@ -39,7 +42,7 @@ export interface CallerTurn {
 export function markCallerTurnOutsider(
   caller: CallerTurn,
   source?: ReadMarkSource,
-  options?: { carried?: boolean }
+  options?: { carried?: CarriedIn }
 ): void {
   const { principalTurn } = principalTurnOf(caller.serverPrincipal);
   if (principalTurn) {
@@ -67,8 +70,55 @@ export function markCallerTurnWithSources(
   tool: string
 ): void {
   // Carried: when these words first came in is their first reader's to know, not this read's.
-  for (const source of sources)
-    markCallerTurnOutsider(caller, { ...source, tool }, { carried: true });
+  const carried = sources.map((source) => ({ source, carried: true as const }));
+  markCallerTurnPassedOn(caller, { sources: carried, saved: [] }, tool);
+}
+
+/** What a read of words other chats wrote passes on to its reader. */
+export interface PassedOn {
+  /** Each source, with how the reader notes it. */
+  sources: readonly { source: ReadMarkSource; carried: CarriedIn }[];
+  /** What the writing chats' saved records named, for the reader's own record: it marks nothing. */
+  saved: readonly ReadMarkSource[];
+}
+
+/**
+ * {@link markCallerTurnWithSources} for words kept with their writer chats' saved records: those
+ * are added to the reader's record too, even when the words pass on no source now.
+ *
+ * @param caller - The verified call.
+ * @param passed - What the read passes on.
+ * @param tool - The DorkOS read that returned the words.
+ */
+export function markCallerTurnPassedOn(caller: CallerTurn, passed: PassedOn, tool: string): void {
+  const { principalTurn } = principalTurnOf(caller.serverPrincipal);
+  for (const reader of new Set([principalTurn?.sessionId, caller.sessionId]))
+    if (reader) addEverOutside(reader, passed.saved);
+  for (const { source, carried } of passed.sources)
+    markCallerTurnOutsider(caller, { ...source, tool }, { carried });
+}
+
+/**
+ * Mark the caller's turn for a DorkOS read of other chats' words (`chat_read`, a title), as
+ * {@link markCallerTurnWithSources} does with each chat's sources. Each chat's saved record is
+ * copied to the caller's too, even when the chat passes on no source now.
+ *
+ * @param caller - The verified call.
+ * @param chats - The chats whose words the read returned.
+ * @param tool - The DorkOS read that returned them.
+ */
+export function markCallerTurnReadingChats(
+  caller: CallerTurn,
+  chats: readonly string[],
+  tool: string
+): void {
+  const { principalTurn } = principalTurnOf(caller.serverPrincipal);
+  const readers = [principalTurn?.sessionId, caller.sessionId];
+  for (const chat of chats) {
+    for (const { source, carried } of copySourcesTo(readers, chat)) {
+      markCallerTurnOutsider(caller, { ...source, tool }, { carried });
+    }
+  }
 }
 
 /**

@@ -40,7 +40,7 @@
     "conversations -> core/agent-identity": 1,
     "conversations -> core/capabilities": 2,
     "conversations -> core/config": 1,
-    "conversations -> core/turn-power": 9,
+    "conversations -> core/turn-power": 8,
     "conversations -> core/usage": 1,
     "conversations -> extensions": 1,
     "conversations -> mesh": 3,

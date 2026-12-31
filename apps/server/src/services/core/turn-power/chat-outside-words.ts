@@ -34,10 +34,12 @@ import {
   lastTurnHeld,
 } from './continuation-hold.js';
 import {
+  carriedWithRecord,
   chatEverReadOutsideText,
   chatEverTookOutsideWords,
   everSourcesOf,
   firstOutsideAtOf,
+  type CarriedIn,
   type ReadMarkSource,
 } from './live-outsider-turns.js';
 import {
@@ -48,6 +50,12 @@ import {
 } from './mark-record/switch-reads.js';
 import { startSourcesOf } from './carried-sources.js';
 import { everySourcePasses, trustedEntryNow } from './mark-record/source-blocks.js';
+import {
+  BRIDGED_LAUNCH_ORIGIN,
+  OUTSIDE_LAUNCH_ORIGINS,
+  carryEverOutside,
+  everOutsideOf,
+} from './mark-record/ever-outside.js';
 import { UNKNOWN_READ_SOURCE } from './mark-record/mark-source.js';
 import { primaryOf } from '../../session/resolution/session-key-registry.js';
 import { outsideWordsDbReady, readRoomTurnWords } from './outside-words.js';
@@ -60,14 +68,9 @@ export { recordMarkRefused, recordPendingMemoryEdit } from './mark-record/mark-o
 export { markEventsOf } from './mark-record/mark-record.js';
 // What a message's rows carried, for the chat messages' launch and steer notes (§8.2).
 export { noteCarriedLaunch, noteTrustedCarry } from './carried-sources.js';
+export { addEverOutside, carryEverOutside, recordToPassOn } from './mark-record/ever-outside.js';
 export { everySourcePasses } from './mark-record/source-blocks.js';
 export { setSwitchReadDrafts } from './mark-record/switch-reads.js';
-
-/** Launch origins whose every turn is a stranger's: an outside agent, a connected app's event. */
-const OUTSIDE_LAUNCH_ORIGINS: ReadonlySet<string> = new Set(['outside-sender', 'connector-event']);
-
-/** A bridged Telegram or Slack chat: a stranger's unless its turns say it is the owner's. */
-const BRIDGED_LAUNCH_ORIGIN = 'relay-binding';
 
 /**
  * Whether a chat's words, sent on now, carry outside words with them.
@@ -280,9 +283,9 @@ function connectionWordsHold(sessionId: string): boolean {
 /**
  * Whether the whole chat is clean, not only its running turn: a mark lasts one turn, while the
  * words it stood for stay in the chat. Counts what the chat read and what started a turn of it,
- * less the sources the owner trusts for this agent now. The agent's "Outside text" switch makes no
- * chat clean: it says what asks in a turn, not where the words came from. A chat DorkOS cannot
- * place is not clean.
+ * in this process and, by its saved record, in the ones before it, less the sources the owner
+ * trusts for this agent now. The agent's "Outside text" switch makes no chat clean: it says what
+ * asks in a turn, not where the words came from. A chat DorkOS cannot place is not clean.
  *
  * @param sessionId - The calling chat, from the verified caller.
  * @param agentPath - The calling agent's home, from its verified identity, to judge trust for.
@@ -299,6 +302,9 @@ export function wholeChatIsClean(
   ) {
     return false;
   }
+  const saved = everOutsideOf(sessionId);
+  if (saved === 'unreadable') return false;
+  if (saved.length > 0 && !everySourcePasses(saved, agentPath, true)) return false;
   return !sendingChatHolds(sessionId, lastTurnLevelOf(sessionId) !== undefined, agentPath, true);
 }
 
@@ -347,6 +353,21 @@ export function chatReadSources(chatId: string): readonly ReadMarkSource[] {
   }
   // History this process never saw is unknown, by the evidence `openEverSources` uses.
   return everSourcesOf(primaryOf(chatId)) ?? (chatRanBefore(chatId) ? [UNKNOWN_READ_SOURCE] : []);
+}
+
+/**
+ * What a read of a chat's words passes on ({@link chatReadSources}), once the chat's saved record
+ * is copied to each reader's, with how the reader notes each source.
+ *
+ * @param readers - The reading chats, by each id the call verified.
+ * @param chat - The chat read.
+ */
+export function copySourcesTo(
+  readers: readonly (string | undefined)[],
+  chat: string
+): readonly { source: ReadMarkSource; carried: CarriedIn }[] {
+  for (const reader of readers) if (reader) carryEverOutside(chat, reader);
+  return chatReadSources(chat).map((source) => ({ source, carried: carriedWithRecord(source) }));
 }
 
 /**

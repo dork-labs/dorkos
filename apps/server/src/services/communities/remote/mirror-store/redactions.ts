@@ -187,7 +187,10 @@ export function applyRedactionPage(
         renamedTo?: string
       ) => {
         const before = tx
-          .select({ writerSources: roomEntries.writerSources })
+          .select({
+            writerSources: roomEntries.writerSources,
+            saved: roomEntries.writerEverOutside,
+          })
           .from(roomEntries)
           .where(and(eq(roomEntries.roomId, localRoomId), eq(roomEntries.id, localEntryId)))
           .get();
@@ -198,6 +201,9 @@ export function applyRedactionPage(
             // The Community's text now, whoever changed it: the post's sources widen to an
             // unknown one, never narrow (spec `fewer-asks` §8.2.1).
             writerSources: editedWriterSources(before?.writerSources, undefined),
+            ...(typeof before?.saved === 'string'
+              ? { writerEverOutside: editedWriterSources(before.saved, undefined) }
+              : {}),
             // A local post's mentions are local author ids; a change only ever removes them.
             ...(keepMentions && item.entry.mentions.length
               ? {}

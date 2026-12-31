@@ -42,7 +42,7 @@ import { projectedAttachmentPath } from '../attachments/attachment-paths.js';
 import { resetPostChainOrigins, setPostSourcesStore } from '../limits/chain-origin.js';
 import { createEntryMarksStore } from '../limits/entry-marks-store.js';
 import { createPostSourcesStore } from '../limits/post-sources-store.js';
-import { roomReadSources } from '../service/room-read-sources.js';
+import { roomReadPassedOn } from '../service/room-read-sources.js';
 import {
   agentLookupFor,
   createRoomHarness,
@@ -50,6 +50,10 @@ import {
   viewerOf,
   type RoomHarness,
 } from './room-test-harness.js';
+
+/** The sources alone of what a room read passes on. */
+const roomReadSources = (...args: Parameters<typeof roomReadPassedOn>) =>
+  roomReadPassedOn(...args).sources.map(({ source }) => source);
 
 const XAN = '/agents/xan';
 const YU = '/agents/yu';

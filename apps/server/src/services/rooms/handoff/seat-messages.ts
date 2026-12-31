@@ -437,6 +437,7 @@ export class RoomSeatMessages implements RoomSeatMessagesPort {
       entry: latest,
       authorId: first.target.authorId,
       prompt: seatMessageBatch(batch.map(entryOf)),
+      fromChats: batch.map((item) => item.row.fromSessionId),
       untrustedText: true,
       validateTarget: () =>
         !this.stopped && !this.faulted && state.canRun && seatBatchStillCurrent(this.core, batch),

@@ -22,6 +22,8 @@ export interface StartServices {
   noteSpinOffLaunch: typeof import('../../../core/turn-power/mark-record/start-kind.js').noteSpinOffLaunch;
   /** Write how a launch starts on its chat's row, once; `false` when it is not on the record. */
   recordSpinOffStart: typeof import('../../../core/turn-power/chat-outside-words.js').recordSpinOffStart;
+  /** Copy a chat's saved record of where it took outside words from to a chat it starts. */
+  carryEverOutside: typeof import('../../../core/turn-power/chat-outside-words.js').carryEverOutside;
   /** Whether a chat started cleared of its launcher's mark (or its record cannot be read). */
   chatWasCleared: typeof import('../../../core/turn-power/chat-outside-words.js').chatWasCleared;
   /** Forget a launch's start note, for a launch that never started. */

@@ -8,8 +8,9 @@ import type { RoomContextData } from '@dorkos/shared/additional-context';
 import type { RoomEntry, RoomEntryReaction } from '@dorkos/shared/room-schemas';
 import type { AuthorRegistry } from '../author-registry.js';
 import type { ChainOrigin } from '@dorkos/shared/turn-start-carries';
+import type { ReadMarkSource } from '@dorkos/shared/computer-records';
 import type { OlderSeatReader } from '../../core/turn-power/chain-origin/saved-origins.js';
-import { chainOriginForEntries, roomOpenToOutsiders } from './chain-origin.js';
+import { chainOriginForEntries, roomOpenToOutsiders, savedEntrySourcesOf } from './chain-origin.js';
 import { isOwnRoomReplyPost } from './own-room-reply.js';
 import { olderSeatReaderFrom, savedOriginForEntries, type PostOriginDeps } from './post-origins.js';
 import {
@@ -199,6 +200,27 @@ export function shownWordsAllFromRoom(
         !isOwnRoomReplyPost(entry.id, roomId, self.sessionId)
     );
   return !entriesHoldOutsideWords([...answered, ...shown], roomId);
+}
+
+/**
+ * What was kept with every message a room turn answers or was shown, its agent's own recent posts
+ * included, of its writer chats' saved records: what the seat's own record takes. It marks nothing.
+ *
+ * @param roomId - The room the turn runs in.
+ * @param answered - The messages the turn answers.
+ * @param context - The context built for this turn.
+ */
+export function savedSourcesShown(
+  roomId: string,
+  answered: readonly Pick<RoomEntry, 'id'>[],
+  context: RoomContextData
+): readonly ReadMarkSource[] {
+  const ids = new Set([
+    ...answered.map((entry) => entry.id),
+    ...contextEntryIds(context),
+    ...context.ownRecent.map((entry) => entry.id),
+  ]);
+  return [...ids].flatMap((id) => savedEntrySourcesOf(id, roomId) ?? []);
 }
 
 /**

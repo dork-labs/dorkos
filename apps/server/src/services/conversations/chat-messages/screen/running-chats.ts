@@ -47,8 +47,6 @@ import {
   waitingMessagesOf,
   type LiveProjector,
 } from '../../../session/running-chats/background-work.js';
-import { chatReadSources } from '../../../core/turn-power/chat-outside-words.js';
-import type { ReadMarkSource } from '../../../core/turn-power/live-outsider-turns.js';
 
 /** Where the read gets its facts. Replaced in tests. */
 export interface RunningChatSources {
@@ -212,7 +210,7 @@ export async function listRunningChats(
 }
 
 /**
- * The sources a `running_chats` answer passes on to its reader (spec `fewer-asks` §8.2.1, option 2
+ * The chats whose sources a `running_chats` answer passes on to its reader (spec `fewer-asks` §8.2.1, option 2
  * extended): ids, states, agent names and times are DorkOS's own and pass on nothing, while each
  * title shown, a listed chat's or the chat that started it, may quote that chat's words, so it
  * passes on that chat's sources, by the rule `chat_read` uses. A list read without titles (a Never
@@ -221,15 +219,15 @@ export async function listRunningChats(
  * @param running - The list as read.
  * @param withoutTitles - Whether the list was read without titles.
  */
-export function runningChatsReadSources(
+export function runningChatsTitled(
   running: RunningChatsResponse,
   withoutTitles: boolean
-): readonly ReadMarkSource[] {
+): readonly string[] {
   if (withoutTitles) return [];
   const chats = [...running.agents.flatMap((agent) => agent.chats), ...running.unassigned.chats];
   const titled = chats.flatMap((chat) => [
     ...(chat.title !== null ? [chat.id] : []),
     ...(chat.startedBy && chat.startedBy.title !== null ? [chat.startedBy.id] : []),
   ]);
-  return [...new Set(titled)].flatMap((chatId) => chatReadSources(chatId));
+  return [...new Set(titled)];
 }

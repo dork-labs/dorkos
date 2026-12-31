@@ -375,6 +375,7 @@ export class RoomSeatReports {
         entry: latest ?? roomStartAnchor(room, seat.authorId),
         authorId: seat.authorId,
         prompt: seatReportPrompt(reports),
+        fromChats: reports.map((report) => report.fromSessionId),
         // Handled the way a hand-off's words are.
         untrustedText: true,
         // Read at launch, so the turn carries what every report in it carries by then.

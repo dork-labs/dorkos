@@ -43,10 +43,10 @@ import {
 } from '../../core/capabilities/capability-definition.js';
 import {
   listRunningChats,
-  runningChatsReadSources,
+  runningChatsTitled,
   type RunningChatSources,
 } from '../../conversations/chat-messages/screen/running-chats.js';
-import { markCallerTurnWithSources } from '../../core/capabilities/mark-caller-turn.js';
+import { markCallerTurnReadingChats } from '../../core/capabilities/mark-caller-turn.js';
 import type { MeshCore } from '@dorkos/mesh';
 import type { AuditLog } from './audit-log.js';
 import type { AccountIds } from './account-ids.js';
@@ -354,9 +354,9 @@ export const auditDomain: CapabilityDomain = {
           { withoutTitles }
         );
         // A title passes on where its chat's words came from (DOR-3969, fewer-asks §8.2.1).
-        markCallerTurnWithSources(
+        markCallerTurnReadingChats(
           context,
-          runningChatsReadSources(running, withoutTitles),
+          runningChatsTitled(running, withoutTitles),
           'audit.running_chats'
         );
         return running;

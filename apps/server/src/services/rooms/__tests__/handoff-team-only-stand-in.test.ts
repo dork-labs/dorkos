@@ -14,6 +14,10 @@ import type { AgentRuntime, MessageOpts } from '@dorkos/shared/agent-runtime';
 import type { StreamEvent } from '@dorkos/shared/types';
 import { mockInterruptReceipt } from '@dorkos/test-utils';
 import {
+  addEverOutside,
+  setEverOutsideDb,
+} from '../../core/turn-power/mark-record/ever-outside.js';
+import {
   initPermissionGate,
   resetPermissionGate,
 } from '../../core/capabilities/permission-enforcement.js';
@@ -263,6 +267,24 @@ describe('a marked draft in a team-only room (fewer asks §8.1)', () => {
     expect(bosPosts()[0]!.body.text).toBe('The release notes are ready.');
     expect(await statusOf(id)).toMatchObject({ status: 'posted' });
     expect(refusals('room-stand-in')).toHaveLength(0);
+  });
+
+  it('keeps with the post it writes what the drafting chat’s saved record names', async () => {
+    setEverOutsideDb(harness.db);
+    try {
+      const page = { kind: 'web' as const, host: 'example.com' };
+      addEverOutside(MARKED_CHAT, [page]);
+      await busySeatAndReadRoom();
+      await handOff('The release notes are ready.');
+      await vi.advanceTimersByTimeAsync(SEAT_WAIT_MS);
+      await reached(() => bosPosts().length === 1, 'the draft is posted');
+      const { ever } = harness.db.$client
+        .prepare('SELECT writer_ever_outside AS ever FROM room_entries WHERE id = ?')
+        .get(bosPosts()[0]!.id) as { ever: string };
+      expect(JSON.parse(ever)).toContainEqual(page);
+    } finally {
+      setEverOutsideDb(undefined);
+    }
   });
 
   const outsiders: Array<[string, () => void]> = [

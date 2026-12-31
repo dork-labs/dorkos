@@ -5,7 +5,7 @@
  * It marks the reader's turn itself (`self` in `DORKOS_TOOL_READS`) with the sources of the
  * documents it returned, by the room-read rule (spec `fewer-asks` §8.2.1, as
  * `service/room-read-sources.ts` judges posts): a room's canvas is its members' words, so a read
- * passes on the room's sources ({@link roomCanvasSources}). The list passes on every document's: a
+ * passes on the room's sources ({@link roomCanvasPassedOn}). The list passes on every document's: a
  * title is whoever wrote the document's words.
  *
  * - A document whose words came from outside carries that source, in any room: a page (web), an
@@ -29,6 +29,7 @@
 import { sanitizeIdentity } from '@dorkos/shared/untrusted-text';
 import type { CanvasDocument } from '@dorkos/shared/room-schemas';
 import type { ReadMarkSource } from '@dorkos/shared/computer-records';
+import type { PassedOn } from '../../core/capabilities/mark-caller-turn.js';
 import {
   canvasContentSource,
   canvasOwnCleanWords,
@@ -44,6 +45,7 @@ import type { CanvasDiffReviewDeps } from './canvas-diff-review.js';
 import type { callerViewer } from '../service/room-caller-author.js';
 import { defuseFile, defuseUntrusted, UNTRUSTED_NOTE } from '../service/room-entry-projection.js';
 import { markCanvasRead } from '../service/room-read-marks.js';
+import { passedOnTogether } from '../service/room-read-sources.js';
 
 const TOOL = 'rooms.read_canvas';
 
@@ -75,7 +77,7 @@ export async function readRoomCanvas(
   caller: Parameters<typeof markCanvasRead>[0] & { cwd?: string }
 ): Promise<unknown> {
   const marked = (documents: readonly CanvasDocument[]) =>
-    markCanvasRead(caller, roomCanvasSources(rooms, input.roomId, documents, called.author.id));
+    markCanvasRead(caller, roomCanvasPassedOn(rooms, input.roomId, documents, called.author.id));
   // Membership, asked the same way every other read here asks it.
   rooms.requireMembership(input.roomId, called.viewer);
   const canvas = rooms.canvas;
@@ -224,6 +226,14 @@ type JudgedDocument = Pick<
   'scope' | 'id' | 'rev' | 'content' | 'openedBy' | 'lastTouchedBy'
 >;
 
+/** Whether a document's words are its writer's, not a page's, a file's, an app's or a kind unknown. */
+function isWritersWords(rooms: RoomService, roomId: string, document: JudgedDocument): boolean {
+  if (document.openedBy !== undefined) return false;
+  const folder = rooms.canvas.resolvedTreeOf(roomId, document.id);
+  const content = canvasContentSource(document, TOOL, folder);
+  return content.from === 'writer' && !content.file;
+}
+
 /** The sources one document passes on. */
 function documentSources(
   rooms: RoomService,
@@ -251,7 +261,8 @@ function documentSources(
 }
 
 /**
- * The sources of the documents a canvas read returned, one of each.
+ * The sources of the documents a canvas read returned, one of each, and what the chats that wrote
+ * them kept in their saved records, which speaks for a source this process no longer knows.
  *
  * @param rooms - The rooms service, for who is the team and its author records.
  * @param roomId - The room whose canvas was read.
@@ -259,20 +270,31 @@ function documentSources(
  * @param reader - The reader's author id in that room.
  * @internal Exported for testing.
  */
-export function roomCanvasSources(
+export function roomCanvasPassedOn(
   rooms: RoomService,
   roomId: string,
   documents: readonly JudgedDocument[],
   reader: string
-): readonly ReadMarkSource[] {
+): PassedOn {
   try {
     const team = teamOf(rooms, roomId);
-    const sources = documents.flatMap((document) =>
-      documentSources(rooms, roomId, document, reader, team)
+    return passedOnTogether(
+      documents.map((document) => {
+        const saved = canvasRecordedWrite(document)?.saved;
+        // Only for the writer's words: a document's own content is judged for what it is.
+        const spokenFor = saved !== undefined && isWritersWords(rooms, roomId, document);
+        const sources = documentSources(rooms, roomId, document, reader, team);
+        return {
+          sources: sources.map((source) => ({
+            source,
+            carried: spokenFor && source.kind === 'unknown' ? ('recorded' as const) : true,
+          })),
+          saved: saved ?? [],
+        };
+      })
     );
-    return [...new Map(sources.map((source) => [JSON.stringify(source), source])).values()];
   } catch {
-    return [UNKNOWN];
+    return { sources: [{ source: UNKNOWN, carried: true }], saved: [] };
   }
 }
 

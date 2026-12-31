@@ -59,6 +59,7 @@ export {
   resetCanvasWriteMarks,
   setCanvasFilePlace,
   setCanvasWriterHolds,
+  setCanvasWriterRecord,
   setCanvasWriterSources,
   withCanvasReadMark,
 } from './canvas-read-marks.js';

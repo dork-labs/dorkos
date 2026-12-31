@@ -23,6 +23,7 @@ import type {
   TurnStarter,
 } from '@dorkos/shared/agent-runtime';
 import type { RoomContextData, RoomContextFiles } from '@dorkos/shared/additional-context';
+import type { ReadMarkSource } from '@dorkos/shared/computer-records';
 import type { Room, RoomEntry } from '@dorkos/shared/room-schemas';
 import type { SessionActivity } from '@dorkos/shared/session-stream';
 import type { InterruptReceipt } from '@dorkos/shared/types';
@@ -225,6 +226,11 @@ export interface RoomTurnRequest {
    * notes it for the level seam, which alone decides what it explains (spec `fewer-asks` §8.2.1).
    */
   ownRoomWords?: true;
+  /**
+   * What the saved records of the chats whose words this turn holds named, for the seat's own
+   * record (`core/turn-power/mark-record/ever-outside.ts`). It marks and bounds nothing.
+   */
+  everOutside?: readonly ReadMarkSource[];
   /**
    * The words the turn is triggered with — what reaches the model as the visible
    * user message, byte for byte.

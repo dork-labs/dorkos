@@ -303,6 +303,8 @@ function createSessionStartHandler(
       };
       // How it starts, on its row before the hand-over.
       services.recordSpinOffStart(sessionId, mark);
+      // The brief is the starter's words, so its saved record goes with them. It marks nothing.
+      if (parentChatId) services.carryEverOutside(parentChatId, sessionId);
       if (carriesWords) services.noteRoomTurnWords(sessionId, true);
       if (caller.assertCurrent) await caller.assertCurrent();
       // Its record names the start a spin-off when its launcher's mark marks it.
@@ -357,8 +359,9 @@ function createSessionStartHandler(
     startup?.rekey(sessionId, canonicalId);
     startupId = canonicalId;
     // Under the id the chat settled on too; a later rename is carried by `aliasTurnLevel`.
-    if (carriesWords && canonicalId !== sessionId) {
-      services.noteRoomTurnWords(canonicalId, true);
+    if (canonicalId !== sessionId) {
+      if (carriesWords) services.noteRoomTurnWords(canonicalId, true);
+      if (parentChatId) services.carryEverOutside(parentChatId, canonicalId);
     }
     settleStamp(canonicalId);
     if (canonicalId !== sessionId) reservation?.rekey(canonicalId);

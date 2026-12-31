@@ -34,8 +34,7 @@ import {
  * from and the drafting chat's marks. The seat's turn re-reads the room (the stale-post check,
  * DOR-3398, holds its post until it has), then posts the draft or a better one, or posts nothing
  * and says why. A `verbatim` hand-off may be refused but not edited. People read the post
- * as the agent's own words; where it came from rides on it as agent-only metadata (DOR-4065,
- * `shared-from.ts`).
+ * as the agent's own words; where it came from is agent-only metadata on it (`shared-from.ts`).
  *
  * **It routes a post and adds no ask.** Nothing here waits on a person, at any level, Full
  * included. The seat's turn runs under every bound a room turn has (one session per room, one
@@ -90,9 +89,7 @@ export const HANDOFF_WAIT_MAX_MS = 60 * 60_000;
 const WAIT_EXPIRED = "its room chat didn't take it within an hour. Send it again.";
 
 /** Whether two drafts are the same words, ignoring the space around them. */
-function sameWords(a: string, b: string): boolean {
-  return a.trim() === b.trim();
-}
+const sameWords = (a: string, b: string): boolean => a.trim() === b.trim();
 
 /** Every agent's seats and the hand-offs between them, for one room service. */
 export class RoomHandoffs {
@@ -566,6 +563,7 @@ export class RoomHandoffs {
             promptedTeamOnly
           ),
           carried: initialCarry,
+          fromChats: [handoff.admission.callerSessionId],
           prepareCarry: () => {
             const currentRoom = this.core.store.getRoom(handoff.roomId);
             const [currentEntry] = this.core.store.listEntries(handoff.roomId, { limit: 1 });

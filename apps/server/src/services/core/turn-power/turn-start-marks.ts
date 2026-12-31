@@ -17,12 +17,14 @@ import { primaryOf } from '../../session/resolution/session-key-registry.js';
 import { noteWordsJoinedTurn, startSourcesOf } from './carried-sources.js';
 import {
   addEverSources,
+  carriedWithRecord,
   carryEverRead,
   everSourcesOf,
   readSourcesOf,
   type ReadMarkSource,
 } from './live-outsider-turns.js';
 import { UNKNOWN_READ_SOURCE } from './mark-record/mark-source.js';
+import { carryEverOutside } from './mark-record/ever-outside.js';
 import type { ChainOriginKeeper } from './chain-origin/origin-seam.js';
 
 /**
@@ -268,14 +270,17 @@ export function noteCarryJoinedTurn(
 /**
  * Give a chat that replaces another (a moved room seat) every source the old chat ever took
  * outside words from, or an unknown one when its set was not recorded (spec `fewer-asks` §8.2.1):
- * the new chat is seeded with what the old one said. A rename within one chat shares its set.
+ * the new chat is seeded with what the old one said. Its saved record is a copy of the old chat's
+ * own. A rename within one chat shares its set.
  *
  * @param from - The chat being replaced, by any id it answers to here.
  * @param to - The chat replacing it.
  */
 export function carryEverSources(from: string, to: string): void {
   const [source, target] = [primaryOf(from), primaryOf(to)];
-  if (source !== target) addEverSources(target, everSourcesOf(source) ?? [UNKNOWN_READ_SOURCE]);
+  if (source === target) return;
+  carryEverOutside(from, to);
+  addEverSources(target, everSourcesOf(source) ?? [UNKNOWN_READ_SOURCE], carriedWithRecord);
 }
 
 /**

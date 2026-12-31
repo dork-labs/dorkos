@@ -17,6 +17,10 @@ import {
   type ScriptedTurnRunner,
 } from './room-test-harness.js';
 import { postAs } from './room-viewers.js';
+import {
+  addEverOutside,
+  setEverOutsideDb,
+} from '../../core/turn-power/mark-record/ever-outside.js';
 
 const agents = agentLookupFor({
   '/agents/bo': { name: 'bo', displayName: 'Bo', responseMode: 'mention-only' },
@@ -198,6 +202,23 @@ describe('reports waiting for one room seat (DOR-5677)', () => {
       ]);
     }
   );
+
+  it('hand the turn what every reporting chat’s saved record names', async () => {
+    setEverOutsideDb(harness.db);
+    try {
+      const page = { kind: 'web' as const, host: 'example.com' };
+      addEverOutside('two', [page]);
+      await keepSeatBusy();
+      deliver('one');
+      deliver('two');
+      release();
+      await settle();
+      expect(reportTurns().map((turn) => turn.everOutside)).toEqual([[page]]);
+      expect(reportTurns()[0]!.outsideWords).toBeUndefined();
+    } finally {
+      setEverOutsideDb(undefined);
+    }
+  });
 
   it('hold the turn to the API key’s limit any of them carries, and only then', async () => {
     const keyLimit = { asks: 'when-risky', reach: 'edit', byKey: true } as const;
