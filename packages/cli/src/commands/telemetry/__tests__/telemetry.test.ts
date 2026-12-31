@@ -203,7 +203,7 @@ describe('runTelemetryStatus', () => {
     expect(out).toMatch(/Feature usage\s+on {2}\(on by this build's default\)/);
     // A false in the file is off, and status says so.
     expect(out).toMatch(/Daily ping\s+off \(config: false\)/);
-    expect(out).toMatch(/Account link\s+on/);
+    expect(out).toMatch(/Tied to account\s+on/);
     expect(out).toContain('shares by default');
   });
 
@@ -216,7 +216,7 @@ describe('runTelemetryStatus', () => {
     const deps = makeDeps(store);
     runTelemetryStatus({ ...deps, channelDefault: 'choice' });
     const out = deps.lines.join('\n');
-    expect(out).toMatch(/Account link\s+off/);
+    expect(out).toMatch(/Tied to account\s+off/);
     expect(out).toMatch(/Feature usage\s+off/);
     expect(out).toContain('nothing is sent until you say yes');
   });

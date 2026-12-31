@@ -133,7 +133,7 @@ docker run -d --name dorkos -p 127.0.0.1:4242:4242 \
   ghcr.io/dork-labs/dorkos:latest
 ```
 
-The volume keeps your data when the container restarts, and `127.0.0.1` keeps DorkOS reachable from this computer only. Before you let anyone else reach it, create the owner account with `docker exec -it dorkos dorkos auth enable`. The [Docker guide](https://dorkos.ai/docs/self-hosting/docker) covers versions, Docker Compose and settings.
+The volume keeps your data when the container restarts, and `127.0.0.1` keeps DorkOS reachable from this computer only. Before you let anyone else reach it, set its computer password with `docker exec -it dorkos dorkos computer password set`. The [Docker guide](https://dorkos.ai/docs/self-hosting/docker) covers versions, Docker Compose and settings.
 
 ## Yours to keep
 

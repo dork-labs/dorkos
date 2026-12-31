@@ -83,7 +83,7 @@ Not every deliberate hold belongs in the override map. When the repo declares th
 
 **History worth knowing before the next bump.**
 
-- 1.7.1 broke CLI auth at runtime, which no typecheck catches: `dorkos auth enable` exited 1, and a fresh credential signed in as `INVALID_EMAIL_OR_PASSWORD`.
+- 1.7.1 broke CLI auth at runtime, which no typecheck catches: `dorkos computer password set` (then `dorkos auth enable`) exited 1, and a fresh credential signed in as `INVALID_EMAIL_OR_PASSWORD`.
 - 1.6.24 to 1.6.30 pulled `better-call@1.4.0`, which forked `@better-auth/utils` (the override above).
 - 1.7.0 to 1.7.2 keyed accounts by a new required `account.issuer`; migration `0087` (server) and `0010` (site) added it. 1.7.3 went back to the 1.6 shape and never writes it, so every sign-up failed on the NOT NULL column (DOR-2036). Server migration `0112` drops the column and its unique index. The site's control-plane migration `0001` only relaxes it, because Vercel migrates while the previous deployment still serves and still writes `issuer`; dropping the column there is the next release's job. Both migrations restate the lost uniqueness as `account_provider_accountId_unique` on `(provider_id, account_id)`: Better Auth links accounts check-then-insert, and a duplicate identity makes every later lookup of it throw.
 - **Rolling the site back to 1.7.2** needs a backfill first. 1.7.2 looks accounts up by `issuer`, so anyone who signed up under 1.7.5 (a NULL `issuer`) could not sign in. Run this, the same mapping migration `0010` used, before the old build serves traffic:
@@ -115,10 +115,10 @@ Then the runtime half, which the typecheck does not cover:
 
 ```bash
 pnpm vitest run apps/server/src/services/core/auth/__tests__/auth.integration.test.ts
-DORK_HOME=$(mktemp -d) node packages/cli/dist/bin/cli.js auth enable --email you@example.test --password correct-horse-battery-staple
+DORK_HOME=$(mktemp -d) node packages/cli/dist/bin/cli.js computer password set --email you@example.test --password correct-horse-battery-staple
 ```
 
-`auth enable` must exit 0 and the integration test's sign-up, sign-in and `get-session` chain must pass.
+`computer password set` must exit 0 and the integration test's sign-up, sign-in and `get-session` chain must pass.
 
 ### `@a2a-js/sdk` — pinned exact (DOR-1549)
 

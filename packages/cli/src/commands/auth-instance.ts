@@ -1,5 +1,5 @@
 /**
- * CLI-local Better Auth factory for the `dorkos auth` commands.
+ * CLI-local Better Auth factory for the `dorkos computer password` commands.
  *
  * `apps/server` owns the canonical Better Auth instance
  * (`apps/server/src/services/core/auth/index.ts`), but that factory is coupled
@@ -34,8 +34,8 @@ import { user, session, account, verification, apikey, type Db } from '@dorkos/d
  * @param secret - The session-signing secret (resolved by the server's
  *   `resolveBetterAuthSecret`). Required: `signUpEmail` mints a session during
  *   owner creation, and in production Better Auth throws rather than sign with
- *   its default secret — so without this, `dorkos auth enable` 500s before the
- *   owner is ever created (DOR-242). Passing the same secret the server persists
+ *   its default secret — so without this, `dorkos computer password set` fails
+ *   before the owner is ever created (DOR-242). Passing the same secret the server persists
  *   also keeps CLI-minted and server-issued credentials mutually valid.
  */
 export function createOwnerAuth(db: Db, secret: string) {
@@ -73,14 +73,13 @@ export function createOwnerAuth(db: Db, secret: string) {
           before: async (userData) => {
             // Owner-only registration: allow sign-up only while the user table
             // is empty, and stamp the first user as the owner. Mirrors the
-            // server factory's hook so `dorkos auth enable` enforces the same
-            // single-owner policy the server does.
+            // server factory's hook so `dorkos computer password set` enforces
+            // the same single-owner policy the server does.
             const existing = db.select({ id: user.id }).from(user).limit(1).get();
             if (existing) {
               throw new APIError('FORBIDDEN', {
                 code: 'REGISTRATION_CLOSED',
-                message:
-                  'Registration is closed. An owner account already exists for this DorkOS instance.',
+                message: 'This computer already has an owner.',
               });
             }
             return { data: { ...userData, role: 'owner' } };

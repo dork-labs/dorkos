@@ -565,7 +565,7 @@ async function buildCLI() {
       '@ngrok/ngrok',
       'playwright-core',
       // better-sqlite3 is a native addon (.node) that esbuild cannot bundle.
-      // Pulled into this bundle via `@dorkos/db` → the `dorkos auth` commands
+      // Pulled into this bundle via `@dorkos/db` → `dorkos computer password`
       // (auth-instance.ts opens the local DB); resolves at runtime from the
       // CLI's node_modules like the other native/CJS externals.
       'better-sqlite3',

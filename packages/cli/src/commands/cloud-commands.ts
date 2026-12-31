@@ -1,6 +1,6 @@
 /**
- * Pure command logic for the `dorkos cloud` subcommands (accounts-and-auth P2,
- * task 2.4).
+ * Pure command logic for `dorkos sign-in` and `dorkos sign-out`
+ * (accounts-and-auth P2, task 2.4).
  *
  * These functions orchestrate the headless device-link flow — request a code,
  * show it, poll to approval/denial/expiry, and persist the issued instance key
@@ -110,7 +110,7 @@ export interface CommandIO {
   error(message: string): void;
 }
 
-/** The runtime context the `dorkos cloud` command functions operate on. */
+/** The runtime context the sign-in and sign-out functions operate on. */
 export interface CloudCommandDeps {
   client: CloudFlowClient;
   configStore: ConfigStore;
@@ -133,7 +133,7 @@ export interface CloudCommandDeps {
    */
   onLinked?: (telemetryInstanceId: string | undefined) => Promise<void>;
   /**
-   * What the account should call this computer (`dorkos cloud login --name`).
+   * What the account should call this computer (`dorkos sign-in --name`).
    * When omitted, the name it was last linked under, else the default for its
    * kind (`Mac 4F2`); never the host name. A name with nothing in it is
    * refused, as the server refuses it.
@@ -142,7 +142,7 @@ export interface CloudCommandDeps {
 }
 
 /**
- * `dorkos cloud login` — run the device flow directly against the cloud (no
+ * `dorkos sign-in` — run the device flow directly against the cloud (no
  * running server needed), print the user code + verification URL, poll to a
  * terminal state, and persist the issued instance key.
  *
@@ -160,7 +160,7 @@ export async function runCloudLogin(deps: CloudCommandDeps): Promise<number> {
 
   const heldToken = configStore.getDot('cloud.instanceToken') as string | null;
   if (heldToken) {
-    io.log('This instance is already linked. Re-linking will replace the current link.');
+    io.log('This computer is already signed in. Signing in again replaces that.');
   }
   // The key held right now wins (re-linking while linked); otherwise the proof
   // kept from the last logout or unlink. Absent from older configs = none.
@@ -187,7 +187,7 @@ export async function runCloudLogin(deps: CloudCommandDeps): Promise<number> {
   const codes = await client.requestDeviceCode({ baseUrl, descriptor });
 
   io.log('');
-  io.log('  To link this instance, open this URL and enter the code:');
+  io.log('  To sign in to your DorkOS account, open this address and enter the code:');
   io.log(`    ${codes.verification_uri}`);
   io.log('');
   io.log(`    Code:  ${codes.user_code}`);
@@ -206,11 +206,11 @@ export async function runCloudLogin(deps: CloudCommandDeps): Promise<number> {
   });
 
   if (result.status === 'denied') {
-    io.error('Link request was denied.');
+    io.error('The sign-in was denied.');
     return 1;
   }
   if (result.status === 'expired') {
-    io.error('Link request expired before approval. Run `dorkos cloud login` to try again.');
+    io.error('The code expired before it was approved. Run `dorkos sign-in` to try again.');
     return 1;
   }
 
@@ -232,15 +232,15 @@ export async function runCloudLogin(deps: CloudCommandDeps): Promise<number> {
     report: client.buildInstanceReport(),
   });
   if (!beat.ok) {
-    io.log('Linked — the first heartbeat has not confirmed yet; it will retry automatically.');
+    io.log('Your account has not confirmed this computer yet. DorkOS tries again by itself.');
   }
 
-  io.log(`Linked this instance (${descriptor.name}) to your DorkOS account.`);
+  io.log(`Signed in to your DorkOS account. It calls this computer "${descriptor.name}".`);
   return 0;
 }
 
 /**
- * `dorkos cloud logout` — best-effort server-side revoke, then clear the local
+ * `dorkos sign-out` — best-effort server-side revoke, then clear the local
  * cloud config fields, keeping only a proof of the dropped key.
  *
  * @param deps - Injected flow client, config store, and IO.
@@ -250,23 +250,23 @@ export async function runCloudLogout(deps: CloudCommandDeps): Promise<number> {
   const { client, configStore, io } = deps;
   const token = configStore.getDot('cloud.instanceToken') as string | null;
   if (!token) {
-    io.log('This instance is not linked.');
+    io.log('This computer is not signed in to a DorkOS account.');
     return 0;
   }
   await client.revokeInstanceKey({ baseUrl: client.resolveCloudBaseUrl(), accessToken: token });
   // Keep a one-way proof of the dropped key (written before the key is
-  // cleared) so the next `dorkos cloud login` can ask to continue this link.
+  // cleared) so the next `dorkos sign-in` can ask to continue this link.
   configStore.setDot('cloud.previousLinkProof', client.linkProofForKey(token));
   configStore.setDot('cloud.instanceToken', null);
-  // The name stays, so the next `dorkos cloud login` continues under it.
+  // The name stays, so the next `dorkos sign-in` continues under it.
   configStore.setDot('cloud.linkedAccountLabel', null);
-  io.log('Unlinked this instance from your DorkOS account.');
+  io.log('Signed this computer out of your DorkOS account.');
   return 0;
 }
 
 /**
- * `dorkos cloud status` — print the linked account label, instance name, or a
- * "not linked" notice. Reads config only; no network.
+ * `dorkos sign-in --status` — print the account's label and this computer's
+ * name, or a "not signed in" notice. Reads config only; no network.
  *
  * @param deps - Config store and IO.
  * @returns Process exit code (`0`).
@@ -275,13 +275,12 @@ export function runCloudStatus(deps: Pick<CloudCommandDeps, 'configStore' | 'io'
   const { configStore, io } = deps;
   const token = configStore.getDot('cloud.instanceToken') as string | null;
   if (!token) {
-    io.log('Not linked. Run `dorkos cloud login` to link this instance to a DorkOS account.');
+    io.log('Not signed in. Run `dorkos sign-in` to sign in to your DorkOS account.');
     return 0;
   }
-  const name = (configStore.getDot('cloud.instanceName') as string | null) ?? 'this instance';
-  const label =
-    (configStore.getDot('cloud.linkedAccountLabel') as string | null) ?? 'your DorkOS account';
-  io.log(`Linked to ${label}`);
-  io.log(`  Instance: ${name}`);
+  const name = (configStore.getDot('cloud.instanceName') as string | null) ?? 'this computer';
+  const label = (configStore.getDot('cloud.linkedAccountLabel') as string | null) ?? null;
+  io.log(label === null ? 'Signed in to your DorkOS account' : `Signed in as ${label}`);
+  io.log(`  Computer: ${name}`);
   return 0;
 }
