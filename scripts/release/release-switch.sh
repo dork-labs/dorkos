@@ -5,20 +5,24 @@
 # daily-release.yml's timer ticks, so a release that waited behind the switch
 # stayed put until a person started a run (Dec 30: a green release QA run, and
 # no tag). This turns DAILY_RELEASE_LIVE on, reads it back, and starts one
-# `action=advance` run, which only moves a release in flight and never cuts.
+# `action=advance` run. That moves a release in flight, which includes a cut or a
+# rollback that stopped part way; it never starts a new release.
 #
 # Usage:   scripts/release/release-switch.sh on
 # Who:     the release lead, only with the PM's OK to turn the switch back on.
 #          That OK covers the one run this starts, and nothing else.
 #
-# At most one run, and never beside another:
+# At most one run, and never beside one it can see:
 #   - the switch is already on: nothing to do, so nothing is started;
-#   - a daily-release run is waiting to start: it reads the switch when it
-#     starts, so it is the wake. GitHub also keeps one pending run per
-#     concurrency group, so a dispatch now would replace it;
+#   - a daily-release run is waiting to start: it plans after this, with the
+#     switch on, so it is the wake. GitHub also keeps one pending run per
+#     concurrency group, so a dispatch now would replace it. A rehearsal looks
+#     the same here and moves nothing, so the output says to check;
 #   - a run is in progress: it may have read `off` when it planned, and then it
 #     writes nothing. So this waits for it to finish, reads the runs and the
 #     switch again, and starts the run after it.
+# A run that joins the line between the last look and the dispatch is replaced
+# by this one: seconds, and there is no call that does both.
 # It starts nothing and exits 1 when the run it waited for failed or answered
 # REFUSE (the PM decides), when that run is still going after 15 minutes, when
 # someone turned the switch off meanwhile, or when any of it can't be read. The
@@ -95,7 +99,8 @@ while :; do
     case "$going" in *" $id "*) ;; *) judge "$id" ;; esac
   done
   if [ "${got%% *}" -gt 0 ]; then
-    echo "A daily-release run is waiting to start and will read the switch. No other run was started: $RUNS"
+    echo "A daily-release run is waiting to start, so no other run was started: $RUNS"
+    echo "Check that it moves the release. If it is a rehearsal, it moves nothing: ask the PM."
     exit 0
   fi
   waited=$(tr -s ' ' <<<"$going" | sed 's/^ //; s/ $//')

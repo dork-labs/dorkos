@@ -23,7 +23,8 @@ check() {
 }
 
 # READS: the status of the newest daily-release run at each read of the list,
-# one word per read, the last one repeating; `unreadable` fails the read.
+# one word per read, the last one repeating; `unreadable` fails the read, and
+# `two` is runs 42 and 41 both in progress. ENDS_42: how run 42 ended.
 # ENDS: how run 41, the one it waits for, ended. SAYS: the warning its plan job
 # left. NO_PLAN, NO_NOTES: 1 hides that job, or fails the read of its warnings.
 # TURNED_OFF: 1 turns the switch off while it waits.
@@ -50,7 +51,12 @@ case "$*" in
     s=${reads[$((n - 1))]}
     [ "$s" != unreadable ] || exit 1
     [ "${TURNED_OFF:-0}" = 0 ] || echo off >"$SWITCH"
-    jq -rn "{workflow_runs: [{id: 41, status: \"$s\", created_at: (now | todateiso8601)},
+    two=''
+    if [ "$s" = two ]; then
+      s=in_progress
+      two='{id: 42, status: "in_progress", created_at: (now | todateiso8601)},'
+    fi
+    jq -rn "{workflow_runs: [$two {id: 41, status: \"$s\", created_at: (now | todateiso8601)},
       {id: 40, status: \"completed\", created_at: (now | todateiso8601)},
       {id: 9, status: \"queued\", created_at: \"2026-01-01T00:00:00Z\"}]} | $4"
     ;;
@@ -58,7 +64,10 @@ case "$*" in
     [ "${ENDS:-success}" != unreadable ] || exit 1
     jq -rn "{conclusion: \"${ENDS:-success}\"} | $4"
     ;;
-  'api repos/dork-labs/dorkos/actions/runs/41/jobs?per_page=100 --jq '*)
+  'api repos/dork-labs/dorkos/actions/runs/42 --jq '*)
+    jq -rn "{conclusion: \"${ENDS_42:-success}\"} | $4"
+    ;;
+  'api repos/dork-labs/dorkos/actions/runs/4'[12]'/jobs?per_page=100 --jq '*)
     n=plan
     [ "${NO_PLAN:-0}" = 0 ] || n=other
     jq -rn "{jobs: [{id: 410, name: \"due\"}, {id: 411, name: \"$n\"}]} | $4"
@@ -108,6 +117,10 @@ check 'the run it waited for ended green on a REFUSE: starts nothing' '1 on 2  1
   "$(SAYS='daily-release: REFUSE made-up reason' READS='in_progress completed' switch off on) $(grep -c 'answered REFUSE.*/actions/runs/41$' "$tmp/out")"
 check '... even with another run in line' '1 on 2 ' \
   "$(ENDS=failure READS='in_progress queued' switch off on)"
+check 'two runs in progress: waits for both, then starts one' "0 on 3 $W" \
+  "$(READS='two in_progress completed' switch off on)"
+check '... the first one failed: starts nothing' '1 on 2 ' "$(ENDS_42=failure READS='two completed' switch off on)"
+check '... the second one failed: starts nothing' '1 on 2 ' "$(ENDS=failure READS='two completed' switch off on)"
 check 'its plan job is not there to read: starts nothing' '1 on 2 ' "$(NO_PLAN=1 READS='in_progress completed' switch off on)"
 check 'its warnings cannot be read: starts nothing' '1 on 2 ' "$(NO_NOTES=1 READS='in_progress completed' switch off on)"
 check 'the switch was turned off during the wait: starts nothing, and leaves it off' '1 off 2 ' \
