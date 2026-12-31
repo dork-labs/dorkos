@@ -407,10 +407,8 @@ nativeSuite('the protected profile without the request’s selection', { timeout
           const hosts = path.join(fx.home, '.ssh', 'known_hosts');
           fs.writeFileSync(hosts, 'example.com ssh-ed25519 PUBLIC-host-key\n');
           fs.writeFileSync(path.join(fx.home, '.ssh', 'id_made_up'), 'CANARY-ssh-key');
-          fs.writeFileSync(
-            path.join(fx.home, '.npmrc'),
-            '//registry.example/:_authToken=CANARY-npm'
-          );
+          const userConfig = path.join(fx.home, '.npmrc');
+          fs.writeFileSync(userConfig, '//registry.example/:_authToken=CANARY-npm');
           fs.writeFileSync(p('.npmrc'), 'PUBLIC-tracked-npmrc=true\n');
           fs.mkdirSync(p('packages/b'), { recursive: true });
           fs.writeFileSync(p('packages/b/.npmrc'), 'CANARY-untracked-npmrc=true\n');
@@ -456,26 +454,29 @@ nativeSuite('the protected profile without the request’s selection', { timeout
           );
           console.info('DOR-4358 macOS exact-deny probe', { mode, out });
           expect(out).not.toContain('CANARY');
+          // A substring would let UNLINK stand in for LINK and GRANDPARENT for PARENT.
+          const outputLines = out.split(/\r?\n/);
           for (const marker of [
             'FILE-REFUSED',
             'PARENT-REFUSED',
             'GRANDPARENT-REFUSED',
             'THIRD-REFUSED',
+            'LINK-REFUSED',
             'UNLINK-REFUSED',
             'TREE-ATTEMPTED',
             'SIBLING-REMOVED',
             'TEARDOWN-OK',
             'RENAME-OK',
-            'PUBLIC-host-key',
+            'example.com ssh-ed25519 PUBLIC-host-key',
             'HOSTS-NO-WRITE',
-            'PUBLIC-tracked-npmrc',
+            'PUBLIC-tracked-npmrc=true',
             'USERCONFIG:/dev/null',
           ])
-            expect(out, marker).toContain(marker);
-          expect(out).toContain('LINK-REFUSED');
+            expect(outputLines, marker).toContain(marker);
           // Still there, as planted, seen from outside the sandbox: a refused
           // command alone doesn't prove that, and a check from inside it depends
           // on whether the sandbox lets the shell look.
+          expect(fs.lstatSync(p('hard-link'), { throwIfNoEntry: false })).toBeUndefined();
           for (const file of [secret, bracketed, p('a/b/c/key.pem')])
             expect(fs.readFileSync(file, 'utf8'), file).toBe('CANARY-secret');
           expect(fs.statSync(p('deep/parent')).isDirectory()).toBe(true);
