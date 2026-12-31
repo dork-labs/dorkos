@@ -201,6 +201,7 @@ import {
   carriedHoldMayJoin,
   ceilingHoldsToDefault,
   ceilingMayJoin,
+  helperNeedsTurn,
 } from './message-dispatcher/held-to-default.js';
 import { parkDispatch, unwatchedSettle } from './message-dispatcher/park.js';
 import { adoptMessagesForDispatch } from './message-dispatcher/adopt.js';
@@ -513,21 +514,18 @@ export async function dispatchMessage(opts: DispatchMessageOpts): Promise<Messag
   // become a silent follow-up turn (DOR-1268).
   announceSteerable(opts, sessionKey);
 
-  // The degradation ladder (task 4.4). A steer or stage that can land natively
-  // does so here and answers its caller without ever becoming a queue row;
-  // everything else — and every downgrade — falls through to the queue below,
-  // carrying the reason it could not be delivered as asked.
+  // A native steer or stage needs no queue row. A downgrade records its reason below.
   let degradedBecause: DispositionDowngradeReason | undefined;
   const heldToDefault = ceilingHoldsToDefault(opts.permissionCeiling);
   if (
     requested !== 'queue' &&
     (opts.packageCommand !== undefined ||
+      helperNeedsTurn(opts, requested) ||
       !ceilingMayJoin(runtime, sessionKey, requested, opts.permissionCeiling) ||
       (opts.carriedMarks?.outsider === true && !carriedHoldMayJoin(sessionKey, requested)))
   ) {
-    // An installed command needs its own turn and cannot join or stage as words. Words held to
-    // the runtime's default or bounded at a level never join a looser turn (DOR-3037, DOR-5325),
-    // and words that carry a network hold as a mark never join an unmarked one (DOR-3561).
+    // Installed commands and protected helper requests need their own turn.
+    // Holds never join looser turns (DOR-3037, DOR-5325, DOR-3561).
     degradedBecause = requested === 'steer' ? 'not-steerable' : 'not-stageable';
   } else if (requested !== 'queue') {
     const rung = await deliverByDisposition(opts, requested, caps);
