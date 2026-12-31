@@ -39,7 +39,7 @@ export function MessageId({ entryId }: { entryId: string }) {
           aria-label="Copy message ID"
           onClick={() => void copyId()}
         >
-          <Copy size={14} aria-hidden="true" /> Copy
+          <Copy aria-hidden="true" /> Copy
         </Button>
         <span aria-live="polite">{copy === 'copied' ? 'Copied.' : ''}</span>
       </div>
