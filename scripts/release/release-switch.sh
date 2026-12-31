@@ -61,7 +61,8 @@ runs() {
 # A REFUSE ends green: its `plan` job only prints a warning, which GitHub keeps
 # as an annotation.
 judge() {
-  local url=$RUN_URL/$1 ended plan refused
+  local ended plan refused
+  local url=$RUN_URL/$1
   ended=$(gh api "repos/$REPO/actions/runs/$1" --jq .conclusion) || die "can't read how the last run ended. No run was started: $url"
   [ "$ended" = success ] || die "the last run ended as \"$ended\". No run was started. Ask the PM: $url"
   plan=$(gh api "repos/$REPO/actions/runs/$1/jobs?per_page=100" --jq '[.jobs[] | select(.name == "plan") | .id] | last') ||
