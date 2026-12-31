@@ -204,6 +204,8 @@ describe('a person’s own message after a turn that read outside words', () => 
     markRunningTurnOutsider(said.chat, home.homeOf(agentId));
     await home.pass(1_000);
     a.restart();
+    // What a restarted home has: the run's row, and nothing it kept in memory.
+    remoteRunRules()!.prune((runId) => runId !== said.runId);
     resetRunningTurnMarks();
     await home.until(() => a.ran(said.runId), 900_000);
     expect(heldBy(a, said.runId)?.marks.outsider).toBe(true);

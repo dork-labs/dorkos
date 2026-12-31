@@ -14,6 +14,7 @@ import { levelOfMode } from '@dorkos/shared/permission-semantics';
 import { configManager } from '../../../services/core/config-manager.js';
 import { remoteRunRules } from '../../../services/core/hub-relay/rules-copy/remote-run-rules.js';
 import { runtimeRegistry } from '../../../services/core/runtime-registry.js';
+import { callIsMarked } from '../../../services/core/turn-power/running-turn-marks.js';
 import { resetLiveOutsiderTurns } from '../../../services/core/turn-power/live-outsider-turns.js';
 import { getRunRecord } from '../../../services/runs/index.js';
 import { stopRemoteRun } from '../../../services/runs/remote-runs/remote-run-face.js';
@@ -47,6 +48,7 @@ beforeAll(async () => {
   } as unknown as AgentRuntime);
 }, 60_000);
 afterEach(() => {
+  home.onTool = undefined;
   home.retire();
   home.toolsRun.length = 0;
   home.decidedAt.length = 0;
@@ -130,8 +132,11 @@ describe('a helper’s call after its remote turn ended', () => {
     mark(said.runId);
     await home.answer(a.fact({ kind: 'ended', runId: said.runId, ending: 'completed' } as never));
 
+    const asMarked: boolean[] = [];
+    home.onTool = (chat) => void asMarked.push(callIsMarked(chat));
     await calls(a, said, ITEM);
 
+    expect(asMarked).toEqual([marked]);
     expect(frozen(said.runId)?.marks).toEqual(marks);
     expect(home.decidedAt).toEqual([
       { facts: expect.objectContaining({ chosenFull: false, ceilinged: true }), marked },
