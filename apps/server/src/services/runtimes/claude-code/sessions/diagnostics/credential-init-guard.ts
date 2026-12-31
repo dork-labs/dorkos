@@ -16,6 +16,26 @@ export function isInit(
 }
 
 /**
+ * Whether a message says a slash command's own helper started: a skill with `context: fork`, run
+ * as `/name`.
+ *
+ * The CLI holds `system/init` back until that helper finishes, so this is the first proof that the
+ * program is up and working on the message. A helper the model starts names the tool call that
+ * started it; this one has none, and is never in the background.
+ *
+ * @param message - The message the process just produced
+ */
+export function startsCommandHelper(message: SDKMessage): boolean {
+  if (message.type !== 'system' || message.subtype !== 'task_started') return false;
+  const task = message as { task_type?: unknown; tool_use_id?: unknown; is_backgrounded?: unknown };
+  return (
+    task.task_type === 'local_agent' &&
+    task.tool_use_id === undefined &&
+    task.is_backgrounded === false
+  );
+}
+
+/**
  * Add a deadline to an existing event race, without wrapping or delaying its iterator.
  * Only an account whose sign-in read is known to have hung gets one, and it is the
  * normal start time: a slow start is not an unreadable sign-in (DOR-3670).
@@ -53,7 +73,7 @@ export function credentialInitDeadline(
       if (isInit(message)) {
         dispose();
         noteCredentialsReadable(root);
-      }
+      } else if (startsCommandHelper(message)) dispose();
     },
     dispose,
   };

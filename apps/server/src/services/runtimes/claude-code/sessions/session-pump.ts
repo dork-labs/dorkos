@@ -1,12 +1,6 @@
 import { sendCheckedWarmPrompt } from './dispatch/warm-prompt.js';
-import { isInit } from './diagnostics/credential-init-guard.js';
-import {
-  CredentialsUnreadableError,
-  SlowStartError,
-  credentialReadHung,
-  noteCredentialsReadable,
-  noteCredentialsUnreadable,
-} from '../tooling/credential-read-health.js';
+import { isInit, startsCommandHelper } from './diagnostics/credential-init-guard.js';
+import { noteCredentialsReadable, startTimedOut } from '../tooling/credential-read-health.js';
 /**
  * The long-lived owner of one claude-code session's SDK process (spec
  * `persistent-session-runtime` §4, task 3.2).
@@ -863,9 +857,7 @@ export class SessionPump {
     this.initReady = ready;
     const credentialRoot = this.opts.credentialAccountRoot?.();
     this.launchedCredentialRoot = credentialRoot;
-    // Every start, a relaunch or resume included, gets the normal start time
-    // (DOR-3670). Only a sign-in read already known to have hung makes a start
-    // that never initializes an unreadable sign-in; anything else is slow.
+    // Every start, a relaunch or resume included, gets the normal start time (DOR-3670).
     const initTimeout = this.opts.initTimeoutMs ?? INIT_TIMEOUT_MS;
     this.launchedAt = Date.now();
     this.initTimer = setTimeout(() => {
@@ -875,11 +867,8 @@ export class SessionPump {
         initTimeoutMs: initTimeout,
         resuming,
       });
-      const hung = credentialReadHung(credentialRoot);
-      // A known-hung account keeps its read cooldown fresh, so a relaunch loop
-      // cannot re-read a hung sign-in back to back. A slow start leaves it alone.
-      if (hung) noteCredentialsUnreadable(credentialRoot);
-      this.noteProcessGone(hung ? new CredentialsUnreadableError() : new SlowStartError());
+      const waiting = this.opts.hasPendingInteraction?.() === true;
+      this.noteProcessGone(startTimedOut(credentialRoot, waiting));
       live?.close();
     }, initTimeout);
     this.initTimer.unref?.();
@@ -917,6 +906,8 @@ export class SessionPump {
     try {
       for await (const message of live) {
         if (isInit(message)) this.noteInit(message.capabilities ?? []);
+        // A slash command's helper runs to its end before `init` comes, so its start counts.
+        else if (startsCommandHelper(message)) this.noteStarted();
         // Outside the guard below: this is the pump's own bookkeeping, it
         // cannot throw, and the idle reaper's answer must not depend on whether
         // a downstream observer did.
@@ -942,9 +933,15 @@ export class SessionPump {
     }
   }
 
-  /** `WARMING → WARM`: the CLI is up and its control methods are usable. */
+  /** The CLI reported itself: keep what it said, and count it as started. */
   private noteInit(capabilities: readonly string[]): void {
     noteCredentialsReadable(this.launchedCredentialRoot);
+    this.cachedCapabilities = [...capabilities];
+    this.noteStarted();
+  }
+
+  /** `WARMING → WARM`: the CLI is up and its control methods are usable. */
+  private noteStarted(): void {
     // How long this start took, on success too, so the start time can be tuned
     // from data rather than guessed (DOR-3670).
     if (this.currentState === 'warming' && this.launchedAt !== undefined)
@@ -953,10 +950,8 @@ export class SessionPump {
         startMs: Date.now() - this.launchedAt,
       });
     this.launchedAt = undefined;
-    this.cachedCapabilities = [...capabilities];
     this.clearInitTimer();
-    // A re-initialize on a live process refreshes the capabilities and nothing
-    // else: there is no turn to open and no state to leave.
+    // On a process already started there is no turn to open and no state to leave.
     if (this.currentState === 'warming') this.setState('warm');
     this.initReady?.resolve();
   }

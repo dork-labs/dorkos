@@ -7,7 +7,10 @@ import {
 /** Minimum gap before readiness retries a hung credential read. */
 export const CREDENTIAL_READ_RETRY_MS = 60_000;
 /** What a start that never initializes tells people when no sign-in read hung (DOR-3670). */
-export const SLOW_START_MESSAGE = 'The agent took too long to start. It will try again.';
+export const SLOW_START_MESSAGE = 'The agent took too long to start. Try again.';
+/** The same, when the agent was waiting for a yes that no turn was open to show. */
+export const START_NEEDED_OK_MESSAGE =
+  'The agent needed your OK, but DorkOS couldn’t ask. Try again.';
 
 /** Passive classification exposed to the stall watchdog, keyed by the pinned account root. */
 export interface CredentialReadHealth {
@@ -59,10 +62,25 @@ export class CredentialsUnreadableError extends Error {
 /** A start that never initialized while no sign-in read had hung: slow, not signed out (DOR-3670). */
 export class SlowStartError extends Error {
   readonly code = 'slow_start';
-  constructor() {
-    super(SLOW_START_MESSAGE);
+  constructor(message: string = SLOW_START_MESSAGE) {
+    super(message);
     this.name = 'SlowStartError';
   }
+}
+/**
+ * Why a start ran out of time. Only a sign-in read already known to have hung makes it an
+ * unreadable sign-in, and keeps that account's cooldown fresh, so a relaunch loop cannot re-read a
+ * hung sign-in back to back. Anything else is slow, and leaves the cooldown alone (DOR-3670).
+ *
+ * @param root - The account the process was started on.
+ * @param waitingOnPerson - Whether the agent is waiting for a person's answer.
+ */
+export function startTimedOut(root: string | undefined, waitingOnPerson: boolean): Error {
+  if (credentialReadHung(root)) {
+    noteCredentialsUnreadable(root);
+    return new CredentialsUnreadableError();
+  }
+  return new SlowStartError(waitingOnPerson ? START_NEEDED_OK_MESSAGE : SLOW_START_MESSAGE);
 }
 /** Test isolation for the passive process-wide account registry. */
 export function resetCredentialReadHealth(): void {
