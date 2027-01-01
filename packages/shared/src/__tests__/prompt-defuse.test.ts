@@ -6,6 +6,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import {
+  defuseCommandWords,
   defuseFileReferences,
   defuseUntrustedPrompt,
   restoreFileReferences,
@@ -55,6 +56,39 @@ describe('restoreFileReferences', () => {
   it('leaves every other hidden character where it is', () => {
     const other = `a${ZW}b ${ZW}${ZW}@c \u202e@d`;
     expect(restoreFileReferences(other)).toBe(`a${ZW}b ${ZW}@c \u202e@d`);
+  });
+});
+
+describe('defuseCommandWords', () => {
+  // `|` stands for the zero-width space.
+  it.each([
+    ['/probe notes.md', '/probe |notes.md'],
+    ['/probe /a/b.txt', '/probe |/|a|/|b.txt'],
+    ['/probe ../b.txt', '/probe |..|/|b.txt'],
+    ['/probe two words', '/probe |two |words'],
+    ['/probe one;two,three', '/probe |one;|two,|three'],
+    ['/probe "a b"', '/probe |"|a |b"|'],
+    ['/probe\ta\u00a0b', '/probe\t|a\u00a0|b'],
+    ['/probe one\ntwo', '/probe |one\n|two'],
+    ['/probe a@b', '/probe |a|@|b'],
+    ['/probe né-1_2.md', '/probe |né-1_2.md'],
+    ['  /git:commit now', '  /git:commit |now'],
+  ])('marks the words after the name: %j', (input, expected) => {
+    const out = defuseCommandWords(input);
+    expect(out.replaceAll(ZW, '|')).toBe(expected);
+    expect(out.replaceAll(ZW, '')).toBe(input);
+    expect(defuseCommandWords(out)).toBe(out);
+  });
+
+  it.each(['/compact', '/compact ', 'what is 1/2?', 'hi\n/probe a/b'])(
+    'leaves %j alone',
+    (input) => {
+      expect(defuseCommandWords(input)).toBe(input);
+    }
+  );
+
+  it('still marks every `@` in a message that runs no command', () => {
+    expect(defuseCommandWords('see @a/b')).toBe(`see ${ZW}@a/b`);
   });
 });
 

@@ -252,6 +252,28 @@ export function defuseFileReferences(text: string): string {
   return text.replace(/(?<!\u200B)@/gu, `${ZERO_WIDTH_SPACE}@`);
 }
 
+/** A command and the space after its name, at the start of a message. */
+const COMMAND_NAME = /^\s*\/\S+\s/u;
+
+/** Each place in a command's words where a path or a reference could start. */
+const WORD_SEAM = /(?<!\u200B)(?=[/@])|(?<=[^\p{L}\p{M}\p{N}._\-\u200B])(?!\u200B)/gu;
+
+/**
+ * {@link defuseFileReferences}, for a message that may run a command. The words after the command's
+ * name get a zero-width space at their start, before every `/` and `@`, and after every character
+ * that isn't a letter, a digit, `.`, `_` or `-`. The name stays as it is, so the command still runs.
+ * Idempotent.
+ *
+ * @param text - Text that is not the person-at-this-computer's own.
+ */
+export function defuseCommandWords(text: string): string {
+  const name = COMMAND_NAME.exec(text)?.[0];
+  const words = name === undefined ? '' : text.slice(name.length);
+  if (name === undefined || words.trim() === '') return defuseFileReferences(text);
+  const marked = `${ZERO_WIDTH_SPACE}${words.replace(/^\u200B/u, '')}`;
+  return defuseFileReferences(name) + marked.replace(WORD_SEAM, ZERO_WIDTH_SPACE);
+}
+
 /**
  * Undo {@link defuseFileReferences} in text a model wrote back: take out the one zero-width
  * space directly before an `@`. Any other hidden character stays, so a check for them still
