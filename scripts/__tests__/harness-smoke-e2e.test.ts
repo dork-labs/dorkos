@@ -41,8 +41,12 @@ function fakeBinary(dir: string, scenario: string): string {
   const path = join(dir, `fake-${scenario}`);
   const tsx = join(REPO_ROOT, 'node_modules/.bin/tsx');
   const fake = join(REPO_ROOT, 'scripts/harness-smoke/fake-harness.ts');
+  // The runner closes stdin after observing the PID. Wait for that handshake
+  // so a fast shell cannot exit before Linux reads its process identity.
   const command =
-    scenario === 'exit-7' ? 'exit 7' : `exec "${tsx}" "${fake}" --scenario ${scenario} "$@"`;
+    scenario === 'exit-7'
+      ? 'read -r unexpected && exit 8\nexit 7'
+      : `exec "${tsx}" "${fake}" --scenario ${scenario} "$@"`;
   writeFileSync(path, `#!/bin/sh\n${command}\n`, { mode: 0o755 });
   return path;
 }
