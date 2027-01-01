@@ -336,7 +336,10 @@ gates:
   # --- ci-auto-revert.yml ---
   - id: wf.ci-auto-revert.decide
     source: .github/workflows/ci-auto-revert.yml
-    purpose: Never gates a merge. When a push-to-main check fails, re-runs it once, then decides whether the merge broke it (green on the parent, never a release or revert commit) (DOR-5122).
+    purpose: Never gates a merge. When a push-to-main check fails, re-runs it once, and the parent commit's run with it, then decides whether the merge broke it (the parent passed again after the failure, never a release or revert commit), waiting up to 90 minutes for the parent (DOR-5122).
+  - id: wf.ci-auto-revert.report
+    source: .github/workflows/ci-auto-revert.yml
+    purpose: Never gates a merge. When the parent commit fails now too, says on the failure-group issues that no merge can be blamed and nothing is reverted (DOR-5122).
   - id: wf.ci-auto-revert.revert
     source: .github/workflows/ci-auto-revert.yml
     purpose: Never gates a merge. Opens a revert PR with auto-merge for a merge that broke main, only while the AUTO_REVERT repo variable is on (DOR-5122).

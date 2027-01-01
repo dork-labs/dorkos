@@ -135,7 +135,7 @@ check 'assigned to the author' yes "$(has "$(log)" 'assignees[]=dev1')"
 check 'labelled' yes "$(has "$(log)" 'labels[]=after-merge-failure')"
 
 reset
-printf '%s\n' '[{"id":5,"body":"<!-- after-merge-alert run=77 --> old"}]' >"$fx/comments"
+printf '%s\n' '[{"id":5,"user":{"login":"github-actions[bot]"},"body":"<!-- after-merge-alert run=77 --> old"}]' >"$fx/comments"
 run failed 77 $S scripts-test $URL
 check 'a re-run of the alert does not comment twice' 0 "$(count 'issues/12/comments -f body')"
 
@@ -261,7 +261,7 @@ check 'other workflows groups are untouched' no "$(has "$(log)" 'issues/42')"
 
 reset
 echo '[{"number":40,"title":"After merge: browser-test / browser-shard (3/6) fails on main"}]' >"$fx/issues"
-printf '%s\n' "[{\"id\":5,\"body\":\"<!-- after-merge-alert bisect=$S -->\\nold\"}]" >"$fx/comments"
+printf '%s\n' "[{\"id\":5,\"user\":{\"login\":\"github-actions[bot]\"},\"body\":\"<!-- after-merge-alert bisect=$S -->\\nold\"}]" >"$fx/comments"
 run blame 77 $S browser-test $URL
 check 'a second blame of the same merge says nothing' 0 "$(count 'comments -f body')"
 
@@ -295,12 +295,12 @@ reset
 echo '[{"number":40,"title":"After merge: browser-test / first-run fails on main"}]' >"$fx/issues"
 run outside 77 $S browser-test $URL
 check 'outside exits 0' 0 "$rc"
-check 'outside edits the Bisect line' yes "$(has "$(log)" 'Bisect: No merge is the cause, so nothing is reverted')"
+check 'outside edits the Bisect line' yes "$(has "$(log)" 'Bisect: No merge can be blamed, so nothing is reverted')"
 check 'outside names the commit that passed before' yes "$(has "$(log)" "${S:0:7}, the merge before the suspect, passed earlier and fails now")"
 check 'outside comments once on the issue' 1 "$(count 'issues/40/comments -f body')"
 check 'outside marks the comment by run' yes "$(has "$(log)" '<!-- after-merge-alert outside=77 -->')"
 check 'outside comments on no PR' no "$(has "$(log)" 'issues/12')"
-printf '%s\n' '[{"id":5,"body":"<!-- after-merge-alert outside=77 -->\nold"}]' >"$fx/comments"
+printf '%s\n' '[{"id":5,"user":{"login":"github-actions[bot]"},"body":"<!-- after-merge-alert outside=77 -->\nold"}]' >"$fx/comments"
 run outside 77 $S browser-test $URL
 check 'outside again for the same run comments nowhere' 0 "$(count 'comments -f body')"
 reset
@@ -308,6 +308,29 @@ run outside 77 $S browser-test $URL
 check 'outside with no open issue is quiet' 0 "$(count '--method')"
 run outside 77 abc browser-test $URL
 check 'outside: a bad sha is a usage error' 2 "$rc"
+
+# --- once per run, by its own comment ---
+reset
+printf '%s\n' '[{"id":5,"user":{"login":"dev2"},"body":"<!-- after-merge-alert run=77 --> old"}]' >"$fx/comments"
+run failed 77 $S scripts-test $URL
+check 'failed: its own comment is what counts' 1 "$(count 'issues/12/comments -f body')"
+
+# --- superseded: a re-run of an older commit does not speak for main ---
+echo '{"workflow_id":5}' >"$fx/run"
+echo '{"workflow_runs":[{"id":77,"created_at":"2026-11-23T10:00:00Z"},{"id":78,"created_at":"2026-11-23T11:00:00Z"}]}' >"$fx/wfruns"
+run superseded 77
+check 'superseded: a newer push run exists' 'yes 0' "$out $rc"
+echo '{"workflow_runs":[{"id":77,"created_at":"2026-11-23T10:00:00Z"},{"id":76,"created_at":"2026-11-23T09:00:00Z"}]}' >"$fx/wfruns"
+run superseded 77
+check 'superseded: this is the newest' 'no 0' "$out $rc"
+check 'superseded writes nothing' 0 "$(count '--method')"
+rm "$fx/wfruns"
+run superseded 77
+check 'superseded: unreadable runs are exit 2' 2 "$rc"
+run superseded x
+check 'superseded: a bad run id is a usage error' 2 "$rc"
+alert_wf=$repo_root/.github/workflows/ci-after-merge-alert.yml
+check 'the workflow asks before it alerts on a re-run' yes "$(grep -qF 'after-merge-alert.sh superseded "$RUN_ID"' "$alert_wf" && echo yes || echo no)"
 
 # --- DOR-5648 step 2: one issue per failure key, repeats edit it in place ---
 # A Vitest failure log for job <id>: test file <1>, title <2>.
