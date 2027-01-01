@@ -217,7 +217,10 @@ test.describe('pull requests by chat and by agent', () => {
       await chip.click();
       const panel = page.getByRole('dialog', { name: 'Pull requests' });
       await expect(panel.getByText('dork-labs/dorkos#4412')).toBeVisible();
-      await expect(panel.getByText(/Works on · Opened · Nov 24 · In a spin-off/)).toBeVisible();
+      // The app names the year once it is not this one, so the year is optional here.
+      await expect(
+        panel.getByText(/Works on · Opened · Nov 24(, 2026)? · In a spin-off/)
+      ).toBeVisible();
       await expect(panel.getByText('dork-labs/marketplace#1234')).toBeInViewport();
       await expect(
         panel.getByRole('link', { name: /dork-labs\/marketplace#1234/ })
