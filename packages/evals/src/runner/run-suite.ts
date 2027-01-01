@@ -350,10 +350,14 @@ function defaultRunId(): string {
  * Run the given cases end-to-end and write `results.json`.
  *
  * @param cases - The eval cases to run (already selected by suite).
- * @param opts - Tier, budget, output dir; see {@link RunSuiteOptions}.
+ * @param options - Tier, budget, output dir; see {@link RunSuiteOptions}.
  * @returns The summary, run directory, and results path.
  */
-export async function runSuite(cases: EvalCase[], opts: RunSuiteOptions): Promise<RunSuiteResult> {
+export async function runSuite(
+  cases: EvalCase[],
+  options: RunSuiteOptions
+): Promise<RunSuiteResult> {
+  const opts = { ...options };
   const paid = opts.tier === 'real-provider';
   const runId = opts.runId ?? defaultRunId();
   const runDir = path.join(opts.outDir, runId);
