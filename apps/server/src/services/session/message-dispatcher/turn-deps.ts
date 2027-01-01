@@ -15,7 +15,7 @@ import { meterRunUsage, noteHolds, type RunUsageMeter } from '../turn-port/usage
 import type { StreamEnd } from '../../../lib/telemetry-events/turn-usage-fold.js';
 import { reportBackgroundWork } from '../turn-port/background-work.js';
 import { holdLiveRun } from '../turn-port/live-runs.js';
-import { wordsNeverSent } from '../launch/turn-not-started.js';
+import { installedCommandHeld, wordsNeverSent } from '../launch/turn-not-started.js';
 import { stopCaughtAStart } from './state.js';
 import { rekeyProjector } from '../session-state-projector.js';
 import type { TriggerTurnDeps } from '../trigger-turn.js';
@@ -59,11 +59,14 @@ export function turnDeps(runtime: AgentRuntime): TriggerTurnDeps {
     type: runtime.type,
     acquireLock: (sid, cid, lifecycle, token) => runtime.acquireLock(sid, cid, lifecycle, token),
     releaseLock: (sid, cid, token) => runtime.releaseLock(sid, cid, token),
-    // A runtime refuses an installed command by throwing; the chat reads it as a line.
-    sendMessage: (sid, text, opts) =>
-      opts.packageCommand
-        ? packageCommandTurn(sid, runtime.sendMessage(sid, text, withWordsRead(opts)))
-        : runtime.sendMessage(sid, text, withWordsRead(opts)),
+    sendMessage: (sid, text, opts) => {
+      const sent = withWordsRead(opts);
+      if (!opts.packageCommand) return runtime.sendMessage(sid, text, sent);
+      // An installed command runs only for a sender whose words go as typed.
+      if (!sent.asTyped) return installedCommandHeld(sid);
+      // A runtime refuses an installed command by throwing; the chat reads it as a line.
+      return packageCommandTurn(sid, runtime.sendMessage(sid, text, sent));
+    },
     preparePackageCommand: (sid, text, cwd, choice) =>
       prepareQueuedPackageCommand(runtime, sid, text, cwd, choice),
     // Omitted rather than stubbed when the runtime cannot strand a turn: the
