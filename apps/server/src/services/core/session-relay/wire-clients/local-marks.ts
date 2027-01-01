@@ -104,7 +104,7 @@ export class LocalMarks {
    */
   follow(chat: string, outside: boolean, sessionId?: string): void {
     this.readLeft();
-    const own = this.renames.findLastIndex(({ to }) => to === sessionId);
+    const own = sessionId ? this.renames.map(({ to }) => to).lastIndexOf(sessionId) : -1;
     this.sendFrom(0, chat, outside, own);
   }
 
