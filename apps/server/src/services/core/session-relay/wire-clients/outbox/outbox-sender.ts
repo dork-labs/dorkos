@@ -1,7 +1,8 @@
 /**
  * Sends the outbox to the home (spec `space-computer-contract` §5.7 and §7.2,
- * step W14): one entry in flight per lane (`laneOf`), the next only after the last was answered, so the home reads a run's
- * facts and records in the order they were made.
+ * step W14): one entry in flight per lane (`laneOf`), the next only after the
+ * last was answered, so the home reads a run's facts and records in the order
+ * they were made.
  *
  * - The home's answer (`{ ok: true }`) deletes the entry. It is the same for a
  *   report written, refused or repeated, so this side never learns which.

@@ -238,7 +238,7 @@ export class ComputerOutbox {
       .map((row) => row.runId);
   }
 
-  /** Every rename with no run waiting here. */
+  /** Every rename with no run waiting here, oldest first. */
   renamesOwed(): RenameOwed[] {
     return this.db
       .select({ body: computerOutbox.body })
@@ -246,6 +246,7 @@ export class ComputerOutbox {
       .where(
         sql`${computerOutbox.runId} IS NULL AND json_extract(${computerOutbox.body}, '$.kind') = 'runless_rename'`
       )
+      .orderBy(asc(computerOutbox.id))
       .all()
       .flatMap(({ body }) => renameOf(JSON.parse(body)) ?? []);
   }

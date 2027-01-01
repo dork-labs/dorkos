@@ -15,16 +15,18 @@ import type { RenameOwed } from '../outbox/outbox-store.js';
 const marks = (
   marksOwed: () => (string | null)[],
   held: HeldTurn[] = [],
-  sendRename: (rename: RenameOwed) => void = () => undefined
+  sendRename: (rename: RenameOwed) => void = () => undefined,
+  renamesOwed: () => RenameOwed[] = () => [],
+  chatKeyOf = (chat: string) => chat
 ) =>
   new LocalMarks({
-    outbox: { marksOwed, renamesOwed: () => [] },
+    outbox: { marksOwed, renamesOwed },
     turns: {
       chatRanIn: (runId) => (runId === 'run-tide' ? 'chat-tide' : undefined),
       all: () => held,
     },
     live: { raiseChat: () => undefined },
-    chatKeyOf: (chat) => chat,
+    chatKeyOf,
     sendRename,
     chatMarked: () => undefined,
   });
@@ -47,14 +49,15 @@ it.each<[string, () => (string | null)[], boolean, boolean]>([
   expect(marks(owed).owedFor('chat-other')).toBe(another);
 });
 
+const taken = (runId: string, chat: string): HeldTurn => ({
+  runId,
+  chat,
+  openedBy: 'caller',
+  state: 'starting',
+  spentAsks: new Set(),
+});
+
 it('starts a turn of the chat marked that was taken and has no rules yet', () => {
-  const taken = (runId: string, chat: string): HeldTurn => ({
-    runId,
-    chat,
-    openedBy: 'caller',
-    state: 'starting',
-    spentAsks: new Set(),
-  });
   const next = taken('run-ebb', 'chat-tide');
   const other = taken('run-dune', 'chat-other');
   const record = { kind: 'mark_raised', runId: 'run-tide', raised: { mark: 'outsider' } };
@@ -74,9 +77,11 @@ it('sends each rename its home took again, in order, once more is true of the ol
     [],
     (rename) => sent.push(rename)
   );
+  const answer = (from: string, to: string) =>
+    here.answered({ body: { kind: 'runless_rename', fromChatId: from, toChatId: to } });
   const took = (from: string, to: string) => {
     here.renamed(from, to);
-    here.answered({ body: { kind: 'runless_rename', fromChatId: from, toChatId: to } });
+    answer(from, to);
   };
   took('chat-tide', 'chat-ebb');
   took('chat-ebb', 'chat-flow');
@@ -92,7 +97,8 @@ it('sends each rename its home took again, in order, once more is true of the ol
     { from: 'chat-ebb', to: 'chat-flow', outside: false },
   ]);
   expect(here.owedFor('chat-flow')).toBe(true);
-  sent.length = 0;
+  for (const { from, to } of sent.splice(0)) answer(from, to);
+  expect(here.owedFor('chat-flow')).toBe(false);
   // The home has the limits of the id a turn runs under, and a later id gives an older one none.
   here.follow('chat-ebb', true, 'chat-flow');
   expect(sent).toEqual([]);
@@ -102,4 +108,130 @@ it('sends each rename its home took again, in order, once more is true of the ol
     ['chat-ebb', true],
     ['chat-flow', true],
   ]);
+});
+
+/** A computer, the renames it sent again, and its home's answer to one. */
+const renaming = (left: RenameOwed[] = []) => {
+  const sent: string[] = [];
+  const send = ({ from, to, outside }: RenameOwed) =>
+    void sent.push(`${from}>${to}${outside ? '!' : ''}`);
+  const here = marks(
+    () => [],
+    [],
+    send,
+    () => left
+  );
+  const answer = (from: string, to: string) =>
+    here.answered({ body: { kind: 'runless_rename', fromChatId: from, toChatId: to } });
+  return { here, sent, answer, said: () => sent.splice(0) };
+};
+
+it('sends a rename again once it is taken when more became true while it waited, one at a time', () => {
+  const { here, answer, said } = renaming();
+  here.renamed('a', 'b');
+  for (let turn = 0; turn < 5; turn += 1) here.follow('a', turn === 2, 'a');
+  expect(said()).toEqual([]);
+  answer('a', 'b');
+  expect(said()).toEqual(['a>b!']);
+  expect(here.owedFor('b')).toBe(true);
+  answer('a', 'b');
+  expect(said()).toEqual([]);
+  expect(here.owedFor('b')).toBe(false);
+});
+
+it('sends a later rename again after the one it leads on from, whichever is taken first', () => {
+  const { here, answer, said } = renaming();
+  here.renamed('a', 'b');
+  answer('a', 'b');
+  here.renamed('b', 'c');
+  here.follow('a', false, 'a');
+  // The first went again, behind the later one's own first try.
+  expect(said()).toEqual(['a>b']);
+  here.follow('a', false, 'a');
+  answer('b', 'c');
+  expect(said()).toEqual(['b>c']);
+  answer('a', 'b');
+  expect(said()).toEqual(['a>b']);
+  answer('b', 'c');
+  expect(said()).toEqual(['b>c']);
+  answer('a', 'b');
+  answer('b', 'c');
+  expect(said()).toEqual([]);
+});
+
+it.each([
+  ['before its home answers one', true],
+  ['after', false],
+])('sends again what an earlier boot left waiting, read %s', (_when, first) => {
+  const left = [
+    { from: 'a', to: 'b', outside: false },
+    { from: 'b', to: 'c', outside: false },
+  ];
+  const { here, answer, said } = renaming(left);
+  if (first) expect(here.owedFor('b')).toBe(true);
+  // The outbox forgets an entry before it tells.
+  left.shift();
+  answer('a', 'b');
+  left.shift();
+  answer('b', 'c');
+  expect(said()).toEqual(['a>b', 'b>c']);
+  answer('a', 'b');
+  answer('b', 'c');
+  here.follow('a', true);
+  expect(said()).toEqual(['a>b!', 'b>c!']);
+});
+
+it('holds nothing more for a rename its home took, said again', () => {
+  const next = taken('run-ebb', 'b');
+  const held: HeldTurn[] = [];
+  const here = marks(() => [], held);
+  here.renamed('a', 'b');
+  here.answered({ body: { kind: 'runless_rename', fromChatId: 'a', toChatId: 'b' } });
+  held.push(next);
+  here.renamed('a', 'b');
+  expect(next.startsMarked).toBeUndefined();
+});
+
+it('says a mark not home yet, on the chat by its first id, each time it sends a rename', () => {
+  const sent: RenameOwed[] = [];
+  const send = (rename: RenameOwed) => void sent.push(rename);
+  let owed: string[] = ['run-tide'];
+  const here = marks(
+    () => owed,
+    [],
+    send,
+    () => [],
+    (chat) => (chat === 'later' ? 'chat-tide' : chat)
+  );
+  expect(here.renamed('later', 'last')).toMatchObject({ outside: true });
+  owed = [];
+  here.answered({ body: { kind: 'runless_rename', fromChatId: 'later', toChatId: 'last' } });
+  owed = ['run-tide'];
+  here.follow('chat-tide', false);
+  expect(sent).toEqual([{ from: 'later', to: 'last', outside: true }]);
+});
+
+it('counts every chat as renamed while the disk cannot be read, and keeps the order once it can', () => {
+  const sent: string[] = [];
+  let broken = true;
+  const here = marks(
+    () => [],
+    [],
+    ({ to, outside }) => void sent.push(`${to}${outside ? '!' : ''}`),
+    () => {
+      if (broken) throw new Error('disk is gone');
+      return [
+        { from: 'a', to: 'b', outside: false },
+        { from: 'b', to: 'c', outside: false },
+      ];
+    }
+  );
+  here.renamed('b', 'c');
+  expect(here.owedFor('any')).toBe(true);
+  broken = false;
+  expect(here.owedFor('any')).toBe(false);
+  here.follow('a', true);
+  for (const [from, to] of ['ab', 'bc'])
+    here.answered({ body: { kind: 'runless_rename', fromChatId: from, toChatId: to } });
+  expect(sent).toEqual(['b!', 'c!']);
 });

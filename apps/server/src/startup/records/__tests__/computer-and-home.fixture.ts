@@ -60,6 +60,8 @@ export class ComputerAndHome {
   readonly ranIn = new Map<string, string>();
   /** Whether the home's answers are lost on their way: the computer then sends again. */
   losesAnswers = false;
+  /** What happens once the home took a report, before its answer arrives. */
+  onAnswer: (() => void) | undefined;
   private sender!: OutboxSender;
   /** What marks a chat of the computer's when a report is not written. */
   unreadMarks: UnreadMarkPorts | undefined;
@@ -120,6 +122,7 @@ export class ComputerAndHome {
         const code = saysAskAgainSoon(error) ? WIRE_REPORT_SOON : 'busy';
         return { ok: false, error: { code, message: 'Try again.' } as never };
       }
+      this.onAnswer?.();
       if (this.losesAnswers) {
         return { ok: false, error: { code: 'offline', message: 'Gone.' } as never };
       }
