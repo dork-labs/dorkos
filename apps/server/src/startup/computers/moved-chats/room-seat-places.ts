@@ -13,7 +13,6 @@ import { randomUUID } from 'node:crypto';
 import { inArray, sessionMetadata, type Db, type DbTransaction } from '@dorkos/db';
 import type { RuntimeCapabilities, TurnPermissionLevel } from '@dorkos/shared/agent-runtime';
 import {
-  READ_ONLY_LEVEL,
   clampModeToCeiling,
   isNoLooserThan,
   levelOfMode,
