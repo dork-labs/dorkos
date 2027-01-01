@@ -126,6 +126,8 @@ export interface Seat {
   agentPath: string;
   /** The session bound to the seat, or `null` before its first answer. */
   sessionId: string | null;
+  /** Whether its agent left the computer its chat is on, asked each time: then it changes no account. */
+  agentMoved?: () => boolean;
 }
 
 /** What a seat's next turn starts with after a move, until a turn on it launches. */
@@ -355,8 +357,7 @@ export class RoomSeatMover {
       this.noteMoved(seat, entryId);
       return this.reseat(seat, { trigger: 'stranded', entryId, runtime, ...opts });
     }
-    // An account that cannot take the turn is admission's to answer: the turn
-    // goes on in a new chat there (DOR-5190).
+    // An account that cannot take the turn is admission's to answer (DOR-5190).
     return null;
   }
 
@@ -505,8 +506,7 @@ export class RoomSeatMover {
           // The rule's own filter: an agent never picks the main sign-in unless the person allows it.
           const takes = canTakeWork(row, !opts.byAgent || this.mainForAgents());
           const eligible = takes && (!opts.byAgent || mayAutoPick(row));
-          // Core calls an account with any usage left eligible; a move also
-          // skips one that is nearly out, and says so.
+          // Unlike core's ranking, a move also skips one that is nearly out, and says so.
           const reason = !takes && row.eligible ? 'Almost out of usage' : row.reason;
           return { ...row, eligible, reason };
         }),
@@ -580,10 +580,10 @@ export class RoomSeatMover {
     });
   }
 
-  /** Whether a seat on this runtime can move: accounts that run out, and no change of program. */
+  /** Whether a seat can move: accounts that run out, no change of program, its agent still there. */
   private async mayMoveOn(runtime: string, seat: Seat): Promise<boolean> {
-    if (runtime !== RESEAT_RUNTIME) return false;
-    return (await this.deps.newSeatRuntime(seat.agentPath)) === runtime;
+    if (runtime !== RESEAT_RUNTIME || seat.agentMoved?.()) return false;
+    return (await this.deps.newSeatRuntime(seat.agentPath)) === runtime && !seat.agentMoved?.();
   }
 
   private noteMoved(seat: Pick<Seat, 'roomId' | 'authorId'>, entryId: string): void {

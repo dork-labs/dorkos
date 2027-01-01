@@ -113,6 +113,8 @@ export async function replaceRoomSeat(
     // with nothing awaited between them and the move.
     await deps.saveSettings(newSessionId, replacementSettings);
     seedContext = await hooks.seedFor();
+    // Asked last, with nothing awaited before the move.
+    if (seat.agentMoved?.()) throw new Error('The agent of this seat moved to another computer.');
     const summarised = plan.trigger === 'person' && seedContext !== undefined;
     if (old !== null) (summarised ? carrySummaryMarks : carrySessionMarks)(old, newSessionId);
     const within = old !== null && summarised ? recordsOf(seat, old, newSessionId) : undefined;

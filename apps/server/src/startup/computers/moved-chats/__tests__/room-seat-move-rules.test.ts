@@ -13,6 +13,8 @@ import { chatHoldsOutsideText } from '../../../../services/core/turn-power/chat-
 import { noteRoomTurnWords } from '../../../../services/core/turn-power/outside-words.js';
 import { markRunningTurnOutsider } from '../../../../services/core/turn-power/turn-levels.js';
 import { runCarriesOutsiderMark } from '../../../../services/runs/turn-levels/run-marks.js';
+import { withChatMark } from '../../remote-chat-marks.js';
+import { boundAtHome, remoteRunInputsOf } from '../../remote-run-inputs.js';
 import { ANA, RUNTIMES, hops, modeAt, movedRoomsHome } from './room-seat-moves.fixture.js';
 
 let home: ReturnType<typeof movedRoomsHome>;
@@ -184,6 +186,9 @@ describe('what a seat’s new chat is marked with', () => {
       origin: { kind: 'room', externalAuthor: true },
     });
     expect(runCarriesOutsiderMark(rooms.record.store, run.id)).toBe(true);
+    // What the other computer's rules for the turn are signed from.
+    const sent = withChatMark(request, remoteRunInputsOf(boundAtHome(request), 'box-rented'));
+    expect(sent.marks).toMatchObject({ outsider: true });
   });
 });
 
