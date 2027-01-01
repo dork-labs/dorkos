@@ -9,8 +9,7 @@ export const CREDENTIAL_READ_RETRY_MS = 60_000;
 /** What a start that never initializes tells people when no sign-in read hung (DOR-3670). */
 export const SLOW_START_MESSAGE = 'The agent took too long to start. Try again.';
 /** The same, when the agent was waiting for a yes that no turn was open to show. */
-export const START_NEEDED_OK_MESSAGE =
-  'The agent needed your OK, but DorkOS couldn’t ask. Try again.';
+const START_NEEDED_OK_MESSAGE = 'The agent needed your OK, but DorkOS couldn’t ask. Try again.';
 
 /** Passive classification exposed to the stall watchdog, keyed by the pinned account root. */
 export interface CredentialReadHealth {

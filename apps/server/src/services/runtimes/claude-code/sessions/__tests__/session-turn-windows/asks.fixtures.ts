@@ -76,7 +76,9 @@ export function warmSession(
         return query;
       }),
     ...(hooks.initTimeoutMs !== undefined ? { initTimeoutMs: hooks.initTimeoutMs } : {}),
-    hasPendingInteraction: () => isWaitingOnPerson(session, Date.now()),
+    ...(hooks.launch
+      ? { hasPendingInteraction: () => isWaitingOnPerson(session, Date.now()) }
+      : {}),
     onMessage: (message) => {
       seen.push(message);
       ref.windows?.onMessage(message);
