@@ -16,10 +16,19 @@ import {
   scriptedRunner,
   viewerOf,
 } from '../../../../services/rooms/__tests__/room-test-harness.js';
-import { testTurnLine } from '../../../../services/rooms/__tests__/room-test-record.js';
+import {
+  createHarnessRecord,
+  testTurnLine,
+} from '../../../../services/rooms/__tests__/room-test-record.js';
 import { createRoomSubsystem } from '../../../../services/rooms/index.js';
+import type { RoomService } from '../../../../services/rooms/room-service.js';
+import { createSessionRoomTurnRunner } from '../../../../services/rooms/room-turn-runner.js';
 import { setRoomSeatPlaces } from '../../../../services/rooms/reseat/seat-places.js';
-import { createRunFactsSink, type TurnRun } from '../../../../services/runs/index.js';
+import {
+  createRunFactsSink,
+  type RoomSlotSeat,
+  type TurnRun,
+} from '../../../../services/runs/index.js';
 import type { RemoteStartDeps } from '../../../../services/runs/effects/handlers/start-remote.js';
 import { RemoteLeases } from '../../../../services/runs/remote-runs/remote-lease.js';
 import {
@@ -64,6 +73,35 @@ interface Dials {
   onRead: () => Promise<void>;
   /** Called once as the next turn is about to leave for another computer. */
   onLeaving: (() => void) | undefined;
+  /** Called as another computer is sent a turn, before that turn ends. */
+  onSent: () => Promise<void>;
+  /** How a turn on another computer ends. */
+  ending: 'completed' | 'failed';
+  /** Whether the other computers are connected. */
+  present: boolean;
+}
+
+/** The rooms' turns as the server starts them: the production runner over the real record. */
+function realTurns(db: Db, remote: RemoteStartDeps) {
+  let slots: RoomSlotSeat | undefined;
+  const own = createHarnessRecord(db, { roomSlots: () => slots, remote });
+  const { record } = own;
+  return {
+    turns: createSessionRoomTurnRunner({}, () => ({
+      handOver: (input, opts) => record.handOver(input, opts),
+      watchSessionEvents: (runId, hear, ended) =>
+        record.port.watchSessionEvents(runId, hear, ended),
+      stopTurn: (runId) => record.port.stopTurn(runId),
+      withdraw: (runId, why) => record.port.withdraw(runId, why),
+      waitsOnPerson: (runId) => record.port.waitsOnPerson(runId),
+    })),
+    connect(service: RoomService) {
+      slots = service.connectTurnLine(record.line).slots;
+      record.rebuildRoomSlots();
+      record.worker.start();
+      return own;
+    },
+  };
 }
 
 /** A home with one agent and two other computers. */
@@ -89,6 +127,9 @@ export function movedRoomsHome(db: Db = createTestDb()) {
     loaded: true,
     onRead: async () => undefined,
     onLeaving: undefined,
+    onSent: async () => undefined,
+    ending: 'completed',
+    present: true,
   };
   const list = {
     get: (id: string) => (id === ANA.id ? { runtime: dials.runtime } : undefined),
@@ -118,7 +159,7 @@ export function movedRoomsHome(db: Db = createTestDb()) {
   const face = {
     start: async ({ request }: { request: TurnStartRequest }) => {
       sent.push({ request, run: runById(request.runId) });
-      setTimeout(() => finish(request.runId, request.sessionId), 0);
+      void dials.onSent().then(() => setTimeout(() => finish(request.runId, request.sessionId), 0));
       return { kind: 'answered', answer: { accepted: true } };
     },
     release: () => undefined,
@@ -134,7 +175,7 @@ export function movedRoomsHome(db: Db = createTestDb()) {
       dials.onLeaving = undefined;
       leaving?.();
       return {
-        present: true,
+        present: dials.present,
         agreed: [...REMOTE_COMPUTER_MIN_FEATURES],
         bootId: '01KJXYKJYW4N8QGQ5W4GB6YB01',
         outboxFull: false,
@@ -156,9 +197,15 @@ export function movedRoomsHome(db: Db = createTestDb()) {
     }),
   };
 
-  /** One boot of the rooms on this database. */
-  const boot = (reply: () => string | null = () => null) => {
-    const line = testTurnLine(db, scriptedRunner(reply), remote);
+  /** One boot of the rooms on this database, with the server's own runner when `real`. */
+  const boot = ({ real = false } = {}) => {
+    const line = real
+      ? realTurns(db, remote)
+      : testTurnLine(
+          db,
+          scriptedRunner(() => null),
+          remote
+        );
     const rooms = createRoomSubsystem({ db, turns: line.turns });
     const { service, authors, store } = rooms;
     const places = createRoomSeatPlaces({
@@ -188,7 +235,7 @@ export function movedRoomsHome(db: Db = createTestDb()) {
         runtimeTurnRef: sent.length,
       });
       facts.report({ kind: 'delivered', runId });
-      facts.report({ kind: 'ended', runId, ending: 'completed' });
+      facts.report({ kind: 'ended', runId, ending: dials.ending });
     };
     const person = authors.localHuman().id;
     const viewer = viewerOf(service, person);

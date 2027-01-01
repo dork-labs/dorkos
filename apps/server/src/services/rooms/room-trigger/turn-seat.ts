@@ -20,10 +20,12 @@ export interface FollowedSeat {
   authorId: string;
   fromSessionId: string;
   toSessionId: string;
+  /** Set when the seat moved because its agent is on another computer now. */
+  agentMoved?: true;
 }
 
 /** Who is told when a seat follows its turn, per dispatcher. */
-const seatFollowers = new WeakMap<RoomTriggerDispatcher, (seat: FollowedSeat) => void>();
+const seatFollowers = new WeakMap<RoomTriggerDispatcher, Set<(seat: FollowedSeat) => void>>();
 
 /**
  * Tell `follow` each time a seat moves with its turn, in the same step as the move, so work that
@@ -31,12 +33,25 @@ const seatFollowers = new WeakMap<RoomTriggerDispatcher, (seat: FollowedSeat) =>
  *
  * @param triggers - The dispatcher whose turns move seats.
  * @param follow - Told the seat; must not throw.
+ * @returns A function that stops telling it.
  */
 export function onSeatFollowed(
   triggers: RoomTriggerDispatcher,
   follow: (seat: FollowedSeat) => void
-): void {
-  seatFollowers.set(triggers, follow);
+): () => void {
+  const followers = seatFollowers.get(triggers) ?? new Set();
+  seatFollowers.set(triggers, followers.add(follow));
+  return () => void followers.delete(follow);
+}
+
+/**
+ * Say that a seat moved to another chat.
+ *
+ * @param self - The dispatcher.
+ * @param seat - The seat, and the chats it left and took.
+ */
+export function tellSeatFollowers(self: RoomTriggerDispatcher, seat: FollowedSeat): void {
+  for (const follow of seatFollowers.get(self) ?? []) follow(seat);
 }
 
 /** The turn whose seat follows its chat. */
@@ -77,7 +92,7 @@ export function followTurnChat(
   // The record first: nothing the seat's followers do may cost it.
   if (moved && ran.continued) announceContinued(self, room, entry, agent, ran.continued);
   if (moved && fromSessionId !== null) {
-    seatFollowers.get(self)?.({
+    tellSeatFollowers(self, {
       roomId: room.id,
       authorId: agent.authorId,
       fromSessionId,

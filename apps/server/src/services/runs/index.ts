@@ -67,6 +67,7 @@ import { RoomOutcomes } from './effects/handlers/room-outcome.js';
 import { ScheduleCap, type ScheduleCapSource } from './schedule-cap.js';
 import { WebChatCap } from './web-chat-cap.js';
 import { handOverNow } from './hand-over-now.js';
+import { withRemoteEnds } from './remote-runs/room-turns/remote-turn-end.js';
 import { handOverPreparedOnce, type PreparedHandoverPort } from './prepared/hand-over.js';
 import { RoomLine } from './room-line.js';
 import { releaseRoomSlotOnMove, roomTriggerVerdict, type RoomSlotSeat } from './room-admission.js';
@@ -286,7 +287,7 @@ export function createRunRecord(db: Db, opts: RunRecordOptions): RunRecord {
     ...(agentHome ? { agentHome } : {}),
     queueRowExists,
     events: watchRunEvents,
-    sessionEvents: watchRunSessionEvents,
+    sessionEvents: withRemoteEnds(watchRunSessionEvents, (hear, run) => port.watch(hear, run)),
     waitsOnPerson: runTurnWaitsOnPerson,
     ...(takeSeed ? { takeSeed } : {}),
     ...(returnSeed ? { returnSeed } : {}),

@@ -19,6 +19,7 @@ covers:
   - 'fix(server): the cards for stopped work say what to do next'
   - 'fix(server): the newest run for a message is the last one made'
   - "feat(rooms): a room's next turn follows its agent to another computer"
+  - 'feat(rooms): a side turn follows an agent to its new computer'
 ---
 
 ### Changed

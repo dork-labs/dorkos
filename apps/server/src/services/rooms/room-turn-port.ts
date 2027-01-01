@@ -105,6 +105,8 @@ export interface RoomTurnRequest {
    * (spec `agent-home-desk` §5.1, invariant I4).
    */
   agentPath: string;
+  /** The agent's id, on a side turn: it runs on the computer that agent is on. */
+  agentId?: string;
   /**
    * The directory this turn runs in: always {@link RoomTurnRequest.agentPath}
    * for a room turn. Kept as its own field because it is where attachments are

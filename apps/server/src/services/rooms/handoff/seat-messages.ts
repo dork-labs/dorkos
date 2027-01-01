@@ -29,6 +29,7 @@ import {
   SEAT_MESSAGE_BATCH_MAX,
 } from './seat-message-prompt.js';
 import { joinSeatCarry, strictestOrigin } from '@dorkos/shared/turn-start-carries';
+import { followSeatMessages } from './handoff-seat-follow.js';
 import { roomStartAnchor } from '../room-trigger/room-start-anchor.js';
 import { exchangeAllows, senderIsRoomMember } from './seat-message-guards.js';
 import type {
@@ -73,6 +74,7 @@ export class RoomSeatMessages implements RoomSeatMessagesPort {
   private faulted = false;
   private readonly settlements: SeatMessageSettlements;
   private resolveStopped?: () => void;
+  private readonly unfollow: () => void;
   private readonly stoppedSignal = new Promise<void>((resolve) => {
     this.resolveStopped = resolve;
   });
@@ -90,6 +92,11 @@ export class RoomSeatMessages implements RoomSeatMessagesPort {
       (item, repliedFrom) => this.release(item, repliedFrom),
       () => this.closeOnStorageFault(),
       RECHECK_MS
+    );
+    this.unfollow = followSeatMessages(
+      core,
+      () => [...this.queues.values()].flatMap((queue) => [...queue.active, ...queue.items]),
+      (id, toSessionId) => receipts.updatePendingSeatMessage(id, { toSessionId })
     );
     this.recoverInterrupted();
   }
@@ -231,6 +238,7 @@ export class RoomSeatMessages implements RoomSeatMessagesPort {
   stop(): void {
     if (this.stopped) return;
     this.stopped = true;
+    this.unfollow();
     for (const queue of this.queues.values()) {
       if (queue.expiry) clearTimeout(queue.expiry);
       queue.expiry = undefined;
