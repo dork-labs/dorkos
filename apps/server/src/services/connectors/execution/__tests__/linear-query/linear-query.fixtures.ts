@@ -25,7 +25,10 @@ import {
   type ConnectorProviderExecuteCommand,
   type ConnectorProviderExecuteResult,
 } from '@dorkos/shared/connector-schemas';
-import type { ConnectorExternalAccountRef } from '@dorkos/shared/connector-provider';
+import type {
+  ConnectorExternalAccountRef,
+  ConnectorProvider,
+} from '@dorkos/shared/connector-provider';
 import { FakeConnectorProvider } from '@dorkos/test-utils';
 import { ApprovalService } from '../../../../core/approvals/index.js';
 import { composeRegistry, type CapabilityRegistry } from '../../../../core/capabilities/index.js';
@@ -98,6 +101,8 @@ export interface LinearQueryHarness {
   beforeDispatch?: () => void;
   /** Runs inside the provider, after it sent and before it answers: a test's wait. */
   during?: (command: ConnectorProviderExecuteCommand) => void | Promise<void>;
+  /** A real provider to run each command through instead of the scripted one. */
+  through?: Pick<ConnectorProvider, 'execute'>;
   /** Every audit row written. */
   audit: AuditInput[];
   authorization: ConnectorExecutionAuthorizationService;
@@ -281,12 +286,14 @@ export function useLinearQueryHarness(): LinearQueryHarness {
     h.audit.length = 0;
     h.during = undefined;
     h.beforeDispatch = undefined;
+    h.through = undefined;
     const provider = new FakeConnectorProvider({
       instanceId: ConnectorProviderInstanceIdSchema.parse('provider-a'),
       type: 'fake',
     });
     Object.defineProperty(provider, 'execute', {
       value: async (command: ConnectorProviderExecuteCommand) => {
+        if (h.through) return h.through.execute(command);
         h.beforeDispatch?.();
         if (!(await command.authorizeDispatch())) {
           return {

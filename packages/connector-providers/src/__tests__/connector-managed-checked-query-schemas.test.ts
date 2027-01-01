@@ -1,17 +1,19 @@
 /**
  * The checked-query request shape (DOR-5645): it parses only a document the shared check passes,
- * printed and hashed, from the `cli` surface, and it never overlaps the agent or extension shapes.
+ * printed and hashed, from the `cli` surface or DorkOS's own check, and it never overlaps the agent or extension shapes.
  */
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 
 import {
   ManagedConnectorCheckedQueryRequestSchema,
+  ManagedConnectorCheckedQuerySchema,
   ManagedConnectorExecutionOrQueryRequestSchema,
 } from '../connector-managed-checked-query-schemas.js';
 import {
   ManagedConnectorAnyExecutionRequestSchema,
   ManagedConnectorExecutionRequestSchema,
+  ManagedConnectorSurfaceSchema,
 } from '../connector-managed-schemas.js';
 import { LINEAR_QUERY_CHECK_VERSION, checkLinearQuery } from '../linear-query-check.js';
 
@@ -93,7 +95,10 @@ describe('the checked-query request', () => {
 
   it('refuses another surface, an extension subject, a named action or a missing proof', () => {
     for (const bad of [
-      { ...request, attribution: { ...request.attribution, surface: 'mcp' } },
+      ...['mcp', 'rest', 'event', 'extension'].map((surface) => ({
+        ...request,
+        attribution: { ...request.attribution, surface },
+      })),
       { ...request, grantSubject: 'extension' },
       { ...request, kind: 'agent' },
       { ...request, kind: undefined },
@@ -108,6 +113,28 @@ describe('the checked-query request', () => {
     ]) {
       expect(ManagedConnectorCheckedQueryRequestSchema.safeParse(bad).success).toBe(false);
     }
+  });
+
+  // A service reads the request with its own `query` rules, through `.extend`.
+  it.each([
+    ['this schema', ManagedConnectorCheckedQueryRequestSchema],
+    [
+      'a service’s extension of it',
+      ManagedConnectorCheckedQueryRequestSchema.extend({
+        query: ManagedConnectorCheckedQuerySchema,
+      }),
+    ],
+  ])('takes DorkOS’s own check only from a chat’s turn: %s', (_what, schema) => {
+    const from = (attribution: object) =>
+      schema.safeParse({ ...request, attribution: { ...request.attribution, ...attribution } })
+        .success;
+    expect(from({ surface: 'dorkos-check' })).toBe(true);
+    expect(from({ surface: 'dorkos-check', marks: ['tool_read'] })).toBe(true);
+    expect(from({ surface: 'dorkos-check', sessionId: undefined })).toBe(false);
+    for (const actorKind of ['agent', 'program', 'operator', 'event', 'extension']) {
+      expect(from({ surface: 'dorkos-check', actorKind })).toBe(false);
+    }
+    expect(from({ surface: 'mcp' })).toBe(false);
   });
 
   it('never overlaps the agent or extension shapes', () => {
@@ -127,5 +154,12 @@ describe('the checked-query request', () => {
     };
     expect(ManagedConnectorCheckedQueryRequestSchema.safeParse(agentRequest).success).toBe(false);
     expect(ManagedConnectorExecutionOrQueryRequestSchema.parse(agentRequest)).toEqual(agentRequest);
+    // DorkOS's own label is a usage surface, and no exact action can carry it.
+    const surface = ManagedConnectorSurfaceSchema.parse('dorkos-check');
+    const borrowed = {
+      ...agentRequest,
+      attribution: { surface, actorKind: 'runtime', actorId: 'agent-1', sessionId: 's-1' },
+    };
+    expect(ManagedConnectorExecutionOrQueryRequestSchema.safeParse(borrowed).success).toBe(false);
   });
 });

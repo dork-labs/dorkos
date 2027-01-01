@@ -29,6 +29,7 @@ import type { ManagedConnectorTurnMark } from '@dorkos/shared/connector-managed-
 import { liveTurnMarks } from './managed-turn-marks.js';
 import {
   isCheckedQueryPreparer,
+  isOwnCheckPreparer,
   type CheckedQueryPreparer,
 } from './linear-query/linear-query-authorization.js';
 import { ownerReadCovers } from '../principal/owner-read-principals.js';
@@ -48,8 +49,8 @@ export interface ConnectorBrokerExecutionInput {
   readonly approval?: GrantedApproval;
   /** Named agent selected by an authorized program/operator surface. */
   readonly requestedAgentId?: string;
-  /** Usage entry surface. */
-  readonly surface: 'mcp' | 'rest' | 'cli' | 'event';
+  /** Usage entry surface. `dorkos-check` is only for a checked query DorkOS asks for itself. */
+  readonly surface: 'mcp' | 'rest' | 'cli' | 'event' | 'dorkos-check';
   /** Cancels this logical call and all of its attempts. */
   readonly signal: AbortSignal;
 }
@@ -120,6 +121,14 @@ function safeThrownProviderResult(): ConnectorProviderExecuteResult {
   };
 }
 
+function notPreflighted(): CapabilityToolError {
+  return new CapabilityToolError({
+    error:
+      'DorkOS couldn’t confirm this action was checked before it ran, so it didn’t run. Try again.',
+    code: 'CONNECTOR_PREFLIGHT_REQUIRED',
+  });
+}
+
 /** A person's principal runs only the operations it was minted for; any other caller's own checks hold. */
 function coversOperation(
   { principal }: Pick<ConnectorBrokerExecutionInput, 'principal'>,
@@ -159,13 +168,7 @@ export class ConnectorExecutionBroker {
     input: ConnectorBrokerExecutionInput,
     call: CheckedQueryBrokerCall
   ): Promise<ConnectorExecutionResponse> {
-    if (!isCheckedQueryPreparer(call.preparer)) {
-      throw new CapabilityToolError({
-        error:
-          'DorkOS couldn’t confirm this action was checked before it ran, so it didn’t run. Try again.',
-        code: 'CONNECTOR_PREFLIGHT_REQUIRED',
-      });
-    }
+    if (!isCheckedQueryPreparer(call.preparer)) throw notPreflighted();
     return this.run(input, call.preparer, call);
   }
 
@@ -174,13 +177,9 @@ export class ConnectorExecutionBroker {
     preparer: ConnectorExecutionPreparer,
     checkedQuery?: Pick<CheckedQueryBrokerCall, 'limitResult' | 'onDispatch'>
   ): Promise<ConnectorExecutionResponse> {
-    if (!isCapabilityAuthorityBinding(input.authorityBinding)) {
-      throw new CapabilityToolError({
-        error:
-          'DorkOS couldn’t confirm this action was checked before it ran, so it didn’t run. Try again.',
-        code: 'CONNECTOR_PREFLIGHT_REQUIRED',
-      });
-    }
+    if (!isCapabilityAuthorityBinding(input.authorityBinding)) throw notPreflighted();
+    // DorkOS's own label and its own preparer come only together, so neither can be borrowed.
+    if ((input.surface === 'dorkos-check') !== isOwnCheckPreparer(preparer)) throw notPreflighted();
     // A person's own call only reads, and only what its principal names (`OWNER_READS`): never a change.
     if (
       input.principal.claims.kind === 'operator' &&

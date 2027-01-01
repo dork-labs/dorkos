@@ -14,7 +14,9 @@ export const connectorUsageAttempts = sqliteTable(
     logicalOperationId: text('logical_operation_id').notNull(),
     attemptIndex: integer('attempt_index').notNull(),
     /** `extension`: an extension's server code called through `ctx.connections` (DOR-3547). */
-    surface: text('surface', { enum: ['mcp', 'rest', 'cli', 'event', 'extension'] }).notNull(),
+    surface: text('surface', {
+      enum: ['mcp', 'rest', 'cli', 'event', 'extension', 'dorkos-check'],
+    }).notNull(),
     /** `extension`: `actor_id` is the extension id, and `agent_id` stays null. */
     actorKind: text('actor_kind', {
       enum: ['operator', 'agent', 'program', 'event', 'runtime', 'extension'],
