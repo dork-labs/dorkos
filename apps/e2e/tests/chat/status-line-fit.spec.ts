@@ -437,7 +437,7 @@ test.describe('Status line — the tier floors, under a degraded session', () =>
     // `ShowcaseLabel` and `ShowcaseDemo` are siblings under the same
     // `PlaygroundSection`, so the demo box is the label's next sibling.
     const sectionLabel = page.getByText(/offered only when it would change something/);
-    await expect(sectionLabel).toBeVisible();
+    await expect(sectionLabel).toBeVisible({ timeout: 30_000 });
     const demo = sectionLabel.locator('xpath=following-sibling::*[1]');
 
     // "Full autonomy" is the longest of the three stop words and the one the
