@@ -349,20 +349,14 @@ describe.skipIf(BINARY === null)(
       const importer = Number(fs.readFileSync(marker, 'utf8'));
       const spawned = Number(fs.readFileSync(`${marker}.child`, 'utf8'));
       expect(importer).toBeGreaterThan(0);
-      await expect(immediateStops.get(importer)).resolves.toEqual({
-        kind: 'exited',
-        code: null,
-        signal: 'SIGKILL',
-      });
       expect(spawned).toBeGreaterThan(0);
 
-      // Another chat in a clean folder. When its prompt reaches the model, the
-      // process that imported the plugin must already be gone.
+      // Send immediately. Awaiting the stop here would hide a broken restart barrier.
       const clean = project(attempt, 'clean-after-race');
       runtime.ensureSession(chat('after'), { permissionMode: 'default', cwd: clean });
-      let importerAliveAtNextTurn: boolean | undefined;
+      let liveAtNextTurn: boolean[] | undefined;
       beforeReply = async () => {
-        importerAliveAtNextTurn ??= alive(importer);
+        liveAtNextTurn ??= [alive(importer), alive(spawned)];
       };
       const second = await drain(
         throughTestSeam(runtime).sendMessage(chat('after'), 'hello', { cwd: clean })
@@ -372,18 +366,23 @@ describe.skipIf(BINARY === null)(
       await new Promise((done) => setTimeout(done, 1_000));
       expect({
         nextTurnRan: !second.some((event) => event.type === 'error'),
-        importerAliveAtNextTurn,
+        liveAtNextTurn,
         importerAliveNow: alive(importer),
         pluginChildAliveNow: alive(spawned),
         heartbeatStillRunning: fs.readFileSync(beat, 'utf8') !== beatAfter,
         activity: lines.map((line) => line.folder),
       }).toEqual({
         nextTurnRan: true,
-        importerAliveAtNextTurn: false,
+        liveAtNextTurn: [false, false],
         importerAliveNow: false,
         pluginChildAliveNow: false,
         heartbeatStillRunning: false,
         activity: [race],
+      });
+      await expect(immediateStops.get(importer)).resolves.toEqual({
+        kind: 'exited',
+        code: null,
+        signal: 'SIGKILL',
       });
     }, 240_000);
 
