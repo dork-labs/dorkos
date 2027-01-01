@@ -391,6 +391,23 @@ export const SESSIONS = {
    */
   RECLAIM_GRACE_MS: 2 * 60 * 1000,
   /**
+   * How long a launch waits for a slot before it may close a chat whose
+   * background job waits or runs in the load gate
+   * (`sessions/slot-wait/last-resort.ts`).
+   *
+   * Closing one costs its job its place in a line that can be hours long, so a
+   * launch waits for a turn somewhere to end instead. Bounded, and under
+   * {@link SESSIONS.WARM_SLOT_WAIT_MS}, or a pool full of waiting jobs would
+   * refuse every new turn.
+   *
+   * Thirty minutes because a full pool makes long waits ordinary: over three
+   * days of one busy computer's logs (Dec 2026) half of them passed 16 minutes
+   * and about one in six passed 30.
+   */
+  GATE_JOB_SPARED_MS: 30 * 60 * 1000,
+  /** The same wait when a person is waiting on the launch. */
+  GATE_JOB_SPARED_FROM_PERSON_MS: 60_000,
+  /**
    * How long a warm process must be CONTINUOUSLY quiet before its busy spell is
    * over (spec `warm-process-lifecycle` D1).
    *

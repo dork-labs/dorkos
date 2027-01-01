@@ -186,6 +186,18 @@ describe('a chat’s stored launch origin counts in what it passes on', () => {
     }
   );
 
+  it('and in whether the chat itself is clean, a vouched bridged one still is', async () => {
+    for (const origin of ['outside-sender', 'connector-event', 'relay-binding']) {
+      const chat = startedBy(origin);
+      await ownersTurn(chat);
+      expect(wholeChatIsClean(chat, WREN), origin).toBe(false);
+    }
+    const owners = startedBy('relay-binding');
+    noteBridgedSender(owners, { bridged: true, marked: false }, true);
+    await ownersTurn(owners);
+    expect(wholeChatIsClean(owners, WREN)).toBe(true);
+  });
+
   it('an unknown source from a chat that continues one with outside words, kept by its reader', async () => {
     // Purpose: such a chat can have no saved record of its own, only what its row says.
     const [chat, reader] = [startedBy('person'), fresh()];

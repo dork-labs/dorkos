@@ -324,8 +324,8 @@ export class ConnectorExecutionBroker {
   /**
    * A destructive action runs only on a person's approval of this exact
    * authority, on a cancel window this exact authority waited out
-   * (`destructive-hold.ts`), or on a person's yes for one agent's Linear
-   * archives (DOR-5645). Each is bound to the digest it was given for, so none
+   * (`destructive-hold.ts`), on a person's yes for one agent's Linear
+   * archives (DOR-5645), or on their Allowed for that app's rows. Each is bound to the digest it was given for, so none
    * can be spent on another action or account.
    */
   private assertApprovalBinding(
@@ -334,10 +334,7 @@ export class ConnectorExecutionBroker {
     digest: string
   ): void {
     if (capabilityId !== 'connectors.execute_destructive') return;
-    const bound =
-      approval !== undefined &&
-      (approval.via === 'approval' || approval.via === 'hold' || approval.via === 'allowance') &&
-      approval.authorityBindingDigest === digest;
+    const bound = approval !== undefined && approval.authorityBindingDigest === digest;
     if (!bound) {
       throw new CapabilityToolError({
         error:

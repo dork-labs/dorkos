@@ -110,6 +110,8 @@ const OTHER_GATES = ['services/connectors/access/turn-gate.ts'];
 const NOT_GATES: Record<string, string> = {
   'services/core/capabilities/approval-card/card-sentence.ts':
     'adds the outside-words note to a card’s sentence; nothing is refused',
+  'services/core/prompts/app-row-decision.ts':
+    'whether a saved Allowed counts; when it doesn’t, the permission gate decides and writes the row',
   'startup/runtimes/turn-rules-wiring.ts':
     'puts the marks in the turn’s rules object, for the gates that read it',
   'services/runtimes/claude-code/messaging/launch-resolver.ts':
@@ -154,6 +156,7 @@ const NOT_GATES: Record<string, string> = {
   'services/rooms/handoff/seat-carry.ts': 'carries the drafting chat’s marks',
   'services/rooms/messages/room-entry-writer.ts': 'carries the mark onto the room row',
   'services/todos/todo-turn-power.ts': 'carries a to-do turn’s marks',
+  'services/todos/todo-source.ts': 'names where a to-do’s source message came from',
   'startup/wire-tools/wire-tools-server.ts': 'keeps the caller’s marks on the call',
   'startup/wire-tools/marks-first.ts':
     'has an answer wait for the marks its words brought; the call already ran',

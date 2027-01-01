@@ -155,11 +155,19 @@ export type NotifyDmOutcome =
  * @param input.sessionId - The session that wrote it, when a turn did.
  * @param input.marked - The words came from a turn that read outside words: the entry keeps that
  *   mark, so a later reader of this DM reads them as marked (spec `fewer-asks` §8.2.1).
+ * @param input.recordOf - The chats that wrote it when no turn is sending it now: a heartbeat's held
+ *   raises. Only its readers' records take them; without it, `sessionId` is the one.
  * @param deps - Rooms, authors, mesh and the owner's author id.
  * @returns Where it landed, or a structured reason it did not. Never throws.
  */
 export function deliverNotifyDm(
-  input: { agentId: string; message: string; sessionId?: string; marked?: boolean },
+  input: {
+    agentId: string;
+    message: string;
+    sessionId?: string;
+    marked?: boolean;
+    recordOf?: readonly (string | undefined)[];
+  },
   deps: NotifyDmDeps
 ): NotifyDmOutcome {
   const log = deps.logger ?? createTaggedLogger('NotifyDM');
@@ -218,7 +226,8 @@ export function deliverNotifyDm(
       {
         authorId: author.id,
         text: input.message,
-        ...(input.sessionId && { sessionId: input.sessionId }),
+        ...(input.sessionId && { sessionId: input.sessionId, recordOf: [input.sessionId] }),
+        ...(input.recordOf && { recordOf: input.recordOf }),
       },
       false,
       input.marked === true ? { marks: { outsider: true } } : undefined

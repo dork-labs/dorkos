@@ -30,6 +30,7 @@ import { TodoPromiseError } from '../todo-promise-types.js';
 import { toTodo, type Todo } from '../todo-service.js';
 import type { TodoStore } from '../todo-store.js';
 import { todoTurnDecision } from '../todo-turn-power.js';
+import { keepWriterRecord } from '../todo-word-marks.js';
 import { RUN_ENDED, RUN_ENDED_ASKED, TodoTurnLedger } from './todo-turn-ledger.js';
 
 /** How a to-do turn's run is keyed: this, then the turn's ledger id (`todo-turns.ts` wakes it so). */
@@ -133,6 +134,7 @@ export class TodoRunEnded {
     if (this.ledger.todoLive(id)) return { todo: toTodo(row, at), run: 'running' };
     if (this.ledger.hasWaiting(id)) return { todo: toTodo(row, at), run: 'waiting' };
     const floor = floorAfter(row, actor);
+    keepWriterRecord(id, actor);
     const lowered =
       floor.authority !== row.authority || floor.authorityMarks !== row.authorityMarks;
     const updated = lowered ? (this.deps.store.update(id, floor) ?? row) : row;

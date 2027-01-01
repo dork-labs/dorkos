@@ -45,6 +45,20 @@ describe('PermissionDeniedChip', () => {
     expect(chip).not.toHaveTextContent('auto mode');
   });
 
+  it.each(['key_level', 'held_turn'])('shows a %s denial as its reason alone', (reasonType) => {
+    render(
+      <PermissionDeniedChip
+        toolName="Bash"
+        reasonType={reasonType}
+        reason="A command inside this skill didn’t run."
+        message="For the model."
+      />
+    );
+
+    const chip = screen.getByTestId('permission-denied-chip');
+    expect(chip.textContent).toBe('A command inside this skill didn’t run.');
+  });
+
   // DOR-795: a backgrounded helper's tool call is auto-denied by the runtime and
   // the refusal lands in the helper's own notes, which nobody reads. This chip in
   // the main conversation is the only warning that work never happened, so it has

@@ -41,7 +41,6 @@ import {
   NO_MARKS,
   type TurnMarks,
 } from '../../core/turn-power/turn-marks.js';
-import { savedEntrySourcesOf } from '../limits/chain-origin.js';
 import { isTeammateEntry } from '../limits/space-teammates.js';
 import { agentKey } from '../room-claims.js';
 import type { RoomService } from '../room-service.js';
@@ -49,6 +48,7 @@ import { authorRoomViewer } from '../../core/member-checks/member-gate.js';
 import { roomAuthorFactsById } from '../service/room-author-facts.js';
 import { roomWorkSpace } from '../service/room-work-space.js';
 import { projectEntry, UNTRUSTED_NOTE } from '../service/room-entry-projection.js';
+import { roomReadPassedOn } from '../service/room-read-sources.js';
 
 /** The most unseen messages a held post hands back; the newest are kept. */
 export const STALE_POST_SHOWN_MAX = 20;
@@ -196,13 +196,20 @@ export function holdIfStale(
   const unseen = unseenPosts(rooms, roomId, authorId);
   if (unseen.length === 0) return null;
   const marks = marksOfUnseen(rooms, roomId, unseen);
-  const saved = unseen.flatMap((entry) => savedEntrySourcesOf(entry.id, roomId) ?? []);
+  const passed = roomReadPassedOn(
+    rooms,
+    unseen.map((entry) => ({ roomId, entry }))
+  );
+  // An unknown source the posts' kept records speak for (`recorded`) adds nothing to them.
+  const named = passed.sources.flatMap(({ source, carried }) =>
+    carried === 'recorded' ? [] : [source]
+  );
   const sessions = new Set([callerSessionId, rooms.activeTurn(roomId, authorId)?.sessionId]);
   for (const sessionId of sessions) {
     if (!sessionId) continue;
     if (hasMarks(marks)) markRunningTurn(sessionId, marks);
-    // And what the posts kept of their writer chats' saved records, for the reader's own.
-    addEverOutside(sessionId, saved);
+    // And where the posts came from, as a room read of them passes on, on the reader's own record.
+    addEverOutside(sessionId, [...named, ...passed.saved]);
   }
   // Handed back now, so they count as read: a revised post goes through.
   for (const entry of unseen) noteSeen(roomId, authorId, entry.seq, callerSessionId);

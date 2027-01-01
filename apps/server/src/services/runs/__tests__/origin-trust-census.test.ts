@@ -121,11 +121,13 @@ const BASELINE: Record<string, number> = {
   'server/services/session/fleet/limit-state.ts': 5,
   'server/services/session/launch/launch-session.ts': 7,
   'server/services/session/launch/protected-launch.ts': 1,
+  // A bounded interactive Codex helper request needs a separate protected turn (DOR-2519).
+  'server/services/session/message-dispatcher/held-to-default.ts': 1,
   // A drain join never starts from a direct send's row, nor takes one in (DOR-5319, §18.1 item 7).
   'server/services/session/message-dispatcher/join-chat-rows.ts': 2,
   'server/services/session/message-dispatcher/slot-hold.ts': 4,
   'server/startup/steps/permissions/local-browser-outside-turn.ts': 3,
-  'server/services/session/origin/turn-origin.ts': 50, // + wordsFromOrigin (Security 12-23/24), turnStarterForOrigin
+  'server/services/session/origin/turn-origin.ts': 51, // + wordsFromOrigin (Security 12-23/24), wordsFromSender, turnStarterForOrigin
   'server/services/session/package-commands/package-command-turn.ts': 1,
   'server/services/session/turn-port/chat-box-launch.ts': 2,
   'server/services/session/turn-port/chat-message-launch.ts': 2,

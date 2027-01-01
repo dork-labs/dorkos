@@ -212,7 +212,7 @@ describe('a /compact sent to the route', () => {
     // With no person's session it is a caller DorkOS cannot name: the lowest level too (DOR-5325).
     expect(intent.permissionCeiling).toEqual([
       'runtime-default',
-      { asks: 'always', reach: 'read' },
+      { asks: 'always', reach: 'read', byKey: true },
     ]);
   });
 

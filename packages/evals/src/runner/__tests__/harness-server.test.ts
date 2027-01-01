@@ -216,6 +216,41 @@ describe('startChildProcessServer (isolation seam)', () => {
     expect(fake.killed()).toBe(true);
   });
 
+  it.each(['timeout', 'exit'])('interrupts a pending health request on %s', async (reason) => {
+    let reportExit!: (exit: ServerExit) => void;
+    const exited = new Promise<ServerExit>((resolve) => {
+      reportExit = resolve;
+    });
+    let requested = false;
+    let replied = false;
+    const s = http.createServer((_req, res) => {
+      requested = true;
+      if (reason === 'exit') reportExit({ code: 17, signal: null, stderr: 'final line' });
+      // A late 200 must not revive an expired or already exited server.
+      const late = setTimeout(() => {
+        replied = true;
+        res.end('late');
+      }, 1_500);
+      res.once('close', () => clearTimeout(late));
+    });
+    scratchServers.push(s);
+    await new Promise<void>((listening) => s.listen(0, '127.0.0.1', listening));
+    const fake = fakeLaunched(`http://127.0.0.1:${(s.address() as AddressInfo).port}`, { exited });
+    const boot = startChildProcessServer({
+      dorkHome: '/tmp/sandbox-dork',
+      launcher: fake.launcher,
+      readyTimeoutMs: reason === 'exit' ? 5_000 : 500,
+    });
+    await expect(boot).rejects.toThrow(
+      reason === 'exit'
+        ? /code=17, signal=null.*\nfinal line/
+        : /did not become healthy within 500ms/
+    );
+    expect(requested).toBe(true);
+    expect(replied).toBe(false);
+    expect(fake.killed()).toBe(true);
+  });
+
   it.each([false, true])(
     'joins a pending boot before sandbox cleanup (stop failed: %s)',
     async (stopFailed) => {

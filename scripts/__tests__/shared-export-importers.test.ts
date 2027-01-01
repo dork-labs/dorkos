@@ -41,6 +41,8 @@ const TYPE_ONLY_KEYS: Record<string, string> = {
 
 /** Server-only keys that stay in `@dorkos/shared`, each with the reason. */
 const SERVER_ONLY_KEYS: Record<string, string> = {
+  'message-words':
+    "A shared home between the space side and the computer side of the computer wall (C23b, DOR-5158): a chat's sent messages (conversations) and the turn that carries a message (session) decide how its words are read by one rule. Both sides live in the server today.",
   'package-runtime-state':
     "A shared home between the space side and the computer side of the computer wall (C23b, DOR-5158): the computer hashes a package's files and the space decides what a package may ship, by the same paths and refusals. Both sides live in the server today.",
   'account-projects':

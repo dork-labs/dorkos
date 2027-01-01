@@ -65,6 +65,7 @@ async function runDetachedAnchor(observer) {
   let graceMs = MAX_GRACE_MS;
   let nativeIdentity;
   let authorized = false;
+  let stopImmediately;
 
   function closeDataCopies() {
     if (!dataOpen) return;
@@ -110,10 +111,14 @@ async function runDetachedAnchor(observer) {
         : 'members-or-unknown',
     leave,
   });
-  function stop(deadline) {
+  function stop(deadline, immediate = false) {
     const cap = Date.now() + MAX_JOIN_MS;
     const explicit = Number.isSafeInteger(deadline) ? Math.min(deadline, cap) : cap;
-    policy.stop({ graceMs, deadline: explicit });
+    policy.stop({
+      graceMs,
+      deadline: explicit,
+      stopImmediately: immediate === true ? stopImmediately : undefined,
+    });
   }
   process.on('SIGTERM', stop);
   control.on('error', stop);
@@ -135,12 +140,12 @@ async function runDetachedAnchor(observer) {
     )
       throw new Error('Detached anchor group could not be verified');
     const frame = createControlWriter(secret, channel, 'anchor-to-guardian');
-    const send = (kind, payload = null) => {
-      if (!anchorClosed && !report.destroyed) report.write(frame(kind, payload));
+    const send = (kind, payload = null, written) => {
+      if (!anchorClosed && !report.destroyed) report.write(frame(kind, payload), written);
     };
     const reader = createControlReader(secret, channel, 'guardian-to-anchor', (kind, payload) => {
       if (kind === 'stop') {
-        stop(payload?.deadline);
+        stop(payload?.deadline, payload?.immediate === true);
         return;
       }
       if (kind !== 'start' || authorized || anchorClosed)
@@ -178,7 +183,14 @@ async function runDetachedAnchor(observer) {
         );
         child.once('exit', (code, signal) => send('exit', { code, signal }));
         // Direct wait and fd closure at the guardian are separate observations.
-        child.once('close', (code, signal) => send('child-close', { code, signal }));
+        const reported = new Promise((resolve) => {
+          child.once('close', (code, signal) => send('child-close', { code, signal }, resolve));
+        });
+        // Use only the live child handle. A stored PID cannot prove ownership.
+        stopImmediately = async () => {
+          if (child.exitCode === null && child.signalCode === null) child.kill('SIGKILL');
+          await reported;
+        };
       } catch {
         send('spawn-failed', { code: 'spawn-error' });
       } finally {

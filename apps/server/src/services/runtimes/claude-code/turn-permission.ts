@@ -286,8 +286,9 @@ export function carriesOutsiderMark(session: {
 }
 
 /**
- * Whether a key below Full autonomy started this turn, or work an earlier turn left running: the
- * key's level then decides each call, and an answer covers that one call.
+ * Whether a key below Full autonomy, or a caller DorkOS can't identify, started this turn or work
+ * an earlier turn left running: that caller's level then decides each call, and an answer covers
+ * that one call.
  *
  * @param session - This turn's ceiling and the one background work carries.
  */

@@ -18,8 +18,8 @@ export interface AllowanceCardAgent {
   readonly displayName?: string;
 }
 
-/** The two tools an allowance covers calls of. */
-export type AllowanceCardTool = AgentAllowanceTool;
+/** The tools whose card DorkOS's own gate may answer: an allowance's two, and a read. */
+export type AllowanceCardTool = AgentAllowanceTool | 'connectors.execute_read';
 
 /** Whether an agent's allowance lets one write or archive call skip a runtime's card. */
 export type AllowanceCardCheck = (

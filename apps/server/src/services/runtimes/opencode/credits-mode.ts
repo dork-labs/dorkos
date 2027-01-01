@@ -29,6 +29,7 @@ import {
   OPENCODE_LABEL,
   OPENCODE_OWN_PLAN,
   creditsModelFor,
+  creditsModelIdOf,
   openCodeCreditsFingerprint,
   openCodeRunsOnCredits,
   type OpenCodeSidecarPlan,
@@ -63,18 +64,6 @@ export async function planOpenCodeTurn(): Promise<OpenCodeSidecarPlan> {
   const available = await creditsModelsFor('openai-chat-completions');
   if (available.length === 0) throw new CreditsUnavailableError('unreachable', OPENCODE_LABEL);
   return { mode: 'credits', fingerprint: openCodeCreditsFingerprint(available), models: available };
-}
-
-/**
- * The credits model id a session's OpenCode selection names: the id after the
- * credits provider's prefix, or the selection as stored when it names another
- * provider (which credits never serve), or `undefined` for none.
- *
- * @param selected - The session's model setting (`provider/model`), if any.
- */
-function creditsModelIdOf(selected: string | undefined): string | undefined {
-  const prefix = `${CREDITS_PROVIDER_ID}/`;
-  return selected?.startsWith(prefix) ? selected.slice(prefix.length) : selected;
 }
 
 /**
@@ -181,18 +170,21 @@ export async function* prepareOpenCodeChoice(
 }
 
 /**
- * The `{providerID, modelID}` a credits turn sends: the session's model when it
- * is one of the credits models, else the default one.
+ * Resolve a credits prompt or summary against the prepared sidecar plan.
  *
  * @param selected - The session's model setting.
  * @param plan - The credits plan the sidecar runs on.
- * @throws {CreditsUnavailableError} When the plan has no model at all.
+ * @throws {CreditsUnavailableError} When the prepared plan cannot serve the choice.
  */
 export function creditsPromptModel(
   selected: string | undefined,
   plan: OpenCodeSidecarPlan
 ): { providerID: string; modelID: string } {
-  const modelID = creditsModelFor(selected, plan.models);
-  if (modelID === null) throw new CreditsUnavailableError('unreachable', OPENCODE_LABEL);
+  const modelID = creditsModelFor(selected, plan.currentModels ?? plan.models);
+  if (modelID === null || !plan.models.some((row) => row.id === modelID))
+    throw new CreditsUnavailableError(
+      selected === undefined ? 'unreachable' : 'model-unverified',
+      OPENCODE_LABEL
+    );
   return { providerID: CREDITS_PROVIDER_ID, modelID };
 }

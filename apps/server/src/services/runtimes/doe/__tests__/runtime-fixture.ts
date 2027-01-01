@@ -59,6 +59,7 @@ export function makeRuntime(options: DoeRuntimeOptions = {}): DoeRuntime {
   const runtime = new DoeRuntime({
     directory,
     defaultCwd: projectDir,
+    captureCreditsLink: () => () => true,
     inference: () => inference,
     resolveModel: async () => model,
     engineFactory: () => engine(control.run),

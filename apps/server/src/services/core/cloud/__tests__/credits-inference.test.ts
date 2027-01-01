@@ -24,6 +24,7 @@ import {
   isCreditsKillSwitchOn,
 } from '../credits-availability.js';
 import {
+  captureCreditsLaunchLink,
   creditsRuntimeWired,
   creditsWiringReport,
   primeCreditsInferenceGated,
@@ -91,12 +92,30 @@ describe('a launch that chose credits', () => {
     __setCreditsStateForTests({ token: null });
   });
 
+  it('keeps a launch on the same link through refresh, never through relinking', () => {
+    let linked = true;
+    __setCreditsStateForTests({ token, now: live, isCurrent: () => linked });
+    const current = captureCreditsLaunchLink(token.tokenId);
+    expect(captureCreditsLaunchLink('unrelated')()).toBe(false);
+    __setCreditsStateForTests({ token: { ...token, tokenId: 'refresh' }, now: live });
+    expect(current()).toBe(true);
+    linked = false;
+    expect(current()).toBe(false);
+  });
+
   it('gets the endpoint and token it was handed', async () => {
     __setCreditsStateForTests({ token, now: live });
-    expect(await resolveCreditsLaunchEnv(DECLARES, 'Claude Code', 0)).toEqual({
+    const launch = await resolveCreditsLaunchEnv(DECLARES, 'Claude Code', 0);
+    expect(launch.env).toEqual({
       ANTHROPIC_BASE_URL: token.endpoints.anthropicMessages,
       ANTHROPIC_AUTH_TOKEN: token.token,
     });
+    launch.check();
+    __setCreditsStateForTests({ token: { ...token, tokenId: 'refreshed' }, now: live });
+    expect(launch.check).toThrow(CreditsUnavailableError);
+    expect(launch.linked()).toBe(true);
+    __setCreditsStateForTests({ token: null });
+    expect(launch.linked()).toBe(false);
   });
 
   it('is refused, not emptied, when no live token can be had (fail closed)', async () => {

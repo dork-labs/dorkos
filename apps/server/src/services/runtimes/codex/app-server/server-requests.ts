@@ -38,6 +38,7 @@ import { logRefusal } from '../../../telemetry/refusals.js';
 import { PENDING_APPROVAL_TIMING } from '../../shared/timing/pending-approval-timing.js';
 import type { CodexFilePolicy } from '../policy/protected-profile.js';
 import { SHELL_TOOL_NAME } from '../event-mapper.js';
+import { requestCardEvents } from './approvals/card-events.js';
 import { withApprovalScope, withSite } from './approvals/card-input.js';
 import { fileChangeApproval } from './approvals/file-change.js';
 import { heldEscalation } from './approvals/held-escalation.js';
@@ -83,7 +84,7 @@ export interface ReplyPlan {
   /** Deny. */
   deny?: unknown;
   /** Answer a question (canonical index-keyed answers). */
-  answer?(answers: Record<string, string>): unknown;
+  answer?(answers: Record<string, string>): { answers: Record<string, { answers: string[] }> };
   /** Answer an elicitation. */
   elicit?(action: 'accept' | 'decline' | 'cancel', content?: Record<string, unknown>): unknown;
   /** Nobody answered by the park ceiling. */
@@ -105,7 +106,7 @@ export type MappedServerRequest =
       readonly interactionId: string;
       /** The card, without its timing fields (the broker stamps them). */
       readonly card: { type: StreamEvent['type']; data: Record<string, unknown> };
-      /** The tool name, for the expiry log line. */
+      /** The tool name for the expiry log and standalone question events. */
       readonly toolName: string;
       readonly replies: ReplyPlan;
     };
@@ -478,7 +479,8 @@ export class CodexServerRequestBroker {
     const { mapped, sessionId } = entry;
     // A re-sent id replaces the record it would otherwise shadow. The old
     // request is declined, never cancelled: a cancel stops the whole turn.
-    this.take(sessionId, mapped.interactionId)?.settle(mapped.replies.expired);
+    const previous = this.take(sessionId, mapped.interactionId);
+    previous?.settle(previous.replies.expired);
     const startedAt = Date.now();
     let settle!: (result: unknown) => void;
     const reply = new Promise<unknown>((resolve) => (settle = resolve));
@@ -502,18 +504,7 @@ export class CodexServerRequestBroker {
       emit: entry.emit,
       timer,
     });
-    const idField = mapped.kind === 'elicitation' ? 'interactionId' : 'toolCallId';
-    entry.emit([
-      {
-        type: mapped.card.type,
-        data: {
-          [idField]: mapped.interactionId,
-          ...mapped.card.data,
-          timeoutMs: this.countdownMs,
-          startedAt,
-        },
-      } as StreamEvent,
-    ]);
+    entry.emit(requestCardEvents(mapped, previous?.kind, startedAt, this.countdownMs));
     return reply;
   }
 
@@ -559,12 +550,16 @@ export class CodexServerRequestBroker {
     sessionId: string,
     interactionId: string,
     answers: Record<string, string>
-  ): boolean {
+  ): 'answered' | 'denied' | false {
     const entry = this.peek(sessionId, interactionId);
     if (entry?.kind !== 'question') return false;
     this.take(sessionId, interactionId);
-    entry.settle(entry.replies.answer!(answers));
-    return true;
+    const reply = entry.replies.answer!(answers);
+    // Skip sends an empty answer map. Count only answers actually sent to Codex.
+    const answered = Object.keys(reply.answers).length > 0;
+    entry.emit([questionEnd(entry, answered ? 'complete' : 'error')]);
+    entry.settle(reply);
+    return answered ? 'answered' : 'denied';
   }
 
   /**
@@ -598,7 +593,7 @@ export class CodexServerRequestBroker {
   cancelSession(sessionId: string): number {
     const entries = this.drain(sessionId);
     for (const entry of entries) {
-      entry.emit([interactionCancelled(entry.interactionId, 'aborted')]);
+      withdraw(entry, 'aborted');
       entry.settle(entry.replies.cancelled);
     }
     return entries.length;
@@ -616,7 +611,7 @@ export class CodexServerRequestBroker {
       for (const entry of forSession.values()) {
         if (entry.processKey !== processKey || entry.jsonRpcId !== jsonRpcId) continue;
         this.take(entry.sessionId, entry.interactionId);
-        entry.emit([interactionCancelled(entry.interactionId, 'aborted')]);
+        withdraw(entry, 'aborted');
         // Answered once all the same; Codex ignores a reply to a cleared request.
         entry.settle(entry.replies.cancelled);
         return;
@@ -648,7 +643,7 @@ export class CodexServerRequestBroker {
         detail: { interactionId, kind: entry.kind, toolName: entry.toolName, waitedMs },
       }
     );
-    entry.emit([interactionCancelled(interactionId, 'timeout')]);
+    withdraw(entry, 'timeout');
     entry.settle(entry.replies.expired);
   }
 
@@ -671,6 +666,19 @@ export class CodexServerRequestBroker {
     for (const entry of entries) this.take(sessionId, entry.interactionId);
     return entries;
   }
+}
+
+function questionEnd(entry: PendingRequest, status: 'complete' | 'error'): StreamEvent {
+  return {
+    type: 'tool_call_end',
+    data: { toolCallId: entry.interactionId, toolName: entry.toolName, status },
+  };
+}
+
+function withdraw(entry: PendingRequest, reason: 'aborted' | 'timeout'): void {
+  const events = [interactionCancelled(entry.interactionId, reason)];
+  if (entry.kind === 'question') events.push(questionEnd(entry, 'error'));
+  entry.emit(events);
 }
 
 function interactionCancelled(interactionId: string, reason: 'aborted' | 'timeout'): StreamEvent {

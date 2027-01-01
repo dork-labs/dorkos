@@ -2,6 +2,7 @@ import * as React from 'react';
 import { ChevronDown } from 'lucide-react';
 import { cn } from '@/layers/shared/lib/utils';
 import { Collapsible, CollapsibleTrigger, CollapsibleContent } from './collapsible';
+import { TOUCH_HIT_AREA } from './touch-target';
 
 /** Props for {@link MoreDetails}. */
 export interface MoreDetailsProps {
@@ -39,12 +40,17 @@ export function MoreDetails({
   const [open, setOpen] = React.useState(defaultOpen);
   return (
     <Collapsible open={open} onOpenChange={setOpen} className={cn('text-sm', className)}>
-      <CollapsibleTrigger className="text-muted-foreground hover:text-foreground focus-ring -mx-1 inline-flex items-center gap-1 rounded-sm px-1 text-xs font-medium transition-colors duration-150">
+      <CollapsibleTrigger
+        className={cn(
+          TOUCH_HIT_AREA,
+          'text-muted-foreground hover:text-foreground focus-ring -mx-1 inline-flex items-center gap-1 rounded-sm px-1 text-xs font-medium transition-colors duration-150'
+        )}
+      >
         {open ? openLabel : label}
         <ChevronDown
           aria-hidden
           className={cn(
-            'size-3.5 shrink-0 motion-safe:transition-transform motion-safe:duration-150',
+            'size-(--size-icon-sm) shrink-0 motion-safe:transition-transform motion-safe:duration-150 md:size-3.5',
             open && 'rotate-180'
           )}
         />

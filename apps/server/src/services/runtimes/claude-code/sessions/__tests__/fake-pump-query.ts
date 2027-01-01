@@ -212,7 +212,7 @@ export function initMessage(capabilities?: string[]): SDKMessage {
  * A `task_type` the CLI may stamp on a background task.
  *
  * The two named ones are what has actually been captured off the wire; the open
- * `string` arm is how a test drives a Monitor or any type nobody has watched
+ * `string` arm is how a test drives a Workflow or any type nobody has watched
  * yet, which the quiet predicate must treat as work worth keeping (spec
  * `warm-process-lifecycle` D1).
  */

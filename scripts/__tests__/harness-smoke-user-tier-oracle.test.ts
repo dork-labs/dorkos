@@ -29,6 +29,7 @@ import {
 } from '../harness-smoke/harnesses.js';
 import { HARNESS_VENDOR_FACTS } from '../../packages/harness/dist/vendor-facts/index.js';
 import { overallStatus, type ListingAbsence, type Verdict } from '../harness-smoke/oracles.js';
+import { ownedProbeFailures } from '../harness-smoke/probe-report.js';
 import {
   userTierLinkFault,
   userTierMatches,
@@ -260,6 +261,21 @@ describe('the user-tier verdicts', () => {
     const verdicts = stubbedVerdicts(OPENCODE, [agentsRoundSubject()], undefined);
     expect(verdicts.map((verdict) => verdict.status)).toEqual(['unknown']);
     expect(verdicts[0]?.detail).toContain(OPENCODE.listing.note.slice(0, 30));
+  });
+
+  it('fails a broken OpenCode turn even when the listing is unknown', () => {
+    const listing = stubbedVerdicts(OPENCODE, [agentsRoundSubject()], undefined);
+    const clean = { pid: 41, status: 0, signal: null, stdout: '', stderr: '' };
+    expect(ownedProbeFailures(clean)).toEqual([]);
+    for (const result of [
+      { ...clean, status: 7 },
+      { ...clean, status: null, signal: 'SIGTERM' as const },
+      { ...clean, status: null },
+    ]) {
+      const failures = ownedProbeFailures(result);
+      expect(failures[0]?.id).toBe('opencode-exit');
+      expect(overallStatus([...listing, ...failures])).toBe('failed');
+    }
   });
 
   it('tells "no listing surface" apart from "the probe never answered"', () => {

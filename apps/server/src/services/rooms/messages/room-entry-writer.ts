@@ -310,6 +310,7 @@ export class RoomEntryWriter {
       via?: ForwardVia;
       standInDispatchId?: string;
       sharedFrom?: RoomSharedFrom;
+      recordOf?: readonly (string | undefined)[];
     },
     within?: (tx: DbTransaction) => void,
     opts?: {
@@ -439,7 +440,8 @@ export class RoomEntryWriter {
       chatReadSources
     );
     // And what those chats' saved records named, for its readers' own: it marks nobody.
-    const writerEverOutside = writerEverOutsideOf(opts ?? {}, recordToPassOn);
+    const writers = { carryWordsFrom: opts?.carryWordsFrom, recordOf: input.recordOf };
+    const writerEverOutside = writerEverOutsideOf(writers, recordToPassOn);
     // Who started the chain it belongs to (DOR-5645), kept the same way.
     const chainOrigin = postOriginOf(
       {

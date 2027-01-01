@@ -2,8 +2,8 @@
  * How the folder-settings check reads one rule against one call (`folder-file-allows.ts`,
  * DOR-5237). Two questions, each answered on the side that only ever adds a card:
  *
- * - {@link ruleMayAllow}: could this rule let this call run? Read generously, by tool name and
- *   tool family.
+ * - {@link ruleMayAllow}: could this rule let this tool run? Read generously, by tool name and
+ *   tool family. `folder-rules/folder-rule-call.ts` then reads the call itself.
  * - {@link ruleCovers}: does a vouched rule already let this exact call run? Read narrowly; a
  *   command with any shell syntax in it is never covered.
  *
@@ -59,13 +59,26 @@ export function editTargetOf(toolName: string, input: Record<string, unknown>): 
 }
 
 /**
+ * Whether a tool only reads files.
+ *
+ * @param toolName - The tool the call names.
+ */
+export function isReadTool(toolName: string): boolean {
+  return READ_TOOLS.has(toolName.toLowerCase());
+}
+
+/**
  * A shell command with nothing but words in it: letters, digits, spaces and the punctuation a
  * plain argument uses. No quotes, expansions, redirections, separators or new lines.
  */
 const PLAIN_COMMAND = /^[\w ./=:,@%+-]+$/;
 
-/** A rule split into the tool it names and the pattern in its parentheses, if any. */
-function splitRule(rule: string): { tool: string; pattern: string | undefined } {
+/**
+ * A rule split into the tool it names and the pattern in its parentheses, if any.
+ *
+ * @param rule - One `permissions.allow` entry.
+ */
+export function splitRule(rule: string): { tool: string; pattern: string | undefined } {
   const trimmed = rule.trim();
   const open = trimmed.indexOf('(');
   if (open === -1) return { tool: trimmed, pattern: undefined };
@@ -105,20 +118,13 @@ export function ruleMayAllow(rule: string, toolName: string): boolean {
 const FIRST_WORD = /^[\w./-]+(?=$|[\s:*])/;
 
 /**
- * Whether `rule` might let this exact call run: {@link ruleMayAllow}, except that a shell rule
- * whose first word is nowhere in a plain command can't be about that command. Anything this
- * reading does not understand might allow it.
+ * Whether a rule's words could be about this call: a shell rule whose first word is nowhere in a
+ * plain command can't be. Anything this reading does not understand might be.
  *
  * @param rule - An allow rule.
- * @param toolName - The tool the call names.
  * @param input - The call's arguments.
  */
-export function ruleMayAllowCall(
-  rule: string,
-  toolName: string,
-  input: Record<string, unknown>
-): boolean {
-  if (!ruleMayAllow(rule, toolName)) return false;
+export function ruleWordsMayFit(rule: string, input: Record<string, unknown>): boolean {
   const { tool, pattern } = splitRule(rule);
   const { command } = input;
   if (pattern === undefined || !SHELL_TOOLS.has(tool.toLowerCase())) return true;

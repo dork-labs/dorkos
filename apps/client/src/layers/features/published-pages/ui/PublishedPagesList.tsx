@@ -1,11 +1,11 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { AnimatePresence } from 'motion/react';
-import { CloudOff, FileText, Globe, ListFilter, Users } from 'lucide-react';
+import { FileText, Globe, ListFilter, Users } from 'lucide-react';
 import type { PageRow } from '@dorkos/shared/publishing-schemas';
 import { appRoutes, applySortAndFilter } from '@/layers/shared/lib';
 import { useFilterState, useSafeNavigate } from '@/layers/shared/model';
 import { Button, EmptyState, QueryErrorState, Skeleton } from '@/layers/shared/ui';
-import { NO_ANSWER, unavailableText } from '../lib/page-copy';
+import { NO_ANSWER, unavailableReason } from '../lib/page-copy';
 import {
   PAGE_DEFAULT_SORT,
   groupPages,
@@ -17,6 +17,7 @@ import {
 } from '../lib/page-filters';
 import { usePublishedPages, type PagesFilter } from '../model/use-published-pages';
 import { PagesFilterBar } from './PagesFilterBar';
+import { PagesUnavailable } from './PagesUnavailable';
 import { PublishedPageRow } from './PublishedPageRow';
 import type { MetaParts } from './PageRowMeta';
 
@@ -34,6 +35,12 @@ export interface PublishedPagesListProps {
   density?: 'full' | 'compact';
 }
 
+/**
+ * The least time a failed Try again shows its spinner. The server can answer
+ * at once without asking DorkOS Cloud, and a press nobody can see looks broken.
+ */
+const RETRY_VISIBLE_MS = 600;
+
 /** How many rows a compact list shows before "See all". */
 const COMPACT_LIMIT = 5;
 
@@ -50,17 +57,29 @@ export function PublishedPagesList({
 }: PublishedPagesListProps) {
   const query = usePublishedPages(serverFilter(scope));
   const scoped = query.data ?? [];
+  // The refusal being asked about again. A retry puts the query back to loading,
+  // so this keeps the message in place instead of swapping it for skeletons.
+  const [retried, setRetried] = useState<unknown>(null);
 
+  const retryRefusal = async () => {
+    setRetried(query.error);
+    const seen = new Promise((resolve) => setTimeout(resolve, RETRY_VISIBLE_MS));
+    const result = await query.refetch();
+    if (result.isError) await seen;
+    setRetried(null);
+  };
+
+  if (retried !== null) {
+    return <PagesUnavailable error={retried} onRetry={() => void retryRefusal()} isRetrying />;
+  }
   if (query.isLoading) return <RowSkeletons />;
   if (query.isError) {
-    const unavailable = unavailableText(query.error);
-    if (unavailable) {
+    if (unavailableReason(query.error) !== null) {
       return (
-        <EmptyState
-          icon={CloudOff}
-          headline="Can’t show published pages"
-          description={unavailable}
-          className="py-12"
+        <PagesUnavailable
+          error={query.error}
+          onRetry={() => void retryRefusal()}
+          isRetrying={false}
         />
       );
     }

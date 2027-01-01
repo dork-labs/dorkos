@@ -238,6 +238,21 @@ describe('Claude Code’s card for an allowed Linear write (DOR-5645)', () => {
     expect(await allowanceSkipsClaudeCard(session(), WRITE, CREATE, IDENTITY)).toBe(false);
   });
 
+  // A saved connected-app row decides reads as well, and Plan still shows its card.
+  it('leaves every execute tool to DorkOS while a saved row decides the call', async () => {
+    const decides = vi.fn(async () => true);
+    setAllowanceCardCheck(
+      allowanceCardCheck(async (_p, _tool, input) => preflightFor(input), principalTurnOf, decides)
+    );
+    const read = inSessionToolName('connectors_execute_read');
+    for (const tool of [read, WRITE, DESTROY]) {
+      expect(await call(tool, QUERY)).toEqual({ behavior: 'allow', updatedInput: QUERY });
+    }
+    expect(decides).toHaveBeenCalledTimes(3);
+    expect(await call(read, QUERY, 'plan')).toMatchObject({ behavior: 'deny' });
+    expect(decides).toHaveBeenCalledTimes(3);
+  });
+
   // The census: the allowance is a per-call answer; no execute tool is on a safe list.
   it('keeps every execute tool off the safe lists', () => {
     for (const id of CONNECTOR_RUNTIME_EXECUTION_CAPABILITY_IDS) {

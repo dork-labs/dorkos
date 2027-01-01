@@ -82,7 +82,10 @@ const SWITCH_RESPONSIVE_TRACKS = {
  */
 export const switchVariants = tv({
   slots: {
-    root: 'peer focus-ring data-[state=checked]:bg-dui-primary data-[state=unchecked]:bg-dui-control-edge relative inline-flex shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent transition-[background-color] duration-150 after:absolute after:inset-x-0 after:-inset-y-1.5 motion-reduce:transition-none! disabled:cursor-not-allowed disabled:opacity-50 md:after:-inset-y-0.5',
+    // The hit area is measured from inside the 2px border. At the default size:
+    // 28 + 16 = 44px below `sm`, 20 + 16 = 36px up to `md`, then 16 + 8 = 24px.
+    // `sm` gets less, because its rows sit too close for more without overlapping.
+    root: 'peer focus-ring data-[state=checked]:bg-dui-primary data-[state=unchecked]:bg-dui-control-edge relative inline-flex shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent transition-[background-color] duration-150 after:absolute after:inset-x-0 after:-inset-y-2 motion-reduce:transition-none! disabled:cursor-not-allowed disabled:opacity-50 md:after:-inset-y-1',
     thumb:
       'bg-dui-background pointer-events-none block rounded-full shadow-lg ring-0 transition-transform duration-150 motion-reduce:transition-none!',
   },

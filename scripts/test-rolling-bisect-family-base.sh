@@ -36,7 +36,8 @@ pt() { # sha kind status conclusion attempt failed-json [passed-json] [id]
   POINTS=$(jq --arg s "$1" --arg k "$2" --arg st "$3" --arg co "$4" --argjson a "$5" --argjson f "$6" \
     --argjson p "${7:-null}" --argjson id "${8:-500}" \
     '. + [{sha: $s, kind: $k, id: $id, status: $st, conclusion: (if $co == "null" then null else $co end),
-      attempt: $a, families: $f} + (if $p == null then {} else {passed: $p} end)]' <<<"$POINTS")
+      attempt: $a, families: $f}
+      + (if $k == "bisect" then {of: 77} else {} end) + (if $p == null then {} else {passed: $p} end)]' <<<"$POINTS")
 }
 d() {
   local range='[]' i
@@ -111,6 +112,19 @@ check 'Nov 26-28 shape: bad at 5, look at 4' "dispatch $(c 4)" "$out"
 pt "$(c 4)" bisect completed failure 1 '["community-pg"]' '["test-shard"]' 603
 d
 check 'Nov 26-28 shape: the new break is named, not the older one' "culprit $(c 5) 105" "$out"
+
+# THE CONTROL: G was red in the older family when it became the base. Tested
+# again, it counts as passing when the bisected family passes.
+reset 1
+d
+check 'a red base is tested again before the merge after it is named' "dispatch $G" "$out"
+pt "$G" bisect completed failure 1 '["community-pg"]' '["test-shard"]' 604
+d
+check '... red only in the older family: a pass' "culprit $(c 0) 100" "$out"
+reset 1
+pt "$G" bisect completed failure 2 '["community-pg","test-shard"]' '[]' 604
+d
+check '... red in the bisected family too: no merge is the cause' "inconclusive parent-fails-now $G" "$out"
 
 # --- facts, through a stubbed gh ---
 cat >"$tmp/gh" <<'EOF'

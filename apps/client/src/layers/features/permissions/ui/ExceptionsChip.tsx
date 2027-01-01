@@ -16,21 +16,30 @@ import { RowLink } from './RowShell';
 
 /** Props for {@link ExceptionsChip}. */
 export interface ExceptionsChipProps {
-  /** The area the exceptions are about. */
-  area: PermissionAreaId;
+  /** The area the exceptions are about. Leave out where each names the action it is. */
+  area?: PermissionAreaId;
   /** The area's label, for the list heading. */
   areaLabel: string;
   /** The agents set differently for this area. */
   agents: readonly PermissionException[];
+  /** What to say after an agent's state, in brackets. */
+  noteFor?: (agent: PermissionException) => string | null;
+  /** The link that opens the list, where a row has its own size of link. */
+  Link?: typeof RowLink;
 }
+
+/** What an agent that differs on one action, not the whole area, says. */
+const oneAction = (agent: PermissionException) => (agent.action ? 'one action' : null);
 
 /** One differing agent, with its own Reset. */
 function ExceptionRow({
   area,
   exception,
+  note,
 }: {
   area: PermissionAreaId;
   exception: PermissionException;
+  note: string | null;
 }) {
   const write = useSetPermission({ kind: 'agent', agentId: exception.agentId });
   const reset = () =>
@@ -56,7 +65,7 @@ function ExceptionRow({
       <span className="min-w-0 text-sm">
         <span className="block break-words">
           {exception.agentName}: {STATE_LABEL[exception.state]}
-          {exception.action ? ' (one action)' : ''}
+          {note ? ` (${note})` : ''}
         </span>
         {/* Why it differs: who set it, when and where. Inline rather than a
             second "Why?" panel, because this list is already the answer to
@@ -84,21 +93,32 @@ function ExceptionRow({
  *
  * @param props - See {@link ExceptionsChipProps}.
  */
-export function ExceptionsChip({ area, areaLabel, agents }: ExceptionsChipProps) {
+export function ExceptionsChip({
+  area,
+  areaLabel,
+  agents,
+  noteFor = oneAction,
+  Link = RowLink,
+}: ExceptionsChipProps) {
   if (agents.length === 0) return null;
   const label = agents.length === 1 ? '1 agent differs' : `${agents.length} agents differ`;
   return (
     <ResponsivePopover>
       <ResponsivePopoverTrigger asChild>
-        <RowLink>{label}</RowLink>
+        <Link>{label}</Link>
       </ResponsivePopoverTrigger>
       <ResponsivePopoverContent className="w-80 space-y-2">
-        <ResponsivePopoverTitle className="text-sm font-medium">
+        <ResponsivePopoverTitle className="text-sm font-medium" headerClassName="px-0">
           Set differently for {areaLabel}
         </ResponsivePopoverTitle>
         <ul className="space-y-1">
           {agents.map((exception) => (
-            <ExceptionRow key={exception.agentId} area={area} exception={exception} />
+            <ExceptionRow
+              key={exception.agentId}
+              area={area ?? exception.area}
+              exception={exception}
+              note={noteFor(exception)}
+            />
           ))}
         </ul>
       </ResponsivePopoverContent>

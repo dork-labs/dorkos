@@ -23,15 +23,20 @@ name: ci-rolling-bisect
 # dispatches the next midpoint. One probe of H plus at most ceil(log2(N))
 # dispatches for N merges (N <= 16, so at most 5 in all), plus one re-run of
 # the failed jobs of a bisect run below H that fails, so a flake never blames
-# anyone. The suite is not narrowed to the failed specs: the balanced-shard
+# anyone. Before a merge is named, the merge before it is tested again unless
+# this bisect already saw it pass: an older pass does not count (Jan 1: a test
+# broke at the New Year and the next merge was reverted for it). The suite is not narrowed to the failed specs: the balanced-shard
 # reporter and the fan-in's every-spec-ran check need the whole spec set.
 #
 # The verdict:
 #   - culprit: the merge failed twice in the same job as H and the merge before
-#     it passed. after-merge-alert.sh comments on its PR and edits a Culprit
+#     it passed in a run started after H failed. after-merge-alert.sh comments on its PR and edits a Culprit
 #     line into the failure-key issues (DOR-5648); when the repo variable AUTO_REVERT is `on`, auto-revert.sh's
 #     revert path opens the revert PR (never the release commit), exactly as
 #     ci-auto-revert.yml does.
+#   - parent-fails-now: the merge before the suspect passed earlier and fails
+#     now, so no merge is the cause. after-merge-alert.sh says so on the
+#     failure-key issues, in a comment as well as the Bisect line. No revert.
 #   - inconclusive (flaky, budget exhausted, more than 16 merges, the workflow
 #     file changed since G, ...): a Bisect line on the failure-key issues. Never
 #     a revert on doubt.
@@ -49,7 +54,7 @@ name: ci-rolling-bisect
 # token, and GitHub starts no workflow run for an event that token caused,
 # dispatch excepted. So `next` waits for the bisect run it started, reading it
 # once a minute, and decides again when it finishes, until a verdict or about
-# four hours (scripts/rolling-bisect-next.sh). The wake-ups stay as backstops:
+# five hours (scripts/rolling-bisect-next.sh). The wake-ups stay as backstops:
 # the schedule sweeps every 15 minutes (`find`, through
 # rolling-bisect.sh `sweep`) for a bisect whose newest bisect run finished
 # with no decision recorded, and resumes it through the same path as a manual
@@ -175,9 +180,9 @@ jobs:
       group: rolling-bisect-${{ needs.find.outputs.workflow_id }}
       cancel-in-progress: false
     runs-on: ubuntu-latest
-    # Above rolling-bisect-next.sh's cap: 240 one-minute reads, about four
+    # Above rolling-bisect-next.sh's cap: 300 one-minute reads, about five
     # hours, plus the decisions between them.
-    timeout-minutes: 285
+    timeout-minutes: 345
     permissions:
       contents: read
       pull-requests: read
@@ -250,9 +255,11 @@ jobs:
           WORKFLOW: ${{ needs.next.outputs.workflow }}
           RUN_URL: ${{ needs.next.outputs.url }}
         run: |
-          read -r verdict a _ <<<"$DECISION"
+          read -r verdict a parent _ <<<"$DECISION"
           if [ "$verdict" = culprit ]; then
             bash scripts/after-merge-alert.sh blame "$ORIGIN" "$a" "$WORKFLOW" "$RUN_URL"
+          elif [ "$a" = parent-fails-now ]; then
+            bash scripts/after-merge-alert.sh outside "$ORIGIN" "$parent" "$WORKFLOW" "$RUN_URL"
           else
             bash scripts/after-merge-alert.sh note "$ORIGIN" "$WORKFLOW" "$RUN_URL" \
               "Bisect stopped without naming a merge ($a), so nothing is reverted (DOR-5122)."

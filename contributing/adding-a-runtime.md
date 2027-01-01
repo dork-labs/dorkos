@@ -15,7 +15,7 @@ Related ADRs: [0307](../decisions/0307-second-and-third-runtimes-opencode-and-co
 | Conformance suite                  | `packages/test-utils/src/runtime-conformance.ts` (`runtimeConformance`, `RuntimeConformanceOpts`)                                                                                                                                              |
 | Reads of another computer's chat   | Not a runtime you add: a forwarding runtime (`services/core/hub-relay/forwarding-runtime/`) reads only, and is held to `reads-conformance.test.ts`, whose read cases are to be shared with `runtimeConformance` from one place before step W15 |
 | Capabilities matrix                | `packages/test-utils/src/runtime-capability-matrix.ts`, rendered to [capabilities/runtimes.md](capabilities/runtimes.md)                                                                                                                       |
-| Worked example: JSON-RPC child     | `apps/server/src/services/runtimes/codex/` (app-server by default; `exec`, one subprocess per turn, as the fallback)                                                                                                                           |
+| Worked example: JSON-RPC child     | `apps/server/src/services/runtimes/codex/` (both settings use `app-server`, including the legacy `exec` setting)                                                                                                                               |
 | Worked example: managed sidecar    | `apps/server/src/services/runtimes/opencode/`                                                                                                                                                                                                  |
 | Worked example: first-party engine | `apps/server/src/services/runtimes/doe/` (direct resources, authenticated MCP, independent model history)                                                                                                                                      |
 | Reference stateless implementation | `apps/server/src/services/runtimes/test-mode/`                                                                                                                                                                                                 |
@@ -124,11 +124,10 @@ Connections authority belongs to one active message turn, even when that turn ru
 shared `ConnectorTurnLeaseSupervisor` renews the existing four-hour lease once per hour. It keeps
 the original bearer and changes only the durable expiry.
 
-| Runtime shape | Ownership proof                                                    | Attachment that stays unchanged            |
-| ------------- | ------------------------------------------------------------------ | ------------------------------------------ |
-| Claude Code   | The message's `ClaudeConnectorTurnContext` remains active          | In-process MCP capability context          |
-| Codex         | The same `AbortController` occupies the session's active-turn slot | Headers in the child's initial environment |
-| OpenCode      | The same active-turn object owns the canonical-directory lease     | Directory-scoped sidecar registration      |
+- **Claude Code** keeps the in-process MCP context while the message's `ClaudeConnectorTurnContext` is active.
+- **Codex** checks that the same `AbortController` still owns the session's turn. On thread load, the app-server receives a [thread key over stdin](../decisions/261005-113107-codex-runs-on-app-server.md). The listener refuses calls when the session has no open binding.
+- **OpenCode** keeps the sidecar registration while the same turn owns the lease for the canonical directory.
+- **Doe** keeps the headers on the turn's MCP clients while the same turn owns the chat's active slot.
 
 ### The `ui` domain comes free with that binding
 
@@ -343,7 +342,7 @@ Every event `sendMessage` yields must satisfy `StreamEventSchema` (`packages/sha
 - **A hard usage limit is one `session_status` carrying `limit`, at most once per turn.** Optional (claude-code, codex and opencode emit one); it is not in the conformance suite. `reportSessionLimit` (`claude-code/accounts/session-limit.ts`) is the reference: it builds the `SessionLimit` (`@dorkos/shared/schemas`), upserts the `session_limits` row through `withSessionLimitStore` keyed by the canonical session id, and yields `{ type: 'session_status', data: { sessionId, limit } }`. The error that ended the turn stays its own `error` event in the backend's own words, with no category: a category would replace those words with DorkOS copy and offer a Retry that cannot work until the window resets. The platform does the rest: the projector holds the limit until the next `turn_start` and restores it from the table after a restart, both rekeys move the row, and a run that ends `limited` raises one `account.limited` notification instead of `session.error`. Both notices (`accountLimitedPayload` and `writeAccountNotice` in `services/notifications/emitters/run-lifecycle.ts`) look the account up under the run's own runtime (`ledgerRuntimeOf`), so a new runtime needs a `LEDGER_RUNTIMES` entry (`@dorkos/shared/account-usage`) and an `UNLABELLED_ACCOUNT` label there.
 - **User-initiated aborts are not failures.** OpenCode's interrupt surfaces as a `MessageAbortedError` followed by idle; the mapper suppresses the error and ends with a plain `done`. Codex handles `AbortError` the same way. Match that behavior.
 - **Deltas, not snapshots.** The UI expects incremental `text_delta` / `thinking_delta`. If your SDK emits cumulative snapshots (both Codex and OpenCode do), track last-seen text per item id in the mapper context and emit only the new suffix.
-- **`toolCallId` is unique WITHIN a turn, and only within a turn.** Codex passes the SDK's raw `item.id` through and opens a fresh thread per turn, so turn 2 starts counting at `'0'` again; the test-mode scenarios re-run with the same literal ids on every turn. Adapters may keep doing that, but nothing downstream may key across turns by id alone — matching a history part to a live one on the id by itself deletes a real earlier call out of the transcript the moment a later turn reuses its number (DOR-1269).
+- **Match a tool call by turn and `toolCallId` together.** Test-mode scenarios reuse call IDs across turns. Matching on the call ID alone can erase an earlier call when history meets the live stream (DOR-1269). Codex can reuse its native thread or start a new one when its permission profile changes. Either way, the conversation keeps its DorkOS ID.
 
 ## Step-by-Step: Runtime #4
 

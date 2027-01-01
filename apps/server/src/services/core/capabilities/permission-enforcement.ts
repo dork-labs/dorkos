@@ -109,8 +109,10 @@ import {
 } from './marked-turn-holds.js';
 import type { ConnectorGateFacts } from '../prompts/should-ask.js';
 import {
+  appRowDecision,
   connectorGateFacts,
   connectorWriteCard,
+  takeHandedOnRowCall,
   type ConnectorWriteCard,
 } from '../prompts/connector-write-gate.js';
 import type { PermissionStop } from '@dorkos/shared/agent-runtime';
@@ -119,7 +121,7 @@ import type { GatedAction } from './tier-enforcement.js';
 import { logger } from '../../../lib/logger.js';
 import type { KeyWrites } from '../../../lib/program-reach/key-writes.js';
 
-export { connectorGateFacts };
+export { appRowDecision, connectorGateFacts, takeHandedOnRowCall };
 
 /** A resolved permission, as the gate receives it. */
 export interface CallPermission extends ResolvedPermission, ConnectorWriteCard {

@@ -258,7 +258,8 @@ async function accept(
   deps: DirectSendDeps,
   input: AgentSendInput,
   target: SendTarget,
-  caller: SendCallerFacts
+  caller: SendCallerFacts,
+  passRecordTo: (chat: string) => void
 ): Promise<AgentSendAnswer> {
   const { store } = deps;
   const port = deps.port();
@@ -291,6 +292,7 @@ async function accept(
         mintChat: () => crypto.randomUUID(),
         usable,
       });
+      passRecordTo(seat.sessionId);
       const id = store.newId();
       const result = port.start({
         origin: {
@@ -340,8 +342,8 @@ export async function sendToAgent(
   const send = depsOf(deps);
   const agent =
     identity.kind === 'agent' && !context.identity?.inactive ? context.identity : undefined;
-  const agentHold =
-    agent && send.agentTurnHold(agent.agentPath, await send.callingChat(context), agent.chatId);
+  const chat = agent && (await send.callingChat(context));
+  const agentHold = agent && send.agentTurnHold(agent.agentPath, chat, agent.chatId);
   const caller = sendCallerOf(
     identity,
     {
@@ -358,11 +360,15 @@ export async function sendToAgent(
   if (identity.kind === 'person' && send.pausedAgent(target.agentId) !== undefined) {
     throw sendRefusal('SEND_AGENT_PAUSED');
   }
+  // Only an agent's words come from a chat; a person's are their own, a program's its own.
+  const passRecordTo = (to: string) => {
+    if (agent) send.carryRecord(chat?.chatId, to);
+  };
   const answer =
     input.idempotencyKey === undefined
-      ? await accept(send, input, target, caller)
+      ? await accept(send, input, target, caller, passRecordTo)
       : await send.claims.hold(sendStartKey(caller.key, input.idempotencyKey), () =>
-          accept(send, input, target, caller)
+          accept(send, input, target, caller, passRecordTo)
         );
   return withReply(send, answer, (input.waitSeconds ?? 0) * 1000, context);
 }

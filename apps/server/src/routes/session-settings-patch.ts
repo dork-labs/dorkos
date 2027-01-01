@@ -17,6 +17,7 @@ import type {
 import { DEFAULT_CWD } from '../lib/resolve-root.js';
 import { boundaryRefusal } from '../lib/route-utils.js';
 import { sessionRunsOnCredits } from '../services/core/cloud/credits-model-gate.js';
+import { RemoteRuntimeError } from '../lib/computer/remote-runtime-error.js';
 import { runtimeRegistry } from '../services/core/runtime-registry.js';
 import { getChatLinkStore } from '../services/session/fleet/chat-link-store.js';
 import { runPersonModeUpdate } from '../services/core/runtime-seam/save-session-settings.js';
@@ -286,8 +287,8 @@ async function updateSettings(
 /**
  * The settings write as its door on the capability mount calls it.
  *
- * What it throws is answered, and written to the server log, as the `/api` chain answers any
- * request's error (`middleware/error-handler.ts`): the mount never sees the error itself.
+ * A forwarding runtime can decline a change. Unexpected errors go through the usual
+ * API reply and logging path (`middleware/error-handler.ts`). The mount receives only the reply.
  *
  * @param deps - The session's live registration lookup.
  * @param personBirth - The saved folders and person allocations, when mounted.
@@ -304,6 +305,14 @@ export function sessionSettingsControl(
       try {
         return await updateSettings(deps, personBirth, chatId, cwd, settings, caller);
       } catch (thrown) {
+        // Only translate the forwarding runtime's explicit refusal, after the chat's own checks.
+        if (thrown instanceof RemoteRuntimeError && thrown.code === 'REMOTE_CHAT_NOT_BOUND') {
+          return {
+            refused: problemBody('not_supported', {
+              detail: 'You can’t change settings here for a chat running on another computer.',
+            }),
+          };
+        }
         const err = thrown instanceof Error ? thrown : new Error('', { cause: thrown });
         logRequestError(err, 'PATCH', `/api/sessions/${chatId}`);
         return { refused: errorReply(err).body };

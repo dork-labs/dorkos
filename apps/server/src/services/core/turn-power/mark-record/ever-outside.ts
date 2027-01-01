@@ -8,8 +8,9 @@
  * records they have. A chat with no row has nothing recorded.
  *
  * A row is kept under every id the chat answers to, and copied when it gains one. It is also
- * copied wherever one chat's words reach another: a fork, a move, a message, a read of the chat, a
- * chat it starts, a room post. Fails closed: a row that cannot be read may name anything.
+ * copied when one chat's words reach another: a fork, a move, a message, a read of the chat, a
+ * chat it starts, a room post, a heartbeat's message, a schedule or a to-do (`work-words.ts`). Fails closed: a row that
+ * cannot be read may name anything.
  *
  * @module services/core/turn-power/mark-record/ever-outside
  */
@@ -57,9 +58,13 @@ export function setEverOutsideDb(handle: Db | undefined): void {
   unsaved.clear();
 }
 
-/** Remember an id's row, newest last, dropping the oldest past {@link MEMORY}. */
+/**
+ * Remember an id's row, newest last, dropping the oldest past {@link MEMORY}. Inside a transaction
+ * nothing is remembered: it may roll back, so the next read asks the table.
+ */
 function remember(id: string, sources: readonly ReadMarkSource[]): void {
   rows.delete(id);
+  if (db?.$client.inTransaction) return;
   rows.set(id, sources);
   while (rows.size > MEMORY) rows.delete(rows.keys().next().value!);
 }
@@ -212,11 +217,12 @@ function startedOutside(chat: string): boolean {
 
 /**
  * What a chat's record passes on with its words: every source it holds, and an unknown one when it
- * cannot be read or the chat's stored row says a stranger's words are in it.
+ * cannot be read, the chat's stored row says a stranger's words are in it, or no chat is known.
  *
- * @param chat - The chat whose words are passed on, by any id.
+ * @param chat - The chat whose words are passed on, by any id; none when nobody knows it.
  */
-export function recordToPassOn(chat: string): readonly ReadMarkSource[] {
+export function recordToPassOn(chat: string | null | undefined): readonly ReadMarkSource[] {
+  if (!chat) return [UNKNOWN_READ_SOURCE];
   return startedOutside(chat) ? merged(recordOf(chat), [UNKNOWN_READ_SOURCE]) : recordOf(chat);
 }
 
@@ -224,10 +230,10 @@ export function recordToPassOn(chat: string): readonly ReadMarkSource[] {
  * Copy a chat's record to another chat its words reached ({@link recordToPassOn}). A record only:
  * it marks and holds no turn.
  *
- * @param from - The chat the words came from.
+ * @param from - The chat the words came from; none when nobody knows it.
  * @param to - The chat they reached.
  */
-export function carryEverOutside(from: string, to: string): void {
+export function carryEverOutside(from: string | undefined, to: string): void {
   if (from !== to) addEverOutside(to, recordToPassOn(from));
 }
 

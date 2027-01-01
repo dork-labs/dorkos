@@ -12,6 +12,7 @@ import { extendZodWithOpenApiOnce } from '../zod-openapi.js';
 import { CAPABILITY_TIERS } from '../capabilities.js';
 import { ProblemSchema } from '../problem.js';
 import { nextCursorOutput, pageCursorInput, pageLimitInput, retiredPageParam } from '../paging.js';
+import { AppRowsSchema } from './app-rows-api-schemas.js';
 import {
   AgentPermissionsSchema,
   PermissionAreaIdSchema,
@@ -186,6 +187,8 @@ export const PermissionsResponseSchema = z
      * are stricter than the defaults.
      */
     newAgentRecordUnreadable: z.literal(true).optional(),
+    /** The connected-app rows; absent from a server that has none. */
+    apps: AppRowsSchema.optional(),
   })
   .openapi('PermissionsResponse');
 
@@ -214,6 +217,8 @@ export const AgentPermissionsResponseSchema = z
     filesAndCommands: ResolvedFilesAndCommandsSchema.extend({
       inherited: ResolvedFilesAndCommandsSchema,
     }),
+    /** The connected-app rows, as they stand for this agent. */
+    apps: AppRowsSchema.optional(),
   })
   .openapi('AgentPermissionsResponse');
 

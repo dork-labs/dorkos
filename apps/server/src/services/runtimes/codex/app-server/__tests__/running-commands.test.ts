@@ -27,6 +27,7 @@ function gateGiving(slot: HeldSlot): LoadGate {
     occupy: vi.fn(() => slot),
     waitWhileBusy: vi.fn(async () => {}),
     waitingJobs: () => [],
+    lineJobs: () => [],
     letThrough: () => 'not-found',
     markUrgent: () => 'not-found',
     moveToFront: () => 'not-found',

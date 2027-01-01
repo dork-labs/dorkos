@@ -254,13 +254,17 @@ export function darwinObserverSelection() {
   return { directory, manifestSha256 };
 }
 
-/** Use the stock POSIX owner on Linux and explicitly provisioned Darwin hosts. */
+/** OpenCode evals on Linux and macOS always need a process owner. */
 export function defaultChildLauncher(
   openCode: boolean,
   signal?: AbortSignal,
   opts: ChildProcessLauncherOptions = {}
 ): IsolationLauncher {
   const selection = openCode ? darwinObserverSelection() : undefined;
+  if (openCode && process.platform === 'darwin' && !selection)
+    throw new Error(
+      'Prepare the macOS observer before running OpenCode evals. See contributing/paid-paths.md.'
+    );
   if (!openCode || (process.platform !== 'linux' && !selection))
     return new ChildProcessLauncher(opts);
   const command = serverCommand(opts);

@@ -22,7 +22,15 @@ import { REPORT_KEY_PREFIX } from './raises/raise-store.js';
 import { reserveBeatChat, type CheckFreshBeatChat } from './beat-birth.js';
 import type { BeatChat } from './beat-chat.js';
 import { storedSpellings, storedSpellingsOf } from './renamed-keys.js';
-import { beatsMark, markBeat, type BeatsMark } from './raises/beat-marks.js';
+import {
+  beatChats,
+  beatsMark,
+  markBeat,
+  passBeatWords,
+  passBeatWordsOn,
+  type BeatChats,
+  type BeatsMark,
+} from './raises/beat-marks.js';
 import { cutBeatEnd } from './raises/cut-beat.js';
 
 /** A patch to one agent's state row. */
@@ -159,6 +167,21 @@ export class HeartbeatStore {
    */
   beatsMark(ids: readonly string[]): BeatsMark {
     return beatsMark(this.db, ids);
+  }
+
+  /** The chats these beats' turns ran in (`raises/beat-marks.ts`). */
+  beatChats(ids: readonly string[]): BeatChats {
+    return beatChats(this.db, ids);
+  }
+
+  /** Copy where these beats' words came from to a chat's record (`raises/beat-marks.ts`). */
+  passBeatWords(ids: readonly string[], chat: string): void {
+    passBeatWords(this.db, ids, chat);
+  }
+
+  /** The same, to the beat that sends their lines on (`raises/beat-marks.ts`). */
+  passBeatWordsOn(ids: readonly string[], beatId: string): void {
+    passBeatWordsOn(this.db, ids, beatId);
   }
 
   /**

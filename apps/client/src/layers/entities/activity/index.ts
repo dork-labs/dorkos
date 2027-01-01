@@ -32,6 +32,7 @@ export {
 // Audit log — read as activity rows
 export { AUDIT_QUERY_KEY, useAuditFeed, useAccountTimeline } from './model/use-audit-feed';
 export { auditEventToRow, auditEventLinkPath } from './lib/audit-rows';
+export { readableSummary } from './lib/activity-summary';
 
 // UI — reusable activity display primitives
 export { ActorBadge } from './ui/ActorBadge';

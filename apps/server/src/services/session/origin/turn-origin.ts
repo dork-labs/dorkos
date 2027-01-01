@@ -227,7 +227,7 @@ const BINDING_SENDER_PREFIXES = ['relay.human.'] as const;
  * @param kind - What started the turn.
  * @returns `'outside'`, or `undefined` when the origin alone does not say.
  */
-export function wordsFromOrigin(kind: TurnOrigin['kind']): 'outside' | undefined {
+function wordsFromOrigin(kind: TurnOrigin['kind']): 'outside' | undefined {
   switch (kind) {
     case 'extension-message':
     case 'extension-start':
@@ -256,6 +256,22 @@ export function wordsFromOrigin(kind: TurnOrigin['kind']): 'outside' | undefined
       throw new Error(`unhandled turn origin: ${String(unhandled)}`);
     }
   }
+}
+
+/**
+ * Where a launch's words came from (`MessageOpts.wordsFrom`): what its origin says, else
+ * `'program'` when a program's own key sent them, over the API or with `agent.send`.
+ *
+ * @param origin - What started the turn.
+ * @param launcherKind - Who called, where the launch knows it.
+ */
+export function wordsFromSender(
+  origin: TurnOrigin,
+  launcherKind: string | undefined
+): 'outside' | 'program' | undefined {
+  const byProgram =
+    launcherKind === 'program' || (origin.kind === 'direct-send' && origin.caller === 'program');
+  return wordsFromOrigin(origin.kind) ?? (byProgram ? 'program' : undefined);
 }
 
 /**

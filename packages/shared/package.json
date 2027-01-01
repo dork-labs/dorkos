@@ -917,6 +917,10 @@
       "types": "./src/health-schemas.ts",
       "default": "./dist/health-schemas.js"
     },
+    "./message-words": {
+      "types": "./src/message-words.ts",
+      "default": "./dist/message-words.js"
+    },
     "./untrusted-text": {
       "types": "./src/untrusted-text.ts",
       "default": "./dist/untrusted-text.js"

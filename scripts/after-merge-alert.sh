@@ -5,6 +5,8 @@
 #   scripts/after-merge-alert.sh passed <workflow-name> <run-url>
 #   scripts/after-merge-alert.sh blame <run-id> <culprit-sha> <workflow-name> <run-url>
 #   scripts/after-merge-alert.sh note <run-id> <workflow-name> <run-url> <text>
+#   scripts/after-merge-alert.sh outside <run-id> <parent-sha> <workflow-name> <run-url>
+#   scripts/after-merge-alert.sh superseded <run-id>
 #
 # DOR-5121, under DOR-5098 (the owner, Nov 23: release fast, fix forward). Checks
 # that rarely catch real failures run after merge, on `push` to main. When one
@@ -41,6 +43,17 @@
 #           (no comment there), assigning its author.
 #   note:   the bisect of run <run-id> could not name a merge: edits a
 #           `Bisect: <text>` line into every open issue of the workflow.
+#   outside: the bisect of run <run-id>, or auto-revert's own re-test of the
+#           parent for a workflow that is not rolling, can blame no merge: the
+#           merge before the suspect (<parent-sha>) passed earlier and fails now.
+#           Edits the Bisect line like note, and comments once per run on each
+#           of those issues, since no revert is coming and a person must look.
+#   superseded: prints `yes` when a newer push run of the same workflow exists on
+#           main, else `no`. ci-after-merge-alert.yml asks for a re-run
+#           (attempt 2 and up) and says nothing on a `yes`: auto-revert re-runs
+#           an older commit to compare it with the failing one, and that
+#           commit's pass is no all-clear for main, nor its failure its
+#           author's news.
 #
 # Body edits rewrite only the lines this script owns (Hits, Last, Culprit,
 # Bisect and the run marker) and keep the rest. A later Hits/Last edit keeps
@@ -72,9 +85,10 @@ REPO=${REPO:-${GITHUB_REPOSITORY:-dork-labs/dorkos}}
 FAILURE_KEY=${FAILURE_KEY:-$(dirname "${BASH_SOURCE[0]}")/ci/failure-key.sh}
 LABEL=after-merge-failure
 MAX_GROUPS=5
+BOT='github-actions[bot]'
 
 usage() {
-  sed -n '4,7p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
+  sed -n '4,9p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
   exit 2
 }
 err() {
@@ -305,7 +319,7 @@ One issue per failure key (DOR-5648): a repeat edits Hits and Last above instead
   fi
   marker="<!-- after-merge-alert run=$run -->"
   existing=$("$GH" api --paginate "repos/$REPO/issues/$pr/comments?per_page=100" \
-    --jq ".[] | select(.body | contains($(jq -Rn --arg m "$marker" '$m'))) | .id") ||
+    --jq ".[] | select(.user.login == \"$BOT\") | select(.body | contains($(jq -Rn --arg m "$marker" '$m'))) | .id") ||
     err "could not read the comments of #$pr"
   if [ -n "$existing" ]; then
     echo "#$pr already has the alert for run $run."
@@ -366,7 +380,7 @@ edit_groups() {
 comment_once() {
   local n=$1 marker=$2 body=$3 existing
   existing=$("$GH" api --paginate "repos/$REPO/issues/$n/comments?per_page=100" \
-    --jq ".[] | select(.body | contains($(jq -Rn --arg m "$marker" '$m'))) | .id") ||
+    --jq ".[] | select(.user.login == \"$BOT\") | select(.body | contains($(jq -Rn --arg m "$marker" '$m'))) | .id") ||
     err "could not read the comments of #$n"
   if [ -n "$existing" ]; then
     echo "#$n already has $marker."
@@ -388,7 +402,7 @@ blame() {
   # One marker per culprit: a later rolling failure that bisects to the same
   # merge says nothing new.
   marker="<!-- after-merge-alert bisect=$sha -->"
-  comment_once "$pr" "$marker" "@$author \`$wf\` failed on main in a rolling run ($url), and a bisect found this PR (${sha:0:7}) as the first merge it fails on: the merge before it passed.
+  comment_once "$pr" "$marker" "@$author \`$wf\` failed on main in a rolling run ($url), and a bisect found this PR (${sha:0:7}) as the first merge it fails on: the merge before it passed when tested after the failure.
 
 Please fix forward with a new PR. If AUTO_REVERT is on, a revert PR follows."
   groups=$(groups_of "$wf") || err "could not list the open $LABEL issues"
@@ -415,10 +429,44 @@ note() {
   edit_groups "$groups" "Bisect: " "Bisect: $text Run: $url"
 }
 
+outside() {
+  local run=$1 sha=$2 wf=$3 url=$4 groups n text
+  [[ "$run" =~ ^[1-9][0-9]*$ ]] && [[ "$sha" =~ ^[0-9a-f]{40}$ ]] && [ -n "$wf" ] && [ -n "$url" ] || usage
+  text="No merge can be blamed, so nothing is reverted (DOR-5122): ${sha:0:7}, the merge before the suspect, passed earlier and fails now. Look for something outside the commits: the date, a service, a runner image, or an unstable test."
+  groups=$(groups_of "$wf") || err "could not list the open $LABEL issues"
+  if [ -z "$groups" ]; then
+    echo "No open $LABEL issues for $wf. $text"
+    return 0
+  fi
+  edit_groups "$groups" "Bisect: " "Bisect: $text Run: $url"
+  for n in $(jq -r .number <<<"$groups"); do
+    comment_once "$n" "<!-- after-merge-alert outside=$run -->" "$text
+
+\`$wf\` stays red on main until someone fixes it. Run: $url"
+  done
+}
+
+superseded() {
+  local run=$1 wfid newest
+  wfid=$("$GH" api "repos/$REPO/actions/runs/$run" --jq .workflow_id) || err "could not read run $run"
+  [[ "$wfid" =~ ^[1-9][0-9]*$ ]] || err "unexpected workflow of run $run"
+  # A re-run keeps its created_at, so this is the newest commit's run.
+  newest=$("$GH" api "repos/$REPO/actions/workflows/$wfid/runs?branch=main&event=push&per_page=30" \
+    --jq '[.workflow_runs[]] | sort_by(.created_at, .id) | last | .id // empty') || err "could not read the push runs"
+  if [ -n "$newest" ] && [ "$newest" != "$run" ]; then
+    # An old run may be past the 30 newest; either way it is not the newest.
+    echo yes
+  else
+    echo no
+  fi
+}
+
 case "${1:-}" in
   failed) [ $# -eq 5 ] || usage; failed "$2" "$3" "$4" "$5" ;;
   passed) [ $# -eq 3 ] || usage; passed "$2" "$3" ;;
   blame) [ $# -eq 5 ] || usage; blame "$2" "$3" "$4" "$5" ;;
+  superseded) [ $# -eq 2 ] && [[ "$2" =~ ^[1-9][0-9]*$ ]] || usage; superseded "$2" ;;
+  outside) [ $# -eq 5 ] || usage; outside "$2" "$3" "$4" "$5" ;;
   note) [ $# -eq 5 ] || usage; note "$2" "$3" "$4" "$5" ;;
   *) usage ;;
 esac

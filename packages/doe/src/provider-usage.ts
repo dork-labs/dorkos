@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto';
+import type { EngineRequest } from './engine.js';
 import type { ModelUsage } from './contracts.js';
 /** Retain only numeric counts actually reported by a raw provider event. */
 export function reportedUsage(event: unknown, result: Partial<ModelUsage>): void {
@@ -26,4 +28,34 @@ export function reportedUsage(event: unknown, result: Partial<ModelUsage>): void
     Record<string, unknown> | undefined;
   const cached = number(details?.cached_tokens);
   if (cached !== undefined) result.cacheReadTokens = cached;
+}
+
+/** Couple a single provider attempt to its durable outcome, including across retries. */
+export function beginModelRequest(request: EngineRequest, modelId: string, signal: AbortSignal) {
+  signal.throwIfAborted();
+  request.signal.throwIfAborted();
+  const requestId = randomUUID();
+  const usage: ModelUsage = { requestId, modelId, startedAt: Date.now() };
+  const answered = request.beforeModelRequest?.({
+    scope: request.context.scope,
+    purpose: request.purpose,
+    modelId,
+  });
+  return {
+    usage,
+    async persistUsage(record: ModelUsage, reason: string) {
+      // Doe stores usage even on failed requests. An end frame alone proves nothing.
+      await request.onUsage(record);
+      if (
+        answered &&
+        !signal.aborted &&
+        !request.signal.aborted &&
+        (reason === 'stop' || reason === 'length' || reason === 'toolUse') &&
+        record.requestId === requestId &&
+        record.modelId === modelId &&
+        (record.outputTokens ?? 0) > 0
+      )
+        answered();
+    },
+  };
 }

@@ -305,6 +305,11 @@ gates:
     source: .github/workflows/queue-supersede.yml
     purpose: Never gates a merge. About a minute after every merge-queue build starts, runs from main and cancels test, browser-test and typecheck queue runs whose build GitHub already threw away (no branch points at their commit and it is not on main), so dead builds stop using runners (DOR-5579).
 
+  # --- queue-ejection.yml ---
+  - id: wf.queue-ejection.wake
+    source: .github/workflows/queue-ejection.yml
+    purpose: Never gates a merge. When a merge-queue build fails in any workflow that holds a required check, waits until GitHub has taken the PR out of the queue (up to 45 minutes, since it waits for the builds ahead), then starts queue-reentry, which decides whether the PR goes back (DOR-5098).
+
   # --- queue-reentry.yml ---
   - id: wf.queue-reentry.sweep
     source: .github/workflows/queue-reentry.yml
@@ -336,7 +341,10 @@ gates:
   # --- ci-auto-revert.yml ---
   - id: wf.ci-auto-revert.decide
     source: .github/workflows/ci-auto-revert.yml
-    purpose: Never gates a merge. When a push-to-main check fails, re-runs it once, then decides whether the merge broke it (green on the parent, never a release or revert commit) (DOR-5122).
+    purpose: Never gates a merge. When a push-to-main check fails, re-runs it once, and the parent commit's run with it, then decides whether the merge broke it (the parent passed again after the failure, never a release or revert commit), waiting up to 90 minutes for the parent (DOR-5122).
+  - id: wf.ci-auto-revert.report
+    source: .github/workflows/ci-auto-revert.yml
+    purpose: Never gates a merge. When the parent commit fails now too, says on the failure-group issues that no merge can be blamed and nothing is reverted (DOR-5122).
   - id: wf.ci-auto-revert.revert
     source: .github/workflows/ci-auto-revert.yml
     purpose: Never gates a merge. Opens a revert PR with auto-merge for a merge that broke main, only while the AUTO_REVERT repo variable is on (DOR-5122).
@@ -346,7 +354,7 @@ gates:
     purpose: Never gates a merge. Picks the run the next decision follows - the failed push run, a manual run id (default branch only), or, every 15 minutes, a bisect run that finished with no decision recorded (a bisect run's completion wakes nothing) - and its workflow, whose concurrency group every path then takes (DOR-5122).
   - id: wf.ci-rolling-bisect.next
     source: .github/workflows/ci-rolling-bisect.yml
-    purpose: Never gates a merge. When a rolling main run (browser-test) still fails after its re-run, binary-searches the merges since the newest earlier run that was green or passed one of the failing job families (DOR-5579) by dispatching the workflow on each midpoint, at most ceil(log2 N) runs for N <= 16 merges, and records each decision as an artifact so no later run acts on the same bisect run twice (DOR-5122).
+    purpose: Never gates a merge. When a rolling main run (browser-test) still fails after its re-run, binary-searches the merges since the newest earlier run that was green or passed one of the failing job families (DOR-5579) by dispatching the workflow on each midpoint, at most ceil(log2 N) runs for N <= 16 merges, tests the merge before the suspect again before naming it (an older pass does not count), and records each decision as an artifact so no later run acts on the same bisect run twice (DOR-5122).
   - id: wf.ci-rolling-bisect.report
     source: .github/workflows/ci-rolling-bisect.yml
     purpose: Never gates a merge. Names the bisected merge on its PR and the failure-group issues, or says once why the bisect stopped without one (DOR-5122).
@@ -357,7 +365,7 @@ gates:
   # --- ci-main-red-alarm.yml ---
   - id: wf.ci-main-red-alarm.poll
     source: .github/workflows/ci-main-red-alarm.yml
-    purpose: Never gates a merge. Owned by ci-steward. When a required-check workflow's newest completed push run on main is red (for the nightly Evals run, its newest scheduled run), opens one main-red issue per workflow per red stretch, comments after 60 minutes (assigning the owner) and then at most every 2 hours, and closes it with the minutes red once that workflow is green on main (DOR-5579); for every other workflow with scheduled runs on main, opens one "main schedule is red" issue naming its owner once its newest 2 schedule runs in a row are red, never escalates it, and closes it once green.
+    purpose: Never gates a merge. Owned by ci-steward. When a required-check workflow's newest completed push run on main is red (for the nightly Evals run, its newest scheduled run), opens one main-red issue per workflow per red stretch, comments after 60 minutes (assigning the owner) and then at most every 2 hours, and closes it with the minutes red once that workflow is green on main (DOR-5579); for every other workflow with scheduled runs on main, opens one "main schedule is red" issue naming its owner once its newest 2 schedule runs in a row are red, never escalates it, and closes it once green. Also keeps one issue, assigned to the owner, while the hourly check of open pull requests has not finished for 3 hours (scripts/pr-sweep-watch.sh).
 
   # --- check-thin-pr-shadow.yml ---
   - id: wf.check-thin-pr-shadow.plan

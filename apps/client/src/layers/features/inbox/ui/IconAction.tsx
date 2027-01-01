@@ -8,7 +8,7 @@ import type { LucideIcon } from 'lucide-react';
 import { Button, Tooltip, TooltipContent, TooltipTrigger } from '@/layers/shared/ui';
 import { cn } from '@/layers/shared/lib';
 
-/** One 26px outlined icon button with its name as a tooltip. */
+/** One outlined icon button, 26px (36px on a phone), with its name as a tooltip. */
 export function IconAction({
   label,
   icon: Icon,
@@ -40,9 +40,9 @@ export function IconAction({
           aria-controls={controls}
           disabled={disabled}
           onClick={onClick}
-          className={cn('size-[26px]', expanded && 'bg-accent text-accent-foreground')}
+          className={cn('size-9 md:size-[26px]', expanded && 'bg-accent text-accent-foreground')}
         >
-          <Icon aria-hidden className="size-3.5" />
+          <Icon aria-hidden className="size-(--size-icon-sm) md:size-3.5" />
         </Button>
       </TooltipTrigger>
       <TooltipContent>{label}</TooltipContent>

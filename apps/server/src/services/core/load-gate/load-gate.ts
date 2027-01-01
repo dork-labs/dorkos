@@ -39,6 +39,7 @@ import {
   TicketQueue,
   type AcquireLimits,
   type AcquireResult,
+  type LineJob,
   type Ticket,
   type TicketPriority,
 } from './ticket-queue.js';
@@ -227,6 +228,11 @@ export interface LoadGate extends LoadGateJobActions {
    * person's own list only: never hand it to an agent.
    */
   waitingJobs(): WaitingJob[];
+  /**
+   * The owner of every job waiting or running in the line, whichever process
+   * queued it. Empty when the shared folder cannot be read. Never throws.
+   */
+  lineJobs(): LineJob[];
 }
 
 /** One line a job can wait in: the shared one, or this server's own. */
@@ -677,6 +683,13 @@ export function createLoadGate(options: LoadGateOptions): LoadGate {
             const owner = owners.get(ticket.id);
             return { ...ticket, ...owner, ownedHere: owner !== undefined };
           });
+      } catch {
+        return [];
+      }
+    },
+    lineJobs() {
+      try {
+        return openQueue().jobs();
       } catch {
         return [];
       }

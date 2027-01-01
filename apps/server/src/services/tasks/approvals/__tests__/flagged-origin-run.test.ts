@@ -18,7 +18,10 @@ import { writeSkillFile } from '@dorkos/skills/writer';
 import { TaskStore } from '../../task-store.js';
 import { taskWorkOf } from '../../schedule-permission-clamp.js';
 import type { TaskFileSync } from '../../sync/task-file-sync.js';
-import { runMarked, withRunMarks } from '../run-marks.js';
+import { notedRefusalMarks, runMarked, withRunMarks } from '../run-marks.js';
+import type { AgentToolDeps } from '../../../core/agent-tool-kit/agent-tool-kit.js';
+import type { AgentModeSettlement } from '../../agent-mode/agent-mode-door.js';
+import { afterToolAgentEdit } from '../../agent-tools/task-tool-mode.js';
 import { toolTaskApproval } from '../task-approval-receipt.js';
 import { CLAUDE_CODE_CAPABILITIES } from '../../../runtimes/claude-code/runtime-constants.js';
 import {
@@ -28,6 +31,11 @@ import {
 } from '../../../core/turn-power/turn-levels.js';
 import { resetLiveOutsiderTurns } from '../../../core/turn-power/live-outsider-turns.js';
 import { resetChainOrigins } from '../../../core/turn-power/turn-start-marks.js';
+import {
+  addEverOutside,
+  everOutsideOf,
+  setEverOutsideDb,
+} from '../../../core/turn-power/mark-record/ever-outside.js';
 import { resetMarkRecord } from '../../../core/turn-power/mark-record/mark-record.js';
 import { setOutsideTextPort } from '../../../core/turn-power/mark-record/outside-text-switch.js';
 import { resetSessionKeys } from '../../../session/resolution/session-key-registry.js';
@@ -91,9 +99,11 @@ beforeEach(async () => {
   store = new TaskStore(db);
   setOutsideTextPort({ stopAt: () => 'off' });
   registerTestHomes([WREN]);
+  setEverOutsideDb(db);
 });
 afterEach(async () => {
   setOutsideTextPort(undefined);
+  setEverOutsideDb(undefined);
   resetLiveOutsiderTurns();
   resetMarkRecord();
   resetChainOrigins();
@@ -197,5 +207,54 @@ describe('a schedule a marked turn made or an agent approved', () => {
     expect(after.status).toBe('pending_approval');
     expect(after.flaggedOrigin).toBe(true);
     expect(await runReadsAPage(id)).toBe(true);
+  });
+});
+
+describe('a schedule keeps where its writers’ words came from', () => {
+  const PAGE = { kind: 'web', host: 'example.com' } as const;
+
+  it('for the chat each run and each refusal notice opens, marking nothing', async () => {
+    const id = await schedule('kept-record');
+    addEverOutside('writer', [PAGE]);
+    store.approvals.recordAgentEdit(id, { agentPath: WREN, sessionId: 'writer' });
+    store.approvals.recordAgentEdit(id, { agentPath: WREN, sessionId: 'clean-writer' });
+    const task = store.getTask(id)!;
+    // Its run starts in this process, where its chat is known.
+    expect(runMarked(store, task)).toBe(true);
+    expect(withRunMarks(store, task, {}, 'run-chat')).toEqual({});
+    expect(notedRefusalMarks(store, task, undefined, 'notice-chat')).toEqual({});
+    expect(everOutsideOf('run-chat')).toEqual([PAGE]);
+    expect(everOutsideOf('notice-chat')).toEqual([PAGE]);
+  });
+
+  it('from an approval that also rewrote the work, and not from one that did not', async () => {
+    addEverOutside('approver', [PAGE]);
+    const approval = { grant: { decision: { approves: true } } } as unknown as AgentModeSettlement;
+    const approve = (id: string, writesContent: boolean) =>
+      afterToolAgentEdit(
+        { taskStore: store } as unknown as AgentToolDeps,
+        store.getTask(id)!,
+        approval,
+        { structural: true, marked: false, agentPath: WREN, sessionId: 'approver' },
+        { vouched: false, writesContent }
+      );
+    const [read, rewritten] = [await schedule('only-approved'), await schedule('rewritten')];
+    approve(read, false);
+    approve(rewritten, true);
+    withRunMarks(store, store.getTask(read)!, {}, 'approved-run');
+    withRunMarks(store, store.getTask(rewritten)!, {}, 'rewritten-run');
+    expect(everOutsideOf('approved-run')).toEqual([]);
+    expect(everOutsideOf('rewritten-run')).toEqual([PAGE]);
+  });
+
+  it('nothing from clean writers, unknown from one whose chat nobody knows', async () => {
+    const [clean, unknown] = [await schedule('clean-record'), await schedule('unknown-record')];
+    store.approvals.recordAgentEdit(clean, { agentPath: WREN, sessionId: 'clean-writer' });
+    store.approvals.recordAgentEdit(unknown, { agentPath: WREN, sessionId: null });
+    withRunMarks(store, store.getTask(clean)!, {}, 'clean-run');
+    withRunMarks(store, store.getTask(unknown)!, {}, 'unknown-run');
+    expect(runMarked(store, store.getTask(clean)!)).toBe(false);
+    expect(everOutsideOf('clean-run')).toEqual([]);
+    expect(everOutsideOf('unknown-run')).toEqual([{ kind: 'unknown' }]);
   });
 });

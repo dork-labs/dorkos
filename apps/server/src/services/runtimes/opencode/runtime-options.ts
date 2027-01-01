@@ -15,6 +15,7 @@ export interface ActiveTurn {
   ocSessionId: string;
   cwd: string;
   controller: AbortController;
+  abortNative?: (signal: AbortSignal) => Promise<boolean>;
   phase: 'waiting' | 'setup' | 'running';
   connectorBinding?: OpenConnectorTurnResult;
   connectorSupervisor?: ConnectorTurnLeaseSupervisorHandle;

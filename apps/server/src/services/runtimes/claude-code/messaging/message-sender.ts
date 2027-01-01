@@ -45,7 +45,7 @@ import {
   resolveEffectiveCwd,
   resolveLaunch,
 } from './launch-resolver.js';
-import type { MessageSenderOpts } from './message-sender-shared.js';
+import type { MessageSenderOpts, ResolvedLaunch } from './message-sender-shared.js';
 import { beforeClaudePrompt, observeClaudeFirstResponse } from '../sdk/first-model-response.js';
 import { randomUUID } from 'node:crypto';
 // The turn path's boundary rule and the refusal it surfaces, shared with the
@@ -122,7 +122,8 @@ export async function* executeSdkQuery(
   session: AgentSession,
   opts: MessageSenderOpts,
   messageOpts?: MessageOpts,
-  retryDepth = 0
+  retryDepth = 0,
+  previousCredits?: ResolvedLaunch['credits']
 ): AsyncGenerator<StreamEvent> {
   const toolTurnOwner = opts.toolTurnOwner;
   session.lastActivity = Date.now();
@@ -160,14 +161,18 @@ export async function* executeSdkQuery(
   // read as "no change" to the pump's relaunch fingerprint.
   let resolved: Awaited<ReturnType<typeof resolveLaunch>>;
   try {
+    previousCredits?.checkRetry();
     resolved = await resolveLaunch({
       sessionId,
       content,
       session,
-      opts,
+      opts: retryDepth === 0 ? opts : { ...opts, modelAttempt: undefined },
       ...(messageOpts !== undefined ? { messageOpts } : {}),
       effectiveCwd,
     });
+    previousCredits?.checkRetry();
+    if (retryDepth > 0 && !!resolved.credits !== !!previousCredits)
+      throw new Error('The Claude account changed before retrying.');
   } catch (err) {
     // A session set to DorkOS credits with no live token is refused with its
     // own typed event, so the chat can offer Retry and the person's own
@@ -189,28 +194,39 @@ export async function* executeSdkQuery(
   // and can answer getContextUsage() (closed below once the turn completes).
   const messageId =
     opts.modelAttempt && retryDepth === 0 ? (messageOpts?.messageId ?? randomUUID()) : undefined;
-  const beforeSend =
-    resolved.substitution?.check ??
-    beforeClaudePrompt(
-      retryDepth === 0 ? opts.modelAttempt : undefined,
-      messageId,
-      {
-        model: sdkOptions.model,
-        accountRoot: resolved.launch.accountRoot,
-        nativeChatId: sdkOptions.resume ?? sdkOptions.sessionId,
-      },
-      () => (session.activeQuery === agentQuery ? agentQuery : undefined)
-    );
+  const beforeSend = beforeClaudePrompt(
+    retryDepth === 0 ? opts.modelAttempt : undefined,
+    messageId,
+    {
+      model: sdkOptions.model,
+      accountRoot: resolved.launch.accountRoot,
+      credits: resolved.credits,
+      nativeChatId: sdkOptions.resume ?? sdkOptions.sessionId,
+    },
+    () => (session.activeQuery === agentQuery ? agentQuery : undefined)
+  );
+  // The SDK may turn an input failure into a generic abort or EOF.
+  // Keep the original refusal for this send, including an empty SDK stream.
+  let inputFailure: unknown;
   const heldPrompt = createHeldUserPrompt(
     enrichedContent,
     beforeSend ? messageId : undefined,
-    beforeSend,
+    beforeSend &&
+      (() => {
+        try {
+          beforeSend();
+        } catch (error) {
+          inputFailure = error;
+          throw error;
+        }
+      }),
     resolved.origin
   );
   // The per-PROCESS probes run once the servers are handed over: what this
   // subprocess supports, asked once per launch and never awaited. Shared with the
   // pump, which launches the same way and owes its session the same answers.
   // This turn's process holds its identity token until the turn ends (DOR-5264).
+  resolved.credits?.checkCredential();
   processStarted(sdkOptions.env, sessionId);
   const agentQuery = launchQuery({
     prompt: heldPrompt.prompt,
@@ -313,8 +329,8 @@ export async function* executeSdkQuery(
   // background helper sends nothing for the length of one step (DOR-2681).
   // Cleared in the `finally` only if still ours, for the reason `activeQuery` is.
   const liveHelperCount = (): number => {
-    // Every task type but shells: a Monitor or Workflow is as silent between
-    // its steps as a helper is, while a background shell can run for hours and
+    // Every task type but shells: a Workflow is as silent between its steps as
+    // a helper is, while a background shell can run for hours and
     // would hide a hung turn (DOR-2717; see `ProcessQuiet.isHelperWorking`).
     const counts = liveness.liveTaskCounts();
     return counts.agents + counts.other;
@@ -392,6 +408,7 @@ export async function* executeSdkQuery(
 
       pendingSdkPromise = null;
       const { result } = winner;
+      if (inputFailure) throw inputFailure;
       if (result.done) break;
       // Still working is still active: record eviction measures a running turn
       // from its last activity, not from its start (DOR-2705).
@@ -623,6 +640,22 @@ export async function* executeSdkQuery(
       }
     }
   } catch (err) {
+    const refusal = creditsRefusalEvent(inputFailure ?? err);
+    if (refusal) {
+      retireToolTurn?.('runtime_failed');
+      yield refusal;
+      return;
+    }
+    const retry = () =>
+      executeSdkQuery(
+        sessionId,
+        content,
+        session,
+        opts,
+        messageOpts,
+        retryDepth + 1,
+        resolved.credits
+      );
     // A stale/absent `resumeSessionAt` anchor (transcript compacted or rewritten
     // out from under us) makes the CLI hard-fail. Drop the anchor and resume
     // plainly — this preserves history (unlike the resume-as-new path below) and
@@ -635,7 +668,7 @@ export async function* executeSdkQuery(
       });
       session.lastAssistantUuid = undefined;
       retriedViaRecursion = true;
-      yield* executeSdkQuery(sessionId, content, session, opts, messageOpts, retryDepth + 1);
+      yield* retry();
       return;
     }
     if (session.hasStarted && isResumeFailure(err) && retryDepth < MAX_RESUME_RETRIES) {
@@ -653,7 +686,7 @@ export async function* executeSdkQuery(
       session.hasStarted = false;
       session.mintsFreshSdkSessionId = true;
       retriedViaRecursion = true;
-      yield* executeSdkQuery(sessionId, content, session, opts, messageOpts, retryDepth + 1);
+      yield* retry();
       return;
     }
     const errMsg = err instanceof Error ? err.message : String(err);

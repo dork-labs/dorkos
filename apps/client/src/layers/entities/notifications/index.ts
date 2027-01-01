@@ -16,6 +16,7 @@
  */
 export { useNotifications, useUnreadCount } from './model/use-notifications';
 export type { NotificationsState } from './model/use-notifications';
+export { useDeadSignins, useSigninBroken } from './model/use-dead-signins';
 export { useMarkRead, useMarkAllRead } from './model/use-mark-read';
 export type { MarkReadMutation, MarkAllReadMutation } from './model/use-mark-read';
 export {

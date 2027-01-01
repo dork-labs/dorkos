@@ -18240,6 +18240,7 @@ export interface components {
             filesAndCommands: components["schemas"]["ResolvedFilesAndCommands"] & {
                 inherited: components["schemas"]["ResolvedFilesAndCommands"];
             };
+            apps?: components["schemas"]["PermissionAppRows"];
         };
         PermissionActionEntry: {
             id: string;
@@ -18305,6 +18306,35 @@ export interface components {
             stop: components["schemas"]["PermissionStop"] | null;
             source: components["schemas"]["FilesAndCommandsSource"];
             lastChange?: components["schemas"]["PermissionLastChange"];
+        };
+        PermissionAppRows: {
+            every: components["schemas"]["PermissionAppRow"][];
+            accounts: {
+                connectionId: string;
+                app: string;
+                account: string;
+                rows: components["schemas"]["PermissionAppRow"][];
+            }[];
+            waits: boolean;
+            networkOpen: boolean;
+        };
+        PermissionAppRow: {
+            id: string;
+            /** @enum {string} */
+            kind: "read" | "change" | "send" | "delete" | "spend";
+            own: components["schemas"]["PermissionState"] | null;
+            shows: components["schemas"]["PermissionState"];
+            /** @enum {string} */
+            from: "agent" | "agent-every-app" | "everyone" | "everyone-every-app" | "preset";
+            /** @enum {string} */
+            level?: "below-full-asks" | "full-runs" | "full-asks-when-risky";
+            everyone?: components["schemas"]["PermissionState"];
+            differs: {
+                agentId: string;
+                agentName: string;
+                state: components["schemas"]["PermissionState"];
+                entryId: string;
+            }[];
         };
         PatchAgentPermissionsBody: {
             areas?: {
@@ -23278,6 +23308,7 @@ export interface components {
             agentCount: number;
             /** @enum {boolean} */
             newAgentRecordUnreadable?: true;
+            apps?: components["schemas"]["PermissionAppRows"];
         };
         /** @enum {string|null} */
         PermissionPreset: "careful" | "balanced" | "full" | "trusted" | null;
@@ -84356,6 +84387,15 @@ export interface operations {
             };
             /** @description `internal_error`: the change failed. The server log says why. */
             500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `not_supported`: settings for a chat running on another computer can’t be changed here. */
+            501: {
                 headers: {
                     [name: string]: unknown;
                 };

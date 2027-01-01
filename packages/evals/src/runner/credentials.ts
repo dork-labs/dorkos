@@ -358,6 +358,30 @@ export function resolvePaidProviderCredential(
 }
 
 /**
+ * Check the suite's cached choice against the current paid gate. A case may
+ * supply server switches, but it cannot select a different billing key.
+ * Windows treats environment names as case-insensitive on launch.
+ */
+export function paidCaseConflict(
+  path: PaidPath,
+  approved: ModelCredential,
+  cached: ModelCredential | undefined,
+  serverEnv: Record<string, string>
+): string | undefined {
+  const { keyVar, source } = PAID_PATHS[path];
+  if (
+    cached &&
+    (!cached.portable || cached.source !== source || cached.env[keyVar] !== approved.env[keyVar])
+  ) {
+    return 'The paid eval credential changed. Check the account and start a new run.';
+  }
+  const names = Object.keys(serverEnv).map((name) => name.toUpperCase());
+  if (Object.values(PAID_PATHS).some((spec) => names.includes(spec.keyVar))) {
+    return 'Remove billing keys from the case environment. The run supplies the approved key.';
+  }
+}
+
+/**
  * The message a paid run gets when nobody set the opt-in flag. Says plainly that
  * the run spends real money outside any Claude subscription, so the person
  * reading it can decide rather than guess.

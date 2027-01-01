@@ -6,6 +6,7 @@
  *
  * @module services/tasks/agent-tools/task-tool-mode
  */
+import { noteScheduleWriter } from '../approvals/run-marks.js';
 import type { Task } from '@dorkos/shared/types';
 import type { AgentToolDeps } from '../../core/agent-tool-kit/agent-tool-kit.js';
 import { agentModeControlOn } from '../agent-mode/agent-mode-actions.js';
@@ -368,6 +369,8 @@ export function afterToolAgentEdit(
 ): string | null {
   const store = deps.taskStore!;
   const grant = mode.grant;
+  // An approval that also rewrote the work put this chat's words on it, whoever is its editor.
+  if (edit.writesContent) noteScheduleWriter(updated.id, caller.sessionId ?? null);
   if (grant?.decision.approves) return null;
   store.approvals.recordAgentEdit(updated.id, {
     agentPath: caller.agentPath ?? null,

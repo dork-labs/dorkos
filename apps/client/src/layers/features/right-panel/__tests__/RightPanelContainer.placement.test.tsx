@@ -281,6 +281,18 @@ describe('RightPanelContainer — mini-app placement', () => {
     expect(mockSettingsOpen).toHaveBeenCalledWith('extensions', 'social-queue');
   });
 
+  it('offers "Save as PDF…" on a mini-app tab in the desktop app only', async () => {
+    mockActiveRightPanelTab = queue.id;
+    const { unmount } = renderPanel();
+    expect(within(await openMenu()).queryByText('Save as PDF…')).not.toBeInTheDocument();
+    unmount();
+
+    vi.stubGlobal('electronAPI', { savePdf: vi.fn() });
+    renderPanel();
+    expect(within(await openMenu()).getByText('Save as PDF…')).toBeInTheDocument();
+    vi.unstubAllGlobals();
+  });
+
   it('offers no menu when no mini-app tab is open and none is hidden here', () => {
     renderPanel();
     expect(screen.queryByTestId('mini-app-tab-menu')).not.toBeInTheDocument();

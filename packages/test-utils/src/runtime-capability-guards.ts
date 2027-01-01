@@ -39,12 +39,14 @@ export const GUARD_CAPABILITIES: readonly RuntimeCapability[] = [
       },
       opencode: {
         status: 'planned',
-        reason: 'Its file tools refuse the protected list; its shell is not checked against it.',
+        reason:
+          'File tools enforce the list. The shell guard checks direct writes but skips reads. Below Full, a person reviews commands.',
         ticket: 'DOR-4445',
       },
       doe: {
         status: 'planned',
-        reason: 'Its file tools refuse the protected list; its shell is not checked against it.',
+        reason:
+          'File tools enforce the list. The shell guard checks direct writes but skips reads. Below Full, a person reviews commands.',
         ticket: 'DOR-4445',
       },
       'test-mode': FIXTURE,
@@ -61,12 +63,14 @@ export const GUARD_CAPABILITIES: readonly RuntimeCapability[] = [
       'claude-code': { status: 'supported', evidence: ['U'] },
       codex: {
         status: 'planned',
-        reason: 'Its own `.codex/` and `.agents/` setup is not held below Full.',
+        reason:
+          'The shared rules cover `.codex/config.toml`, agent skills and the manifest. File and shell checks across all permission levels remain unverified.',
         ticket: 'DOR-3598',
       },
       opencode: {
         status: 'planned',
-        reason: 'Its own `opencode.json` and `.agents/` setup is not held below Full.',
+        reason:
+          'The shared rules include both OpenCode settings files and agent skills. Shell coverage below Full remains unverified.',
         ticket: 'DOR-3598',
       },
       doe: {

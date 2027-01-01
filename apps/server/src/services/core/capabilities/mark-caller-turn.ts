@@ -12,11 +12,14 @@
 import type { ServerPrincipalProof } from '../connections-lease/index.js';
 import {
   addEverOutside,
+  carryEverOutside,
+  carryWorkWords,
   chatKeyLimit,
   copySourcesTo,
   lastTurnLevelOf,
   markRunningTurnOutsider,
   type ReadMarkSource,
+  type SavedWorkKind,
 } from '../turn-power/outsider-turn.js';
 import type { CarriedIn } from '../turn-power/live-outsider-turns.js';
 import { principalTurnOf } from './marked-turn-holds.js';
@@ -119,6 +122,40 @@ export function markCallerTurnReadingChats(
       markCallerTurnOutsider(caller, { ...source, tool }, { carried });
     }
   }
+}
+
+/**
+ * Add to the caller's own record where the words of the saved work it gets back came from
+ * (`mark-record/work-words.ts`). A record only: it marks nothing.
+ *
+ * @param caller - The verified call.
+ * @param kind - What the work is.
+ * @param ids - The pieces of work handed back.
+ */
+export function recordCallerReadWork(
+  caller: CallerTurn,
+  kind: SavedWorkKind,
+  ids: readonly string[]
+): void {
+  const { principalTurn } = principalTurnOf(caller.serverPrincipal);
+  for (const reader of new Set([principalTurn?.sessionId, caller.sessionId]))
+    if (reader) for (const id of ids) carryWorkWords(kind, id, reader);
+}
+
+/**
+ * Copy the saved records of the chats whose words a read hands back to the caller's own. A record
+ * only: it marks nothing.
+ *
+ * @param caller - The verified call.
+ * @param chats - The chats that wrote them; `undefined` for one no longer on record.
+ */
+export function recordCallerReadChats(
+  caller: CallerTurn,
+  chats: readonly (string | undefined)[]
+): void {
+  const { principalTurn } = principalTurnOf(caller.serverPrincipal);
+  for (const reader of new Set([principalTurn?.sessionId, caller.sessionId]))
+    if (reader) for (const chat of chats) carryEverOutside(chat, reader);
 }
 
 /**

@@ -127,6 +127,9 @@ function SegmentedControlItem({
         // what is left, so a long word like "Full autonomy" is not squeezed into an
         // ellipsis by two short ones. The stop words are the control.
         'text-muted-foreground relative flex min-w-0 flex-auto cursor-pointer items-center justify-center rounded-md px-2 py-1.5 text-xs',
+        // On a phone the segment is 40px and its hit area two past each edge: 44.
+        // `:where` gives the 40 no weight, so a caller's own `min-h-*` still wins.
+        'max-md:after:absolute max-md:after:inset-x-0 max-md:after:-inset-y-0.5 max-md:[:where(&)]:min-h-10',
         // The focus ring is an OUTLINE, not a box-shadow ring. The checked segment
         // is the one keyboard focus lands on, and its `shadow-soft` floor below
         // writes the whole `box-shadow`, so a `ring-*` there was never painted:

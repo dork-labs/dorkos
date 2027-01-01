@@ -9,9 +9,9 @@
  * @module features/settings/ui/runtimes/RuntimeCardHeader
  */
 import type { ReactNode } from 'react';
-import { Check, ChevronDown } from 'lucide-react';
+import { Check, ChevronDown, CircleAlert } from 'lucide-react';
 import { cn } from '@/layers/shared/lib';
-import { Badge } from '@/layers/shared/ui';
+import { Badge, TOUCH_HIT_AREA } from '@/layers/shared/ui';
 import { getRuntimeDescriptor } from '@/layers/entities/runtime';
 
 /**
@@ -24,26 +24,36 @@ import { getRuntimeDescriptor } from '@/layers/entities/runtime';
  * spelled the same way everywhere.
  */
 export interface RuntimeCardReconnect {
-  /** `login` reads "Fix sign-in" (Claude, Codex); `provider-picker` reads "Change" (OpenCode). */
+  /** `login` signs in again (Claude, Codex); `provider-picker` re-picks a source (OpenCode). */
   kind: 'login' | 'provider-picker';
   /** Reopen the flow. The container owns the panel that then renders. */
   onOpen: () => void;
 }
 
 /**
- * The trigger word and test-id namespace for each reconnect flow.
+ * The trigger word and test-id namespace for a reconnect flow.
+ *
+ * "Fix sign-in" only once the sign-in is known to have failed: beside a Ready
+ * mark it would say something is broken when nothing is.
  *
  * Exported because the trigger renders twice — here from `sm` up, and inside the
  * opened body below it, where a phone header has no room for a fourth control
- * (design §6). One map, so both copies say the same word.
+ * (design §6). One function, so both copies say the same word.
+ *
+ * @param kind - Which flow reopens.
+ * @param signInBroken - Whether the sign-in new chats would use has failed.
  */
-export const RECONNECT_TRIGGERS: Record<
-  RuntimeCardReconnect['kind'],
-  { id: string; label: string }
-> = {
-  login: { id: 'reconnect', label: 'Fix sign-in' },
-  'provider-picker': { id: 'change', label: 'Change' },
-};
+export function reconnectTrigger(
+  kind: RuntimeCardReconnect['kind'],
+  signInBroken: boolean
+): { id: string; label: string } {
+  const picker = kind === 'provider-picker';
+  const label = signInBroken ? 'Fix sign-in' : picker ? 'Change' : 'Sign in again';
+  return { id: picker ? 'change' : 'reconnect', label };
+}
+
+/** What a card says in place of Ready once its sign-in has failed. */
+export const SIGN_IN_BROKEN_LABEL = 'Sign-in needs fixing';
 
 /** Everything the header is told. */
 export interface RuntimeCardHeaderProps {
@@ -53,6 +63,8 @@ export interface RuntimeCardHeaderProps {
   subtitle?: string | undefined;
   /** Whether the runtime can start a conversation right now. */
   ready: boolean;
+  /** Whether the sign-in new chats would use has failed. Replaces the Ready mark. */
+  signInBroken: boolean;
   /** Whether new conversations start on this runtime. */
   isDefault: boolean;
   /** Make this the default. Absent means the card cannot offer it. */
@@ -94,6 +106,7 @@ export function RuntimeCardHeader({
   type,
   subtitle,
   ready,
+  signInBroken,
   isDefault,
   onMakeDefault,
   reconnect,
@@ -115,7 +128,7 @@ export function RuntimeCardHeader({
         <Icon size={24} />
       </span>
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="flex min-w-0 items-center gap-2">
+        <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
           {/* The name never truncates: it is the one word on the card a person
               navigates by, and "Clau…" beside a Default pill is a card nobody
               can identify. Everything else in the header yields to it — the
@@ -136,11 +149,12 @@ export function RuntimeCardHeader({
     </>
   );
 
-  const trigger = reconnect ? RECONNECT_TRIGGERS[reconnect.kind] : null;
+  const trigger = reconnect ? reconnectTrigger(reconnect.kind, signInBroken) : null;
 
   return (
     <div className="flex flex-col gap-1.5 p-4">
-      <div className="flex items-start gap-3">
+      {/* The wider phone gap keeps the chevron's 44px area off the identity button's. */}
+      <div className="flex items-start gap-3 max-md:gap-4">
         {toggleable ? (
           <button
             type="button"
@@ -157,7 +171,19 @@ export function RuntimeCardHeader({
         )}
 
         <div className="flex shrink-0 items-center gap-2 pt-0.5">
-          {ready && (
+          {/* One state, never two: "Ready" beside a failed sign-in is a
+              contradiction. From `sm` up only; a phone says it on its own line
+              under the header, where the words have room. */}
+          {ready && signInBroken && (
+            <span
+              className="text-status-warning-fg hidden items-center gap-1 text-xs whitespace-nowrap sm:inline-flex"
+              data-testid={`runtime-sign-in-broken-${type}`}
+            >
+              <CircleAlert className="size-(--size-icon-xs)" aria-hidden />
+              {SIGN_IN_BROKEN_LABEL}
+            </span>
+          )}
+          {ready && !signInBroken && (
             <span
               className="text-status-success-fg inline-flex items-center gap-1 text-xs whitespace-nowrap"
               data-testid={`runtime-ready-${type}`}
@@ -176,7 +202,10 @@ export function RuntimeCardHeader({
             <button
               type="button"
               onClick={reconnect?.onOpen}
-              className="focus-ring text-muted-foreground hover:text-foreground hidden rounded-sm text-xs whitespace-nowrap underline-offset-2 transition-colors hover:underline sm:inline-flex"
+              className={cn(
+                TOUCH_HIT_AREA,
+                'focus-ring text-muted-foreground hover:text-foreground hidden rounded-sm text-xs whitespace-nowrap underline-offset-2 transition-colors hover:underline sm:inline-flex'
+              )}
               data-testid={`runtime-${trigger.id}-${type}`}
             >
               {trigger.label}
@@ -189,7 +218,10 @@ export function RuntimeCardHeader({
             <button
               type="button"
               onClick={onMakeDefault}
-              className="focus-ring text-muted-foreground hover:text-foreground hidden rounded-sm text-xs whitespace-nowrap underline-offset-2 transition-colors hover:underline sm:inline-flex"
+              className={cn(
+                TOUCH_HIT_AREA,
+                'focus-ring text-muted-foreground hover:text-foreground hidden rounded-sm text-xs whitespace-nowrap underline-offset-2 transition-colors hover:underline sm:inline-flex'
+              )}
               data-testid={`runtime-make-default-${type}`}
             >
               Make default
@@ -217,11 +249,19 @@ export function RuntimeCardHeader({
               aria-label={`${expanded ? 'Hide' : 'Show'} ${descriptor.label} ${ready ? 'settings' : 'setup'}`}
               // -m-1 p-1 grows the 16px glyph to a 24px hit target without
               // moving anything — the identity button plays the same trick.
-              className="focus-ring text-muted-foreground hover:text-foreground -m-1 inline-flex rounded-sm p-1 transition-colors"
+              // On a phone TOUCH_HIT_AREA takes it to 44, and from `sm` to `md` the
+              // extra left margin keeps that off the word button beside it.
+              className={cn(
+                TOUCH_HIT_AREA,
+                'focus-ring text-muted-foreground hover:text-foreground -m-1 inline-flex rounded-sm p-1 transition-colors sm:max-md:ml-1'
+              )}
               data-testid={`runtime-card-chevron-${type}`}
             >
               <ChevronDown
-                className={cn('size-4 transition-transform', expanded && 'rotate-180')}
+                className={cn(
+                  'size-(--size-icon-sm) transition-transform',
+                  expanded && 'rotate-180'
+                )}
               />
             </button>
           )}

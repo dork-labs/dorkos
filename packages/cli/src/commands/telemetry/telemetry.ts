@@ -235,7 +235,7 @@ export function runTelemetryStatus(deps: TelemetryDeps): number {
       env,
       channelDefault
     );
-    io.log(`  ${'Account link'.padEnd(18)}${linked ? 'on ' : 'off'}`);
+    io.log(`  ${'Tied to account'.padEnd(18)}${linked ? 'on ' : 'off'}`);
     io.log('');
     io.log(CHANNEL_DEFAULT_LINES[channelDefault]);
   }

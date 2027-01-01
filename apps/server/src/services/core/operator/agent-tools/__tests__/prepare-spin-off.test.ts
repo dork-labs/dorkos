@@ -1,6 +1,5 @@
 /** Real capability, policy, approval, first metadata and dispatch. Only runtime work is scripted. */
-import { afterEach, expect, it, vi } from 'vitest';
-import '../../../../conversations/chat-origin/__tests__/starter-rows.fixture.js'; // the Mac boot's starter rows
+import { expect, it, vi } from 'vitest';
 import {
   activityEvents,
   agents,
@@ -8,10 +7,7 @@ import {
   auditEvents,
   eq,
   preparedChatStarts,
-  sessionMetadata,
 } from '@dorkos/db';
-import { join } from 'node:path';
-import { initConfigManager } from '../../../config-manager.js';
 import type { RequestListener } from 'node:http';
 import { getRequestListener } from '@hono/node-server';
 import { listeningServer } from '@dorkos/test-utils/listening-server';
@@ -22,11 +18,7 @@ import { COMPUTER_READS_PORTS } from '../../../../../http/__tests__/computer-rea
 import { wirePreparedStarts } from '../../../../../startup/steps/capability-wiring/prepared-starts.js';
 import { composeDorkOsCapabilityRegistry } from '../../../self-description/dorkos-registry.js';
 import { MainRequestAdmission } from '../../../lifecycle/main-request-admission.js';
-import { setAgentPathLookup } from '../../../../mesh/agent-path-lookup.js';
-import {
-  initAgentIdentityService,
-  resetAgentIdentityService,
-} from '../../../agent-identity/index.js';
+import { initAgentIdentityService } from '../../../agent-identity/index.js';
 import {
   holdTokenChat,
   forgetAgentTokens,
@@ -35,35 +27,12 @@ import { agentCredentialDigest } from '../../../capabilities/context/caller-bind
 import { createMockSessionWithReading } from '@dorkos/test-utils';
 import { createSessionRoutes } from '../../../../../routes/sessions.js';
 import { mountSessionRoutes } from '../../../../../routes/__tests__/chat-read-routes.js';
-import { createCapabilityAttributionObserver } from '../../../agent-identity/capability-attribution.js';
-import { ActivityService } from '../../../../record/activity/activity-service.js';
-import { AuditLog } from '../../../../record/audit/audit-log.js';
-import { AccountIds } from '../../../../record/audit/account-ids.js';
-import { initAuditTrail, resetAuditTrail } from '../../../../record/audit/audit-trail.js';
 import { wireSessionVisibility } from '../../../../record/audit/wire-session-visibility.js';
-import { resetSessionVisibility } from '../../../../record/audit/session-visibility.js';
 import { runtimeRegistry } from '../../../runtime-registry.js';
 import { noopLogger } from '@dorkos/shared/logger';
-import type { PermissionConfigInput } from '@dorkos/shared/permissions';
-import { createCoreToolReach } from '../../../../../startup/agent-tool-reach/core-tool-reach.js';
-import {
-  preparedComputer,
-  recheckRegisteredSpinOff,
-} from '../../../../../startup/agent-tool-reach/session-start.js';
-import type { AgentToolDeps } from '../../../agent-tool-kit/agent-tool-kit.js';
-import { ApprovalService } from '../../../approvals/index.js';
-import {
-  type CapabilityRegistry,
-  composeRegistry,
-  initCapabilityTierGate,
-  initPermissionGate,
-  resetCapabilityTierGate,
-  resetPermissionGate,
-} from '../../../capabilities/index.js';
 import { writeSessionSettings } from '../../../runtime-seam/save-session-settings.js';
 import {
   AGENT,
-  ROOT,
   answered,
   chats,
   computer,
@@ -73,112 +42,12 @@ import {
   record,
   releases,
   settle,
-  useHandOverNow,
 } from '../../../../runs/__tests__/hand-over-now.fixture.js';
-import { setSpinOffTurnPort } from '../../../../conversations/chat-messages/startup/spin-off-startup.js';
-import { PreparedStartOwner } from '../../../../conversations/chat-messages/spin-off/prepared-start-owner.js';
-import { CODEX_APP_SERVER_PERMISSION_MODES } from '../../../../runtimes/codex/runtime-constants.js';
-import { chatStartSpinOffToolsDomain } from '../start-spin-off-capability.js';
-import { prepareRegisteredSpinOff } from '../prepare-spin-off.js';
 
-useHandOverNow('codex');
-const identity = {
-  agentPath: AGENT.home,
-  displayName: 'Scout',
-  createdAt: '2026-01-01T00:00:00.000Z',
-};
-const owner = { id: AGENT.id, path: AGENT.home };
-const input = {
-  prompt: 'Sort blue pieces.',
-  cwd: AGENT.home,
-  runtime: 'codex',
-  model: 'fixture-small',
-  permissionMode: 'acceptEdits',
-};
-let starts: PreparedStartOwner;
-function setup(managed = false) {
-  // The settings give the agent its stop; with none, its starts are held to the lowest level.
-  initConfigManager(join(ROOT, 'test-config'));
-  setSpinOffTurnPort({ handOver: record.handOver, port: () => record.port });
-  inner.getCapabilities.mockReturnValue({
-    ...inner.getCapabilities(),
-    supportsAccounts: false,
-    permissionModes: CODEX_APP_SERVER_PERMISSION_MODES,
-  });
-  const mesh = {
-    listWithPaths: () => db.select().from(agents).all(),
-    getByPath: (path: string) => db.select().from(agents).where(eq(agents.projectPath, path)).get(),
-  };
-  const deps = {
-    meshCore: mesh,
-    coreReach: createCoreToolReach(),
-  } as unknown as AgentToolDeps;
-  const config: PermissionConfigInput = {
-    preset: 'trusted',
-    defaults: { areas: {}, actions: { session_start: 'allowed' } },
-  };
-  const approvals = new ApprovalService(db);
-  let stop: 'act' | 'ask' = 'act';
-  initCapabilityTierGate({ approvals });
-  initPermissionGate({ readConfig: () => config, personSetFilesAndCommands: () => stop });
-  const audit = vi.fn();
-  if (managed) {
-    initAuditTrail({
-      log: new AuditLog(db),
-      accounts: new AccountIds({ db, installId: 'fixture', readOwnerAccount: () => null }),
-    });
-    audit.mockImplementation(createCapabilityAttributionObserver(new ActivityService(db)));
-  }
-  const refs = {
-    mcpToolDeps: deps,
-    capabilityRegistry: undefined as CapabilityRegistry | undefined,
-  };
-  if (managed) setAgentPathLookup(mesh);
-  starts = managed
-    ? wirePreparedStarts(refs, db)!
-    : new PreparedStartOwner(db, {
-        computer: preparedComputer,
-        boot: record.store.epoch,
-        hasRunForKey: record.store.hasRunForKey,
-        ownerIsCurrent: (a) =>
-          db.select().from(agents).where(eq(agents.id, a.id)).get()?.projectPath === a.path,
-        hasLiveSession: () => false,
-        writeSettings: writeSessionSettings,
-        handOver: record.handOverPrepared,
-        revalidate: (agent, start, review) =>
-          recheckRegisteredSpinOff(registry, async () => identity, deps)(agent, start, review),
-      });
-  const services = { logger: noopLogger, operatorDeps: deps };
-  const registry: CapabilityRegistry = managed
-    ? composeDorkOsCapabilityRegistry({ ...services, preparedStarts: starts }, audit)
-    : composeRegistry([chatStartSpinOffToolsDomain], services, audit);
-  refs.capabilityRegistry = registry;
-  if (!managed) starts.startMaintenance();
-  type Options = { model?: string; account?: string; approvalToken?: string };
-  const prepare = async ({ approvalToken, ...overrides }: Options = {}) => {
-    const caller = { identity, owner, approvalToken };
-    const args = { ...input, ...overrides };
-    const key = await prepareRegisteredSpinOff(registry, starts, caller, args);
-    chats.push(key.sessionId);
-    return key;
-  };
-  const tighten = () => {
-    stop = 'ask';
-  };
-  return { config, approvals, registry, audit, prepare, tighten };
-}
-afterEach(async () => {
-  await starts?.close();
-  setSpinOffTurnPort(undefined);
-  resetCapabilityTierGate();
-  resetPermissionGate();
-  resetSessionVisibility();
-  resetAgentIdentityService();
-  resetAuditTrail();
-  setAgentPathLookup(undefined);
-});
-const setting = (id: string) =>
-  db.select().from(sessionMetadata).where(eq(sessionMetadata.sessionId, id)).get();
+import { LOWEST_LEVEL } from '../../../../../lib/program-reach/program-reach.js';
+import { setRunningChats } from '../../../turn-power/chat-row/chat-key-limit.js';
+import { replaceKeyLimit } from '../../../turn-power/chat-row/chat-turn-record.js';
+import { setup, setting, starts, owner, identity, input } from './prepare-spin-off.fixture.js';
 
 it('consumes one registry approval, then tightens the stored mode on the one accepted attempt', async () => {
   const f = setup();
@@ -345,7 +214,7 @@ it('makes a prepared chat available for ordinary messages after its own release'
 let listener: RequestListener;
 const server = listeningServer((req, res) => listener(req, res));
 
-it('keeps managed starts on the registered agent REST path and approves only the original action', async () => {
+async function managedStart() {
   const identities = initAgentIdentityService(db);
   const f = setup(true);
   const absent = wirePreparedStarts({ mcpToolDeps: undefined, capabilityRegistry: undefined }, db);
@@ -358,16 +227,73 @@ it('keeps managed starts on the registered agent REST path and approves only the
   };
   const deps = { capabilities: f.registry, capabilityPorts };
   const app = createHonoApi({ admission: new MainRequestAdmission(), deps });
-  listener = getRequestListener(app.fetch, {
-    overrideGlobalObjects: false,
-    autoCleanupIncoming: false,
-  });
+  const client: { disconnect?: AbortController } = {};
+  listener = getRequestListener(
+    (req, env) => {
+      if (client.disconnect)
+        Object.defineProperty(req, 'signal', { value: client.disconnect.signal });
+      return app.fetch(req, env);
+    },
+    {
+      overrideGlobalObjects: false,
+      autoCleanupIncoming: false,
+    }
+  );
   const token = await identities.mint(identity);
   const agent = { 'X-DorkOS-Agent': token };
   const supervisor = '12345678-1234-4321-9876-123456789abc';
   holdTokenChat(token, supervisor);
   expect((await identities.resolve(token))?.chatId).toBe(supervisor);
   const root = '/api/runtime-control';
+
+  const post = (path: string) => request(server).post(path).set(agent);
+  return { identities, f, absent, deps, client, token, agent, supervisor, root, post };
+}
+
+it.each(['cancel', 'tighten', 'tighten without a named chat'])(
+  'stops a managed release when the caller changes during admission (%s)',
+  async (change) => {
+    const { client, supervisor, root, post, token } = await managedStart();
+    if (change === 'tighten without a named chat') forgetAgentTokens(token);
+    const received = await post(root + '/starts').send(input);
+    expect(received.status).toBe(200);
+    const { leaseId, v, sessionId, leaseSecret } = received.body;
+    chats.push(sessionId);
+    const release = () =>
+      post(root + '/starts/' + leaseId + '/releases').send({ v, sessionId, leaseSecret });
+    const limit = { ...LOWEST_LEVEL, byKey: true } as const;
+    if (change === 'cancel') {
+      const controller = new AbortController();
+      client.disconnect = controller;
+      const caps = inner.getCapabilities();
+      inner.getCapabilities.mockImplementationOnce(() => {
+        controller.abort();
+        return caps;
+      });
+    } else {
+      computer.accountFacts = async () => {
+        if (change === 'tighten without a named chat')
+          setRunningChats((home) => (home === owner.path ? [supervisor] : []));
+        replaceKeyLimit(supervisor, limit);
+        return { ledger: false };
+      };
+    }
+    try {
+      const response = await release();
+      client.disconnect = undefined;
+      expect(response.body.state).toBe(change === 'cancel' ? 'canceled' : 'refused');
+      expect((await release()).body).toEqual(response.body);
+      expect(launched).toHaveLength(0);
+    } finally {
+      if (change === 'tighten without a named chat') setRunningChats(undefined);
+      replaceKeyLimit(supervisor, undefined);
+    }
+  }
+);
+
+it('keeps managed starts on the registered agent REST path and approves only the original action', async () => {
+  const { identities, f, absent, deps, client, token, agent, supervisor, root, post } =
+    await managedStart();
   expect(
     f.registry.capabilities.filter((c) => c.id.startsWith('runtime-control.') && c.surfaces.mcp)
   ).toHaveLength(0);
@@ -392,11 +318,18 @@ it('keeps managed starts on the registered agent REST path and approves only the
     v: 1,
     preparedStart: { version: 1, ttlSeconds: 120, sameChatId: true },
   });
-  const post = (path: string) => request(server).post(path).set(agent);
   expect((await post('/api/capabilities/runtime-control.prepare/invoke').send(input)).status).toBe(
     401
   );
   const start = () => post(root + '/starts');
+  // A caller can leave after the request body arrived but before receiving a lease.
+  client.disconnect = new AbortController();
+  client.disconnect.abort();
+  const abandoned = await start().send(input);
+  expect(abandoned.status).toBeGreaterThanOrEqual(400);
+  expect(Object.hasOwn(abandoned.body, 'leaseSecret')).toBe(false);
+  expect(db.select().from(preparedChatStarts).all()).toHaveLength(0);
+  client.disconnect = undefined;
   f.config.defaults.actions.session_start = 'ask';
   const ask = await start().send(input);
   expect(ask.status).toBe(202);
@@ -446,7 +379,11 @@ it('keeps managed starts on the registered agent REST path and approves only the
   expect((await padded(8193)).status).toBe(413);
   expect((await padded(8192)).body).toEqual({ v, sessionId, leaseId, state: 'prepared' });
   expect(received.headers['cache-control']).toBe('no-store');
+  // The chat attached to this token acquired a stricter limit while the lease waited.
+  const limit = { ...LOWEST_LEVEL, byKey: true } as const;
+  replaceKeyLimit(supervisor, limit);
   const released = await control('releases');
+  replaceKeyLimit(supervisor, undefined);
   expect(released.body.state).toBe('released');
   expect(released.body.acceptedMessageId).toBeTruthy();
   forgetAgentTokens(token);
@@ -466,6 +403,7 @@ it('keeps managed starts on the registered agent REST path and approves only the
   expect(cancel.body.state).toBe('canceled');
   expect(setting(second.body.sessionId)).toBeUndefined();
   expect(launched).toHaveLength(1);
+  expect(launched[0]!.permissionCeiling).toEqual(limit);
   const actions = db.select().from(auditEvents).all();
   const events = db.select().from(activityEvents).all();
   const approved = actions.filter(

@@ -1,0 +1,106 @@
+name: queue-ejection
+
+# Starts the re-queue sweep when the merge queue takes a pull request out
+# (DOR-5098). queue-reentry.yml puts an ejected pull request back, but its own
+# wake-ups miss some ejections:
+#   - it starts when `test` or `pr-gates` finishes, so a queue build that fails
+#     in any other required check starts nothing (#6559, browser-test,
+#     2026-12-31);
+#   - GitHub ejects a pull request only once the builds ahead of it have ended,
+#     seconds to many minutes after the failure. #6556's sweep read the queue 6
+#     seconds too early on 2026-12-30 and it stayed out for 52 minutes.
+# So this starts on a failed queue build of any workflow that holds a required
+# check, waits until the pull request is really out
+# (scripts/queue-ejection-wait.sh), then dispatches queue-reentry.yml. That
+# sweep decides: it never undoes a person's dequeue or a hold, and puts one
+# head back at most twice.
+#
+# `workflows:` must name every workflow that reports a check in
+# ci/required-checks.json on a merge group; scripts/test-queue-ejection-wait.sh
+# fails when one is missing.
+#
+# A separate file, not more triggers on queue-reentry.yml, because only here
+# can `branches:` keep the pull request runs of 14 workflows from starting it,
+# and because the wait then holds no app key and never blocks a sweep.
+#
+# A `workflow_run` run is the default branch's copy of this file, and nothing
+# from a pull request is checked out or run. The dispatch uses the workflow's
+# own token: a dispatch is an event that token may cause. Never gates a merge:
+# every failure is a `::warning::`.
+
+on:
+  workflow_run:
+    workflows:
+      - browser-test
+      - changelog-fragment-check
+      - codex-binary-macos
+      - credential-free-build
+      - db-check
+      - docs-openapi-check
+      - lint
+      - not-held
+      - operating-skills-version-check
+      - pr-gates
+      - release-window
+      - scripts-test
+      - test
+      - typecheck
+    types: [completed]
+    branches: ['gh-readonly-queue/main/**']
+
+permissions:
+  contents: read
+
+env:
+  # Test, QA and CI runs never send analytics (DOR-5726; contributing/ci.md).
+  DO_NOT_TRACK: '1'
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: 'true'
+
+jobs:
+  wake:
+    # Only a failure. A cancelled run is a build GitHub already threw away.
+    if: >-
+      github.event.workflow_run.event == 'merge_group' &&
+      contains(fromJSON('["failure","timed_out","startup_failure"]'), github.event.workflow_run.conclusion)
+    # One wait at a time per queue build, however many of its checks fail.
+    concurrency:
+      group: queue-ejection-${{ github.event.workflow_run.head_branch }}
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    # Above the script's wait of 45 minutes.
+    timeout-minutes: 55
+    permissions:
+      contents: read
+      # To read whether the pull request is still in the queue.
+      pull-requests: read
+      # To dispatch queue-reentry.yml. Nothing else.
+      actions: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        continue-on-error: true
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+          sparse-checkout: scripts/queue-ejection-wait.sh
+          sparse-checkout-cone-mode: false
+
+      - name: Wait for the ejection, then start the re-queue sweep
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          QUEUE_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          QUEUE_SHA: ${{ github.event.workflow_run.head_sha }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          # Not -e (GitHub's default shell sets it): every failure is handled.
+          set +e -uo pipefail
+          answer=$(bash scripts/queue-ejection-wait.sh "$QUEUE_BRANCH" "$QUEUE_SHA")
+          echo "The pull request of $QUEUE_BRANCH: ${answer:-unreadable}"
+          case "$answer" in
+            rebuilt | closed) exit 0 ;;
+            ejected) ;;
+            *) echo "::warning::queue-ejection: no ejection seen (${answer:-unreadable}); sweeping anyway" ;;
+          esac
+          gh workflow run queue-reentry.yml --repo "$REPO" --ref "$DEFAULT_BRANCH" \
+            || echo "::warning::queue-ejection: could not start queue-reentry"
+          exit 0

@@ -104,7 +104,9 @@ function callerBoundOf(
     const { bound, marked } = programTurnOf(launcher.keyId);
     return { bound: withKeyRecord(bound), marked };
   }
-  if (launcher.kind === 'unidentified') return { bound: LOWEST_LEVEL, marked: true };
+  if (launcher.kind === 'unidentified') {
+    return { bound: withKeyRecord(LOWEST_LEVEL), marked: true };
+  }
   return undefined;
 }
 

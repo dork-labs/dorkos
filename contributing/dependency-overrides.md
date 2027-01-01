@@ -43,7 +43,7 @@ This is the shape to recognize, because the error never points at the cause: **a
 Two shapes worth copying when you add to this group:
 
 - **Per-major scoping.** `brace-expansion@1`, `@2` and `@5` are separate entries because each line has consumers a blanket range would break (`js-yaml@3` had its own entry the same way until `gray-matter`, its only consumer, was removed in DOR-2311). Same for `uuid@11` (the direct `uuid` 13 dependency must not move), and for `fflate@0.4`: a bare `fflate` entry would drag the 0.8.x consumers down to the 0.4 line.
-- **Transitive-only.** `uuid@11` pins a transitive copy; the workspace's own `uuid` stays on 13. `ws` is the same shape: server and desktop declare `^8.23.0` themselves, and the override exists only to lift jsdom's copy. `semver@6|7` too: server and shared declare `^7.8.6`, and the two entries lift every transitive copy past the ReDoS fix (GHSA-rfgr-cjwv-66j6: 6.3.2, 7.8.6). That includes runtime copies (`@composio/core`, `conf`, `sharp`, and `electron-updater` inside the desktop app), and it moves `electron-updater` and `app-builder-lib` outside their own `~7.7.3` range, because no patched 7.7.x exists. **Drop** each entry when no consumer's range admits a vulnerable version. The 5.x line already resolves to 5.7.3, the patched version, and has no entry.
+- **Transitive-only.** `uuid@11` pins a transitive copy; the workspace's own `uuid` stays on 13. `ws` is the same shape: server and desktop declare `^8.23.4` themselves, and the override exists only to lift jsdom's copy. `semver@6|7` too: server and shared declare `^7.8.6`, and the two entries lift every transitive copy past the ReDoS fix (GHSA-rfgr-cjwv-66j6: 6.3.2, 7.8.6). That includes runtime copies (`@composio/core`, `conf`, `sharp`, and `electron-updater` inside the desktop app), and it moves `electron-updater` and `app-builder-lib` outside their own `~7.7.3` range, because no patched 7.7.x exists. **Drop** each entry when no consumer's range admits a vulnerable version. The 5.x line already resolves to 5.7.3, the patched version, and has no entry.
 - **Outside the pnpm workspace.** The OpenCode test fixture `apps/server/src/services/runtimes/opencode/__tests__/project-plugin-settlement/plugin-dependencies/` is installed with `npm ci`, so the root `cross-spawn` override does not reach it. Its own `package.json` carries an npm `overrides` entry for `cross-spawn ^7.1.2`, because `@opencode-ai/sdk` 1.19.3 pins `cross-spawn` 7.0.6 exactly. **Drop** it when the fixture's `@opencode-ai/sdk` stops pinning a vulnerable `cross-spawn`; relock with `npm install --package-lock-only --ignore-scripts` in that folder.
 
 ### `smtp-server>nodemailer`: the test mail server's copy
@@ -83,7 +83,7 @@ Not every deliberate hold belongs in the override map. When the repo declares th
 
 **History worth knowing before the next bump.**
 
-- 1.7.1 broke CLI auth at runtime, which no typecheck catches: `dorkos auth enable` exited 1, and a fresh credential signed in as `INVALID_EMAIL_OR_PASSWORD`.
+- 1.7.1 broke CLI auth at runtime, which no typecheck catches: `dorkos computer password set` (then `dorkos auth enable`) exited 1, and a fresh credential signed in as `INVALID_EMAIL_OR_PASSWORD`.
 - 1.6.24 to 1.6.30 pulled `better-call@1.4.0`, which forked `@better-auth/utils` (the override above).
 - 1.7.0 to 1.7.2 keyed accounts by a new required `account.issuer`; migration `0087` (server) and `0010` (site) added it. 1.7.3 went back to the 1.6 shape and never writes it, so every sign-up failed on the NOT NULL column (DOR-2036). Server migration `0112` drops the column and its unique index. The site's control-plane migration `0001` only relaxes it, because Vercel migrates while the previous deployment still serves and still writes `issuer`; dropping the column there is the next release's job. Both migrations restate the lost uniqueness as `account_provider_accountId_unique` on `(provider_id, account_id)`: Better Auth links accounts check-then-insert, and a duplicate identity makes every later lookup of it throw.
 - **Rolling the site back to 1.7.2** needs a backfill first. 1.7.2 looks accounts up by `issuer`, so anyone who signed up under 1.7.5 (a NULL `issuer`) could not sign in. Run this, the same mapping migration `0010` used, before the old build serves traffic:
@@ -115,10 +115,10 @@ Then the runtime half, which the typecheck does not cover:
 
 ```bash
 pnpm vitest run apps/server/src/services/core/auth/__tests__/auth.integration.test.ts
-DORK_HOME=$(mktemp -d) node packages/cli/dist/bin/cli.js auth enable --email you@example.test --password correct-horse-battery-staple
+DORK_HOME=$(mktemp -d) node packages/cli/dist/bin/cli.js computer password set --email you@example.test --password correct-horse-battery-staple
 ```
 
-`auth enable` must exit 0 and the integration test's sign-up, sign-in and `get-session` chain must pass.
+`computer password set` must exit 0 and the integration test's sign-up, sign-in and `get-session` chain must pass.
 
 ### `@a2a-js/sdk` — pinned exact (DOR-1549)
 

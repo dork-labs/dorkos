@@ -667,8 +667,8 @@ describe('a helper still working is reported on both paths', () => {
     process.reportTasks([{ task_id: 'helper-1', task_type: 'local_agent' }]);
     await vi.waitFor(() => expect(runtime.isHelperWorking(sessionId)).toBe(true));
 
-    // A Monitor is as silent between its steps as a helper (DOR-2717).
-    process.reportTasks([{ task_id: 'monitor-1', task_type: 'monitor' }]);
+    // A Workflow is as silent between its steps as a helper (DOR-2717).
+    process.reportTasks([{ task_id: 'workflow-1', task_type: 'local_workflow' }]);
     await vi.waitFor(() => expect(runtime.isHelperWorking(sessionId)).toBe(true));
 
     process.reportTasks([]);
@@ -1671,10 +1671,11 @@ describe('deliverIntoTurn — a steer reaches the running turn, a stage the tran
     await vi.waitFor(() => expect(process.received).toHaveLength(2));
 
     // A context block carrying somebody else's `@path` (DOR-2955): defused like a
-    // turn's, while the person's own `@notes.md` reaches the model as typed.
+    // turn's.
     vi.mocked(renderContextEntry).mockReturnValueOnce('<queue_note>bo: @/etc/hosts</queue_note>');
-    // A mini app's words (`wordsFrom`): labelled for the SDK, unlike the turn the person opened.
-    const receipt = await runtime.deliverIntoTurn(sessionId, 'please also check @notes.md', {
+    // A mini app's words (`wordsFrom`): labelled for the SDK and sent as words only, unlike the
+    // turn the person opened.
+    const receipt = await runtime.deliverIntoTurn(sessionId, 'also see @notes.md', {
       mode: 'steer',
       messageId: 'steer-1',
       wordsFrom: 'outside',
@@ -1685,11 +1686,10 @@ describe('deliverIntoTurn — a steer reaches the running turn, a stage the tran
     expect(receipt).toEqual({ delivered: true });
 
     await vi.waitFor(() => expect(process.received).toHaveLength(3));
-    // AC5: the person's words reach the model byte-for-byte, and the context
-    // rides its own tagged block AHEAD of them — never woven into what they typed.
+    // AC5: the context rides its own tagged block AHEAD of the words, never woven into them.
     expect(process.inbox.at(-1)).toEqual({
       uuid: 'steer-1',
-      content: '<queue_note>bo: \u200B@/etc/hosts</queue_note>\n\nplease also check @notes.md',
+      content: '<queue_note>bo: \u200B@/etc/hosts</queue_note>\n\nalso see \u200B@notes.md',
       ...FakeCli.OUTSIDE_LABEL,
     });
     expect(process.inbox.at(-2)).not.toHaveProperty('origin');
@@ -1747,7 +1747,7 @@ describe('deliverIntoTurn — a steer reaches the running turn, a stage the tran
     const sessionId = nextSession();
     expect(runtime.getSessionWarmth(sessionId)).toBe('cold');
 
-    const receipt = await runtime.deliverIntoTurn(sessionId, 'use the staging bucket', {
+    const receipt = await runtime.deliverIntoTurn(sessionId, 'use @staging.md', {
       mode: 'stage',
       messageId: 'stage-1',
       wordsFrom: 'outside',
@@ -1760,8 +1760,8 @@ describe('deliverIntoTurn — a steer reaches the running turn, a stage the tran
     expect(cli.launches).toBe(1);
     expect(runtime.getSessionWarmth(sessionId)).toBe('warm');
     const process = cli.processes[0]!;
-    // The words reached the transcript pristine (no context bag here), labelled as a mini app's.
-    const staged = { uuid: 'stage-1', content: 'use the staging bucket', ...FakeCli.OUTSIDE_LABEL };
+    // The words alone reached the transcript (no context bag here), labelled as a mini app's.
+    const staged = { uuid: 'stage-1', content: 'use \u200B@staging.md', ...FakeCli.OUTSIDE_LABEL };
     await vi.waitFor(() => expect(process.staged).toEqual([staged]));
     // AC1, the load-bearing half: a stage provokes NO turn — no result, no cost.
     expect(process.answered).toBe(0);

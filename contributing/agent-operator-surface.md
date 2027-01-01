@@ -11,7 +11,7 @@ The one idea that explains the rest is the **Capability Registry**. A service do
 - the **OpenAPI path** (so the capability shows up in `/api/docs`),
 - the **self-description catalog** (`GET /api/capabilities/catalog`, the `list_capabilities` MCP tool, and `dorkos capabilities`).
 
-Claude Code receives DorkOS tools in-process. Agent-bound Codex and OpenCode turns receive them through the authenticated runtime listener (`runtimes/shared/dorkos-mcp-injection.ts`). Agents prefer those injected tools. A verified CLI invocation can also reach registry capabilities through `dorkos call <capability-id>`; the catalog is still only the registry subset. See [The CLI surface](#the-cli-surface).
+Claude Code receives DorkOS tools in process. Codex, OpenCode and Doe use the internal MCP listener when the turn belongs to a registered agent and the listener is available (`runtimes/shared/dorkos-mcp-injection.ts`). Prefer the tools the turn actually lists. The [CLI](#the-cli-surface) also exposes registry capabilities through `dorkos call <capability-id>`.
 
 ### The catalog is a subset, and every doc about it has to say so
 
@@ -306,27 +306,24 @@ downgrades leave it unchanged, and a failed launch restores the claim. Scheduled
 leave it owed. Keep it out of `agent-context.ts`: a vanishing block there would change the stable
 prompt and relaunch warm processes or re-anchor threads.
 
-Actuation is only half of it: an agent also has to know what it is and what it can reach. Two pieces carry that, and both are shared across runtimes rather than owned by one adapter.
+**How a tool identifies its caller.** The context blocks in `runtimes/shared/agent-context.ts` tell the model who it is. DorkOS checks the caller separately on each tool call. For example, `session_start` checks the calling agent and its current limits before starting a chat. Read the level the tool reports back to see what the new chat can do.
 
-**The context blocks.** `runtimes/shared/agent-context.ts` builds the runtime-neutral system-prompt append: `<agent_identity>`, `<agent_persona>`, `<agent_safety_boundaries>`, `<dorkos_context>` (which names `dorkos capabilities` and `dorkos call`), and `<env>`. Every adapter delivers it through whatever channel its backend actually has:
+| Runtime     | Where the agent context goes              | How DorkOS identifies the turn                                                             |
+| ----------- | ----------------------------------------- | ------------------------------------------------------------------------------------------ |
+| Claude Code | SDK system prompt append                  | The in-process MCP server uses the active message context.                                 |
+| Codex       | Prompt prefix from `buildCodexPrompt`     | The listener resolves the loaded thread's key to the open turn.                            |
+| OpenCode    | System field from `buildOpenCodeSystem`   | A directory lease keeps the sidecar's tool registration with one active turn.              |
+| Doe         | Context parts from `buildDoeContextParts` | The host opens MCP clients with the current turn's headers and closes them after the turn. |
 
-| Runtime     | Channel                                                | Identity token                                                 |
-| ----------- | ------------------------------------------------------ | -------------------------------------------------------------- |
-| claude-code | `systemPrompt.append` (cacheable), after its tool docs | Per-turn `DORKOS_AGENT_TOKEN` in the SDK subprocess env        |
-| codex       | Prompt prefix (`buildCodexPrompt`)                     | Per-turn `DORKOS_AGENT_TOKEN` via a turn-scoped `Codex` client |
-| opencode    | `synthetic` text part (`buildOpenCodeParts`)           | **None**, see below                                            |
+A listed tool can still refuse a call. For an agent with a separate extensions folder, `create_extension` needs live proof that it may change that folder. Without that proof, the tool returns `own_folder_read_only` and points to the personal marketplace.
 
-`DORKOS_SESSION_ID` carries the server-owned DorkOS chat id to turn shells and hooks on Claude Code, Codex, OpenCode, and Dork/doe. Vendor thread/session ids may differ. On Dork, only the builder's shell gets it, and that shell exists only at `bypassPermissions`. This identifier is not a credential and never authenticates a request.
-
-Runtime-SPECIFIC tool documentation (`<chat_tools>`, `<mesh_tools>`, `<ui_tools>`, ...) deliberately stays in the Claude adapter's `context-builder.ts`: those blocks teach in-session MCP tools only that runtime is given.
-
-**OpenCode has no identity, and that is a backend limit rather than an omission.** The sidecar is one process shared by every session (ADR-0308) with its environment fixed at spawn, and neither `session.promptAsync` nor session creation carries per-session environment. The only channel that exists is the prompt, and putting a bearer token there would publish it into the model's context and the transcript, which is exactly what `agent-token-env.ts` exists to avoid. So an OpenCode agent's `dorkos call` runs unattributed and outside the permission gate's per-agent settings — it resolves at the install-wide defaults, like any other unidentified caller. Closing it needs a per-session sidecar or an upstream per-request env seam.
+**Shell identity.** `DORKOS_SESSION_ID` names the DorkOS chat. It cannot authenticate a request. On Doe, only the builder shell receives it, and that shell requires `bypassPermissions`. The CLI uses `DORKOS_AGENT_TOKEN` for agent attribution when present. For registered agents, Claude Code receives the token at process startup and keeps it across warm turns. Codex sets it in the thread's shell policy on load. OpenCode can call authenticated tools even though its shared process has no per-chat agent token in its environment. Keep credentials out of prompts and transcripts. See [Connections authority on long turns](adding-a-runtime.md#connections-authority-on-long-turns).
 
 **The resources.** `dorkos://sessions`, `dorkos://agents`, `dorkos://skills`, and `dorkos://capabilities` answer "what is the state of my world?". They are registered from ONE place, `registerDorkOsResources` (`services/core/mcp-resources/`), which both MCP servers call. Registering them on only one server is how the surface drifted before: for two phases they were external-only, so a third-party MCP client could ask a running DorkOS what sessions were open and the user's own agent could not. `DORKOS_RESOURCE_URIS` plus the parity test in that directory is the drift guard.
 
 ## The CLI surface
 
-The `dorkos` CLI verbs call a running server's HTTP API using the shared server-discovery + api-client pattern. They provide runtime-portable actuation alongside the authenticated MCP tools available to Claude Code, Codex and OpenCode. Every verb accepts `--json` for raw machine output on stdout; errors go to stderr, so `--json` stdout stays clean on failure.
+The `dorkos` CLI verbs call a running server's HTTP API using the shared server-discovery + api-client pattern. They provide runtime-portable actuation alongside the authenticated MCP tools available to Claude Code, Codex, OpenCode and Doe. Every verb accepts `--json` for raw machine output on stdout; errors go to stderr, so `--json` stdout stays clean on failure.
 
 **Credentials.** `sessionGate` gates every `/api/*` path when `config.auth.enabled` is true and accepts only a Better Auth session cookie or a per-user API key as `Authorization: Bearer <key>`. The CLI has no cookie, so `apiCall` presents a key resolved `DORKOS_API_KEY` → `<dork home>/api-key` (a `0600` file, which is what lets agent subprocesses reach a login-on instance: they inherit the server's env, not the person's) → nothing. That branch is on key **presence**, not on server state, which the CLI cannot know before it calls: with no key set up the request is byte-identical to before, and a leftover `~/.dork/api-key` or exported `DORKOS_API_KEY` is still sent to a login-off server, where `sessionGate` returns at its `auth.enabled` check without ever looking at the header. Two things that look like credentials but are not: the per-instance **local MCP token** is inactive whenever login is on (ADR-0320) and is only ever consulted by `middleware/mcp-auth.ts` on `/mcp` + `/a2a`, and `X-DorkOS-Agent` is resolved _after_ the gate, so agent identity is attribution and can never authorize. A `401` carrying the login gate's own `AUTH_REQUIRED` (or no code at all) is rewritten by `api-client.ts` into guidance naming the credential and where to mint one; do not let a bare `Unauthorized` reach a person. A `401` a ROUTE raised for its own reason is passed through verbatim — since DOR-1361 every room address answers `AGENT_IDENTITY_UNVERIFIED` to an `X-DorkOS-Agent` token it cannot verify, and telling that caller to mint an API key would name the wrong credential.
 

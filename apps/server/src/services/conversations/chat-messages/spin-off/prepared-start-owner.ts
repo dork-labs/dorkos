@@ -40,6 +40,7 @@ type PendingPlan = { start: PreparedHandover['start']; review: StartReview };
 const ADMISSION_MS = 120_000;
 const RETENTION_MS = 24 * 60 * 60_000;
 const MINT_ATTEMPTS = 8;
+const ERASED_PLAN = { plan: null, planHash: null, settingsHash: null };
 
 /** The registered identity that the ordinary start checked. */
 export interface PreparedStartAgent {
@@ -205,14 +206,16 @@ export class PreparedStartOwner {
   /** Take back an unattempted preparation; after release, return its status. */
   cancel(owner: PreparedStartAgent, key: PreparedStartKey): PreparedStartReceipt {
     const row = this.current(owner, key);
-    return view(
-      row?.state === 'prepared' ? this.closeUnattempted(row, 'canceled', this.now()) : row
-    );
+    return view(row?.state === 'prepared' ? this.closeUnattempted(row, 'canceled') : row);
   }
 
   /** Revalidate, erase the private plan at the exact claim, and hand over once. */
-  async release(owner: PreparedStartAgent, key: PreparedStartKey): Promise<PreparedStartReceipt> {
-    const release = this.releaseOnce({ ...owner }, { ...key });
+  async release(
+    owner: PreparedStartAgent,
+    key: PreparedStartKey,
+    signal?: AbortSignal
+  ): Promise<PreparedStartReceipt> {
+    const release = this.releaseOnce({ ...owner }, { ...key }, signal);
     this.releases.add(release);
     try {
       return await release;
@@ -223,34 +226,32 @@ export class PreparedStartOwner {
 
   private async releaseOnce(
     owner: PreparedStartAgent,
-    key: PreparedStartKey
+    key: PreparedStartKey,
+    signal?: AbortSignal
   ): Promise<PreparedStartReceipt> {
     const row = this.current(owner, key);
     if (row?.state !== 'prepared') return view(row);
     const hold = this.holds.get(row.leaseId);
     if (!hold || !this.options.computer.holds(hold, { sessionId: row.sessionId }))
-      return view(this.closeUnattempted(row, 'refused', this.now()));
+      return view(this.closeUnattempted(row, 'refused'));
     const plan = this.readPlan(row);
     const allowed = plan && (await this.allowed(owner, structuredClone(plan)));
     const live = this.current(owner, key);
     if (live?.state !== 'prepared') return view(live);
-    if (!plan || !allowed?.mode || !row.planHash)
-      return view(this.closeUnattempted(live, 'refused', this.now()));
+    // Once claimed, a disconnect cannot recall or repeat the handover.
+    if (signal?.aborted) return view(this.closeUnattempted(live, 'canceled'));
+    if (!plan || !allowed?.mode || !row.planHash || allowed.stillCurrent?.() === false)
+      return view(this.closeUnattempted(live, 'refused'));
     const start = {
       ...plan.start,
       ...(allowed.permissionCeiling ? { permissionCeiling: allowed.permissionCeiling } : {}),
       ...(allowed.carriedMarks ? { carriedMarks: allowed.carriedMarks } : {}),
     };
-    const claimed = this.claim(
-      live,
-      row.planHash,
-      allowed.mode !== plan.review.mode ? allowed.mode : undefined
-    );
+    const mode = allowed.mode !== plan.review.mode ? allowed.mode : undefined;
+    const claimed = this.claim(live, row.planHash, mode);
     if (!claimed?.attemptId) {
       const latest = this.current(owner, key);
-      return view(
-        latest?.state === 'prepared' ? this.closeUnattempted(latest, 'refused', this.now()) : latest
-      );
+      return view(latest?.state === 'prepared' ? this.closeUnattempted(latest, 'refused') : latest);
     }
     const attemptId = claimed.attemptId;
     if (start.carriedMarks) this.options.noteSpinOffLaunch?.(attemptId);
@@ -267,7 +268,8 @@ export class PreparedStartOwner {
         runId: attemptId,
         boot: claimed.boot,
         reservation: hold,
-        ownerIsCurrent: () => this.current(owner, key)?.state === 'releasing',
+        ownerIsCurrent: () =>
+          this.current(owner, key)?.state === 'releasing' && allowed.stillCurrent?.() !== false,
       });
       // An earlier execution of this run owns its slot and may still be live.
       if (answer.kind === 'already-recorded') return this.status(owner, key);
@@ -298,9 +300,7 @@ export class PreparedStartOwner {
           .update(table)
           .set({
             state: 'releasing',
-            plan: null,
-            planHash: null,
-            settingsHash: null,
+            ...ERASED_PLAN,
             attemptId,
             attemptedAt,
             retireAt: attemptedAt + RETENTION_MS,
@@ -463,7 +463,7 @@ export class PreparedStartOwner {
   private closeUnattempted(
     row: PreparedChatStart,
     state: 'canceled' | 'expired' | 'refused',
-    at: number
+    at = this.now()
   ): PreparedChatStart | undefined {
     const closed = this.db.transaction(
       (tx) => {
@@ -471,9 +471,7 @@ export class PreparedStartOwner {
           .update(table)
           .set({
             state,
-            plan: null,
-            planHash: null,
-            settingsHash: null,
+            ...ERASED_PLAN,
             terminalAt: at,
             retireAt: at + RETENTION_MS,
           })

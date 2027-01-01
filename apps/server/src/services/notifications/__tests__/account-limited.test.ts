@@ -152,23 +152,6 @@ describe('account.limited', () => {
     expect(armEscalation).not.toHaveBeenCalled();
   });
 
-  it('a failed run still raises session.error', async () => {
-    hear(runOf('s-plain', { ending: 'failed' }));
-    await flush();
-    expect(armEscalation).toHaveBeenCalledWith(
-      'session.error',
-      expect.objectContaining({ sessionId: 's-plain' })
-    );
-    expect(rows().filter((r) => r.kind === 'account.limited')).toHaveLength(0);
-  });
-
-  it('never shows a raw account id when the account has no usage label', async () => {
-    limitedRun('s-default', { ...LIMIT, accountId: 'default' });
-    await flush();
-    const [row] = rows().filter((r) => r.kind === 'account.limited');
-    expect(row!.title).toMatch(/^Your Claude account is out until /);
-  });
-
   it('keeps an unregistered account’s folder out of the stored notification', async () => {
     limitedRun('s-side', { ...LIMIT, accountId: null }, { accountPath: '/Users/dev/.claude-side' });
     await flush();

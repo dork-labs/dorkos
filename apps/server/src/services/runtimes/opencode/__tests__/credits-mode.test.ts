@@ -11,6 +11,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { createTestDb } from '@dorkos/test-utils/db';
+import { eq, sessionMetadata } from '@dorkos/db';
 import type { InferenceModel, InferenceToken } from '@dork-labs/cloud-api';
 import tokenFixture from '@dork-labs/cloud-api/fixtures/v1/inference/token.json' with { type: 'json' };
 
@@ -33,7 +34,7 @@ import { planOpenCodeSidecar, planOpenCodeTurn } from '../credits-mode.js';
 import { RuntimeRegistry } from '../../../core/runtime-registry.js';
 import { OpenCodeRuntime } from '../opencode-runtime.js';
 import { OpenCodeSessionMap } from '../sessions/session-map.js';
-import { sessionIdle } from './opencode-sse-fixtures.js';
+import { assistantMessage, messageUpdated, sessionIdle } from './opencode-sse-fixtures.js';
 import { scriptedSidecar } from './tool-turn/sidecar.js';
 import {
   OPENCODE_OWN_PLAN,
@@ -71,12 +72,13 @@ afterEach(() => {
 describe('saving an OpenCode credits suggestion', () => {
   const other = 'dorkos-credits/other';
 
-  async function chat(saved: string, bound = true) {
+  async function chat(saved: string, bound = true, prepareTurn = planOpenCodeTurn) {
     choice.credits = true;
     __setCreditsStateForTests({ token: TOKEN });
     __setCreditsCatalogForTests([
       { ...model('suggested', true), protocols: ['openaiChat'], recommendedOn: ['openaiChat'] },
       { ...model('other', true), protocols: ['openaiChat'] },
+      { ...model('maker/other', true), protocols: ['openaiChat'] },
     ]);
     const cwd = await mkdtemp(join(tmpdir(), 'oc-choice-'));
     const db = createTestDb();
@@ -87,7 +89,7 @@ describe('saving an OpenCode credits suggestion', () => {
       provider: {
         getClient: async () => sidecar.sdk,
         peekClient: () => sidecar.sdk,
-        prepareTurn: planOpenCodeTurn,
+        prepareTurn,
       },
       sessionMap: new OpenCodeSessionMap(db),
     });
@@ -110,8 +112,106 @@ describe('saving an OpenCode credits suggestion', () => {
       await sessions.persistSessionRuntime(id, 'opencode', { kind: 'interactive' }, cwd);
       await runtime.updateSession(id, { model: saved });
     } else runtime.ensureSession(id, { permissionMode: 'default', model: saved });
-    return { id, cwd, runtime, prompt, sessions, sidecar };
+    return { id, cwd, runtime, prompt, sessions, sidecar, db };
   }
+
+  it.each([
+    ['other', 'other'],
+    ['other[1m]', 'other'],
+    ['maker/other', 'maker/other'],
+    [other, 'other'],
+  ])(
+    'sends and confirms the covered choice %s without replacing the saved value',
+    async (saved, modelID) => {
+      const { id, cwd, runtime, prompt, sidecar, db } = await chat(saved);
+      const chatRow = eq(sessionMetadata.sessionId, id);
+      db.update(sessionMetadata).set({ modelLaunchState: 'pending-v1' }).where(chatRow).run();
+      const model = { providerID: CREDITS_PROVIDER_ID, modelID };
+      prompt.mockImplementationOnce(
+        async (input?: { path: { id: string }; body: { messageID: string } }) => {
+          if (!input) throw new Error('Missing prompt');
+          sidecar.emit(
+            messageUpdated({
+              ...assistantMessage(input.path.id, { completed: true }),
+              ...model,
+              parentID: input.body.messageID,
+              finish: 'stop',
+            })
+          );
+          sidecar.emit(sessionIdle(input.path.id));
+          return { response: new Response(null, { status: 204 }) };
+        }
+      );
+      const events = [];
+      for await (const event of runtime.sendMessage(id, 'Hello', { cwd })) events.push(event.type);
+      expect(events).not.toContain('model_substituted');
+      expect(prompt).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({
+          body: expect.objectContaining({ model }),
+        })
+      );
+      expect(db.select().from(sessionMetadata).where(chatRow).get()).toMatchObject({
+        model: saved,
+        modelLaunchState: 'established-v1',
+      });
+    }
+  );
+
+  it('asks for a model without sending or changing the saved choice when none is recommended', async () => {
+    const { id, cwd, runtime, prompt, sessions } = await chat('previous/model');
+    __setCreditsCatalogForTests(
+      ['first', 'second'].map((id) => ({
+        ...model(id, true),
+        protocols: ['openaiChat'],
+        recommendedOn: [],
+      }))
+    );
+    const events = [];
+    for await (const event of runtime.sendMessage(id, 'Hello', { cwd })) events.push(event);
+    expect(
+      events.filter((event) => event.type === 'error' || event.type === 'model_substituted')
+    ).toMatchObject([{ type: 'error', data: { category: 'model_unavailable' } }]);
+    expect(prompt).not.toHaveBeenCalled();
+    expect(await sessions.getSessionSettings(id)).toMatchObject({ model: 'previous/model' });
+  });
+
+  it.each(['prompt', 'summary', 'prompt on a busy legacy sidecar'])(
+    'refuses a %s when the prepared plan lost the model',
+    async (kind) => {
+      const { id, cwd, runtime, prompt, sidecar, sessions } = await chat(
+        'other',
+        true,
+        async () => {
+          if (kind === 'prompt on a busy legacy sidecar')
+            return {
+              mode: 'credits',
+              fingerprint: 'credits:old',
+              models: [model('old', true)],
+              currentModels: (await planOpenCodeTurn()).models,
+            };
+          __setCreditsCatalogForTests([{ ...model('new', true), protocols: ['openaiChat'] }]);
+          return planOpenCodeTurn();
+        }
+      );
+      const summarize = vi.fn(async () => {
+        throw new Error('Unexpected summary');
+      });
+      Object.assign(sidecar.client.session, { summarize });
+      const turn =
+        kind !== 'summary'
+          ? runtime.sendMessage(id, 'Hello', { cwd })
+          : runtime.executeCommandIntent(id, 'compact', { cwd });
+      const events = [];
+      for await (const event of turn) events.push(event);
+      expect(events.filter((event) => event.type === 'error')).toMatchObject([
+        { data: { category: 'model_unavailable', reason: 'model-unverified' } },
+      ]);
+      expect(prompt).not.toHaveBeenCalled();
+      expect(summarize).not.toHaveBeenCalled();
+      expect(runtime.hasRunningTurns()).toBe(false);
+      expect(await sessions.getSessionSettings(id)).toMatchObject({ model: 'other' });
+    }
+  );
 
   it.each(['before the notice', 'after the notice'])(
     'keeps a new choice made %s and sends nothing',
@@ -250,13 +350,18 @@ describe('the credits sidecar’s config', () => {
 });
 
 describe('which model a credits turn runs on', () => {
-  const available = [model('a', false), model('b', true)];
+  const available = [model('a', false), model('b', true)].map((row) => ({
+    ...row,
+    protocols: ['openaiChat'],
+  }));
   it('keeps the session’s model when it is a credits model', () => {
     expect(creditsModelFor(`${CREDITS_PROVIDER_ID}/a`, available)).toBe('a');
   });
-  it('falls back to the first that can call tools, never to another provider’s model', () => {
-    expect(creditsModelFor('openrouter/some-model', available)).toBe('b');
-    expect(creditsModelFor(`${CREDITS_PROVIDER_ID}/gone`, available)).toBe('b');
+  it('uses a default only for an unnamed choice and prefers exact variants', () => {
+    expect(creditsModelFor('openrouter/some-model', available)).toBeNull();
+    expect(creditsModelFor(`${CREDITS_PROVIDER_ID}/gone`, available)).toBeNull();
+    expect(creditsModelFor('a[1m]', [...available, model('a[1m]', true)])).toBe('a[1m]');
+    expect(creditsModelFor(undefined, available)).toBe('b');
     expect(creditsModelFor(undefined, [model('only', false)])).toBe('only');
     expect(creditsModelFor(undefined, [])).toBeNull();
   });

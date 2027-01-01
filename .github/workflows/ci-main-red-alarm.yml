@@ -22,6 +22,10 @@ name: ci-main-red-alarm
 # approval and never ran: main's full browser run was red from Nov 26 to
 # Nov 29 while 94 PRs merged, and nobody was told.
 #
+# It also notices when the hourly check of open pull requests has stopped
+# (scripts/pr-sweep-watch.sh). That check runs outside GitHub, and this workflow
+# is the one GitHub starts most often, so it reads the time of the last check.
+#
 # Keep `workflows:` below equal to the names in the script's WORKFLOWS
 # (scripts/test-main-red-alarm.sh fails until they match).
 #
@@ -83,7 +87,9 @@ jobs:
         with:
           ref: ${{ github.event.repository.default_branch }}
           persist-credentials: false
-          sparse-checkout: scripts/main-red-alarm.sh
+          sparse-checkout: |
+            scripts/main-red-alarm.sh
+            scripts/pr-sweep-watch.sh
           sparse-checkout-cone-mode: false
 
       - name: Open, escalate or close the main-red issues
@@ -96,3 +102,11 @@ jobs:
           # after a scheduled run, not after every push run (API budget).
           DISCOVER: ${{ (github.event_name != 'workflow_run' || github.event.workflow_run.event == 'schedule') && '1' || '0' }}
         run: bash scripts/main-red-alarm.sh act
+
+      - name: Say so when the pull request sweep has stopped
+        if: ${{ !cancelled() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          OWNER_GITHUB_LOGIN: ${{ vars.OWNER_GITHUB_LOGIN }}
+        run: bash scripts/pr-sweep-watch.sh check

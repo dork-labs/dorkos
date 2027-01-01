@@ -98,6 +98,7 @@ describe('DOR-4794 security probes', () => {
       {
         authorityBinding: { approvalScope: { connectionId: C } },
         serviceAction: {},
+        provider: { type: 'composio' },
         operation: {
           capabilityClassification: 'write',
           operationSlug: 'GMAIL_SEND_EMAIL',

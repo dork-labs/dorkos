@@ -10,6 +10,8 @@
 import type { MessageOpts, TurnStarter } from '@dorkos/shared/agent-runtime';
 import { ceilingHoldsForOutsider } from '@dorkos/shared/permission-semantics';
 import { SESSIONS } from '../../../../../config/constants.js';
+import type { AgentSession } from '../../agent-types.js';
+import { gateJobJoinedAt } from './gate-jobs.js';
 import { resolveMaxWarmSessions } from './warm-ceiling-size.js';
 
 /** Starters that are an agent's or a machine's work, or nobody known, never a known person typing. */
@@ -62,8 +64,9 @@ export function waitsBehindReclaimGrace(
  * and it skips the grace like any person action.
  *
  * @param bundle - The session's bundle, whose `slotWait` the dispatch sets
+ * @param session - The session, whose jobs in the load gate spare its process
  */
-export function warmPoolOptions(bundle: { slotWait?: OpeningTurnSlotWait }) {
+export function warmPoolOptions(bundle: { slotWait?: OpeningTurnSlotWait }, session: AgentSession) {
   return {
     maxWarmSessions: () => resolveMaxWarmSessions(),
     warmIdleMs: SESSIONS.WARM_IDLE_MS,
@@ -74,5 +77,6 @@ export function warmPoolOptions(bundle: { slotWait?: OpeningTurnSlotWait }) {
     // `stage()` warming a cold chat for a PERSON's staged message
     // (`deliverStage`). It is not anonymous background work: keep it skipping.
     skipReclaimGrace: () => bundle.slotWait?.personTurn ?? true,
+    gateJobJoinedAt: (liveTaskIds: readonly string[]) => gateJobJoinedAt(session, liveTaskIds),
   };
 }

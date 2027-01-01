@@ -9,8 +9,9 @@
  *
  * A hook that can answer for the person counts like a rule (`Query.getHooksListing`), and so, for a
  * shell command, does the setting that runs sandboxed ones unasked (`Query.getSettings`). A helper's own
- * rules and hooks are in neither list, so its calls always count as ones a rule might allow. So does
- * any call when a list can't be read, or doesn't come in time.
+ * rules and hooks are in neither list, nor are the rules of a skill the model called, so a helper's
+ * calls, and every call once the chat has used a skill, always count as ones a rule might allow. So
+ * does any call when a list can't be read, or doesn't come in time.
  *
  * @module services/runtimes/claude-code/tool-gate/key-level/rules-in-force
  */
@@ -20,7 +21,8 @@ import {
   PERMISSION_RULES_ACK_TIMEOUT_MS,
   requestWithinBound,
 } from '../../sessions/bounded-control.js';
-import { editTargetOf, reachesFiles, ruleMayAllowCall, runsShell } from '../folder-rule-match.js';
+import { editTargetOf, reachesFiles, ruleWordsMayFit, runsShell } from '../folder-rule-match.js';
+import { ruleMayAllowCall } from '../folder-rules/folder-rule-call.js';
 import { inside, type ReadFolders } from '../held-turn-reads.js';
 
 /** What the model is told when a key's level puts a call to a person. */
@@ -42,12 +44,38 @@ export interface LiveRules {
   lastQuery?: object;
 }
 
+/** The chats that have used a skill since DorkOS opened them. */
+const usedSkill = new WeakSet<object>();
+
+/**
+ * Note that a chat used a skill, in anyone's turn. A yes to a skill covers loading it, and its
+ * hooks outlast the turn, so the note is never taken back.
+ *
+ * @param session - The chat's live session.
+ */
+export function noteSkillUsed(session: object): void {
+  usedSkill.add(session);
+}
+
+/**
+ * Whether the chat has used a skill.
+ *
+ * @param session - The chat's live session.
+ */
+export function hasUsedSkill(session: object): boolean {
+  return usedSkill.has(session);
+}
+
 /** One call, as the tool hook sees it. */
 interface RuledCall {
   toolName: string;
   input: Record<string, unknown>;
   /** Whether a helper makes it. */
   byHelper: boolean;
+  /** Whether the chat used a skill before it. */
+  afterSkill: boolean;
+  /** Where its shell stands now. */
+  runsIn: string;
 }
 
 /** One hook Claude Code holds, as its listing names it. */
@@ -110,7 +138,7 @@ async function sandboxedRunsUnasked(session: LiveRules): Promise<boolean> {
 
 /**
  * Whether Claude Code can't be trusted to put this call's card to a person: a helper may have nobody
- * to show it to, and a `PermissionRequest` hook answers the card itself.
+ * to show it to, a `PermissionRequest` hook answers the card itself, and a skill can bring one.
  *
  * @param session - The chat's live session.
  * @param call - The call.
@@ -119,7 +147,7 @@ export async function cardMayNotReachPerson(
   session: LiveRules,
   { toolName, byHelper }: Pick<RuledCall, 'toolName' | 'byHelper'>
 ): Promise<boolean> {
-  if (byHelper) return true;
+  if (byHelper || usedSkill.has(session)) return true;
   try {
     return await hookMightAnswer(session, ['PermissionRequest'], toolName);
   } catch {
@@ -150,16 +178,20 @@ async function rulesInForce(
  */
 export async function ruleMightRun(
   session: LiveRules,
-  { toolName, input, byHelper }: RuledCall,
+  { toolName, input, byHelper, afterSkill, runsIn }: RuledCall,
   folders: ReadFolders
 ): Promise<boolean> {
-  if (byHelper) return true;
+  if (byHelper || afterSkill) return true;
   try {
     const { rules, workspaceDirectories } = await rulesInForce(session);
+    const call = { toolName, input, runsIn: [folders.cwd, runsIn] };
     if (
       rules.some(
         ({ behavior, notInEffect, rule }) =>
-          behavior === 'allow' && !notInEffect && ruleMayAllowCall(rule, toolName, input)
+          behavior === 'allow' &&
+          !notInEffect &&
+          ruleMayAllowCall(rule, call) &&
+          ruleWordsMayFit(rule, input)
       )
     ) {
       return true;

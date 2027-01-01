@@ -10,9 +10,9 @@ const TOOL_CONTEXTUAL_HOOK_EVENTS = new Set(['PreToolUse', 'PostToolUse', 'PostT
 
 /**
  * The coarse kind DorkOS draws for a CLI task (spec `warm-process-lifecycle`
- * D8). `local_agent` is a helper and `local_bash` a shell; every other type —
- * a Monitor, a Workflow, a backgrounded MCP task, one a newer CLI adds — is
- * `other`, which shows its own label. A CLI that names no type keeps the old
+ * D8). `local_agent` is a helper and `local_bash` a shell, a Monitor's command
+ * included; every other type — a Workflow, a backgrounded MCP task, one a newer
+ * CLI adds — is `other`, which shows its own label. A CLI that names no type keeps the old
  * rule: a task carrying a session id is a helper.
  *
  * @param runtimeTaskType - The CLI's `task_type`, when it sent one

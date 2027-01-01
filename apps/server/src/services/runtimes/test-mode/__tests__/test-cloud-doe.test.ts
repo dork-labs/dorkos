@@ -90,28 +90,47 @@ afterAll(async () => {
   await rm(root, { recursive: true, force: true });
 });
 
-function runtimeFor(cwd: string, inference: DoeInferenceConfig): DoeRuntime {
+function runtimeFor(
+  cwd: string,
+  inference: DoeInferenceConfig,
+  beforeKey?: () => void
+): DoeRuntime {
+  const options = testModeDoeOptions();
   return new DoeRuntime({
-    ...testModeDoeOptions(),
+    ...options,
+    resolveModel: async (config) => {
+      const model = await options.resolveModel!(config);
+      if (!beforeKey) return model;
+      return {
+        ...model,
+        credentials: async (signal) => {
+          beforeKey();
+          return model.credentials(signal);
+        },
+      };
+    },
     directory: join(cwd, '..', `runtime-${randomUUID()}`),
     defaultCwd: cwd,
     inference: () => inference,
   });
 }
 
+const credits: DoeInferenceConfig = {
+  source: 'dorkos-credits',
+  provider: 'dorkos',
+  protocol: 'openai-chat-completions',
+  endpoint: NEVER_SERVED,
+  model: FAKE_CLOUD_MODEL.id,
+  contextWindow: FAKE_CLOUD_MODEL.contextWindow,
+  maxOutputTokens: FAKE_CLOUD_MODEL.maxOutputTokens,
+};
+
 describe('the DorkOS runtime on the test-mode Cloud', () => {
   it('completes a credits turn with the canned reply, paid by the fake token', async () => {
     const cwd = join(root, 'project');
     await mkdir(cwd);
-    const runtime = runtimeFor(cwd, {
-      source: 'dorkos-credits',
-      provider: 'dorkos',
-      protocol: 'openai-chat-completions',
-      endpoint: NEVER_SERVED,
-      model: FAKE_CLOUD_MODEL.id,
-      contextWindow: FAKE_CLOUD_MODEL.contextWindow,
-      maxOutputTokens: FAKE_CLOUD_MODEL.maxOutputTokens,
-    });
+    const runtime = runtimeFor(cwd, credits);
+    const start = seen.length;
     try {
       const id = randomUUID();
       runtime.ensureSession(id, { cwd, permissionMode: 'default' });
@@ -127,13 +146,70 @@ describe('the DorkOS runtime on the test-mode Cloud', () => {
       expect(text).toBe(FAKE_INFERENCE_REPLY.join(''));
       expect(events.filter((event) => event.type === 'done')).toHaveLength(1);
 
-      const completions = seen.filter((entry) => entry.path.endsWith('/v1/chat/completions'));
+      const completions = seen
+        .slice(start)
+        .filter((entry) => entry.path.endsWith('/v1/chat/completions'));
       expect(completions).toHaveLength(1);
       expect(completions[0]!.authorization).toBe('Bearer fake-inference-token');
     } finally {
       await runtime.shutdown();
     }
   }, 30_000);
+
+  it.each(['renew', 'relink', 'relink during settings', 'relink and fail'])(
+    'checks the original link on a frozen chat at the same endpoint (%s)',
+    async (action) => {
+      const cwd = join(root, action);
+      await mkdir(cwd);
+      const cloud = config.values.cloud;
+      function relink() {
+        config.values.cloud = { ...(cloud as object), instanceToken: 'fake-other-link' };
+      }
+      let change = false;
+      const runtime = runtimeFor(cwd, credits, () => {
+        if (!change) return;
+        if (action === 'relink and fail') {
+          relink();
+          throw new Error('Fixture renewal failed');
+        }
+        if (action === 'relink') relink();
+        if (action === 'renew') __setCreditsStateForTests({ token: null });
+      });
+      const id = randomUUID();
+      runtime.ensureSession(id, { cwd, permissionMode: 'default' });
+      try {
+        const start = seen.length;
+        for await (const event of runtime.sendMessage(id, 'Hello'))
+          expect(event.type).not.toBe('error');
+        expect(seen).toHaveLength(start + 1);
+        change = true;
+        if (action === 'relink during settings')
+          runtime.setSessionSettings({
+            getSessionSettings: async () => {
+              relink();
+              return null;
+            },
+            saveSessionSettings: async () => {},
+            rekeySessionSettings: async () => {},
+          });
+        const errors = [];
+        for await (const event of runtime.sendMessage(id, 'Continue', { model: credits.model }))
+          if (event.type === 'error') errors.push(event.data);
+        if (action !== 'renew') {
+          expect(errors).toMatchObject([{ code: 'credits_unavailable', reason: 'stopped' }]);
+          expect(seen).toHaveLength(start + 1);
+        } else {
+          expect(errors).toEqual([]);
+          expect(seen).toHaveLength(start + 2);
+        }
+      } finally {
+        config.values.cloud = cloud;
+        __setCreditsStateForTests({ token: null });
+        await runtime.shutdown();
+      }
+    },
+    30_000
+  );
 
   it('refuses a turn on an own key or a local model before anything is sent', async () => {
     const cwd = join(root, 'refused');

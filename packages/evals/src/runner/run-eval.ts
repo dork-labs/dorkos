@@ -50,6 +50,7 @@ import { TURN_TIMEOUT_ERROR } from './retry.js';
 import {
   resolveModelCredential,
   paidPathFor,
+  paidCaseConflict,
   resolvePaidProviderCredential,
   noCredentialMessage,
   dockerNeedsPortableCredentialMessage,
@@ -95,9 +96,8 @@ export interface RunEvalOptions {
   launcher?: IsolationLauncher;
   /**
    * The model credential this eval authenticates with. {@link runSuite} resolves
-   * it ONCE per run and passes it here, so a suite never re-probes the local
-   * `claude` sign-in per case. Omitted ⇒ resolve on demand (direct callers and
-   * tests). `test-mode` ignores it.
+   * it once to avoid repeating the local sign-in probe. Paid cases also
+   * verify the current opt-in and key before setup. Test mode ignores it.
    */
   credential?: ModelCredential;
   /**
@@ -192,35 +192,31 @@ function credentialGateError(
  * The credential this eval will authenticate with, and — on the paid tier — the
  * refusal to report when there is none.
  *
- * The split is the fail-closed rule, and it is NOT cosmetic: falling back to
- * {@link resolveModelCredential} on a paid-provider eval would let an ANTHROPIC
- * credential (or merely being signed in to `claude`) satisfy a gate about
- * spending on OpenRouter. Measured while building this tier: with
- * `DORKOS_EVALS_PAID_PROVIDER=1` and no `OPENROUTER_API_KEY`, five of six cases
- * booted real servers and drove turns, because the local `claude` sign-in
- * answered the ladder. Nothing was billed only because the sandbox had no
- * OpenRouter key to spend — which is luck, not a gate.
+ * The public entry point accepts cached logins. Check the paid path first:
+ * a local Claude sign-in once let five of six paid cases boot without a key.
+ * Only the fresh gate can supply a paid credential to the launcher.
  *
- * Which side of the split a run lands on follows the MONEY, not the tier string
- * — see {@link paidPathFor} for the command that proved the difference matters.
- *
- * @param tier - The tier this eval runs on.
- * @param provided - A credential the suite already resolved once for the run.
+ * @param opts - The run's tier, billing choices and cached credential.
+ * @param serverEnv - The case switches captured before setup.
  * @returns The credential to boot with, and any paid-tier refusal message.
  */
 async function resolveCredentialFor(
-  tier: RuntimeTier,
-  provided: ModelCredential | undefined,
-  runtime: string | undefined,
-  provider: string | undefined
+  opts: RunEvalOptions,
+  serverEnv: Record<string, string>
 ): Promise<{ credential?: ModelCredential; paidRefusal?: string }> {
+  const { tier, runtime, provider, credential: provided } = opts;
   if (tier === 'test-mode') return {};
-  if (provided) return { credential: provided };
   const paidPath = paidPathFor(tier, runtime, provider);
   if (paidPath) {
     const gate = resolvePaidProviderCredential(paidPath);
-    return gate.ok ? { credential: gate.credential } : { paidRefusal: gate.message };
+    if (!gate.ok) return { paidRefusal: gate.message };
+    const paidRefusal = paidCaseConflict(paidPath, gate.credential, provided, serverEnv);
+    return paidRefusal ? { paidRefusal } : { credential: gate.credential };
   }
+  if (provided?.source === 'openrouter-api-key' || provided?.source === 'codex-api-key') {
+    return { paidRefusal: 'Choose the matching runtime for this paid credential.' };
+  }
+  if (provided) return { credential: provided };
   const credential = await resolveModelCredential();
   return credential ? { credential } : {};
 }
@@ -231,6 +227,7 @@ async function bootServerForTier(
   opts: RunEvalOptions,
   sandbox: Sandbox,
   credential: ModelCredential | undefined,
+  serverEnv: Record<string, string>,
   signal: AbortSignal
 ): Promise<HarnessServer> {
   await evalCase.seed?.(sandbox);
@@ -253,8 +250,8 @@ async function bootServerForTier(
     ...(opts.runtime ? { runtime: opts.runtime } : {}),
     ...(opts.provider ? { provider: opts.provider } : {}),
     ...(opts.openCodeBinaryPath ? { openCodeBinaryPath: opts.openCodeBinaryPath } : {}),
-    // An explicit case override takes precedence over the credential environment.
-    env: { ...credential?.env, ...evalCase.serverEnv },
+    // Paid key overrides were rejected before setup. Other switches still apply.
+    env: { ...credential?.env, ...serverEnv },
     ...(opts.launcher ? { launcher: opts.launcher } : {}),
     ...(usesOwnedLaunch ? { signal } : {}),
   });
@@ -334,10 +331,13 @@ async function retainLogs(
  * throws for an eval failure — only truly unexpected internal faults propagate.
  *
  * @param evalCase - The case to run.
- * @param opts - Tier, run id/dir, budget tracker; see {@link RunEvalOptions}.
+ * @param options - Tier, run id/dir, budget tracker; see {@link RunEvalOptions}.
  * @returns The scored result.
  */
-export async function runEval(evalCase: EvalCase, opts: RunEvalOptions): Promise<EvalResult> {
+export async function runEval(evalCase: EvalCase, options: RunEvalOptions): Promise<EvalResult> {
+  // Keep the checked options and environment stable across asynchronous seeding.
+  const opts = { ...options };
+  const serverEnv = { ...evalCase.serverEnv };
   const startedAt = new Date();
   const start = startedAt.getTime();
   const result = baseResult(evalCase, opts.tier);
@@ -346,12 +346,7 @@ export async function runEval(evalCase: EvalCase, opts: RunEvalOptions): Promise
   // Credentialed tiers need a way to reach a model; having none is a RUNNER
   // error (never a false pass), reported before any sandbox/server is spun up.
   const isolation = isolationOf(opts.tier, opts.launcher);
-  const { credential, paidRefusal } = await resolveCredentialFor(
-    opts.tier,
-    opts.credential,
-    opts.runtime,
-    opts.provider
-  );
+  const { credential, paidRefusal } = await resolveCredentialFor(opts, serverEnv);
   if (opts.tier !== 'test-mode') {
     const gateError = credentialGateError(opts.tier, isolation, credential, paidRefusal);
     if (gateError) {
@@ -389,7 +384,7 @@ export async function runEval(evalCase: EvalCase, opts: RunEvalOptions): Promise
   let turnAttempted = false;
 
   const owner = ownEvalServer(sandbox, (signal) =>
-    bootServerForTier(evalCase, opts, sandbox, credential, signal)
+    bootServerForTier(evalCase, opts, sandbox, credential, serverEnv, signal)
   );
   const releaseInterrupt = onInterrupt(owner.interrupt);
 

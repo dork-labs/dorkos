@@ -449,7 +449,7 @@ export interface TriggerTurnDeps {
 }
 
 /** Inputs for {@link triggerTurn}. */
-export interface TriggerTurnOpts extends DispatchSendChecks {
+export interface TriggerTurnOpts extends DispatchSendChecks, Pick<MessageOpts, 'namedHomeSkill'> {
   /** An installed-command choice from this dispatch's durable queue row. */
   packageCommand?: QueuedPackageCommand;
   /** False when Stop or remove has retired the row during preparation. */

@@ -12,6 +12,7 @@ import type { TerminalCommandResult } from '../main/terminal-command/state';
 import type { HeartbeatReport } from '../main/renderer-health';
 import { tabSession } from './tab-session-bridge';
 import { armCamera } from './camera-bridge';
+import { savePdfBridge } from './save-pdf-bridge';
 import type { GuestPageState as LocalBrowserPageState } from '../main/local-browser/page-events';
 import type { GuestShortcut as LocalBrowserShortcut } from '../main/local-browser/page-keys';
 import type { StepUpWindowOutcome } from '../shared/step-up-page';
@@ -213,6 +214,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
    * meant for the person who clicked.
    */
   captureAppView: (): Promise<CaptureAppViewResult> => ipcRenderer.invoke(CAPTURE_APP_VIEW_CHANNEL),
+  ...savePdfBridge,
   /**
    * The native file dialog, for Settings → Server → Network's "Choose…" on
    * company certificates. Answers with the picked path, or `null` when the

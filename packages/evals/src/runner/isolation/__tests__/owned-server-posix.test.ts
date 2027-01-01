@@ -45,14 +45,15 @@ it.runIf(process.platform === 'linux' || !!observer)(
 );
 
 it.runIf(process.platform === 'darwin')(
-  'requires a complete, valid Darwin selection once opted in',
+  'requires a valid observer only for OpenCode evals on macOS',
   async () => {
     const opts = { serverEntry: '/fixture/stub', nodeExecPath: '/fixture/unused' };
     const choose = () => defaultChildLauncher(true, undefined, opts);
     try {
       vi.stubEnv('DORKOS_TEST_CUSTODY_DARWIN_OBSERVER_DIR', undefined);
       vi.stubEnv('DORKOS_TEST_CUSTODY_DARWIN_OBSERVER_MANIFEST_SHA256', undefined);
-      expect(choose()).toBeInstanceOf(ChildProcessLauncher);
+      expect(defaultChildLauncher(false, undefined, opts)).toBeInstanceOf(ChildProcessLauncher);
+      expect(choose).toThrow('Prepare the macOS observer');
       vi.stubEnv('DORKOS_TEST_CUSTODY_DARWIN_OBSERVER_DIR', '/fixture');
       expect(choose).toThrow('Incomplete Darwin observer selection');
       vi.stubEnv('DORKOS_TEST_CUSTODY_DARWIN_OBSERVER_MANIFEST_SHA256', 'invalid');

@@ -228,7 +228,7 @@ describe('RuntimeCardView', () => {
       'sm:inline-flex'
     );
     const compact = screen.getByTestId('runtime-reconnect-compact-claude-code');
-    expect(compact).toHaveTextContent('Fix sign-in');
+    expect(compact).toHaveTextContent('Sign in again');
     expect(compact.parentElement).toHaveClass('sm:hidden');
 
     await user.click(compact);
@@ -289,6 +289,48 @@ describe('RuntimeCardView', () => {
     expect(screen.getByTestId('runtime-sign-in-expiring-claude-code')).toHaveTextContent(
       'Your Claude Code sign-in stops working soon. Sign in again now.'
     );
+  });
+
+  it('says the sign-in needs fixing in place of Ready once it has failed', () => {
+    renderCard({
+      expanded: true,
+      signInBroken: true,
+      reconnect: { kind: 'login', onOpen: vi.fn() },
+      expiringSignIn: { expiresAt: '2026-09-20T04:51:04.000Z', timeLeft: '2 days' },
+    });
+
+    expect(screen.queryByTestId('runtime-ready-claude-code')).not.toBeInTheDocument();
+    expect(screen.getByTestId('runtime-sign-in-broken-claude-code')).toHaveTextContent(
+      'Sign-in needs fixing'
+    );
+    // Overtaken: a sign-in that failed is past "runs out in 2 days".
+    expect(screen.queryByTestId('runtime-sign-in-expiring-claude-code')).not.toBeInTheDocument();
+    expect(screen.getByTestId('runtime-reconnect-claude-code')).toHaveTextContent('Fix sign-in');
+    // One compact copy, not two, with the card open.
+    expect(screen.getAllByTestId('runtime-reconnect-compact-claude-code')).toHaveLength(1);
+  });
+
+  it('puts the fix beside the warning on a phone, with the card still closed', async () => {
+    const user = userEvent.setup();
+    const onOpen = vi.fn();
+    const { onToggleExpanded } = renderCard({
+      signInBroken: true,
+      reconnect: { kind: 'login', onOpen },
+    });
+
+    const line = screen.getByTestId('runtime-sign-in-broken-compact-claude-code').parentElement!;
+    expect(line).toHaveClass('sm:hidden');
+    const fix = within(line).getByRole('button', { name: 'Fix sign-in' });
+
+    await user.click(fix);
+    expect(onOpen).toHaveBeenCalledTimes(1);
+    expect(onToggleExpanded).not.toHaveBeenCalled();
+  });
+
+  it('leaves a not-ready card to its own sentence, whatever the sign-in did', () => {
+    renderCard({ ready: false, summary: [], signInBroken: true });
+
+    expect(screen.queryByText('Sign-in needs fixing')).not.toBeInTheDocument();
   });
 
   it('says nothing about expiry when no deadline is known — which is most of the time', () => {
@@ -439,7 +481,7 @@ describe('RuntimeCardView', () => {
     const { onReconnect, onToggleExpanded } = renderCard({
       reconnect: { kind: 'login', onOpen: vi.fn() },
     });
-    expect(screen.getByTestId('runtime-reconnect-claude-code')).toHaveTextContent('Fix sign-in');
+    expect(screen.getByTestId('runtime-reconnect-claude-code')).toHaveTextContent('Sign in again');
 
     cleanup();
     renderCard({

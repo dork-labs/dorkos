@@ -11,6 +11,7 @@ import { CLAUDE_CODE_CAPABILITIES } from '../../runtimes/claude-code/runtime-con
 import { recordTurnLevels } from '../../core/turn-power/turn-levels.js';
 import {
   ceilingHoldsToDefault,
+  ceilingMayJoin,
   heldMessageMayJoin,
 } from '../message-dispatcher/held-to-default.js';
 import { launchCeiling } from '../message-dispatcher/state.js';
@@ -58,6 +59,29 @@ describe('heldMessageMayJoin', () => {
   it('never lets a held stage join, since it rides whichever turn runs next', async () => {
     await ranAt('held-for-stage', 'default', { permissionCeiling: 'runtime-default' });
     expect(heldMessageMayJoin(runtime, 'held-for-stage', 'stage')).toBe(false);
+  });
+});
+
+describe('ceilingMayJoin with an API key’s words', () => {
+  const ACT = { asks: 'when-risky', reach: 'edit' } as const;
+  const KEY_ACT = { ...ACT, byKey: true } as const;
+  const KEY_FULL = { asks: 'never', reach: 'everything', byKey: true } as const;
+
+  it('queues them behind a person’s turn, even one at the same level', async () => {
+    await ranAt('person-turn', 'default');
+    expect(ceilingMayJoin(runtime, 'person-turn', 'steer', KEY_ACT)).toBe(false);
+    // The same bound without a key joins, so the key is what decides.
+    expect(ceilingMayJoin(runtime, 'person-turn', 'steer', ACT)).toBe(true);
+  });
+
+  it('lets them join a turn a key started', async () => {
+    await ranAt('key-turn', 'default', { permissionCeiling: KEY_ACT });
+    expect(ceilingMayJoin(runtime, 'key-turn', 'steer', KEY_ACT)).toBe(true);
+  });
+
+  it('lets a key at Full join a person’s turn', async () => {
+    await ranAt('person-turn-full', 'default');
+    expect(ceilingMayJoin(runtime, 'person-turn-full', 'steer', KEY_FULL)).toBe(true);
   });
 });
 

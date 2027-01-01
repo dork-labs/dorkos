@@ -609,19 +609,23 @@ export class BeatOutbox implements BeatOutboxPort {
   ): Promise<DeliveryResult> {
     const text = rows.map((row) => row.text).join(BATCH_SEPARATOR);
     try {
-      const marked = this.deps.store.beatsMark(rows.map((row) => row.beatId)) !== 'clean';
+      const beats = rows.map((row) => row.beatId);
+      const marked = this.deps.store.beatsMark(beats) !== 'clean';
+      const wroteIn = this.deps.store.beatChats(beats);
       if (first.rung === 'room' && first.roomId) {
-        return this.deps.postToRoom(agent, first.roomId, text, '', marked);
+        return this.deps.postToRoom(agent, first.roomId, text, '', marked, wroteIn);
       }
       if (first.rung === 'report') {
         // From the beat chat that raised it; after a restart, today's beat chat.
         const chat =
           this.reportChats.get(first.id) ?? this.deps.store.getState(agent.id)?.beatChatId ?? '';
+        // It sends words those beats' chats wrote, so its own record says where they came from.
+        if (chat) this.deps.store.passBeatWords(beats, chat);
         return await this.deps.sendToAgent(agent, chat, first.toAccount, text, marked);
       }
       return first.rung === 'note'
-        ? await this.deps.deliverNote(agent, first.toAccount, text, marked)
-        : await this.deps.deliverDm(agent, first.toAccount, text, marked);
+        ? await this.deps.deliverNote(agent, first.toAccount, text, marked, wroteIn)
+        : await this.deps.deliverDm(agent, first.toAccount, text, marked, wroteIn);
     } catch (err) {
       return { ok: false, reason: err instanceof Error ? err.message : String(err) };
     }

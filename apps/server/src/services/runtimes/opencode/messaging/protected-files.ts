@@ -1,4 +1,5 @@
 /** OpenCode's file permissions, checked before grants and automatic approval. */
+import path from 'node:path';
 import { isSameOrInside } from '@dorkos/shared/directory-grants';
 import { ceilingIsByKey } from '@dorkos/shared/permission-semantics';
 import type { ApprovalEvent } from '@dorkos/shared/types';
@@ -31,7 +32,15 @@ export function protectedFileVerdict(
     // Set from the correlated native tool input by mapPermissionAsked. Without
     // a concrete root, never assume the pattern means the working directory.
     const root = details.dorkosSearchRoot;
-    if (typeof root !== 'string') return 'deny';
+    if (typeof root !== 'string' || !root || !path.isAbsolute(roots.cwd)) return 'deny';
+    // A link followed by a parent segment can name a different folder when
+    // the sidecar normalizes the path before resolving links.
+    try {
+      if (canonical(root, roots.cwd) !== canonical(path.resolve(roots.cwd, root), roots.cwd))
+        return 'deny';
+    } catch {
+      return 'deny';
+    }
     return searchTouchesProtectedPath(root, roots, nativeReadDenied) ? 'deny' : 'allow';
   }
 

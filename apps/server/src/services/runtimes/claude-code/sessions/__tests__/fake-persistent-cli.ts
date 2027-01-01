@@ -157,11 +157,11 @@ export class FakeCliProcess {
   }
 
   /** Emit the held `system/init` and start reading, ending a deferred boot. */
-  reportReady(): void {
+  reportReady(emitInit = true): void {
     if (this.deferredPrompt === undefined) return;
     const prompt = this.deferredPrompt;
     this.deferredPrompt = undefined;
-    this.emit(initMessage(this.sdkSessionId));
+    if (emitInit) this.emit(initMessage(this.sdkSessionId));
     void this.readPrompt(prompt).catch((error: unknown) => this.crash(error));
   }
 

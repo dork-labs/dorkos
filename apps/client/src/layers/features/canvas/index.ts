@@ -21,6 +21,12 @@
 export { CanvasContent, BrowserContent } from './ui/CanvasViews';
 export { useSessionCanvas } from './model/use-session-canvas';
 
+/**
+ * Load what draws a doc for "Save as PDF". A loader, so the editor behind it
+ * stays out of the main bundle.
+ */
+export const loadPrintDoc = () => import('./ui/print/print-doc');
+
 export { CanvasWidgetContent } from './ui/CanvasWidgetContent';
 
 /**

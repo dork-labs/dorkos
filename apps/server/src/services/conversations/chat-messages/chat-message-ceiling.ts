@@ -10,6 +10,7 @@ import type {
   TurnPermissionLevel,
 } from '@dorkos/shared/agent-runtime';
 import { joinCeilings, keyLimitOf } from '@dorkos/shared/merged-holds';
+import { wordsGoAsTyped } from '@dorkos/shared/message-words';
 import { READ_ONLY_LEVEL } from '@dorkos/shared/permission-semantics';
 import type { ChainOrigin } from '@dorkos/shared/turn-start-carries';
 import {
@@ -506,6 +507,20 @@ function rowsCarryHold(rows: readonly SentRow[]): boolean {
  */
 export function rowsCarryWords(rows: readonly SentRow[]): boolean {
   return rows.some((row) => parseCarriedWords(row.ceilingJson) || rowHoldsNow(row));
+}
+
+/**
+ * Whether the sending rows' words go to the model as typed: none carries a key's limit or outside
+ * words. No row says nothing of who sent it, so its words go as words only.
+ *
+ * @param rows - The chat message rows joined behind the queue row.
+ */
+export function rowsGoAsTyped(rows: readonly SentRow[]): boolean {
+  return (
+    rows.length > 0 &&
+    !rowsCarryWords(rows) &&
+    wordsGoAsTyped({ permissionCeiling: rowsCeiling(rows) })
+  );
 }
 
 /**

@@ -45,11 +45,11 @@ GH=${GH:-gh}
 REPO=${REPO:-${GITHUB_REPOSITORY:-dork-labs/dorkos}}
 BISECT=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/rolling-bisect.sh
 OUT=${GITHUB_OUTPUT:-/dev/null}
-# One read a minute. 240 reads is about four hours: a 16-merge bisect of
-# browser-test (a probe of H plus 4 midpoints, 22-27 minutes each on Dec 1,
-# queue included) with up to 3 re-runs. ci-rolling-bisect.yml's timeout is above it.
+# One read a minute. 300 reads is five hours: a 16-merge bisect of
+# browser-test (a probe of H, 4 midpoints and the control, 22-27 minutes each
+# on Dec 1, queue included) with up to 5 re-runs. ci-rolling-bisect.yml's timeout is above it.
 INTERVAL=${ROLLING_BISECT_INTERVAL:-60}
-POLLS=${ROLLING_BISECT_POLLS:-240}
+POLLS=${ROLLING_BISECT_POLLS:-300}
 polls=0
 
 usage() {

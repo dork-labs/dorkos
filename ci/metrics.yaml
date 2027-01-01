@@ -294,6 +294,15 @@ tracked:
       timelines (GraphQL timelineItems: added, removed, merged), with the p50
       minutes from ejection to the next queue entry reported beside it; not
       computed by the daily collector. Lower is better.
+  - id: tracked.ejection-late-reentry
+    unit: count
+    definition: >-
+      Merge-queue ejections for failed checks (a REMOVED_FROM_MERGE_QUEUE_EVENT,
+      reason `failed_checks`) in the window whose next queue entry was made by
+      dorkos-merge-tail more than 10 minutes later: the PR was fit to go back
+      and the sweep came late. Read by hand from the PR timelines (GraphQL
+      timelineItems: added, removed; ledger 270101-173542); not computed by the
+      daily collector. Lower is better.
   - id: tracked.conflict-untold
     unit: count
     definition: >-
@@ -569,6 +578,15 @@ tracked:
       pressure and disk had room, over the window: the "memory had room" lines
       in the DorkOS server log and in pnpm heavy runs' output. Read by hand
       (ledger 261209-141953); not computed by the daily collector.
+  - id: tracked.pr-sweep-stop-to-notice
+    unit: hours
+    definition: >-
+      Hours from the last finished hourly check of open pull requests to the
+      first notice that the checks had stopped, for the longest stop in the
+      window: `checked_at` in the history of pr-sweep.json on the
+      ci-steward-data branch, against the opening time of the
+      `pr-sweep-stopped` issue. Read by hand (ledger 270101-184644); not
+      computed by the daily collector.
   - id: tracked.disk-low-incidents
     unit: count
     definition: >-
@@ -576,6 +594,23 @@ tracked:
       low-disk posts in the team rooms, and `disk_refused` notes in the local
       timings beside them. Read by hand (ledger 261211-075000); not computed
       by the daily collector.
+  - id: tracked.wrong-auto-reverts
+    unit: count
+    definition: >-
+      Revert pull requests auto-revert opened for a bisected merge (head
+      `auto-revert/<sha12>`, body "a bisect found") and merged in the window,
+      where the same test kept failing on main after the revert, or the
+      reverted change landed again unchanged and stayed green. Read by hand
+      from the PRs and the workflow's push runs (ledger 270101-172819); not
+      computed by the daily collector.
+  - id: tracked.reverts-on-old-pass
+    unit: count
+    definition: >-
+      Revert pull requests ci-auto-revert.yml opened (head
+      `auto-revert/<sha12>`, body "failed twice on main after") in the window
+      whose parent commit's newest push run of that workflow started before the
+      failing run's first attempt ended. Read by hand from the PRs and the two
+      runs (ledger 270101-184240); not computed by the daily collector.
   - id: tracked.auto-revert-open-to-merge
     unit: minutes
     definition: >-

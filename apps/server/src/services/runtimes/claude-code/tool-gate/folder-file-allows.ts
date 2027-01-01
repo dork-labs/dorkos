@@ -4,7 +4,7 @@
  * One check per launch. On every call it reads the widening entries in the settings of the
  * folders the launch loads (`folder-settings-files.ts`), sets aside the ones a person or the
  * launch itself vouched for, and says whether the call needs a person: when a remaining entry
- * could allow it (`ruleMayAllow`) and no vouched rule covers this exact call (`ruleCovers`). The
+ * could allow it (`ruleMayAllowCall`) and no vouched rule covers this exact call (`ruleCovers`). The
  * held turn's hook (`held-turn-hook.ts`) turns that into an `ask`, which only ever adds a card.
  *
  * Vouched for: the agent's yes on its folder allow list (`folder-allow-consent.ts`) in its home;
@@ -35,6 +35,7 @@ import { isRepoConfigApproved } from '../repo-settings/repo-config-consent.js';
 import { readLocalSettings } from '../repo-settings/repo-local-settings.js';
 import { isAppActionTool } from './app-actions/app-action-tools.js';
 import { reachesFiles, ruleCovers, ruleMayAllow } from './folder-rule-match.js';
+import { ruleMayAllowCall } from './folder-rules/folder-rule-call.js';
 import {
   isTheHome,
   readFolderSettingsEntries,
@@ -109,8 +110,11 @@ const STORED_RECORDS: FolderAllowRecords = {
 
 /** One launch's check, and the wrapper that teaches it a person's answers. */
 export interface FolderAllowWatch {
-  /** Whether this call must go to a person because only an unapproved folder rule could allow it. */
-  mustAsk(toolName: string, input: Record<string, unknown>): Promise<boolean>;
+  /**
+   * Whether this call must go to a person because only an unapproved folder rule could allow it.
+   * `runsIn` is where the call's shell stands now, when that may not be the launch's folder.
+   */
+  mustAsk(toolName: string, input: Record<string, unknown>, runsIn?: string): Promise<boolean>;
   /**
    * Wrap a launch's `canUseTool` so the rules a person adds by answering Always allow count as
    * approved from that answer on (this session) and are recorded for the next launch.
@@ -210,8 +214,13 @@ export function watchFolderAllows(
   }
 
   /** The check itself; throws on a failure the caller turns into a card. */
-  async function mustAskNow(toolName: string, input: Record<string, unknown>): Promise<boolean> {
+  async function mustAskNow(
+    toolName: string,
+    input: Record<string, unknown>,
+    runsIn: string
+  ): Promise<boolean> {
     if (isAppActionTool(toolName)) return appActionMustAsk(toolName);
+    const call = { toolName, input, runsIn: [turn.cwd, runsIn], userHome: turn.userHome };
     const shared = [...turn.launchAllows, ...answered];
     const approvedEverywhere = new Set(shared);
     let reaches = false;
@@ -241,7 +250,7 @@ export function watchFolderAllows(
       ]);
       reaches ||=
         now.unreadable ||
-        now.rules.some((rule) => !approved.has(rule) && ruleMayAllow(rule, toolName)) ||
+        now.rules.some((rule) => !approved.has(rule) && ruleMayAllowCall(rule, call)) ||
         (reachesFiles(toolName) &&
           now.dirs.some((dir) => !approvedDirs.has(dirKey(dir, state.folder))));
     }
@@ -250,9 +259,9 @@ export function watchFolderAllows(
   }
 
   return {
-    async mustAsk(toolName, input) {
+    async mustAsk(toolName, input, runsIn = turn.cwd) {
       try {
-        return await mustAskNow(toolName, input);
+        return await mustAskNow(toolName, input, runsIn);
       } catch {
         // A check that could not finish can't vouch for the call: a person decides.
         return true;

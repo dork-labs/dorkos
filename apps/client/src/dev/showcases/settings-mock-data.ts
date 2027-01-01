@@ -235,7 +235,8 @@ export const MOCK_SERVER_CONFIG_MULTI_ACCOUNT: ServerConfig = {
       {
         id: 'just-signed-up',
         path: '/Users/dev/.claude-new',
-        label: 'Just signed up',
+        // Long on purpose: a name wraps under itself, never past the row.
+        label: 'Northwind Traders research and design',
         color: DEFAULT_ACCOUNT_COLORS[3]!,
         colorIsDefault: true,
         isAccountRoot: false,
@@ -398,7 +399,7 @@ export interface RuntimeCardShowcaseOptions {
   /** Offer Make default. Pass `null` for a surface that does not offer it. */
   onMakeDefault?: (() => void) | null;
   /**
-   * The flow a connected runtime can reopen — "Fix sign-in" or "Change". Worth
+   * The flow a connected runtime can reopen — "Sign in again" or "Change". Worth
    * passing on a phone showcase: it is the second affordance the header hands to
    * the opened body at that width.
    */
@@ -409,6 +410,8 @@ export interface RuntimeCardShowcaseOptions {
    * card offers no such section, which is what a registered runtime shows.
    */
   setupDetails?: RuntimeCardViewProps['setupDetails'];
+  /** The sign-in new chats would use has failed. */
+  signInBroken?: boolean;
 }
 
 /** A handler a showcase does not care about. */
@@ -445,6 +448,7 @@ export function createRuntimeCardProps(
     onMakeDefault = noop,
     reconnect,
     setupDetails,
+    signInBroken = false,
     chosenByDorkos = false,
   } = options;
   // The DorkOS card's own words for "nobody chose", as `RuntimeCard` passes them.
@@ -467,6 +471,7 @@ export function createRuntimeCardProps(
     // identity line the app shows, and a runtime without one shows none.
     ...(subtitle ? { subtitle } : {}),
     ready,
+    signInBroken,
     isDefault,
     expanded,
     onToggleExpanded,

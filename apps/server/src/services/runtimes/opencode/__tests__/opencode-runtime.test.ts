@@ -633,18 +633,18 @@ describe('OpenCodeRuntime', () => {
       await finished;
     });
 
-    it('auto-approves everything under bypassPermissions and suppresses the card', async () => {
+    it('auto-approves eligible commands under bypassPermissions', async () => {
       const harness = makeRuntime();
-      const { client } = harness;
       const { connection, events, finished } = await turnWithPermission(
         harness,
         'bypassPermissions'
       );
 
       await vi.waitFor(() =>
-        expect(client.postSessionIdPermissionsPermissionId).toHaveBeenCalledWith({
+        expect(harness.client.postSessionIdPermissionsPermissionId).toHaveBeenCalledWith({
           path: { id: OC_SESSION_A, permissionID: 'per_0001' },
           body: { response: 'once' },
+          signal: expect.any(AbortSignal),
         })
       );
 
@@ -653,16 +653,16 @@ describe('OpenCodeRuntime', () => {
       expect(events.some((e) => e.type === 'approval_required')).toBe(false);
     });
 
-    it('auto-approves edit permissions under acceptEdits but still asks for bash', async () => {
+    it('auto-approves edit permissions under acceptEdits', async () => {
       const harness = makeRuntime();
-      const { client } = harness;
 
       // Edit-type permission: auto-approved, suppressed.
       const editTurn = await turnWithPermission(harness, 'acceptEdits', 'edit');
       await vi.waitFor(() =>
-        expect(client.postSessionIdPermissionsPermissionId).toHaveBeenCalledWith({
+        expect(harness.client.postSessionIdPermissionsPermissionId).toHaveBeenCalledWith({
           path: { id: OC_SESSION_A, permissionID: 'per_0001' },
           body: { response: 'once' },
+          signal: expect.any(AbortSignal),
         })
       );
       finishTurn(editTurn.connection);
@@ -740,8 +740,7 @@ describe('OpenCodeRuntime', () => {
       const turnB = consume(runtime.sendMessage(sessionId, 'b', { cwd: DIRECTORY }));
       await vi.waitFor(() => expect(client.session.promptAsync).toHaveBeenCalledTimes(2));
 
-      // A permission arrives; both pipelines observe it (B's registration wins). Its call writes
-      // nothing, so where it runs doesn't matter here (the call's input isn't on this wire).
+      // A card without a tool link reaches both pipelines. B's registration wins.
       connection.push(
         globalEvent(
           DIRECTORY,
@@ -749,7 +748,6 @@ describe('OpenCodeRuntime', () => {
             permissionRequest(OC_SESSION_A, {
               id: 'per_0001',
               permission: 'bash',
-              callID: 'call_001',
               metadata: { command: 'ls' },
             })
           )
@@ -905,7 +903,7 @@ describe('OpenCodeRuntime', () => {
         expect(consumed.events.some((e) => e.type === 'background_task_started')).toBe(true)
       );
       // The child's own message and tool call come before its ask, as on the live wire.
-      pushToolCall(connection, DIRECTORY, OC_CHILD_SESSION, 'call_child', 'bash', 'msg_child');
+      pushToolCall(connection, DIRECTORY, OC_CHILD_SESSION, 'call_child', 'bash', 'msg_0001');
       connection.push(
         globalEvent(
           DIRECTORY,
@@ -1005,6 +1003,7 @@ describe('OpenCodeRuntime', () => {
     });
   });
 
+  const abortRequest = { path: { id: OC_SESSION_A }, signal: expect.any(AbortSignal) };
   describe('interrupt', () => {
     it('aborts the in-flight turn via session.abort and the turn ends with a quiet done', async () => {
       const harness = makeRuntime();
@@ -1019,11 +1018,9 @@ describe('OpenCodeRuntime', () => {
 
       // `acked`: the sidecar answered `true`, which is OpenCode confirming the
       // abort. It is the one non-claude runtime that can reach `acked` at all.
-      await expect(runtime.interruptQuery(sessionId)).resolves.toEqual({
-        outcome: 'acked',
-        runtime: 'opencode',
-      });
-      expect(client.session.abort).toHaveBeenCalledWith({ path: { id: OC_SESSION_A } });
+      const stop = await runtime.interruptQuery(sessionId);
+      expect(stop).toEqual({ outcome: 'acked', runtime: 'opencode' });
+      expect(client.session.abort).toHaveBeenCalledWith(abortRequest);
 
       // The wire then carries the abort shape — suppressed, quiet done.
       connection.push(globalEvent(DIRECTORY, sessionError(OC_SESSION_A, abortedError())));
@@ -1054,7 +1051,7 @@ describe('OpenCodeRuntime', () => {
         reason: 'runtime-declined',
         runtime: 'opencode',
       });
-      expect(client.session.abort).toHaveBeenCalledWith({ path: { id: OC_SESSION_A } });
+      expect(client.session.abort).toHaveBeenCalledWith(abortRequest);
 
       // And DorkOS ended nothing: the turn runs on and finishes on the
       // sidecar's own terms, which is what `unconfirmed` promises. A mapper
@@ -1903,15 +1900,12 @@ describe('OpenCodeRuntime', () => {
     it('finishes cancellation revocation before the next same-directory reconcile', async () => {
       const harness = makeRuntime();
       const principals = enableConnectorTools(harness);
-      let finishRevocation: (() => void) | undefined;
-      vi.mocked(principals.revoke).mockImplementationOnce(
-        () =>
-          new Promise<void>((resolve) => {
-            finishRevocation = resolve;
-          })
-      );
-      const promptSession = nextSessionId();
-      const compactSession = nextSessionId();
+      let finishRevocation!: () => void;
+      const revoked = new Promise<void>((resolve) => {
+        finishRevocation = resolve;
+      });
+      vi.mocked(principals.revoke).mockReturnValueOnce(revoked);
+      const [promptSession, compactSession] = [nextSessionId(), nextSessionId()];
       harness.runtime.ensureSession(compactSession, {
         permissionMode: 'default',
         cwd: DIRECTORY,
@@ -1922,6 +1916,10 @@ describe('OpenCodeRuntime', () => {
         harness.runtime.sendMessage(promptSession, 'hold the connector lease', { cwd: DIRECTORY })
       );
       const promptConnection = await openTurn(harness);
+      // A second chat in the same folder still has its own native session.
+      const second = { data: sessionInfo(OC_SESSION_B, DIRECTORY) };
+      harness.client.session.create.mockResolvedValueOnce(second);
+      harness.client.session.get.mockResolvedValueOnce(second);
       const compact = consume(
         harness.runtime.executeCommandIntent(compactSession, 'compact', { cwd: DIRECTORY })
       );
@@ -1933,7 +1931,7 @@ describe('OpenCodeRuntime', () => {
       );
       expect(harness.client.session.summarize).not.toHaveBeenCalled();
 
-      finishRevocation?.();
+      finishRevocation();
       await expect(interrupt).resolves.toEqual({ outcome: 'acked', runtime: 'opencode' });
       promptConnection.push(globalEvent(DIRECTORY, sessionError(OC_SESSION_A, abortedError())));
       promptConnection.push(globalEvent(DIRECTORY, sessionIdle(OC_SESSION_A)));
@@ -1949,8 +1947,8 @@ describe('OpenCodeRuntime', () => {
       const compactConnection = harness.source.latest();
       compactConnection.push(globalEvent(DIRECTORY, serverConnected()));
       await vi.waitFor(() => expect(harness.client.session.summarize).toHaveBeenCalledTimes(1));
-      compactConnection.push(globalEvent(DIRECTORY, sessionCompacted(OC_SESSION_A)));
-      compactConnection.push(globalEvent(DIRECTORY, sessionIdle(OC_SESSION_A)));
+      compactConnection.push(globalEvent(DIRECTORY, sessionCompacted(OC_SESSION_B)));
+      compactConnection.push(globalEvent(DIRECTORY, sessionIdle(OC_SESSION_B)));
       await compact.finished;
       expect(principals.revoke).toHaveBeenCalledWith('binding-1', 'turn_cancelled');
     });
@@ -1967,7 +1965,7 @@ describe('OpenCodeRuntime', () => {
         outcome: 'acked',
         runtime: 'opencode',
       });
-      expect(harness.client.session.abort).toHaveBeenCalledWith({ path: { id: OC_SESSION_A } });
+      expect(harness.client.session.abort).toHaveBeenCalledWith(abortRequest);
       firstConnection.push(globalEvent(DIRECTORY, sessionError(OC_SESSION_A, abortedError())));
       firstConnection.push(globalEvent(DIRECTORY, sessionIdle(OC_SESSION_A)));
       await first.finished;

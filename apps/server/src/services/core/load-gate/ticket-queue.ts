@@ -136,6 +136,14 @@ export type Ticket = z.infer<typeof TicketSchema> & {
  */
 export const isTicketId = (id: string): boolean => ID_PATTERN.test(id);
 
+/** A job waiting or running in the line, by the process that owns it. */
+export interface LineJob {
+  /** The owner's process id: a DorkOS server, or a `pnpm heavy` run. */
+  pid: number;
+  /** When it joined the line (ms since the epoch), or 0 once it runs: its whole wait is behind it. */
+  joinedAt: number;
+}
+
 /** What a caller says about the job it is queueing. Nothing here names an agent or a chat. */
 export interface TicketInfo {
   /** The program label the classifier gave, such as `pnpm` or `tsc`. Never command text. */
@@ -381,6 +389,15 @@ export class TicketQueue {
    */
   runningOwners(): number[] {
     return this.running().map((marker) => marker.pid);
+  }
+
+  /**
+   * Every job in the line. Waiting ones are read first: a job that takes its slot
+   * between the two reads is then named twice, never missed.
+   */
+  jobs(): LineJob[] {
+    const waiting = this.list().map(({ pid, createdAt }) => ({ pid, joinedAt: createdAt }));
+    return [...waiting, ...this.runningOwners().map((pid) => ({ pid, joinedAt: 0 }))];
   }
 
   /** When each running job took its slot (ms since the epoch), for the longest hold `turn.ts` shows. */

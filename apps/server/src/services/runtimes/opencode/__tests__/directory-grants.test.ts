@@ -17,11 +17,11 @@ import {
   enforceApprovals,
   PendingApprovalStore,
   type ApprovalGateDeps,
+  type ApprovalRouting,
 } from '../messaging/approvals.js';
 import type { OpenCodeClientProvider } from '../sessions/session-mapper.js';
 import type { OpenCodeSessionRegistry } from '../sessions/session-registry.js';
 import { mapPermissionAsked } from '../events/session-event-mapper.js';
-import { logger } from '../../../../lib/logger.js';
 
 let base: string;
 let worktree: string;
@@ -175,7 +175,8 @@ describe('enforceApprovals with folder grants', () => {
   async function run(
     permissionMode: string,
     ask: Pick<ApprovalEvent, 'toolName' | 'input'>,
-    turnGrants: DirectoryGrant[] | undefined
+    turnGrants: DirectoryGrant[] | undefined,
+    automaticReply?: ApprovalRouting['automaticReply']
   ): Promise<StreamEvent[]> {
     const gate = deps(permissionMode);
     const out: StreamEvent[] = [];
@@ -188,6 +189,7 @@ describe('enforceApprovals with folder grants', () => {
         directory: '/agents/ana',
         permissions: { pendingPermissionSessions: new Map() } as never,
         ...(turnGrants ? { grants: turnGrants } : {}),
+        ...(automaticReply ? { automaticReply } : {}),
       },
       asked(ask)
     )) {
@@ -223,19 +225,30 @@ describe('enforceApprovals with folder grants', () => {
     expect(out.map((event) => event.type)).toEqual(['approval_required']);
   });
 
-  it('forwards a refusal it could not deliver to the person, never to bypass', async () => {
-    respond.mockRejectedValueOnce(new Error('sidecar gone'));
-    const warn = vi.spyOn(logger, 'warn').mockImplementation(() => logger);
-    const out = await run('bypassPermissions', editAsk(path.join(repo, 'README.md')), grants);
-
-    expect(respond).toHaveBeenCalledTimes(1);
-    expect(out.map((event) => event.type)).toEqual(['approval_required']);
-    expect(warn).toHaveBeenCalledWith(
-      expect.stringContaining('folder-grant answer failed'),
-      expect.anything()
-    );
-    warn.mockRestore();
-  });
+  it.each(['allow', 'deny'] as const)(
+    'never retries or offers a card for a lost %s',
+    async (decision) => {
+      respond.mockRejectedValueOnce(new Error('sidecar gone'));
+      const ask =
+        decision === 'deny'
+          ? editAsk(path.join(repo, 'README.md'))
+          : externalAsk(path.join(worktree, 'a.ts'));
+      const stop = vi.fn(async () => ({ outcome: 'acked', runtime: 'opencode' }) as const);
+      const events = await run('bypassPermissions', ask, grants, {
+        client: await provider.getClient('/agents/ana'),
+        ownsSession: () => true,
+        stop,
+      });
+      expect(events).toMatchObject([
+        { type: 'error', data: { code: 'permission_reply_unconfirmed' } },
+      ]);
+      expect(stop).toHaveBeenCalledTimes(1);
+      expect(respond).toHaveBeenCalledTimes(1);
+      expect(respond).toHaveBeenCalledWith(
+        expect.objectContaining({ body: { response: decision === 'deny' ? 'reject' : 'once' } })
+      );
+    }
+  );
 });
 
 // Power flows downstream, never up (spec `trusted-by-default-flip` §4): the

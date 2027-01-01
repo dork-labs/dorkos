@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { Camera, File as FileIcon, Image, Paperclip } from 'lucide-react';
-import { isDesktopShell } from '@/layers/shared/lib';
+import { cn, isDesktopShell } from '@/layers/shared/lib';
 import { useIsTouchOnly } from '@/layers/shared/model';
 import {
   ResponsiveDropdownMenu,
@@ -11,6 +11,7 @@ import {
   TooltipContent,
   TooltipProvider,
   TooltipTrigger,
+  TOUCH_HIT_AREA,
 } from '@/layers/shared/ui';
 import { canOpenLiveCamera, openCamera, stopCamera } from './camera-capture';
 import { useCameraPresent } from './use-camera-present';
@@ -141,7 +142,10 @@ export function AttachMenu({ onAttach }: AttachMenuProps) {
               <ResponsiveDropdownMenuTrigger asChild>
                 <button
                   type="button"
-                  className="focus-ring text-muted-foreground hover:text-foreground flex shrink-0 items-center justify-center rounded-md px-1.5 py-1 transition-colors disabled:opacity-50"
+                  className={cn(
+                    TOUCH_HIT_AREA,
+                    'focus-ring text-muted-foreground hover:text-foreground flex shrink-0 items-center justify-center rounded-md px-1.5 py-1 transition-colors disabled:opacity-50'
+                  )}
                   aria-label="Attach file"
                   aria-haspopup="menu"
                 >

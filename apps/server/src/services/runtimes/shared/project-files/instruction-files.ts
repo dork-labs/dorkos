@@ -20,6 +20,8 @@
  * @module services/runtimes/shared/project-files/instruction-files
  */
 import { closeSync, constants, fstatSync, lstatSync, openSync, readSync } from 'node:fs';
+import path from 'node:path';
+import { isSameOrInside } from '@dorkos/shared/directory-grants';
 
 /**
  * How much project instruction text one prompt carries, headers included.
@@ -40,27 +42,50 @@ export const TRIMMED_MARKER =
 /** Open flags: read only, never follow a symlink, never wait on a FIFO. */
 const OPEN_FLAGS = constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0);
 
+// O_NOFOLLOW covers only the final name. Check the project-controlled
+// directories too, including .claude. Leave aliases above the root (such as
+// macOS /var) alone. Claude also reads direct files in the home's ancestors.
+function regularInstruction(file: string, root: string) {
+  const parent = path.dirname(file);
+  if (isSameOrInside(parent, root)) {
+    let dir = root;
+    if (!lstatSync(dir).isDirectory()) return;
+    for (const name of path.relative(root, parent).split(path.sep)) {
+      if (!name) continue;
+      dir = path.join(dir, name);
+      if (!lstatSync(dir).isDirectory()) return;
+    }
+  } else if (!isSameOrInside(root, parent)) return;
+  const stat = lstatSync(file, { bigint: true });
+  return stat.isFile() ? stat : undefined;
+}
+
 /**
  * Up to `maxChars` of a regular file's text, and whether there was more; or
  * `undefined` when it is absent, unreadable, a symlink, or not a regular file.
  *
  * @param file - The path to read.
  * @param maxChars - The most text to return.
+ * @param root - The project root or registered agent home.
  * @internal Exported for testing.
  */
 export function readInstructionFile(
   file: string,
-  maxChars: number
+  maxChars: number,
+  root: string
 ): { text: string; more: boolean } | undefined {
   let fd: number | undefined;
   try {
-    // Where the platform has no O_NOFOLLOW (Windows), ask about the link first.
-    if (constants.O_NOFOLLOW === undefined && lstatSync(file).isSymbolicLink()) return undefined;
+    const before = regularInstruction(file, root);
+    if (!before) return;
     fd = openSync(file, OPEN_FLAGS);
-    const stat = fstatSync(fd);
-    if (!stat.isFile()) return undefined;
+    const stat = fstatSync(fd, { bigint: true });
+    // Read only when both path checks identify the file we actually opened.
+    if (!stat.isFile() || before.dev !== stat.dev || before.ino !== stat.ino) return;
+    const after = regularInstruction(file, root);
+    if (!after || after.dev !== stat.dev || after.ino !== stat.ino) return;
     // A UTF-8 character is at most 4 bytes; read one past the limit to know there is more.
-    const buffer = Buffer.alloc(Math.min(stat.size, maxChars * 4 + 4));
+    const buffer = Buffer.alloc(Math.min(Number(stat.size), maxChars * 4 + 4));
     const read = readSync(fd, buffer, 0, buffer.length, 0);
     const whole = buffer.subarray(0, read).toString('utf8');
     const more = whole.length > maxChars || read < stat.size;
@@ -78,15 +103,16 @@ export function readInstructionFile(
  * over; `undefined` when none has any text.
  *
  * @param files - The files to read, outermost first.
+ * @param root - The project root or registered agent home.
  */
-export function joinInstructionFiles(files: readonly string[]): string | undefined {
+export function joinInstructionFiles(files: readonly string[], root: string): string | undefined {
   const parts: string[] = [];
   let left = INSTRUCTION_BUDGET_CHARS;
   let trimmed = false;
   for (const file of files) {
     const header = `Contents of ${file}:\n\n`;
     const room = left - header.length - (parts.length > 0 ? 2 : 0);
-    const found = readInstructionFile(file, Math.max(room, 0));
+    const found = readInstructionFile(file, Math.max(room, 0), root);
     if (found === undefined) continue;
     if (room <= 0 || found.text.trim() === '') {
       // Out of room for a file that has text: that is a cut too.

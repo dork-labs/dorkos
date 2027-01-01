@@ -13,7 +13,8 @@
  * @module services/core/prompts/team-write-turn-yes
  */
 import { WHOLE_TURN_YES_NOTE } from '@dorkos/shared/approval-schemas';
-import { turnKeyOf, turnMomentOf } from './turn-facts.js';
+import { HandedOnCalls } from './handed-on-calls.js';
+import { turnMomentOf } from './turn-facts.js';
 
 /** How many entries each record keeps, oldest dropped first: a dropped one asks again. */
 const MEMORY = 10_000;
@@ -42,8 +43,8 @@ const yeses = new Set<string>();
 /** Card's approval id → the `<stretch>|<connection>` it was raised in, and what its yes covers. */
 const askedCards = new Map<string, { readonly key: string; readonly covers: CoveredTurn }>();
 
-/** Turn → the binding digests a runtime's gate handed on, and how many of each have not run yet. */
-const handedOn = new Map<string, Map<string, number>>();
+/** Calls a runtime's gate handed on under the team-writes rule. */
+const handedOn = new HandedOnCalls();
 
 function keyOf(chat: string | undefined, connectionId: string): string | undefined {
   const moment = chat === undefined ? undefined : turnMomentOf(chat);
@@ -113,40 +114,27 @@ export function takeWholeTurnYes(
  * @param chat - The chat the call runs in.
  */
 export function noteHandedOn(digest: string, chat: string | undefined): void {
-  const turn = chat === undefined ? undefined : turnKeyOf(chat);
-  if (turn === undefined) return;
-  const waiting = handedOn.get(turn) ?? new Map<string, number>();
-  handedOn.set(turn, waiting.set(digest, (waiting.get(digest) ?? 0) + 1));
-  if (handedOn.size > MEMORY) handedOn.delete(handedOn.keys().next().value!);
+  handedOn.note(digest, chat);
 }
 
 /**
- * Whether a runtime's own gate handed on a call of this turn that has not run yet. Any one counts,
- * not only this call's own binding, so a call whose binding changed on the way still asks.
+ * Whether a runtime's own gate handed on a call of this turn that has not run yet
+ * ({@link HandedOnCalls.any}).
  *
  * @param chat - The chat the call runs in.
  */
 export function wasHandedOn(chat: string | undefined): boolean {
-  const turn = chat === undefined ? undefined : turnKeyOf(chat);
-  return turn !== undefined && (handedOn.get(turn)?.size ?? 0) > 0;
+  return handedOn.any(chat);
 }
 
 /**
- * Drop a handed-on call as it runs: DorkOS's gate has decided it. Only its own note goes. A call
- * whose binding changed on the way leaves its note, so the turn's later ones ask: dropping another
- * call's note instead would let that one run unasked.
+ * Drop a handed-on call as it runs: DorkOS's gate has decided it.
  *
  * @param digest - The call's binding digest.
  * @param chat - The chat the call runs in.
  */
 export function settleHandedOn(digest: string, chat: string | undefined): void {
-  const turn = chat === undefined ? undefined : turnKeyOf(chat);
-  const waiting = turn === undefined ? undefined : handedOn.get(turn);
-  const count = waiting?.get(digest);
-  if (turn === undefined || !waiting || count === undefined) return;
-  if (count > 1) waiting.set(digest, count - 1);
-  else waiting.delete(digest);
-  if (waiting.size === 0) handedOn.delete(turn);
+  handedOn.settle(digest, chat);
 }
 
 /**

@@ -319,6 +319,23 @@ export class DoeTurnEvents {
   }
 }
 
+/** The notice a chat gets when DorkOS's pick stands in for a model credits do not serve. */
+export function substitutionNotice(
+  replaced: { from: string; fromName: string; toName: string },
+  to: string
+): StreamEvent {
+  return {
+    type: 'model_substituted',
+    data: {
+      from: replaced.from,
+      fromName: replaced.fromName,
+      to,
+      toName: replaced.toName,
+      reason: 'credits-not-covered',
+    },
+  };
+}
+
 /** Shared auth/model wording with raw backend details retained behind the disclosure. */
 export function doeErrorEvent(error: unknown): StreamEvent {
   const message = error instanceof Error ? error.message : String(error);

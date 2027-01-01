@@ -195,7 +195,7 @@ export function QueuePanel({
       animate="animate"
       exit="exit"
       transition={COLLAPSE_TRANSITION}
-      className="relative mb-1.5 overflow-hidden"
+      className="relative mb-0.5 overflow-hidden md:mb-1.5"
     >
       {/* The count alone never said the one thing a person waiting actually
           wants to know — when these go out. On a phone, a queue with another
@@ -211,7 +211,9 @@ export function QueuePanel({
       <div
         ref={listRef}
         onScroll={measureMoreBelow}
-        className="max-h-[40vh] space-y-0.5 overflow-y-auto"
+        // On a phone 4px of the gap under the list sits inside it: the list clips,
+        // and the last row's 44px tap areas reach that far below the row.
+        className="max-h-[40vh] space-y-0.5 overflow-y-auto pb-1 md:pb-0"
       >
         <AnimatePresence mode="popLayout">
           {queue.map((item, i) => (

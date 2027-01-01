@@ -54,6 +54,7 @@ it('asks before editing for one send and restores the live chat mode on the next
   await vi.waitFor(() =>
     expect(reply).toHaveBeenCalledWith({
       path: { id: nativeId, permissionID: 'next-edit' },
+      signal: expect.any(AbortSignal),
       body: { response: 'once' },
     })
   );

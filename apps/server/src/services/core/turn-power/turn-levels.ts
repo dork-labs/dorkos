@@ -77,6 +77,7 @@ import { noteCarriedStart } from './carried-sources.js';
 /** The room turn's outside-words note travels with its level; a room runner sets both here. */
 export { noteRoomTurnWords } from './outside-words.js';
 export { turnSerialOf } from './turn-serials.js';
+export { hasMarks, parseStoredMarks, type TurnMarks } from './turn-marks.js';
 export { chainOriginOf, liveChainOriginOf, originHandedOn } from './turn-start-marks.js';
 export { noteChatMinted, noteMessageOrigin, noteRoomChainOrigin } from './turn-start-marks.js';
 export { noteCarryJoinedTurn, noteWordsWithoutSource } from './turn-start-marks.js';

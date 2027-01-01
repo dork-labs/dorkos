@@ -221,23 +221,36 @@ async function waitForHealth(
   baseUrl: string,
   opts: { timeoutMs: number; exited: Promise<ServerExit>; signal?: AbortSignal }
 ): Promise<ServerExit | undefined> {
-  const deadline = Date.now() + opts.timeoutMs;
+  // A listening server can accept the connection and never send headers.
+  // Bound both the request and the delay between attempts with the same clock.
+  const deadline = performance.now() + opts.timeoutMs;
+  const stop = new AbortController();
+  const signal = opts.signal ? AbortSignal.any([opts.signal, stop.signal]) : stop.signal;
+  const timer = setTimeout(() => stop.abort(), opts.timeoutMs);
   let crashed: ServerExit | undefined;
   void opts.exited.then((exit) => {
+    if (signal.aborted) return;
     crashed = exit;
+    stop.abort();
   });
 
-  while (Date.now() < deadline) {
-    opts.signal?.throwIfAborted();
-    if (crashed) return crashed;
-    try {
-      const res = await fetch(`${baseUrl}/api/health`, { signal: opts.signal });
-      if (res.status === 200) return;
-    } catch {
-      // Not listening yet — keep polling until the deadline.
+  try {
+    while (!signal.aborted && performance.now() < deadline) {
+      // A refused connection is expected until the server starts listening.
+      const res = await fetch(`${baseUrl}/api/health`, { signal }).catch(() => undefined);
+      void res?.body?.cancel().catch(() => {});
+      if (signal.aborted || performance.now() >= deadline) break;
+      if (res?.status === 200) return;
+      await delay(HEALTH_POLL_INTERVAL_MS, undefined, { signal });
     }
-    await delay(HEALTH_POLL_INTERVAL_MS, undefined, { signal: opts.signal });
+  } catch (error) {
+    if (!signal.aborted) throw error;
+  } finally {
+    clearTimeout(timer);
+    stop.abort();
   }
+  opts.signal?.throwIfAborted();
+  if (crashed) return crashed;
   throw new Error(`Harness server did not become healthy within ${opts.timeoutMs}ms at ${baseUrl}`);
 }
 

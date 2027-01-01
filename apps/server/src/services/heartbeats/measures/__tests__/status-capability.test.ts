@@ -4,10 +4,17 @@
  * message or which chat a beat ran in, and a stranger's turn reads nothing.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { createTestDb } from '@dorkos/test-utils/db';
 import { noopLogger } from '@dorkos/shared/logger';
 import type { HeartbeatStatus } from '@dorkos/shared/heartbeat-schemas';
 import type { CapabilityDeps, CapabilityHandlerContext } from '../../../core/capabilities/index.js';
 import type { AgentIdentity } from '../../../core/agent-identity/agent-identity-service.js';
+import {
+  addEverOutside,
+  everOutsideOf,
+  setEverOutsideDb,
+} from '../../../core/turn-power/mark-record/ever-outside.js';
+import { heartbeatTurnMarks } from '../../../../startup/steps/capability-wiring/heartbeat-turn-marks.js';
 import { heartbeatDomain } from '../../heartbeat-capabilities.js';
 import { computeMeasures } from '../measures.js';
 import { BEAT_SUMMARY_LEFT_OUT, setHeartbeatStatusReader } from '../status-capability.js';
@@ -91,11 +98,17 @@ function install(): void {
   setHeartbeatStatusReader({
     status,
     agentIdForPath: (path) => (path === juno.agentPath ? 'agent-juno' : undefined),
+    recordBeatsRead: (caller, ids) =>
+      heartbeatTurnMarks.recordReadChats(
+        caller,
+        ids.map((id) => `chat-of-${id}`)
+      ),
   });
 }
 
 afterEach(() => {
   setHeartbeatStatusReader(undefined);
+  setEverOutsideDb(undefined);
   status.mockClear();
 });
 
@@ -152,6 +165,24 @@ describe('heartbeat_status', () => {
     const result = await call({ beats: 50 }, { identity: juno });
     expect(status).toHaveBeenCalledWith('agent-juno', 7);
     expect(result.lastBeats).toHaveLength(30);
+  });
+
+  it('adds the records of the beats it lists, and only those, to the reader’s', async () => {
+    install();
+    setEverOutsideDb(createTestDb());
+    const page = { kind: 'web', host: 'example.com' } as const;
+    addEverOutside('chat-of-b1', [page]);
+    const reads = async (sessionId: string, input: object, narrowedReads?: true) => {
+      await call(
+        { agentId: 'agent-otto', ...input },
+        { identity: juno, sessionId, ...(narrowedReads ? { narrowedReads } : {}) }
+      );
+      return everOutsideOf(sessionId);
+    };
+    expect(await reads('reader-1', { beats: 2 })).toEqual([page]);
+    expect(await reads('reader-2', { beats: 1 })).toEqual([]);
+    // The summaries are left out here, so there is nothing to record.
+    expect(await reads('reader-3', { beats: 2 }, true)).toEqual([]);
   });
 
   it('refuses plainly when it cannot answer', async () => {

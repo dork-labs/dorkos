@@ -77,6 +77,8 @@ export interface DoeRuntimeOptions {
   inference?: () => DoeInferenceConfig | null;
   /** Owner-registered named choices, separate from the machine default. */
   profiles?: typeof readProfiles;
+  /** Capture a link check without exposing credentials to the turn. */
+  captureCreditsLink?: () => (() => boolean) | null;
   resolveModel?: (config: DoeInferenceConfig) => Promise<ModelDescriptor>;
   /** How a chat on credits with nothing configured picks its model (DorkOS picks). */
   chooseCreditsInference?: typeof chooseDoeCreditsInference;
@@ -470,7 +472,7 @@ export class DoeRuntime extends DoeSessionRuntime implements AgentRuntime {
     return agentRunsOnCredits(this, { id: manifest?.id, account: manifest?.account }, false);
   }
 
-  /** An unlink cancels only turns whose frozen payer is DorkOS credits. */
+  /** An unlink cancels credits turns, including those still choosing a model. */
   stopCreditsTurns(): void {
     for (const turn of this.active.values())
       if (turn.credits) {

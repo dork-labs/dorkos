@@ -171,7 +171,7 @@ export function AccessEditor({
                 onValueChange={(next) => setLevel(next as CardAccessLevel)}
               >
                 {levels.map((option) => (
-                  <SegmentedControlItem key={option} value={option} className="min-h-9">
+                  <SegmentedControlItem key={option} value={option} className="min-h-10 md:min-h-9">
                     {LEVEL_LABELS[option]}
                   </SegmentedControlItem>
                 ))}

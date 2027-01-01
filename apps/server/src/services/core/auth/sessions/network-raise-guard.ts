@@ -24,8 +24,11 @@ import {
   type DeclaredModes,
 } from '@dorkos/shared/permission-semantics';
 import {
+  isAppRowEntry,
   presetTableFor,
+  SKIP_WAIT_ID,
   type AgentPermissionsResponse,
+  type AppRows,
   type PermissionPreset,
   type PermissionState,
   type PermissionsResponse,
@@ -94,11 +97,27 @@ export interface PermissionPatchInput {
 
 type AreaView = Pick<PermissionsResponse['areas'][number], 'id' | 'resolved' | 'actions'>;
 
+/**
+ * Whether a choice on a connected-app row could let anything more happen. Blocked never does. Ask
+ * does where any app's row of that kind is Blocked, because one choice can come before another.
+ */
+function appRowRaises(id: string, next: PermissionState | null, apps: AppRows | undefined) {
+  if (next === 'blocked') return false;
+  if (next !== 'ask' || !apps) return true;
+  if (id === SKIP_WAIT_ID) return false;
+  const rows = [...apps.every, ...apps.accounts.flatMap((account) => account.rows)];
+  const kind = rows.find((row) => row.id === id)?.kind;
+  return rows.some(
+    (row) => row.kind === kind && (row.shows === 'blocked' || row.everyone === 'blocked')
+  );
+}
+
 /** Every area and action key a patch names that would end up looser. */
 function patchRaises(
   patch: PermissionPatchInput,
   areas: readonly AreaView[],
-  afterRemoved: (areaId: string) => PermissionState | undefined
+  afterRemoved: (areaId: string) => PermissionState | undefined,
+  apps: AppRows | undefined
 ): boolean {
   // Bringing agents along clears their own settings, which can be stricter.
   if ((patch.applyToAgents?.length ?? 0) > 0) return true;
@@ -109,6 +128,10 @@ function patchRaises(
   }
   const actions = areas.flatMap((area) => area.actions);
   for (const [id, next] of Object.entries(patch.actions ?? {})) {
+    if (isAppRowEntry(id)) {
+      if (appRowRaises(id, next, apps)) return true;
+      continue;
+    }
     const action = actions.find((entry) => entry.id === id);
     // Removing an action's own setting falls back to a level read elsewhere.
     if (!action || next === null) return true;
@@ -125,13 +148,14 @@ function patchRaises(
  */
 export function defaultsPatchRaises(
   patch: PermissionPatchInput,
-  overview: Pick<PermissionsResponse, 'areas' | 'preset'>
+  overview: Pick<PermissionsResponse, 'areas' | 'preset' | 'apps'>
 ): boolean {
   const table = presetTableFor(overview.preset);
   return patchRaises(
     patch,
     overview.areas,
-    (id) => (table.areas as Record<string, PermissionState>)[id]
+    (id) => (table.areas as Record<string, PermissionState>)[id],
+    overview.apps
   );
 }
 
@@ -143,7 +167,7 @@ export function defaultsPatchRaises(
  */
 export function agentPatchRaises(
   patch: PermissionPatchInput,
-  agent: Pick<AgentPermissionsResponse, 'areas' | 'filesAndCommands'>
+  agent: Pick<AgentPermissionsResponse, 'areas' | 'filesAndCommands' | 'apps'>
 ): boolean {
   if (patch.filesAndCommands !== undefined) {
     const files = agent.filesAndCommands;
@@ -153,7 +177,8 @@ export function agentPatchRaises(
   return patchRaises(
     patch,
     agent.areas,
-    (id) => agent.areas.find((area) => area.id === id)?.inherited.state
+    (id) => agent.areas.find((area) => area.id === id)?.inherited.state,
+    agent.apps
   );
 }
 
@@ -189,6 +214,8 @@ export function presetRaises(
   const actions = overview.areas.flatMap((area) => area.actions);
   for (const [id, own] of Object.entries(overview.defaults.actions)) {
     if (kept(own as PermissionState)) continue;
+    // A row's Allowed goes back to today's rules, which are never looser.
+    if (isAppRowEntry(id) && own === 'allowed') continue;
     // A dropped action setting falls back to a level read elsewhere: a raise unless it was Allowed.
     if (actions.find((entry) => entry.id === id)?.resolved.state !== 'allowed') return true;
   }

@@ -1,31 +1,33 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { inject } from 'vitest';
 import { composeOpenCodeSidecarOwnership } from '../../../../startup/runtimes/opencode-sidecar.js';
 import { prepareFreeLocalRun, type LiveMode } from './free-local/free-local-run.js';
+import { createLiveManagerCustody } from './pinned-manager-custody.js';
 
-/**
- * The `opencode` binary a live run should boot.
- *
- * `DORKOS_OPENCODE_BINARY` wins, then the DorkOS-provisioned install under the
- * operator's real `~/.dork` (which is where `Settings → Runtimes → OpenCode`
- * puts it, and it is NOT on `PATH`), then a plain `opencode` for a machine that
- * installed one itself. `resolveDorkHome()` is deliberately not consulted: under
- * vitest it answers `<cwd>/.temp/.dork`, which never holds a provisioned copy.
- */
-function resolveLiveBinary(): string {
-  const override = process.env.DORKOS_OPENCODE_BINARY;
-  if (override) return override;
+/** Select an installed CLI before the manager checks the configured file. */
+export function resolveLiveBinary(home: string, override?: string): string {
+  const windows = process.platform === 'win32';
   const provisioned = path.join(
-    os.homedir(),
+    home,
     '.dork',
     'runtimes',
     'opencode',
     'node_modules',
     '.bin',
-    process.platform === 'win32' ? 'opencode.cmd' : 'opencode'
+    windows ? 'opencode.cmd' : 'opencode'
   );
-  return fs.existsSync(provisioned) ? provisioned : 'opencode';
+  if (windows) return override || (fs.existsSync(provisioned) ? provisioned : 'opencode');
+  const selected = override || provisioned;
+  // A bare command fails the manager's configured-file check. Never check a
+  // name in the worktree and then execute a different file found on PATH.
+  if (!path.isAbsolute(selected) || !fs.existsSync(selected)) {
+    throw new Error(
+      'Set DORKOS_OPENCODE_BINARY to the absolute path of the installed OpenCode CLI.'
+    );
+  }
+  return selected;
 }
 
 /**
@@ -40,10 +42,27 @@ function resolveLiveBinary(): string {
  *
  * @param mode - The existing live-mode decision made by the conformance suite.
  * @param paidModel - The model pin used only by the paid smoke.
- * @returns The shared manager and the temporary home to remove after shutdown.
+ * @returns The shared manager and the shutdown that confirms ownership before removing its home.
  */
 export async function prepareLiveSidecar(mode: LiveMode, paidModel: string) {
+  if (!mode.live) throw new Error('OpenCode live conformance was not requested');
+  if (
+    process.platform === 'darwin' &&
+    (!process.env.DORKOS_TEST_CUSTODY_DARWIN_OBSERVER_DIR ||
+      !process.env.DORKOS_TEST_CUSTODY_DARWIN_OBSERVER_MANIFEST_SHA256)
+  )
+    throw new Error('Prepare the macOS observer first. See contributing/paid-paths.md.');
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'dorkos-opencode-live-home-'));
+  try {
+    return await configureLiveSidecar(home, mode, paidModel);
+  } catch (error) {
+    // No manager has been handed out, so no native start is possible yet.
+    fs.rmSync(home, { recursive: true, force: true });
+    throw error;
+  }
+}
+
+async function configureLiveSidecar(home: string, mode: LiveMode, paidModel: string) {
   fs.mkdirSync(path.join(home, '.dork'), { recursive: true });
   const dorkHome = path.join(home, '.dork');
   fs.writeFileSync(
@@ -56,7 +75,7 @@ export async function prepareLiveSidecar(mode: LiveMode, paidModel: string) {
         default: 'opencode',
         opencode: {
           enabled: true,
-          binaryPath: resolveLiveBinary(),
+          binaryPath: resolveLiveBinary(os.homedir(), process.env.DORKOS_OPENCODE_BINARY),
           port: 0,
           provider: mode.paid ? 'openrouter' : null,
           baseURL: null,
@@ -79,8 +98,29 @@ export async function prepareLiveSidecar(mode: LiveMode, paidModel: string) {
     process.env.OPENCODE_CONFIG = configFile;
   }
   const { OpenCodeServerManager } = await import('../server-manager.js');
-  // On POSIX the host owner observes worker loss. Configured Windows binaries
-  // still use the direct launch path. This port cannot observe the test runner.
-  const custody = composeOpenCodeSidecarOwnership(dorkHome);
-  return { home, manager: new OpenCodeServerManager({ custody }) };
+  const suite = new AbortController();
+  // A POSIX run must bind to Vitest main as well as this worker. Configured
+  // Windows binaries keep the existing host path until that backend is proved.
+  const owned =
+    process.platform === 'linux' || process.platform === 'darwin'
+      ? createLiveManagerCustody(inject('openCodeCustody'), suite.signal)
+      : undefined;
+  const custody = owned ? owned.port : composeOpenCodeSidecarOwnership(dorkHome);
+  const manager = new OpenCodeServerManager({ custody });
+  return {
+    manager,
+    async shutdown() {
+      try {
+        await manager.shutdown();
+        const report = owned?.report();
+        if (report?.retain || report?.failures.length)
+          throw new Error(
+            'OpenCode live sidecar cleanup could not be verified. Temporary folders retained.'
+          );
+        fs.rmSync(home, { recursive: true, force: true });
+      } finally {
+        suite.abort();
+      }
+    },
+  };
 }
