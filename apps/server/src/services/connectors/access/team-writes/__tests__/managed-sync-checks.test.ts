@@ -113,7 +113,7 @@ describe('DorkOS’s own checks on a DorkOS account', () => {
     );
     deps = { authorization: h.linearQuery, broker };
     quiet = quietSyncChecks(
-      { ...deps, db: h.db, activity: new ActivityService(h.db) },
+      { authorization: h.linearQuery, broker, db: h.db, activity: new ActivityService(h.db) },
       { gapMs: 0, retryWaitsMs: [] }
     );
   });
