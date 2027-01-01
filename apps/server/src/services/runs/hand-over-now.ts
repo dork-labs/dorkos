@@ -221,6 +221,7 @@ async function letGoNow(
   // A run that belongs to another computer is never handed to this Mac's face (W15).
   const elsewhere = leaveToRemote(deps.remote, deps.starts, run);
   if (elsewhere.kind === 'waits') return waiting(elsewhere.wait);
+  if (elsewhere.kind === 'ended') return { kind: 'refused', runId, reason: 'chat_not_reachable' };
   if (elsewhere.kind === 'sent_on') return waiting();
   const computer = deps.computer();
   if (!computer) return waiting();

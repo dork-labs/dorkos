@@ -7,6 +7,13 @@
  */
 import { TERMINAL_TURN_EFFECT_STATES, type TurnEffectRow } from '@dorkos/db';
 
+/**
+ * How long a notice to a person may still be told (§6.2). Kept here, not with
+ * its handler: the notification registry reads the notices as it loads, and
+ * the handler loads the registry.
+ */
+export const NOTIFY_PERSON_NOT_AFTER_MS = 24 * 60 * 60 * 1000;
+
 /** A kind of follow-up work (§6.2). */
 export type EffectKind = TurnEffectRow['kind'];
 

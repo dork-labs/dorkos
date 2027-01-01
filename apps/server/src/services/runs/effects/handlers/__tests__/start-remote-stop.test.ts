@@ -93,8 +93,9 @@ function depsOver(face: RemoteComputerFace): StartTurnDeps {
       computerOfHost: () => 'c1',
       agentOfChat: () => undefined,
       bindings,
+      agentOfStart: (_request: unknown, agentId: string) => ({ agentId, path: '/a', onChat: true }),
+      saveFirstStart: () => true,
       refusalOf: () => null,
-      bindRuntime: () => {},
       runtimeTypeOf: () => 'claude-code',
       homeOnComputer: () => '/computer/agents/agent-1',
       stateOf: () => ({

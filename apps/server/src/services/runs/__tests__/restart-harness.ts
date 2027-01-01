@@ -58,6 +58,7 @@ import {
 import { RUN_LEASE_MS, type RunStore, type TurnRun } from '../run-store.js';
 import { EFFECT_LEASE_MS } from '../effects/worker.js';
 import type { BootFacts, RunRecoveryDeps } from '../recovery/run-recovery.js';
+import type { RemoteStartDeps } from '../effects/handlers/start-remote.js';
 // Hands the computer a room seat's required launch, as each boot does.
 import '../../rooms/reseat/required-launch-store.js';
 
@@ -204,6 +205,7 @@ export function kill(): void {
  * @param opts.recover - False to leave recovery to the launch gate and the worker.
  * @param opts.recovery - What recovery reads, beside the runtimes' own declarations.
  * @param opts.callerRevoked - Whether a run's sender may no longer send, as startup answers it.
+ * @param opts.remote - Where chats and agents are, when some are on another computer.
  */
 export function boot(
   facts: BootFacts = {},
@@ -211,6 +213,7 @@ export function boot(
     recover?: boolean;
     recovery?: Pick<RunRecoveryDeps, 'settledElsewhere' | 'startsAgain'>;
     callerRevoked?: (run: TurnRun) => boolean;
+    remote?: RemoteStartDeps;
   } = {}
 ): RunRecord {
   h.boots += 1;
@@ -221,6 +224,7 @@ export function boot(
     agentHome: () => (id) => (id === AGENT.id ? AGENT.home : undefined),
     admission: { admission: { pausedAgent: () => undefined, machineFull: () => false } },
     ...(opts.callerRevoked ? { callerRevoked: opts.callerRevoked } : {}),
+    ...(opts.remote ? { remote: opts.remote } : {}),
     // As startup passes it: each runtime's own declaration, read per runtime.
     recovery: {
       capabilitiesOf: (type) =>

@@ -30,8 +30,9 @@ function remoteWith(placedOn: string | null, here = false): RemoteStartDeps {
     computerOfHost: () => 'c1',
     agentOfChat: () => undefined,
     bindings: { bind: () => true },
+    agentOfStart: (_request: unknown, agentId: string) => ({ agentId, path: '/a', onChat: true }),
+    saveFirstStart: () => true,
     refusalOf: () => null,
-    bindRuntime: () => undefined,
     runtimeTypeOf: () => 'claude-code',
     homeOnComputer: () => '/computer/agents/agent-1',
     stateOf: () => ({ present: false, agreed: [], bootId: null, outboxFull: false }),
@@ -46,6 +47,7 @@ function remoteWith(placedOn: string | null, here = false): RemoteStartDeps {
     noteNoLease: () => undefined,
     queue: new RemoteChatQueue(db),
     stopRun: async () => undefined,
+    untoldAnswers: { spendUnused: () => false, record: () => {} },
     sendLateStop: async () => {},
   };
 }
@@ -78,7 +80,7 @@ function recordWith(remote: RemoteStartDeps) {
 }
 
 describe('leaveToRemote', () => {
-  it('leaves a run of an unplaced agent here, and holds a placed one back from this Mac', () => {
+  it('leaves a run of an unplaced agent here, and never gives a placed one to this Mac', () => {
     const rec = recordWith(remoteWith(null));
     const run = rec.store.create({
       chatKey: 'chat-1',
@@ -90,10 +92,9 @@ describe('leaveToRemote', () => {
     expect(leaveToRemote(remoteWith(null), rec.starts, run)).toEqual({ kind: 'here' });
     expect(leaveToRemote(remoteWith('c1'), rec.starts, run)).toEqual({ kind: 'sent_on' });
     expect(leaveToRemote(remoteWith('c1', true), rec.starts, run)).toEqual({
-      kind: 'waits',
-      wait: 'bound_elsewhere',
+      kind: 'ended',
     });
-    expect(rec.store.get(run.id)?.waitReason).toBe('bound_elsewhere');
+    expect(rec.store.get(run.id)?.endingDetail.cancelledBecause).toBe('chat_left_behind');
   });
 
   it('refuses a prepared launch for an agent on another computer before anything is saved', () => {

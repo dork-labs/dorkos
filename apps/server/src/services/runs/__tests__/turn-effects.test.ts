@@ -23,7 +23,7 @@ import {
   type EffectHandler,
   type EffectHandlers,
 } from '../effects/worker.js';
-import { NOTIFY_PERSON_NOT_AFTER_MS } from '../effects/handlers/notify-person.js';
+import { NOTIFY_PERSON_NOT_AFTER_MS } from '../effects/effect-types.js';
 
 const CHAT = 'chat-demo-effects';
 const BOOT_A = '01BOOTAAAAAAAAAAAAAAAAAAAA';

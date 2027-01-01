@@ -67,6 +67,20 @@ function whyNotArrived(p: ReportUndeliveredPayloads['report.undelivered']): stri
   return 'It never reached the chat that started it. Open the chat to read it.';
 }
 
+/** How long one card speaks for every report of a spin-off whose parent chat stays elsewhere: a day. */
+const STAYS_DEDUPE_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * What makes two cards the same: the report, or, while the parent chat stays
+ * on another computer, the spin-off and that parent. Every later report fails
+ * the same way, and each one's outcome stays on its outbox row.
+ */
+function sameCard(p: ReportUndeliveredPayloads['report.undelivered']): string {
+  if (p.parentStaysOn && !p.recoveryUnavailable && !p.deliveryUnknown)
+    return `report-undelivered:stays:${p.sessionId}:${p.parentSessionId}`;
+  return `report-undelivered:${p.reportId ?? `${p.sessionId}:${p.at}`}`;
+}
+
 /** The undelivered-report entry, spread into the registry's `ENTRIES`. */
 export const REPORT_UNDELIVERED_ENTRIES: {
   [K in keyof ReportUndeliveredPayloads]: NotificationRegistryEntry<K>;
@@ -89,7 +103,8 @@ export const REPORT_UNDELIVERED_ENTRIES: {
           : `A report from ${p.sessionLabel} didn't arrive`,
     body: whyNotArrived,
     actions: () => OPEN_CHAT_ACTION,
-    dedupeKey: (p) => `report-undelivered:${p.reportId ?? `${p.sessionId}:${p.at}`}`,
+    dedupeKey: sameCard,
+    dedupeWindowMs: STAYS_DEDUPE_MS,
     relay: 'never',
   },
 };

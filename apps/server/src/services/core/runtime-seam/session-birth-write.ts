@@ -1,5 +1,5 @@
 import { isDeepStrictEqual } from 'node:util';
-import { currentRunBirth, type RunBirth } from './run-birth-source.js';
+import { currentRunBirth, type RunBirth, type StartingMode } from './run-birth-source.js';
 export type { TaskRunBirthWriteContext } from './run-birth-source.js';
 import { currentRecoveryBirthSource, type RecoveryBirthContext } from './recovery-birth-source.js';
 /** Synchronous birth transfer. Existing owner routes supply context after their normal admission checks. */
@@ -108,7 +108,7 @@ export function snapshotSessionBirth(context: SessionBirthWriteContext | undefin
   return context?.kind === 'computer-mint' ? { ...context } : structuredClone(context);
 }
 
-type InsertBirthFields = { readonly modelLaunchState?: 'pending-v1' };
+type InsertBirthFields = Readonly<StartingMode> & { readonly modelLaunchState?: 'pending-v1' };
 type BirthWritePurpose = 'room-seat-settings' | 'computer-mint-binding' | 'chat-start-settings';
 type SyncWrite<T> = (
   tx: DbTransaction,
@@ -414,7 +414,8 @@ function writeWithin<T>(
   if (before && !(roomSeat && isPendingUnbound(before)))
     throw new SessionBirthWriteError('metadata');
   const source = assertSource(tx, sessionId, allocation, prepared);
-  const result = runSync(write, tx, { modelLaunchState: 'pending-v1' });
+  const mode = prepared?.kind === 'task-run' ? prepared.startingMode?.(tx) : undefined;
+  const result = runSync(write, tx, { modelLaunchState: 'pending-v1', ...mode });
   const after = readChat();
   if (!after || after.modelLaunchState !== 'pending-v1') throw new SessionBirthWriteError('write');
   const currentAllocation = readAllocation();
@@ -444,7 +445,13 @@ function writeWithin<T>(
     (after.runtime !== prepared.runtime || after.agentPath !== prepared.agentPath)
   )
     throw new SessionBirthWriteError('write');
-  if (prepared?.kind === 'task-run' && after.runtime !== prepared.runtime)
+  if (mode?.permissionMode && after.permissionMode !== mode.permissionMode)
+    throw new SessionBirthWriteError('write');
+  // A chat whose first turn runs elsewhere names no runtime yet, only what started it.
+  if (prepared?.kind === 'task-run' && prepared.elsewhere) {
+    if (after.runtime !== null || after.launchOrigin !== 'schedule')
+      throw new SessionBirthWriteError('write');
+  } else if (prepared?.kind === 'task-run' && after.runtime !== prepared.runtime)
     throw new SessionBirthWriteError('write');
   if (source && after.runtime === null) {
     if (space().recordDraftSource(tx, source) !== 1) throw new SessionBirthWriteError('write');

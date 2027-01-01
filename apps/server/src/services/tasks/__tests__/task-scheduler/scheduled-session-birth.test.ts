@@ -53,7 +53,8 @@ it('publishes a fresh scheduled Relay chat only after binding, and resumes it wi
       },
       task,
       run,
-      { runtimeType: runtime, capabilities: undefined, settings: {} }
+      { runtimeType: runtime, capabilities: undefined, settings: {} },
+      resolveRunSession(store, task, { runtimeType: runtime })
     );
     expect(store.getRun(run.id)?.status).toBe('completed');
     return store.getRun(run.id)?.sessionId;
@@ -93,7 +94,8 @@ it.each(['reservation', 'binding'] as const)(
       },
       task,
       run,
-      { runtimeType: runtime, capabilities: undefined, settings: {} }
+      { runtimeType: runtime, capabilities: undefined, settings: {} },
+      resolveRunSession(store, task, { runtimeType: runtime })
     );
     expect(relay.publish).not.toHaveBeenCalled();
     const row = store.getRun(run.id);

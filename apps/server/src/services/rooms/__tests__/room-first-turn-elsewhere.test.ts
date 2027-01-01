@@ -67,8 +67,9 @@ function anasComputer() {
     computerOfHost: () => 'c1',
     agentOfChat,
     bindings,
+    agentOfStart: (_request: unknown, agentId: string) => ({ agentId, path: '/a', onChat: true }),
+    saveFirstStart: () => true,
     refusalOf: () => null,
-    bindRuntime: () => undefined,
     runtimeTypeOf: () => 'test-mode',
     homeOnComputer: () => '/computer/agents/ana',
     stateOf: () => ({
@@ -95,6 +96,7 @@ function anasComputer() {
     noteNoLease: () => undefined,
     queue: new RemoteChatQueue(db),
     stopRun: async () => undefined,
+    untoldAnswers: { spendUnused: () => false, record: () => {} },
     sendLateStop: async () => {},
   };
   return { remote, sent, bindings };

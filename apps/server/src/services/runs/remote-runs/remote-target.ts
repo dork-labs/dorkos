@@ -6,7 +6,8 @@
  *
  * - **A chat bound to another computer** goes there, and only while its agent
  *   is still placed on that computer. After a move it waits
- *   `bound_elsewhere`: a chat never follows its agent (§9).
+ *   `bound_elsewhere`: a chat never follows its agent (§9). Once the move is
+ *   over, a run nobody typed ends there (`left-behind.ts`).
  * - **A chat that already runs on this Mac** stays here; when its agent is now
  *   placed on another computer, it waits `bound_elsewhere` the same way.
  * - **A new chat** goes where its agent is placed, or here when it has none.
@@ -49,7 +50,12 @@ export interface RemoteTargetSources {
 /** Where a run goes. */
 export type RemoteTarget =
   | { readonly kind: 'here' }
-  | { readonly kind: 'wait'; readonly wait: WaitReason }
+  | {
+      readonly kind: 'wait';
+      readonly wait: WaitReason;
+      /** With `bound_elsewhere`: the chat stays there for good, for no move of its agent is under way. */
+      readonly stays?: 'home' | 'computer';
+    }
   | {
       readonly kind: 'there';
       readonly placement: RemoteComputer;
@@ -73,7 +79,7 @@ export function remoteTargetOf(
   const binding = sources.bindingOf(sessionId);
   if (binding) {
     if (agent !== undefined && placement?.hostId !== binding.hostId) {
-      return { kind: 'wait', wait: 'bound_elsewhere' };
+      return boundElsewhere(placement, 'computer');
     }
     if (placement?.moving) return { kind: 'wait', wait: 'moving' };
     const computerId = sources.computerOfHost(binding.hostId);
@@ -81,7 +87,36 @@ export function remoteTargetOf(
     return { kind: 'there', placement: { computerId, hostId: binding.hostId }, binding };
   }
   if (!placement) return { kind: 'here' };
-  if (sources.boundHere(sessionId)) return { kind: 'wait', wait: 'bound_elsewhere' };
+  if (sources.boundHere(sessionId)) return boundElsewhere(placement, 'home');
   if (placement.moving) return { kind: 'wait', wait: 'moving' };
   return { kind: 'there', placement, binding: undefined };
+}
+
+/** A chat that stays on `side`; for good only when its agent is not being moved now. */
+function boundElsewhere(
+  placement: RemotePlacement | null,
+  side: 'home' | 'computer'
+): RemoteTarget {
+  return {
+    kind: 'wait',
+    wait: 'bound_elsewhere',
+    ...(placement?.moving ? {} : { stays: side }),
+  };
+}
+
+/**
+ * Where a chat stays for good because its agent left it, or `null`: it can
+ * take a turn, it waits for something that ends, or a move is under way.
+ *
+ * @param sources - The bindings, the placements and the computers.
+ * @param sessionId - The chat.
+ * @param agentId - The agent the run runs as, if any.
+ */
+export function staysForGood(
+  sources: RemoteTargetSources,
+  sessionId: string,
+  agentId: string | undefined
+): 'home' | 'computer' | null {
+  const target = remoteTargetOf(sources, sessionId, agentId);
+  return target.kind === 'wait' ? (target.stays ?? null) : null;
 }
