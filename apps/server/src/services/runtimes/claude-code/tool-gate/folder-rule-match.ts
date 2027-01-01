@@ -45,6 +45,15 @@ export function runsShell(toolName: string): boolean {
   return SHELL_TOOLS.has(toolName.toLowerCase());
 }
 
+/**
+ * Whether a tool may change files: the file-edit tools and the shell tools.
+ *
+ * @param toolName - The tool the call names.
+ */
+export function mayChangeFiles(toolName: string): boolean {
+  return EDIT_TOOLS.has(toolName.toLowerCase()) || runsShell(toolName);
+}
+
 /** The file-edit tools, and the field each names its file in. */
 const EDIT_PATHS: Readonly<Record<string, string>> = {
   Edit: 'file_path',

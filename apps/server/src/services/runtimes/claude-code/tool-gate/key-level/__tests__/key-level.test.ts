@@ -65,6 +65,7 @@ function live(allow: string[], folders: { path: string; source: string }[] = [])
     listPermissionRules: async () => ({ state: { rules, workspaceDirectories: folders } }),
     getHooksListing: async () => ({ hooks: [] }),
     getSettings: async () => ({ effective: {} }),
+    mcpServerStatus: async () => [],
   };
 }
 
@@ -287,8 +288,8 @@ describe('a limited key’s level decides each call', () => {
     const asksWith = (...hooks: object[]) =>
       asks(
         {
-          permissionMode: 'acceptEdits',
-          turnPermissionCeiling: ACT,
+          permissionMode: 'default',
+          turnPermissionCeiling: ASK_FIRST,
           activeQuery: { ...live([]), getHooksListing: async () => ({ hooks }) },
         },
         bash('mkdir out')

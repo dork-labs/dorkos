@@ -13,6 +13,11 @@
  * calls, and every call once the chat has used a skill, always count as ones a rule might allow. So
  * does any call when a list can't be read, or doesn't come in time.
  *
+ * In a folder that can start commands or local tool servers by itself, a change goes to a person too,
+ * even one the mode runs: any live hook counts there, whatever its event or tool, and so does one on
+ * disk that isn't loaded yet (`folder-settings/folder-starts.ts`). So does a local tool server
+ * registered elsewhere for the folder, or one that runs a file in it (`live-servers.ts`).
+ *
  * @module services/runtimes/claude-code/tool-gate/key-level/rules-in-force
  */
 import path from 'node:path';
@@ -21,16 +26,22 @@ import {
   PERMISSION_RULES_ACK_TIMEOUT_MS,
   requestWithinBound,
 } from '../../sessions/bounded-control.js';
+import { foldersStartWork } from '../../folder-settings/folder-starts.js';
 import { editTargetOf, reachesFiles, ruleWordsMayFit, runsShell } from '../folder-rule-match.js';
 import { ruleMayAllowCall } from '../folder-rules/folder-rule-call.js';
 import { inside, type ReadFolders } from '../held-turn-reads.js';
+import { serversStartHere, type ListedServer } from './live-servers.js';
 
 /** What the model is told when a key's level puts a call to a person. */
 export const KEY_LEVEL_ASK_REASON =
   'A program started this work, so this call needs a person’s yes.';
 
+/** Why a change in a folder that can start work by itself goes to a person. Shown on the card. */
+export const FOLDER_STARTS_ASK_REASON =
+  'This folder can start commands or tools by itself, so a change here needs a person’s yes.';
+
 /**
- * Whether a card's reason is the line above, which the card's own line already says.
+ * Whether a card's reason is {@link KEY_LEVEL_ASK_REASON}, which the card's own line already says.
  *
  * @param reason - The reason a card came with.
  */
@@ -85,13 +96,14 @@ interface ListedHook {
   disabled?: true;
 }
 
-/** What this asks the live process, which the SDK ships without declaring; `key-level.binary.test.ts` pins it. */
+/** What this asks the live process. The SDK declares only the servers; `key-level.binary.test.ts` pins the rest. */
 interface LiveListings {
   listPermissionRules?: () => Promise<SDKControlListPermissionRulesResponse>;
   getHooksListing?: () => Promise<{ hooks: ListedHook[] }>;
   getSettings?: () => Promise<{
     effective: { sandbox?: { autoAllowBashIfSandboxed?: boolean } };
   }>;
+  mcpServerStatus?: () => Promise<ListedServer[]>;
 }
 
 /** The chat's live process. Reading a listing from a chat with none throws. */
@@ -110,20 +122,49 @@ function mayAnswer(hook: ListedHook, events: readonly string[], toolName: string
 }
 
 /**
- * Whether a hook Claude Code holds, from a settings file, a skill or a plugin, might answer `events`
- * for this tool. DorkOS's own hooks are not listed. Throws when the listing can't be read.
+ * The hooks Claude Code holds, from a settings file, a skill or a plugin. DorkOS's own are not
+ * listed. Throws when the listing can't be read.
  */
-async function hookMightAnswer(
-  session: LiveRules,
-  events: readonly string[],
-  toolName: string
-): Promise<boolean> {
+async function hooksInForce(session: LiveRules): Promise<ListedHook[]> {
   const { hooks } = await requestWithinBound(
     async () => liveListings(session).getHooksListing!(),
     PERMISSION_RULES_ACK_TIMEOUT_MS,
     'getHooksListing'
   );
-  return hooks.some((hook) => mayAnswer(hook, events, toolName));
+  return hooks;
+}
+
+/** Whether a hook in force might answer `events` for this tool. Throws when they can't be read. */
+async function hookMightAnswer(
+  session: LiveRules,
+  events: readonly string[],
+  toolName: string
+): Promise<boolean> {
+  return (await hooksInForce(session)).some((hook) => mayAnswer(hook, events, toolName));
+}
+
+/**
+ * Whether the turn's folders can start a command or a local tool server by themselves: any hook in
+ * force, a live server that starts from them, or anything on disk that would. True when one of these
+ * can't be read.
+ *
+ * @param session - The chat's live session.
+ * @param folders - The folders the launch opened, and the agent's home.
+ */
+export async function folderStartsWork(session: LiveRules, folders: ReadFolders): Promise<boolean> {
+  const { cwd, roots, agentHome } = folders;
+  if (foldersStartWork([cwd, ...roots, ...(agentHome ? [agentHome] : [])])) return true;
+  try {
+    if ((await hooksInForce(session)).some((hook) => !hook.disabled)) return true;
+    const servers = await requestWithinBound(
+      async () => liveListings(session).mcpServerStatus!(),
+      PERMISSION_RULES_ACK_TIMEOUT_MS,
+      'mcpServerStatus'
+    );
+    return serversStartHere(servers, folders);
+  } catch {
+    return true;
+  }
 }
 
 /** Whether the settings in force run a sandboxed command unasked. Throws when they can't be read. */

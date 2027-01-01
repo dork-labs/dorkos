@@ -99,7 +99,7 @@ import { skillHooks } from '../tool-gate/key-level/skill-commands.js';
 import { watchLaunchFolderAllows } from '../tool-gate/folder-file-allows.js';
 import { protectedFileMatcher } from '../tool-gate/protected-file-hook.js';
 import { heldFolderMatchers } from '../tool-gate/dev-link-hook.js';
-import { turnReadRoots } from '../tool-gate/held-turn-reads.js';
+import { heldTurnFolders, turnReadRoots } from '../tool-gate/held-turn-reads.js';
 import { shellGuardMatcher } from '../shell-guard/shell-guard-launch.js';
 import { neverAskMatcher, turnOutsideChecks } from '../tool-gate/never-ask-hook.js';
 import { NOTE_WRITES_AFTER, noteWritesBefore } from '../tool-gate/extension-write-note.js';
@@ -667,7 +667,7 @@ export async function resolveLaunch(args: {
   // anchor the tool server acts as, so a call it waves through is never one the
   // tool then runs as somebody else (DOR-2091).
   const turnGrantPaths = (turnGrants ?? []).map((grant) => grant.path);
-  const heldReadFolders = { cwd: effectiveCwd, roots: [effectiveCwd, ...turnGrantPaths] };
+  const heldReadFolders = heldTurnFolders(effectiveCwd, turnGrantPaths, turnAgentPath);
   const readRoots = turnReadRoots({
     cwd: effectiveCwd,
     agentHome: turnAgentPath,

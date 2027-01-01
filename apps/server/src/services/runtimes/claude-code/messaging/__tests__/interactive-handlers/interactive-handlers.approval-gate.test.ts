@@ -2,10 +2,18 @@
  * interactive-handlers: approval gate. Shared setup lives in `./interactive-handlers.fixtures.ts`.
  */
 import { describe, it, expect, vi } from 'vitest';
-import { KEY_LEVEL_ASK_REASON } from '../../../tool-gate/key-level/rules-in-force.js';
+import { withOwnCard } from '../../../tool-gate/key-level/own-card.js';
+import {
+  FOLDER_STARTS_ASK_REASON,
+  KEY_LEVEL_ASK_REASON,
+} from '../../../tool-gate/key-level/rules-in-force.js';
 import { createCanUseTool, type ToolApprovalContext } from '../../interactive-handlers.js';
-import type { PermissionUpdate } from '@anthropic-ai/claude-agent-sdk';
-import { makeSession, makeContext, noopLog } from './interactive-handlers.fixtures.js';
+import type { HookInput, PermissionUpdate } from '@anthropic-ai/claude-agent-sdk';
+import {
+  approvalTimeoutDenial,
+  NO_APPROVAL_SURFACE_DENIAL,
+} from '../../../sessions/tool-result-outcome.js';
+import { CEILING_MS, makeSession, makeContext, noopLog } from './interactive-handlers.fixtures.js';
 import { heldTestTurn } from '../../../../../../__tests__/setup/turn-rules-wiring.js';
 
 describe('createCanUseTool — approval gate', () => {
@@ -192,6 +200,77 @@ describe('createCanUseTool — approval gate', () => {
     const [freeEvent] = await raised(false);
     expect(freeEvent).toMatchObject({ data: { hasSuggestions: true } });
     expect(freeEvent!.data).not.toHaveProperty('startedByProgram');
+  });
+
+  describe('a change in a folder that can start work by itself', () => {
+    const KEY = { asks: 'when-risky', reach: 'edit', byKey: true } as const;
+    const change = { file_path: '/made-up/notes.md' };
+
+    /** Put the change to a person, through Claude Code or the hook's own card. */
+    function raise(by: 'Claude Code' | 'the hook', unattended: boolean) {
+      const session = { ...makeSession('acceptEdits'), turnPermissionCeiling: KEY, unattended };
+      const canUseTool = createCanUseTool(session, noopLog);
+      const context = { ...makeContext('change'), decisionReason: FOLDER_STARTS_ASK_REASON };
+      if (by === 'Claude Code') {
+        const answer = canUseTool('Edit', change, context).then(
+          (said) => said?.behavior === 'deny' && said.message
+        );
+        return { session, answer };
+      }
+      const ask = {
+        hookEventName: 'PreToolUse' as const,
+        permissionDecision: 'ask' as const,
+        permissionDecisionReason: FOLDER_STARTS_ASK_REASON,
+      };
+      const { hooks } = withOwnCard(
+        session,
+        { hooks: [async () => ({ hookSpecificOutput: ask })] },
+        canUseTool
+      );
+      const input = {
+        hook_event_name: 'PreToolUse',
+        tool_name: 'Edit',
+        tool_input: change,
+        tool_use_id: 'change',
+        agent_id: 'helper-1',
+      } as HookInput;
+      const answer = hooks[0]!(input, 'change', context).then(
+        (said) =>
+          'hookSpecificOutput' in said &&
+          said.hookSpecificOutput?.hookEventName === 'PreToolUse' &&
+          said.hookSpecificOutput.permissionDecision === 'deny' &&
+          said.hookSpecificOutput.permissionDecisionReason
+      );
+      return { session, answer };
+    }
+
+    it.each(['Claude Code', 'the hook'] as const)(
+      'says why on the card %s puts up, and is refused when nobody answers in time',
+      async (by) => {
+        vi.useFakeTimers();
+        try {
+          const { session, answer } = raise(by, false);
+          await vi.advanceTimersByTimeAsync(0);
+          const pending = session.pendingInteractions.get('change');
+          expect(pending?.type === 'approval' && pending.snapshot.decisionReason).toBe(
+            FOLDER_STARTS_ASK_REASON
+          );
+          await vi.advanceTimersByTimeAsync(CEILING_MS);
+          expect(await answer).toBe(approvalTimeoutDenial(CEILING_MS));
+        } finally {
+          vi.useRealTimers();
+        }
+      }
+    );
+
+    it.each(['Claude Code', 'the hook'] as const)(
+      'is refused at once with nobody there to ask, through %s',
+      async (by) => {
+        const { session, answer } = raise(by, true);
+        expect(await answer).toBe(NO_APPROVAL_SURFACE_DENIAL);
+        expect(session.pendingInteractions.size).toBe(0);
+      }
+    );
   });
 
   // DOR-3390: a turn that carries an outsider's words on runs at its own level, and below Full

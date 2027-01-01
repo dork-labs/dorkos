@@ -28,7 +28,8 @@
  * DorkOS can't identify (`keyLimitsTurn`): a call an allow rule or a hook in force might run,
  * every call of a helper, and every call once the chat has used a skill, gets the same `ask`
  * (`key-level/rules-in-force.ts`), and the same calls pass through. In Plan every other call gets
- * it too.
+ * it too. Under Accept edits, a change in a folder that can start commands or local tool servers by
+ * itself gets it as well (`folderStartsWork`).
  *
  * @module services/runtimes/claude-code/tool-gate/held-turn-hook
  */
@@ -47,9 +48,11 @@ import { allowanceSkipsClaudeCard, isAllowanceTool } from './allowance-skips-car
 import { APP_ACTION_ASK_REASON, isAppActionTool } from './app-actions/app-action-tools.js';
 import { approvedReadFor, type ApprovedReadSession } from './approved-connector-reads.js';
 import { dorkosAutoAllows } from './auto-allow.js';
-import { editTargetOf } from './folder-rule-match.js';
+import { editTargetOf, mayChangeFiles } from './folder-rule-match.js';
 import {
+  FOLDER_STARTS_ASK_REASON,
   KEY_LEVEL_ASK_REASON,
+  folderStartsWork,
   hasUsedSkill,
   noteSkillUsed,
   ruleMightRun,
@@ -146,8 +149,15 @@ export function createHeldTurnHook(
           { toolName, input, byHelper, afterSkill, runsIn: hookInput.cwd },
           folders
         )));
+    // In a folder that can start work by itself, a change goes to a person, even one the mode runs.
+    const folderStarts =
+      byKey &&
+      gatePermissionMode(session) === 'acceptEdits' &&
+      mayChangeFiles(toolName) &&
+      (await folderStartsWork(session, folders));
     if (
       !held &&
+      !folderStarts &&
       (acceptEditsRunsIt(session, toolName, input, folders.cwd) ||
         // An `ask` would beat the Never ask hook's own yes to a schedule's exact read (DOR-4832).
         approvedReadFor(session, toolName, input, hookInput.mcp_server) !== null ||
@@ -188,6 +198,7 @@ export function createHeldTurnHook(
       return {};
     }
     if (held) return ASK;
+    if (folderStarts) return askFor(FOLDER_STARTS_ASK_REASON);
     if (byKey) return askFor(KEY_LEVEL_ASK_REASON);
     return askFor(isAppActionTool(toolName) ? APP_ACTION_ASK_REASON : FOLDER_RULE_ASK_REASON);
   };

@@ -56,6 +56,8 @@ export interface ReadFolders {
   shellCwd?: string;
   /** Every folder a read may stay inside. */
   roots: readonly string[];
+  /** The agent's home, when the turn has one: its files count wherever the turn works. */
+  agentHome?: string;
 }
 
 /**
@@ -85,6 +87,22 @@ export function turnReadRoots(turn: {
     ...turn.plugins,
     path.join(turn.accountRoot, 'skills'),
   ];
+}
+
+/**
+ * The folders a held turn, or work a limited key started, is judged by: reads stay inside the
+ * working folder and this turn's grants.
+ *
+ * @param cwd - The working folder.
+ * @param grants - This turn's folder grants.
+ * @param agentHome - The agent's home, when the turn has one.
+ */
+export function heldTurnFolders(
+  cwd: string,
+  grants: readonly string[],
+  agentHome?: string | null
+): ReadFolders {
+  return { cwd, roots: [cwd, ...grants], ...(agentHome ? { agentHome } : {}) };
 }
 
 /**
