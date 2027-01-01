@@ -5,6 +5,7 @@
 #   scripts/after-merge-alert.sh passed <workflow-name> <run-url>
 #   scripts/after-merge-alert.sh blame <run-id> <culprit-sha> <workflow-name> <run-url>
 #   scripts/after-merge-alert.sh note <run-id> <workflow-name> <run-url> <text>
+#   scripts/after-merge-alert.sh outside <run-id> <parent-sha> <workflow-name> <run-url>
 #
 # DOR-5121, under DOR-5098 (the owner, Nov 23: release fast, fix forward). Checks
 # that rarely catch real failures run after merge, on `push` to main. When one
@@ -41,6 +42,10 @@
 #           (no comment there), assigning its author.
 #   note:   the bisect of run <run-id> could not name a merge: edits a
 #           `Bisect: <text>` line into every open issue of the workflow.
+#   outside: the bisect of run <run-id> found that no merge is the cause: the
+#           merge before the suspect (<parent-sha>) passed earlier and fails now.
+#           Edits the Bisect line like note, and comments once per run on each
+#           of those issues, since no revert is coming and a person must look.
 #
 # Body edits rewrite only the lines this script owns (Hits, Last, Culprit,
 # Bisect and the run marker) and keep the rest. A later Hits/Last edit keeps
@@ -74,7 +79,7 @@ LABEL=after-merge-failure
 MAX_GROUPS=5
 
 usage() {
-  sed -n '4,7p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
+  sed -n '4,8p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
   exit 2
 }
 err() {
@@ -388,7 +393,7 @@ blame() {
   # One marker per culprit: a later rolling failure that bisects to the same
   # merge says nothing new.
   marker="<!-- after-merge-alert bisect=$sha -->"
-  comment_once "$pr" "$marker" "@$author \`$wf\` failed on main in a rolling run ($url), and a bisect found this PR (${sha:0:7}) as the first merge it fails on: the merge before it passed.
+  comment_once "$pr" "$marker" "@$author \`$wf\` failed on main in a rolling run ($url), and a bisect found this PR (${sha:0:7}) as the first merge it fails on: the merge before it passed when tested after the failure.
 
 Please fix forward with a new PR. If AUTO_REVERT is on, a revert PR follows."
   groups=$(groups_of "$wf") || err "could not list the open $LABEL issues"
@@ -415,10 +420,28 @@ note() {
   edit_groups "$groups" "Bisect: " "Bisect: $text Run: $url"
 }
 
+outside() {
+  local run=$1 sha=$2 wf=$3 url=$4 groups n text
+  [[ "$run" =~ ^[1-9][0-9]*$ ]] && [[ "$sha" =~ ^[0-9a-f]{40}$ ]] && [ -n "$wf" ] && [ -n "$url" ] || usage
+  text="No merge is the cause, so nothing is reverted (DOR-5122): ${sha:0:7}, the merge before the suspect, passed earlier and fails now. Look for something outside the commits: the date, a service, a runner image, or an unstable test."
+  groups=$(groups_of "$wf") || err "could not list the open $LABEL issues"
+  if [ -z "$groups" ]; then
+    echo "No open $LABEL issues for $wf. $text"
+    return 0
+  fi
+  edit_groups "$groups" "Bisect: " "Bisect: $text Run: $url"
+  for n in $(jq -r .number <<<"$groups"); do
+    comment_once "$n" "<!-- after-merge-alert outside=$run -->" "$text
+
+\`$wf\` stays red on main until someone fixes it. Run: $url"
+  done
+}
+
 case "${1:-}" in
   failed) [ $# -eq 5 ] || usage; failed "$2" "$3" "$4" "$5" ;;
   passed) [ $# -eq 3 ] || usage; passed "$2" "$3" ;;
   blame) [ $# -eq 5 ] || usage; blame "$2" "$3" "$4" "$5" ;;
+  outside) [ $# -eq 5 ] || usage; outside "$2" "$3" "$4" "$5" ;;
   note) [ $# -eq 5 ] || usage; note "$2" "$3" "$4" "$5" ;;
   *) usage ;;
 esac

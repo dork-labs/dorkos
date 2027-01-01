@@ -24,8 +24,21 @@
 # (G) and H. Each dispatch halves the range, so a range of N
 # merges costs one probe of H plus at most ceil(log2(N)) runs (N <= 16, so at
 # most 5 in all), plus at most one re-run of the failed jobs of each other run
-# that fails, so a flake never blames anyone. A range of one merge is H: the
-# probe alone names it.
+# that fails, so a flake never blames anyone. A range of one merge is H.
+#
+# THE CONTROL (Jan 1). Before a merge is named, the merge before it must pass
+# in a bisect run of this same origin, so in a run started after H failed. An
+# older pass does not count: on New Year's Day a test that spelled a date
+# without its year began to fail at midnight UTC, the merge before the first
+# red run had passed just before it, and the next merge (#6675) was reverted
+# for it while main stayed red. So when the search is down to one merge and
+# the merge before it (G, or a merge in the range) is good only by an older
+# run, that one is tested now: a pass names the culprit; a failure, re-run
+# once like any other, means the same commit passed before and fails now, so
+# no merge is the cause: `inconclusive parent-fails-now`. A midpoint this
+# bisect already saw pass is the control itself and costs no extra run: H had
+# failed before it passed, so the time of day is not what separates them. At
+# most one more run (and its re-run) on top of the search.
 #
 # G is the newest completed push run before H that is green, or red with at
 # least one of H's failure families passed (main already red for another
@@ -53,10 +66,13 @@
 #                           probe of H is never re-run: it is H's second try);
 #   wait                    a bisect run is still in flight;
 #   culprit <sha> <pr>      the first bad merge: it failed twice, in the same
-#                           job as H, and the merge before it passed;
+#                           job as H, and the merge before it passed in a
+#                           run started after H failed (THE CONTROL);
 #   inconclusive <reason>   stop and say so on the failure-group issue; never
 #                           revert on doubt (head-passed-on-re-test: H was a
-#                           flake; flaky, budget-exhausted, too-many-merges,
+#                           flake; parent-fails-now <sha>: that merge passed
+#                           before and fails now, so no merge is the cause;
+#                           flaky, budget-exhausted, too-many-merges,
 #                           workflow-changed, ...);
 #   skip <reason>           nothing to bisect (not a rolling failure, main
 #                           recovered).
@@ -92,12 +108,13 @@
 #              newerGreen, workflowChanged, originFamilies, bisectFamilies
 #              (originFamilies when absent),
 #              range: [{sha, subject, pr}] (oldest first, H last) | null,
-#              points: [{sha, kind, id, status, conclusion, attempt,
+#              points: [{sha, kind, of, id, status, conclusion, attempt,
 #              families, passed}]}
-# A point is a completed push run or a bisect run of the same workflow; a
-# family is a job's name without its " (i/N)" shard suffix. A failed point in
-# the range carries `families` (the failed ones) and `passed` (the ones whose
-# jobs all succeeded).
+# A point is a completed push run or a bisect run of the same workflow (`of`
+# is the run a bisect run bisects); a family is a job's name without its
+# " (i/N)" shard suffix. A failed point in the range, or a failed control of G,
+# carries `families` (the failed ones) and `passed` (the ones whose jobs all
+# succeeded).
 #
 # `facts` builds it from GitHub reads (GH overrides the binary; REPO defaults
 # to $GITHUB_REPOSITORY, then dork-labs/dorkos; REPO_ID to
@@ -198,19 +215,31 @@ decide() {
         ($f.range | map(.sha)) as $shas
         | ($shas | length) as $n
         | ($f.bisectFamilies // $f.originFamilies // []) as $fam
-        | [ $f.points[]? | . as $p | ($shas | index($p.sha)) as $i | select($i != null)
-            | {i: $i, id, kind, st: state($fam; $i == $n - 1)} ] as $pts
+        # G is index -1. Only this bisect tests it again; its older runs are
+        # what made it G.
+        | [ $f.points[]? | . as $p
+            | ($p.kind == "bisect" and $p.of != null and $p.of == $f.origin) as $fresh
+            | (($shas | index($p.sha)) // (if $fresh and $p.sha == $f.good then -1 else null end)) as $i
+            | select($i != null)
+            | {i: $i, id, kind, fresh: $fresh, st: state($fam; $i == $n - 1)} ] as $pts
+        | def sha_at($i): if $i < 0 then $f.good else $shas[$i] end;
+          # Passed before this bisect, failed twice in it, never passed in it.
+          def fails_now($i): any($pts[]; .i == $i and .fresh and .st == "bad")
+            and (any($pts[]; .i == $i and .fresh and .st == "good") | not)
+            and ($i < 0 or any($pts[]; .i == $i and (.fresh | not) and .st == "good"));
+          ([range(-1; $n - 1) | select(fails_now(.))] | first) as $now
         | [$pts[] | select(.i == $n - 1) | .st] as $h
-        | ([$pts[] | select(.st == "bad") | .i] + [$n - 1] | min) as $hi
+        | ([$pts[] | select(.st == "bad" and .i >= 0) | .i] + [$n - 1] | min) as $hi
         | ([$pts[] | select(.st == "good") | .i] + [-1] | max) as $lo
-        | ([$pts[] | select(.kind == "bisect" and .i < $n - 1) | .i] | unique | length) as $used
+        | ([$pts[] | select(.kind == "bisect" and .i >= 0 and .i < $n - 1) | .i] | unique | length) as $used
         | (($n | log2 | ceil)) as $budget
         | if any($pts[]; .st == "other") then out("different-failure")
           elif any($pts[]; .st == "void") then out("bisect-run-cancelled")
           elif any($h[]; . == "good") then out("head-passed-on-re-test")
           elif any($h[]; . == "bad") | not then
             (if any($h[]; . == "pending") then "wait" else "dispatch \($f.sha)" end)
-          elif $lo >= $hi then out("flaky")
+          elif $now != null then out("parent-fails-now \(sha_at($now))")
+          elif $lo >= $hi or any($pts[]; .i < 0 and .st == "bad") then out("flaky")
           elif any($pts[]; .st == "rerun") then "rerun \([$pts[] | select(.st == "rerun") | .id] | first)"
           elif any($pts[]; .st == "pending") then "wait"
           elif $hi == $lo + 1 then
@@ -218,6 +247,8 @@ decide() {
             | if ($c.subject // "") | test("^chore\\(release\\)"; "i") then out("culprit-is-the-release-commit")
               elif ($c.subject // "") | test("^(revert|Revert)\\b") then out("culprit-is-a-revert")
               elif (($c.pr // 0) | type != "number" or . < 1) then out("no-merged-pr")
+              # THE CONTROL: no pass of the merge before it since H failed.
+              elif any($pts[]; .i == $lo and .fresh and .st == "good") | not then "dispatch \(sha_at($lo))"
               else "culprit \($c.sha) \($c.pr)"
               end
           elif $used >= $budget then out("budget-exhausted")
@@ -353,7 +384,7 @@ facts() {
   dispatches=$("$GH" api "repos/$REPO/actions/workflows/$wfid/runs?event=workflow_dispatch&branch=main&per_page=100") ||
     err "could not read the bisect runs"
   bisects=$(jq -c '[.workflow_runs[]? | select((.display_title // "") | test("^bisect [0-9a-f]{40} for run [0-9]+$"))
-    | {sha: (.display_title | split(" ")[1]), kind: "bisect", id, status, conclusion, attempt: .run_attempt}]' <<<"$dispatches") ||
+    | {sha: (.display_title | split(" ")[1]), kind: "bisect", of: (.display_title | split(" ")[4] | tonumber), id, status, conclusion, attempt: .run_attempt}]' <<<"$dispatches") ||
     err "could not read the bisect runs"
   # The decision key: this run's newest finished bisect run, else the run.
   key=$(jq -r --argjson repo "$REPO_ID" --arg path "$(jq -r .path <<<"$r")" --argjson o "$origin" --argjson r "$r" \
@@ -363,15 +394,16 @@ facts() {
   local was=false
   if decided "$key"; then was=true; fi
 
-  # Every completed push run and every bisect run; a failed one in the range
-  # carries its failed and passed families, the only ones decide reads.
+  # Every completed push run and every bisect run; a failed one in the range, or
+  # this bisect's own run of G, carries its failed and passed families, the only
+  # ones decide reads.
   pts='[]'
   local p id j shas
   shas=$(jq -c 'if type == "array" then map(.sha) else [] end' <<<"$range")
   while IFS= read -r p; do
     [ -n "$p" ] || continue
-    if jq -e --argjson s "$shas" '.status == "completed" and (.conclusion == "failure" or .conclusion == "timed_out")
-      and (.sha as $x | $s | index($x) != null)' <<<"$p" >/dev/null; then
+    if jq -e --argjson s "$shas" --arg g "$good" --argjson o "$origin" '.status == "completed" and (.conclusion == "failure" or .conclusion == "timed_out")
+      and ((.sha as $x | $s | index($x) != null) or (.kind == "bisect" and .of == $o and .sha == $g))' <<<"$p" >/dev/null; then
       id=$(jq -r .id <<<"$p")
       if [ "$id" = "$origin" ]; then
         p=$(jq --argjson f "$fam" '. + {families: $f}' <<<"$p")
