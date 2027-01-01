@@ -12,11 +12,11 @@
  * @module services/rooms/room-trigger/aside-after-move
  */
 import { logError, logger } from '../../../lib/logger.js';
+import { tellSeatFollowers } from '../reseat/seat-followers.js';
 import { getRoomSeatPlaces, type MoveSeat } from '../reseat/seat-places.js';
 import type { RoomTriggerDispatcher } from '../room-trigger.js';
 import type { AsideResult, AsideRun } from './aside.js';
 import { placedSeatOf } from './moved-agent.js';
-import { tellSeatFollowers } from './turn-seat.js';
 
 const BUSY: AsideResult = { outcome: 'busy', text: null };
 const UNREAD: AsideResult = { outcome: 'refused', why: 'session', text: null };
@@ -60,7 +60,7 @@ export async function seatForAside(
   if (chat === null) return BUSY;
   input.sessionId = chat;
   self.noteSessionBound(roomId, authorId, chat);
-  tellSeatFollowers(self, {
+  tellSeatFollowers(self.deps.store, {
     roomId,
     authorId,
     fromSessionId: sessionId,

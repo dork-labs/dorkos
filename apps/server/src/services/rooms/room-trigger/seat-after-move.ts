@@ -15,10 +15,10 @@
  */
 import { logError, logger } from '../../../lib/logger.js';
 import type { BuiltTurn } from '../../runs/index.js';
+import { tellSeatFollowers } from '../reseat/seat-followers.js';
 import { getRoomSeatPlaces, type MoveSeat, type PlacedSeat } from '../reseat/seat-places.js';
 import type { RoomTriggerDispatcher } from '../room-trigger.js';
 import { collectionOf, type OwedRun } from './owed-run.js';
-import { tellSeatFollowers } from './turn-seat.js';
 
 /** Why a run whose chat its agent left ends: the word the run record uses (`run-types.ts`). */
 const LEFT_BEHIND = 'chat_left_behind';
@@ -109,7 +109,7 @@ export function moveSeat(
     // The seat or its agent changed since: asked again soon, as a move under way is.
     if (chat === null) return { answer: { kind: 'busy', wait: 'moving' } };
     // A hand-off or a private message waiting on this seat waits on its new chat now.
-    tellSeatFollowers(self, {
+    tellSeatFollowers(self.deps.store, {
       roomId: owed.hold.roomId,
       authorId: owed.hold.authorId,
       fromSessionId: owed.run.sessionId,

@@ -31,8 +31,6 @@ import {
 } from '../../../services/work-queue/work-queue-wiring.js';
 import { WorkQueueStore } from '../../../services/work-queue/work-queue-store.js';
 
-import { createDirectChatPlace } from '../../computers/moved-chats/direct-chat-places.js';
-
 /** What boot hands this step. */
 export interface TodoTurnBootDeps extends Pick<TodoWiringDeps, 'reserveChat'> {
   /** The DorkOS database. */
@@ -55,7 +53,6 @@ export function wireTodoTurns(deps: TodoTurnBootDeps): {
     meshCore: deps.meshCore,
     wake: wakeChat,
     reserveChat: deps.reserveChat,
-    directChatPlace: createDirectChatPlace(deps.db),
     // Before the run record is up nothing can say a turn ended, so it counts as live.
     turnLive: (turnId) => {
       const record = getRunRecord();

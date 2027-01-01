@@ -4,7 +4,7 @@
  * @module server/services/rooms/handoff/handoff-seat-follow
  */
 import { logError, logger } from '../../../lib/logger.js';
-import { onSeatFollowed } from '../room-trigger/turn-seat.js';
+import { onSeatFollowed } from '../reseat/seat-followers.js';
 import type { RoomCore } from '../service/room-core.js';
 import type { RoomHandoff } from './handoff-presentation.js';
 import type { SeatMessagePending } from './seat-message-types.js';
@@ -19,13 +19,13 @@ import type { SeatMessagePending } from './seat-message-types.js';
  * @param owned - The hand-offs this process holds, by id; read at each move.
  */
 export function followSeats(
-  core: Pick<RoomCore, 'store' | 'triggers'>,
+  core: Pick<RoomCore, 'store'>,
   owned: ReadonlyMap<string, RoomHandoff>
 ): void {
   // A chat is renamed as it starts, so both sides are compared by the id they have now.
   const nowOf = (sessionId: string): string =>
     core.store.sessionLedger.successorFor(sessionId) ?? sessionId;
-  onSeatFollowed(core.triggers, (seat) => {
+  onSeatFollowed(core.store, (seat) => {
     const left = nowOf(seat.fromSessionId);
     for (const handoff of owned.values()) {
       if (handoff.roomId !== seat.roomId || handoff.authorId !== seat.authorId) continue;
@@ -45,11 +45,11 @@ export function followSeats(
  * @returns A function that stops following.
  */
 export function followSeatMessages(
-  core: Pick<RoomCore, 'triggers'>,
+  core: Pick<RoomCore, 'store'>,
   held: () => Iterable<SeatMessagePending>,
   readdress: (messageId: string, toSessionId: string) => unknown
 ): () => void {
-  return onSeatFollowed(core.triggers, (seat) => {
+  return onSeatFollowed(core.store, (seat) => {
     if (!seat.agentMoved) return;
     for (const item of held()) {
       const { target } = item;

@@ -2,209 +2,222 @@
  * @vitest-environment node
  *
  * A person's to-dos after their agent moved to another computer (spec
- * `space-computer-contract` §9; step W20): each runs in a chat of its own, held
- * to the Direct chat's mode, while its card stays in the Direct chat. The real
- * runner and seams over the real placements, bindings and chat rows; only the
- * Direct chat's making and the turn itself are made up.
+ * `space-computer-contract` §9; step W20): each runs in the Direct chat, whose
+ * seat gets a new chat where the agent is, at the level it had. The real to-do
+ * runner, rooms, run record, placements and chat rows; the other computers are
+ * one hand-written face.
  */
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { eq, sessionBirthAllocations, sessionMetadata, todoTurns, type Db } from '@dorkos/db';
-import { READ_ONLY_LEVEL, type DeclaredModes } from '@dorkos/shared/permission-semantics';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { eq, todoTurns } from '@dorkos/db';
 import { hostRefOf } from '@dorkos/shared/space-computers';
-import type { WakeRequest } from '@dorkos/shared/turn-port';
-import { createTestDb } from '@dorkos/test-utils/db';
-import { ChatComputerBindings } from '../../../../services/runs/remote-runs/chat-bindings.js';
+import { DirectChats } from '../../../../services/rooms/direct-chat/direct-chats.js';
 import {
-  PlacementSync,
-  installSpaceComputerStore,
-} from '../../../../services/space-computers/index.js';
+  onSeatFollowed,
+  type FollowedSeat,
+} from '../../../../services/rooms/reseat/seat-followers.js';
+import { settleUntil } from '../../../../services/rooms/__tests__/room-test-harness.js';
 import { runnerSeams } from '../../../../services/todos/__tests__/todo-turn-fixture.js';
 import { TodoService } from '../../../../services/todos/todo-service.js';
 import { TodoStore } from '../../../../services/todos/todo-store.js';
 import { todoTurnSeams } from '../../../../services/todos/todo-turn-wiring.js';
 import { TodoTurns } from '../../../../services/todos/todo-turns.js';
-import type { DirectChatPlace } from '../../../../services/todos/turns/direct-chat-place.js';
-import { runStartSources } from '../../remote-hand-over.js';
-import { localTodoStarts } from '../../todo-starts.js';
-import { createDirectChatPlace } from '../direct-chat-places.js';
+import { ANA, hops, modeAt, movedRoomsHome } from './room-seat-moves.fixture.js';
 
-const AGENT = '01KJXYKJYW4N8QGQ5W4GB6YA01';
-const DIRECT = 'direct-chat';
-const AGENT_LEVEL = { asks: 'when-risky', reach: 'everything' } as const;
-const EDITS_ASK = { asks: 'always', reach: 'edit' } as const;
-/** Two runtimes whose modes share no name. */
-const MODES: Record<string, DeclaredModes> = {
-  'claude-code': { values: [{ id: 'careful', ...EDITS_ASK }] } as never,
-  codex: { values: [{ id: 'free', asks: 'never', reach: 'everything' }] } as never,
-};
+const AGENT_LEVEL = { asks: 'never', reach: 'everything' } as const;
 
-let db: Db;
-let garage: string;
-let woken: WakeRequest[];
+let home: ReturnType<typeof movedRoomsHome>;
+let rooms: ReturnType<typeof home.boot>;
+let chats: DirectChats;
 let cards: string[];
-/** What happens while a turn's place is being settled. */
-let meanwhile: () => void;
-let place: DirectChatPlace;
+/** Whether the run record saves a to-do's wake. */
+let wakes: boolean;
 let turns: TodoTurns;
 let todos: TodoService;
 
-/** The agent is now on a computer, or on this home. */
-const move = (hostId: string | null) =>
-  hostId === null
-    ? new PlacementSync(db).unplace(AGENT)
-    : new PlacementSync(db).place(AGENT, hostId, new Date().toISOString());
-/** The Direct chat had its first turn on this home. */
-const directChatRan = (row: { runtime: string; permissionMode?: string }) =>
-  db
-    .insert(sessionMetadata)
-    .values({ sessionId: DIRECT, createdAt: 'x', ...row } as never)
-    .run();
-/** The person gives the agent a to-do; the turn that started for it. */
+const direct = () => chats.ensureForAgent(ANA.home, ANA.name);
+/** The person gives the agent a to-do, and the runner looks at it. */
 async function give(what = 'Water the ferns') {
   const { id } = todos.create(
     { kind: 'person', proven: true },
-    { what, assignee: { kind: 'agent', agentId: AGENT } }
+    { what, assignee: { kind: 'agent', agentId: ANA.id } }
   );
   await turns.pump();
-  return { id, start: woken.at(-1)?.start };
+  return id;
+}
+const rowsOf = (todoId: string) =>
+  home.db.select().from(todoTurns).where(eq(todoTurns.todoId, todoId)).all();
+/** The Direct chat had a turn on a computer, which the agent then left. */
+async function leftBehind(mode?: string) {
+  home.place(home.garage);
+  const { sessionId } = direct();
+  await give('Sweep the shed');
+  await settleUntil(() => home.sent.length === 1, 'the first to-do to run');
+  await hops();
+  if (mode) home.change(sessionId, { permissionMode: mode });
+  home.place(home.rented);
+  return sessionId;
 }
 
 beforeEach(() => {
-  db = createTestDb();
-  garage = installSpaceComputerStore(db).createLinked({
-    channelComputerId: 'box-garage',
-    name: 'Garage box',
-    kind: 'added',
-    cloudComputerId: null,
-    linkedBy: null,
-    made: 'linked',
-  }).id;
-  runStartSources(db, {} as never);
-  woken = [];
+  home = movedRoomsHome();
+  rooms = home.boot({ real: true });
+  const { service, store, authors } = rooms;
+  chats = new DirectChats({
+    store,
+    authors,
+    rooms: service,
+    operator: () => authors.localHuman(),
+    ownerViewer: () => rooms.viewer,
+  });
   cards = [];
-  meanwhile = () => undefined;
-  place = createDirectChatPlace(db, undefined, (type) => MODES[type]);
-  const { readTodo, turnLive, limits } = runnerSeams(db);
+  wakes = true;
+  const { readTodo, turnLive, limits } = runnerSeams(home.db);
   turns = new TodoTurns({
-    db,
+    db: home.db,
     readTodo,
     turnLive,
     limits,
     ...todoTurnSeams({
-      db,
+      db: home.db,
       meshCore: () => ({
-        get: () => ({ id: AGENT, name: 'Juno', runtime: 'claude-code' }) as never,
-        getProjectPath: () => '/agents/juno',
+        get: () => ({ id: ANA.id, name: ANA.name, runtime: 'claude-code' }) as never,
+        getProjectPath: () => ANA.home,
       }),
       directChats: {
-        chatFor: () => ({ roomId: 'direct-room', sessionId: DIRECT }),
+        chatFor: (agentPath, name) => chats.ensureForAgent(agentPath, name),
+        seatFor: (chat, agentId) => chats.turnSeat(chat, agentId),
         postCardOnce: (roomId, todoId) => void cards.push(`${roomId} ${todoId}`),
         agentLevel: async () => AGENT_LEVEL,
       },
-      directChatPlace: {
-        staysBehind: (sessionId, agentId) => place.staysBehind(sessionId, agentId),
-        modeLevel: (sessionId) => {
-          meanwhile();
-          return place.modeLevel(sessionId);
-        },
-      },
-      reserveChat: localTodoStarts(db)?.reserveChat,
-      wake: (request) => woken.push(request) > 0,
+      wake: (request) => wakes && rooms.record.wake(request),
     }),
   });
   todos = new TodoService({
-    store: new TodoStore(db),
+    store: new TodoStore(home.db),
     agentExists: () => true,
     mayAssign: () => true,
     rearm: () => undefined,
     onTurnable: (row, chargedTo) => void turns.request(row, chargedTo),
   });
 });
-afterEach(() => {
-  db.$client.close();
+afterEach(async () => {
+  vi.restoreAllMocks();
+  rooms.record.worker.stop();
+  await hops(5);
+  home.close();
 });
 
 describe('a person’s to-do once their agent moved', () => {
-  it('runs in a chat of its own, with its card in the Direct chat leading there', async () => {
-    directChatRan({ runtime: 'claude-code' });
-    const before = await give();
-    expect(before.start).toMatchObject({
-      sessionId: DIRECT,
-      askedByRef: `dork:todo:${before.id}`,
+  it('runs first after the move, in the Direct chat’s new chat, at the kept level', async () => {
+    const old = await leftBehind(modeAt('claude-code', 'ask'));
+    const followed: FollowedSeat[] = [];
+    onSeatFollowed(rooms.store, (seat) => followed.push(seat));
+    const id = await give();
+    await settleUntil(() => home.sent.length === 2, 'the to-do to run there');
+
+    const { roomId, sessionId } = direct();
+    expect(sessionId).not.toBe(old);
+    expect(home.sent[1]!.request).toMatchObject({
+      sessionId,
+      agentId: ANA.id,
+      unattended: true,
       permissionCeiling: AGENT_LEVEL,
     });
+    expect(home.hostOf(sessionId)).toBe(hostRefOf(home.rented));
+    expect(home.row(sessionId)?.permissionMode).toBe(modeAt('claude-code', 'ask'));
+    expect(turns.lastSessionOf(id)).toBe(sessionId);
+    expect(cards.at(-1)).toBe(`${roomId} ${id}`);
+    expect(home.moves()).toHaveLength(1);
+    expect(followed).toMatchObject([{ fromSessionId: old, toSessionId: sessionId }]);
 
-    move(garage);
-    const after = await give('Sort the seeds');
-    const chat = after.start!.sessionId;
-    expect(chat).not.toBe(DIRECT);
-    expect(after.start).toMatchObject({ unattended: true, permissionCeiling: AGENT_LEVEL });
-    expect(after.start).not.toHaveProperty('askedByRef');
-    expect(after.start).not.toHaveProperty('placeHolds');
-    expect(cards).toEqual([`direct-room ${before.id}`, `direct-room ${after.id}`]);
-    expect(turns.lastSessionOf(after.id)).toBe(chat);
-    expect(db.select().from(sessionBirthAllocations).all()).toMatchObject([{ sessionId: chat }]);
-
-    // Home again, the Direct chat takes the person's to-dos as before.
-    move(null);
-    expect((await give('Rake the path')).start?.sessionId).toBe(DIRECT);
+    // The next one runs there too, with no second move.
+    await hops();
+    await give('Rake the path');
+    await settleUntil(() => home.sent.length === 3, 'the next to-do to run there');
+    expect(home.sent[2]!.request.sessionId).toBe(sessionId);
+    expect(home.moves()).toHaveLength(1);
   });
 
-  it('runs in a chat of its own at home too, when the Direct chat stayed on a computer', async () => {
-    new ChatComputerBindings(db).bind({
-      sessionId: DIRECT,
-      hostId: hostRefOf(garage),
-      agentId: AGENT,
-      runtimeType: 'claude-code',
-      boundAt: 'x',
-    } as never);
-    directChatRan({ runtime: `remote:${garage}:claude-code`, permissionMode: 'careful' });
-    move(garage);
-    expect((await give()).start?.sessionId).toBe(DIRECT);
-    move(null);
-    const { start } = await give('Sort the seeds');
-    expect(start?.sessionId).not.toBe(DIRECT);
-    expect(start?.permissionCeiling).toEqual([AGENT_LEVEL, EDITS_ASK]);
+  it('runs in a new chat at home, when the old one stayed on a computer', async () => {
+    const old = await leftBehind();
+    home.place(null);
+    const id = await give();
+    const { sessionId } = direct();
+    expect(sessionId).not.toBe(old);
+    expect(turns.lastSessionOf(id)).toBe(sessionId);
+    await settleUntil(() => rooms.computer.requests.length === 1, 'the to-do to run here');
+    expect(home.sent).toHaveLength(1);
   });
 
   it('opens the Direct chat where the agent is, when that chat has had no turn', async () => {
-    move(garage);
-    expect((await give()).start?.sessionId).toBe(DIRECT);
+    home.place(home.garage);
+    const { sessionId } = direct();
+    await give();
+    await settleUntil(() => home.sent.length === 1, 'the to-do to run there');
+    expect(home.sent[0]!.request.sessionId).toBe(sessionId);
+    expect(home.moves()).toHaveLength(0);
   });
 
   it.each([
-    ['its own level', { runtime: 'claude-code', permissionMode: 'careful' }, EDITS_ASK],
-    ['the strictest one', { runtime: 'claude-code', permissionMode: 'gone' }, READ_ONLY_LEVEL],
-    ['the strictest one', { runtime: 'long-gone', permissionMode: 'careful' }, READ_ONLY_LEVEL],
-  ])('is held to %s by the mode set on the Direct chat (%o)', async (_what, row, level) => {
-    directChatRan(row);
-    move(garage);
-    expect((await give()).start?.permissionCeiling).toEqual([AGENT_LEVEL, level]);
+    ['a mode nobody declares', { permissionMode: 'gone' }],
+    ['a runtime nobody knows', { permissionMode: 'default', runtime: 'long-gone' }],
+  ])('runs at the strictest level after %s', async (_what, row) => {
+    const old = await leftBehind();
+    home.change(old, row);
+    await give();
+    expect(home.row(direct().sessionId)).toMatchObject({
+      permissionMode: modeAt('claude-code', 'ask'),
+      permissionModeByPerson: true,
+    });
   });
 
-  it('is settled again when the agent comes home while its chat is being settled', async () => {
-    directChatRan({ runtime: 'claude-code' });
-    move(garage);
-    meanwhile = () => move(null);
+  it('is settled again when the agent goes back while its chat is being settled', async () => {
+    const old = await leftBehind();
+    home.dials.onRead = async () => void home.place(home.garage);
     await give();
-    // The first try starts nothing; the next pass finds the agent home.
-    expect(woken.map(({ start }) => start.sessionId)).toEqual([DIRECT]);
-    expect(db.select().from(sessionBirthAllocations).all()).toEqual([]);
+    await settleUntil(() => home.sent.length === 2, 'the to-do to run there');
+    // The first try starts nothing; the next pass finds the agent back.
+    expect(home.sent[1]!.request.sessionId).toBe(old);
+    expect(home.moves()).toHaveLength(0);
   });
 
   it('does not start when where the chat stays can’t be read, and keeps waiting with that reason', async () => {
-    directChatRan({ runtime: 'claude-code' });
-    move(garage);
-    place = {
-      ...place,
-      staysBehind: () => {
-        throw new Error('The placement could not be read.');
-      },
-    };
-    const { id } = await give();
-    expect(woken).toEqual([]);
-    expect(db.select().from(todoTurns).where(eq(todoTurns.todoId, id)).all()).toMatchObject([
+    const old = await leftBehind();
+    vi.spyOn(rooms.places, 'placeOf').mockImplementation(() => {
+      throw new Error('The placement could not be read.');
+    });
+    const id = await give();
+    expect(rowsOf(id)).toMatchObject([
       { status: 'retry', reason: expect.stringContaining('The placement could not be read.') },
     ]);
+    expect(direct().sessionId).toBe(old);
+  });
+
+  it('waits while the agent is still moving', async () => {
+    const old = await leftBehind();
+    home.beginMove(home.rented, home.garage);
+    const id = await give();
+    expect(rowsOf(id)).toMatchObject([
+      { status: 'retry', reason: expect.stringContaining('can’t take turns right now') },
+    ]);
+    expect(direct().sessionId).toBe(old);
+  });
+
+  it('moves no seat when its turn can’t be saved', async () => {
+    const old = await leftBehind();
+    wakes = false;
+    const id = await give();
+    expect(rowsOf(id)).toMatchObject([{ status: 'retry' }]);
+    expect(direct().sessionId).toBe(old);
+    expect(home.moves()).toHaveLength(0);
+  });
+
+  it('keeps waiting with its reason when the seat’s move can’t be saved', async () => {
+    const old = await leftBehind();
+    vi.spyOn(rooms.store, 'rebindRoomSession').mockReturnValue(false);
+    const id = await give();
+    expect(rowsOf(id)).toMatchObject([{ status: 'retry' }]);
+    expect(direct().sessionId).toBe(old);
+    expect(home.moves()).toHaveLength(0);
   });
 });

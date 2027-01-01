@@ -30,7 +30,7 @@ import {
 } from '../../runtimes/codex/runtime-constants.js';
 import { OPENCODE_CAPABILITIES } from '../../runtimes/opencode/runtime-constants.js';
 
-const CHAT = { roomId: 'room-dm', sessionId: 'session-dm' };
+const CHAT = { roomId: 'room-dm', sessionId: 'session-dm', agentAuthorId: 'author-a' };
 
 function launchOf(overrides: Partial<TodoTurnLaunch> = {}): TodoTurnLaunch {
   return {
@@ -86,6 +86,7 @@ describe('the to-do launcher', () => {
   let db: Db;
   let port: {
     chatFor: ReturnType<typeof vi.fn<TodoDirectChatPort['chatFor']>>;
+    seatFor: TodoDirectChatPort['seatFor'];
     postCardOnce: ReturnType<typeof vi.fn<TodoDirectChatPort['postCardOnce']>>;
     agentLevel: ReturnType<typeof vi.fn<TodoDirectChatPort['agentLevel']>>;
   };
@@ -106,6 +107,11 @@ describe('the to-do launcher', () => {
     db = createTestDb();
     port = {
       chatFor: vi.fn<TodoDirectChatPort['chatFor']>(() => CHAT),
+      seatFor: async ({ sessionId }) => ({
+        stillHolds: () => true,
+        take: () => sessionId,
+        taken: () => undefined,
+      }),
       postCardOnce: vi.fn<TodoDirectChatPort['postCardOnce']>(),
       agentLevel: vi.fn<TodoDirectChatPort['agentLevel']>(
         async () => ({ asks: 'when-risky', reach: 'workspace' }) as never

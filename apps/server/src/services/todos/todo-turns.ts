@@ -31,6 +31,7 @@ import type { TurnPermissionCeiling } from '@dorkos/shared/agent-runtime';
 import type { WakeRequest } from '@dorkos/shared/turn-port';
 import type { TodoRun } from '@dorkos/shared/todo-promise-schemas';
 import { logger } from '../../lib/logger.js';
+import type { TodoChatSeat } from './todo-direct-chat.js';
 import { passWriterRecord } from './todo-word-marks.js';
 import { todoRunsInDirectChat, todoTurnDecision, todoTurnPower } from './todo-turn-power.js';
 import { buildTodoTurnPrompt, type TodoSourceText } from './todo-turn-prompt.js';
@@ -83,8 +84,8 @@ export interface TodoTurnLaunch {
 export type PreparedTodo = Omit<WakeRequest['start'], 'origin'> & {
   /** Present only when preparation minted a separate chat. Never part of a saved wake. */
   reserveChat?: (tx: DbTransaction, turn: TodoTurnRow) => void;
-  /** Whether the chat it was given is still the right one. Never part of a saved wake. */
-  placeHolds?: () => boolean;
+  /** The Direct chat's seat, when it runs there: it names the chat. Never part of a saved wake. */
+  chatSeat?: TodoChatSeat;
 };
 
 /** An agent's queue settings and the install stop, as the runner reads them. */
@@ -417,7 +418,7 @@ export class TodoTurns {
 
   /** Start the turn at the to-do's stored power, counted against its charge. */
   private async start(row: TodoRow, turn: TodoTurnRow): Promise<TodoTurnOutcome> {
-    const { agentId, chargedTo } = turn;
+    const { agentId } = turn;
     const power = todoTurnPower(row);
     const source = row.sourceRoomEntryId
       ? this.deps.readSource(row.sourceRoomEntryId, agentId)
@@ -438,15 +439,19 @@ export class TodoTurns {
         PREPARE_TIMEOUT_MS
       );
     } catch (err) {
-      const message = errorText(err);
-      logger.warn('[todos] a to-do turn did not start', { todoId: row.id, error: message });
-      // Not started, so not counted: it waits, and is tried again after a while.
-      if (!this.ledger.stillWaiting(turn.id)) return { status: 'none', reason: 'superseded' };
-      const reason = `${LAUNCH_FAILED}: ${message}`.slice(0, 300);
-      this.ledger.wait(row, agentId, chargedTo, { status: 'retry', reason });
-      return { status: 'retry', reason: LAUNCH_FAILED };
+      return this.notStarted(row, turn, err);
     }
     return this.commitStart(row, turn, prepared);
+  }
+
+  /** Not started, so not counted: it waits with the reason, and is tried again after a while. */
+  private notStarted(row: TodoRow, turn: TodoTurnRow, err: unknown): TodoTurnOutcome {
+    const message = errorText(err);
+    logger.warn('[todos] a to-do turn did not start', { todoId: row.id, error: message });
+    if (!this.ledger.stillWaiting(turn.id)) return { status: 'none', reason: 'superseded' };
+    const reason = `${LAUNCH_FAILED}: ${message}`.slice(0, 300);
+    this.ledger.wait(row, turn.agentId, turn.chargedTo, { status: 'retry', reason });
+    return { status: 'retry', reason: LAUNCH_FAILED };
   }
 
   /**
@@ -456,8 +461,8 @@ export class TodoTurns {
    */
   private commitStart(row: TodoRow, turn: TodoTurnRow, prepared: PreparedTodo): TodoTurnOutcome {
     const { agentId, chargedTo } = turn;
-    const { reserveChat, placeHolds, ...start } = prepared;
-    return this.deps.db.transaction((tx) => {
+    const { reserveChat, chatSeat, ...start } = prepared;
+    const outcome = this.deps.db.transaction((tx): TodoTurnOutcome => {
       // Its waiting row is its claim: gone means a newer request replaced it, and that one runs.
       if (!this.ledger.stillWaiting(turn.id))
         return { status: 'none' as const, reason: 'superseded' };
@@ -468,7 +473,7 @@ export class TodoTurns {
       }
       // Its words, its bounds or its agent's place changed while the launch was settled: the next
       // pass builds it again.
-      if (!samePrompt(current, row) || placeHolds?.() === false)
+      if (!samePrompt(current, row) || chatSeat?.stillHolds() === false)
         return { status: 'retry' as const, reason: 'changed' };
       const blocked = this.blocked(current, turn);
       if (blocked) return blocked;
@@ -476,24 +481,34 @@ export class TodoTurns {
         this.ledger.wait(row, agentId, chargedTo, { status: 'retry', reason: ROOMS_BUDGET });
         return { status: 'retry' as const, reason: ROOMS_BUDGET };
       }
-      if (!this.ledger.take(turn.id)) return { status: 'none' as const, reason: 'superseded' };
+      // Its agent moved to another computer: its seat takes a new chat there in this same write.
+      let sessionId: string | null;
+      try {
+        sessionId = chatSeat ? chatSeat.take() : start.sessionId;
+      } catch (err) {
+        return this.notStarted(row, turn, err);
+      }
+      if (sessionId === null) return { status: 'retry' as const, reason: 'changed' };
+      if (!this.ledger.take(turn.id)) throw new Error('the to-do’s waiting row went');
       const started = this.ledger.record(row.id, agentId, chargedTo, {
         status: 'started',
         reason: null,
-        sessionId: start.sessionId,
+        sessionId,
       });
       // Its chat's record takes where the to-do's words came from, before the turn reads them.
-      passWriterRecord(row.id, start.sessionId);
+      passWriterRecord(row.id, sessionId);
       // `chat-message` is the origin whose turns a ceiling read at launch holds (DOR-3088).
       const saved = this.deps.wake({
         sourceKind: 'todo',
         eventId: started.id,
-        start: { ...start, origin: { kind: 'chat-message' } },
+        start: { ...start, sessionId, origin: { kind: 'chat-message' } },
       });
       // No wake, no turn: roll back, so the to-do keeps waiting rather than counting as started.
       if (!saved) throw new Error('the to-do turn’s wake was not saved');
       reserveChat?.(tx, started);
-      return { status: 'started' as const, sessionId: start.sessionId };
+      return { status: 'started' as const, sessionId };
     });
+    if (outcome.status === 'started') chatSeat?.taken();
+    return outcome;
   }
 }
