@@ -140,6 +140,9 @@ const additions = [
   ['scripts/queue-reentry.sh', 'scripts/test-queue-reentry.sh'],
   // queue-supersede cancels queue runs with an actions: write token (DOR-5579).
   ['scripts/queue-supersede.sh', 'scripts/test-queue-supersede.sh'],
+  // Both run main's copy with an actions: write token, like queue-supersede.
+  ['scripts/queue-ejection-wait.sh', 'scripts/test-queue-ejection-wait.sh'],
+  ['scripts/flake-rerun.sh', 'scripts/test-flake-rerun.sh'],
   // The daily release's driver, the scripts it sources, its tag and branch checks (DOR-5574),
   // and the scripts the review and security-verdict workflows run. Their tests and fixtures stay
   // ungated, except the daily release's suites, which pin its permissions, skips and bounds (S2).

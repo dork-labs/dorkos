@@ -303,6 +303,9 @@ check 'outside comments on no PR' no "$(has "$(log)" 'issues/12')"
 printf '%s\n' '[{"id":5,"user":{"login":"github-actions[bot]"},"body":"<!-- after-merge-alert outside=77 -->\nold"}]' >"$fx/comments"
 run outside 77 $S browser-test $URL
 check 'outside again for the same run comments nowhere' 0 "$(count 'comments -f body')"
+printf '%s\n' '[{"id":5,"user":{"login":"dev2"},"body":"<!-- after-merge-alert outside=77 --> old"}]' >"$fx/comments"
+run outside 77 $S browser-test $URL
+check 'outside: its own comment is what counts' 1 "$(count 'issues/40/comments -f body')"
 reset
 run outside 77 $S browser-test $URL
 check 'outside with no open issue is quiet' 0 "$(count '--method')"
