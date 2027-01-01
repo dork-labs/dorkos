@@ -92,6 +92,7 @@ bad() { # <name> <args>...
 bad 'not a queue branch' main "$SHA"
 bad 'no such number' "gh-readonly-queue/main/pr-0-$BASE" "$SHA"
 bad 'shell text in the branch' "gh-readonly-queue/main/pr-7;x-$BASE" "$SHA"
+bad 'text after the base commit' "$BRANCH-x" "$SHA"
 bad 'another base branch' "gh-readonly-queue/release/pr-7-$BASE" "$SHA"
 bad 'a short sha' "$BRANCH" abc
 bad 'no sha' "$BRANCH"
