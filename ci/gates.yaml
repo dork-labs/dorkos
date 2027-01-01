@@ -305,6 +305,11 @@ gates:
     source: .github/workflows/queue-supersede.yml
     purpose: Never gates a merge. About a minute after every merge-queue build starts, runs from main and cancels test, browser-test and typecheck queue runs whose build GitHub already threw away (no branch points at their commit and it is not on main), so dead builds stop using runners (DOR-5579).
 
+  # --- queue-ejection.yml ---
+  - id: wf.queue-ejection.wake
+    source: .github/workflows/queue-ejection.yml
+    purpose: Never gates a merge. When a merge-queue build fails in any workflow that holds a required check, waits until GitHub has taken the PR out of the queue (up to 45 minutes, since it waits for the builds ahead), then starts queue-reentry, which decides whether the PR goes back (DOR-5098).
+
   # --- queue-reentry.yml ---
   - id: wf.queue-reentry.sweep
     source: .github/workflows/queue-reentry.yml

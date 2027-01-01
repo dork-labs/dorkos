@@ -294,6 +294,15 @@ tracked:
       timelines (GraphQL timelineItems: added, removed, merged), with the p50
       minutes from ejection to the next queue entry reported beside it; not
       computed by the daily collector. Lower is better.
+  - id: tracked.ejection-late-reentry
+    unit: count
+    definition: >-
+      Merge-queue ejections for failed checks (a REMOVED_FROM_MERGE_QUEUE_EVENT,
+      reason `failed_checks`) in the window whose next queue entry was made by
+      dorkos-merge-tail more than 10 minutes later: the PR was fit to go back
+      and the sweep came late. Read by hand from the PR timelines (GraphQL
+      timelineItems: added, removed; ledger 270101-173542); not computed by the
+      daily collector. Lower is better.
   - id: tracked.conflict-untold
     unit: count
     definition: >-
