@@ -10,6 +10,7 @@ import {
 } from '../../../core/auth/cloud-link-client.js';
 import { logger } from '../../../../lib/logger.js';
 import type { ManagedExecutionRequest } from '../../../core/auth/cloud-link/managed-execution-request.js';
+import type { ManagedConnectorExecutionContext } from '../../execution/managed-execution-context.js';
 import { checkedQueryRequest } from './managed-checked-query.js';
 import {
   awaitReceipt,
@@ -54,7 +55,6 @@ import type {
 import {
   MANAGED_CONNECTOR_ERROR_CODES,
   ManagedConnectorExecutionRequestSchema,
-  type ManagedConnectorExecutionAttribution,
   type ManagedConnectorExecutionReceiptStatus,
   type ManagedConnectorExecutionResponse,
 } from '@dorkos/shared/connector-managed-schemas';
@@ -124,7 +124,7 @@ export interface ManagedConnectorProviderExecutionContext {
   grantScopeVersion: number;
   /** Which hosted scope `grantScopeVersion` names (DOR-2439). */
   grantSubject?: 'agent' | 'every_agent';
-  attribution: ManagedConnectorExecutionAttribution;
+  attribution: ManagedConnectorExecutionContext['attribution'];
   /**
    * A checked read-only Linear query (DOR-5645): sent as the hosted checked-query request, with
    * `hostedRevisionId` as the read revision that proves the agent's Read grant.

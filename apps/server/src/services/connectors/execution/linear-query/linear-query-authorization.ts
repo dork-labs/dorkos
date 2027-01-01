@@ -82,6 +82,8 @@ declare const CHECKED_QUERY: unique symbol;
 export type CheckedQueryPreparer = ConnectorExecutionPreparer & { readonly [CHECKED_QUERY]: true };
 
 const mintedPreparers = new WeakSet<object>();
+/** The minted ones that re-check a query DorkOS asks for itself ({@link LinearQueryCall.ownCheck}). */
+const ownCheckPreparers = new WeakSet<object>();
 
 /**
  * Whether a value is a preparer this module minted, in this process.
@@ -90,6 +92,16 @@ const mintedPreparers = new WeakSet<object>();
  */
 export function isCheckedQueryPreparer(value: unknown): value is CheckedQueryPreparer {
   return typeof value === 'object' && value !== null && mintedPreparers.has(value);
+}
+
+/**
+ * Whether a preparer was minted for a query DorkOS asks for itself, so the broker can hold the
+ * `dorkos-check` surface to exactly those calls.
+ *
+ * @param preparer - Any preparer the broker was handed.
+ */
+export function isOwnCheckPreparer(preparer: object): boolean {
+  return ownCheckPreparers.has(preparer);
 }
 
 /** What an agent is told when it holds no Read level on the account. */
@@ -186,6 +198,7 @@ export class LinearQueryAuthorization {
       },
     };
     mintedPreparers.add(preparer);
+    if (call.ownCheck) ownCheckPreparers.add(preparer);
     return preparer as CheckedQueryPreparer;
   }
 

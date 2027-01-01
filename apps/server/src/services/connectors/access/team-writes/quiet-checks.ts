@@ -11,7 +11,8 @@
  * - **A write always leaves a row.** Its rows are saved as unanswered before anything is asked, so a
  *   crash, a stop or a full queue still shows as missing.
  * - **Each issue and team once.** One already answered is not asked about again. One that can't tell
- *   is tried again when its connection is next used, after a pause.
+ *   is tried again when its connection is next used, after a pause. One that was never sent, as when
+ *   the agent's turn ended first, stays waiting: the next call asks it, under its own access.
  * - **It stays small.** One check at a time per connection, a few in all, a bounded queue that drops
  *   the newest work, and no timer that keeps the process alive.
  *
@@ -46,7 +47,7 @@ export interface QuietCheckBounds {
 const BOUNDS: QuietCheckBounds = {
   queued: 100,
   atOnce: 3,
-  gapMs: 1_000,
+  gapMs: 2_000,
   retryWaitsMs: [5_000, 20_000],
   restMs: 60 * 60_000,
   triedAgain: 3,
@@ -62,6 +63,13 @@ const NO_ANSWER_CODES: ReadonlySet<string> = new Set([
   'PROVIDER_OUTCOME_UNKNOWN',
   'PROVIDER_TRANSPORT_OUTCOME_UNKNOWN',
   'MANAGED_EXECUTION_OUTCOME_UNKNOWN',
+]);
+
+/** The codes that say the caller's turn or access changed before anything was sent to Linear. */
+const NOT_SENT_CODES: ReadonlySet<string> = new Set([
+  'CONNECTOR_PRINCIPAL_CHANGED',
+  'CONNECTOR_AUTHORITY_CHANGED',
+  'AUTHORITY_CHANGED_BEFORE_DISPATCH',
 ]);
 
 /** What the quiet checks run through. */
@@ -199,17 +207,29 @@ export function quietSyncChecks(
     recordIfMet(connectionId);
   }
 
-  /** Ask about one thing, again after a while when no answer came, and save each answer. */
-  async function run(check: Check): Promise<void> {
+  /**
+   * Ask about one thing, again after a while when no answer came, and save each answer.
+   *
+   * @returns Whether the last try got as far as Linear.
+   */
+  async function run(check: Check): Promise<boolean> {
+    const { caller, subject } = check;
     for (const wait of [...bounds.retryWaitsMs, undefined]) {
-      const result = await readSyncResult(deps, check.caller, check.subject);
-      if (stopped) return;
+      const result = await readSyncResult(deps, caller, subject);
+      if (stopped) return true;
+      const code = result.answer.state === 'cant-tell' ? result.answer.code : '';
+      if (NOT_SENT_CODES.has(code)) {
+        // Nothing was asked, so the row neither changes nor rests; a new one only shows as waiting.
+        attempt('ROW_NOT_SAVED', caller.connectionId, () =>
+          store.pending(caller.connectionId, subject)
+        );
+        return false;
+      }
       settle(check, result);
-      const { answer } = result;
-      const lost = answer.state === 'cant-tell' && NO_ANSWER_CODES.has(answer.code);
-      if (!lost || wait === undefined) return;
+      if (!NO_ANSWER_CODES.has(code) || wait === undefined) return true;
       await new Promise<void>((resolve) => later(wait, resolve));
     }
+    return true;
   }
 
   function startWaiting(): void {
@@ -229,11 +249,12 @@ export function quietSyncChecks(
     const { connectionId } = check.caller;
     busy.add(connectionId);
     running += 1;
-    const done = () => {
+    const done = (sent: boolean) => {
       open.delete(keyOf(connectionId, check.subject));
       running -= 1;
       if (stopped) return;
-      later(bounds.gapMs, () => {
+      // The rest spares Linear, so a check that never left takes none.
+      later(sent ? bounds.gapMs : 0, () => {
         busy.delete(connectionId);
         startWaiting();
       });
@@ -241,7 +262,7 @@ export function quietSyncChecks(
     };
     run(check).then(done, () => {
       say('NOT_FINISHED', connectionId);
-      done();
+      done(true);
     });
   }
 

@@ -7,14 +7,6 @@
  * @vitest-environment node
  */
 import { describe, expect, it } from 'vitest';
-import {
-  connectionOperationGrants,
-  connectorManagedAuthorityOutbox,
-  connectorManagedAuthorityScopes,
-  connectorOperationRevisions,
-  connectorProviderInstances,
-  eq,
-} from '@dorkos/db';
 import { checkLinearQuery } from '@dork-labs/connector-providers/linear-query-check';
 import { ManagedConnectorCheckedQueryRequestSchema } from '@dork-labs/connector-providers/connector-managed-checked-query-schemas';
 import type {
@@ -35,12 +27,13 @@ import {
   ISSUE_QUERY,
   LINEAR_A,
   freshSession,
-  grantRead,
+  outcomeOf,
   runtimePrincipal,
+  usageRows,
   useLinearQueryHarness,
 } from './linear-query.fixtures.js';
+import { HOSTED_READ, makeManaged } from './linear-query-managed.fixtures.js';
 
-const HOSTED_READ = '22222222-2222-4222-8222-222222222222';
 const AT = '2026-12-01T12:00:00.000Z';
 
 function checked() {
@@ -52,79 +45,8 @@ function checked() {
 describe('a checked Linear query on a managed account', () => {
   const h = useLinearQueryHarness();
 
-  /** Make the account managed: a hosted read action held, and the agent's hosted scope applied. */
-  function managed() {
-    h.db
-      .update(connectorProviderInstances)
-      .set({ mode: 'managed' })
-      .where(eq(connectorProviderInstances.id, h.providerId))
-      .run();
-    h.db
-      .insert(connectorOperationRevisions)
-      .values({
-        id: 'rev-hosted-read',
-        providerInstanceId: h.providerId,
-        toolkit: 'linear',
-        operationSlug: 'LINEAR_LIST_LINEAR_PROJECTS',
-        toolkitVersion: '2026-12-01',
-        schemaHash: 'sha256:hosted-read',
-        providerRevisionRef: HOSTED_READ,
-        capabilityClassification: 'read',
-        retryPolicy: 'never',
-        inputSchemaJson: JSON.stringify({ type: 'object' }),
-        discoveredAt: AT,
-      })
-      .run();
-    grantRead(h.db, LINEAR_A);
-    h.db
-      .insert(connectionOperationGrants)
-      .values({
-        id: 'grant-hosted-read',
-        subjectType: 'agent',
-        subjectId: AGENT_ID,
-        agentId: AGENT_ID,
-        connectionId: LINEAR_A,
-        operationRevisionId: 'rev-hosted-read',
-        createdBy: 'operator',
-        createdAt: AT,
-      })
-      .run();
-    const common = {
-      managedConnectionId: `account-${LINEAR_A}`,
-      scopeKind: 'agent_grants' as const,
-      subjectId: AGENT_ID,
-      scopeVersion: 3,
-    };
-    h.db
-      .insert(connectorManagedAuthorityOutbox)
-      .values({
-        ...common,
-        commandId: 'command-3',
-        connectionId: LINEAR_A,
-        providerInstanceId: h.providerId,
-        executionConfigGeneration: 1,
-        ownerKind: 'local_install',
-        ownerId: 'install-a',
-        requestHash: 'command-3',
-        requestJson: '{}',
-        state: 'applied',
-        createdAt: AT,
-        updatedAt: AT,
-      })
-      .run();
-    h.db
-      .insert(connectorManagedAuthorityScopes)
-      .values({
-        ...common,
-        lastCommandId: 'command-3',
-        lastCommandHash: 'command-3',
-        updatedAt: AT,
-      })
-      .run();
-  }
-
   it('proves Read with a held hosted read on that connection and sends no arguments', () => {
-    managed();
+    makeManaged(h);
     const authorized = h.linearQuery.prepare(runtimePrincipal(freshSession()), {
       connectionId: LINEAR_A,
       checked: checked(),
@@ -141,7 +63,7 @@ describe('a checked Linear query on a managed account', () => {
   });
 
   it('hands the managed provider the checked query, so it never runs the proof read itself', async () => {
-    managed();
+    makeManaged(h);
     const contexts = new ManagedConnectorExecutionContextStore();
     const broker = new ConnectorExecutionBroker(
       h.authorization,
@@ -170,6 +92,40 @@ describe('a checked Linear query on a managed account', () => {
     );
     expect(h.commands).toHaveLength(1);
     expect(contexts.resolve(h.commands[0]!)?.checkedQuery).toEqual(authorized.managedCheckedQuery);
+  });
+
+  it.each<[string, 'dorkos-check' | 'cli' | 'mcp', { ownCheck?: true }]>([
+    ['an agent’s query under DorkOS’s own label', 'dorkos-check', {}],
+    ['DorkOS’s own check under the shell’s label', 'cli', { ownCheck: true }],
+    ['DorkOS’s own check under the tools’ label', 'mcp', { ownCheck: true }],
+  ])('refuses %s, before anything runs', async (_what, surface, own) => {
+    makeManaged(h);
+    const principal = runtimePrincipal(freshSession());
+    const query = { connectionId: LINEAR_A, checked: checked(), ...own };
+    const { authorityBinding } = h.linearQuery.prepare(principal, query);
+    const input = {
+      capabilityId: 'connectors.execute_read' as const,
+      target: {
+        connectionId: LINEAR_A,
+        operationRevisionId: 'rev-hosted-read',
+        arguments: {},
+      } as never,
+      principal,
+      authorityBinding,
+      surface,
+      signal: new AbortController().signal,
+    };
+    const call = h.broker.executeCheckedQuery(input, {
+      preparer: h.linearQuery.preparerFor(query),
+      limitResult: (result) => result,
+      onDispatch: () => {},
+    });
+    expect(await outcomeOf(call)).toBe('CONNECTOR_PREFLIGHT_REQUIRED');
+    // Nor does the label pass on an exact action.
+    const exact = h.broker.execute({ ...input, surface: 'dorkos-check' });
+    expect(await outcomeOf(exact)).toBe('CONNECTOR_PREFLIGHT_REQUIRED');
+    expect(h.commands).toEqual([]);
+    expect(usageRows(h.db)).toEqual([]);
   });
 
   it('sends the hosted checked-query request, which parses and names no action', async () => {

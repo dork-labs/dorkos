@@ -34,6 +34,7 @@ import {
   ManagedConnectorAnyExecutionRequestSchema,
   ManagedConnectorExecutionAttributionSchema,
   ManagedConnectorOperationSelectorSchema,
+  ManagedConnectorSurfaceSchema,
 } from './connector-managed-schemas.js';
 import { ConnectorJsonObjectSchema } from './connector-schemas.js';
 import {
@@ -71,7 +72,29 @@ export const ManagedConnectorCheckedQuerySchema = z
 /** The query a checked request carries. */
 export type ManagedConnectorCheckedQuery = z.infer<typeof ManagedConnectorCheckedQuerySchema>;
 
-/** One checked read-only Linear query, derived by the trusted local broker. */
+/**
+ * Where a checked query came from: `cli`, a command in an agent's shell, or `dorkos-check`, a read
+ * DorkOS makes for itself. DorkOS's own always runs in a chat's turn, under that chat's own agent,
+ * so it names the runtime and the session.
+ */
+export const ManagedConnectorCheckedQueryAttributionSchema =
+  ManagedConnectorExecutionAttributionSchema.extend({
+    surface: ManagedConnectorSurfaceSchema.extract(['cli', 'dorkos-check']),
+  }).refine(
+    ({ surface, actorKind, sessionId }) =>
+      surface !== 'dorkos-check' || (actorKind === 'runtime' && sessionId !== undefined),
+    { message: 'DorkOS’s own check names the runtime and its session', path: ['surface'] }
+  );
+/** Where a checked query came from. */
+export type ManagedConnectorCheckedQueryAttribution = z.infer<
+  typeof ManagedConnectorCheckedQueryAttributionSchema
+>;
+
+/**
+ * One checked read-only Linear query, derived by the trusted local broker. Every rule sits on a
+ * field, never on the whole object: a service replaces `query` with `.extend`, which zod refuses on
+ * an object that has a refinement.
+ */
 export const ManagedConnectorCheckedQueryRequestSchema = z
   .object({
     version: z.literal(1),
@@ -86,11 +109,8 @@ export const ManagedConnectorCheckedQueryRequestSchema = z
     /** Which grant scope `grantScopeVersion` names, as on an agent request. Never `extension`. */
     grantSubject: ConnectionGrantSubjectSchema.exclude(['extension']).optional(),
     grantScopeVersion: z.number().int().positive(),
-    /** Always the `cli` surface: only a command in an agent's shell sends this shape. */
-    attribution: ManagedConnectorExecutionAttributionSchema.refine(
-      (attribution) => attribution.surface === 'cli',
-      { message: 'A checked query comes only from the cli surface', path: ['surface'] }
-    ),
+    /** Only a command in an agent's shell, or DorkOS's own check, sends this shape. */
+    attribution: ManagedConnectorCheckedQueryAttributionSchema,
     /** One `read` revision the agent holds in the named scope: the proof of its Read grant. */
     readRevision: ManagedConnectorOperationSelectorSchema,
     query: ManagedConnectorCheckedQuerySchema,
