@@ -703,6 +703,7 @@ export const OPERATION_ROUTES = {
   "space-connections.poll": { method: "POST", path: "/community-connections/{ref}/poll" },
   "space-connections.save_last_page": { method: "PUT", path: "/community-connections/navigation/installation" },
   "space-connections.save_last_room": { method: "PUT", path: "/community-connections/navigation/destination" },
+  "space-connections.submit_code": { method: "POST", path: "/community-connections/{ref}/code" },
   "spaces.accept_rules": { method: "PUT", path: "/communities/{ref}/rules/acceptance" },
   "spaces.add_agent": { method: "POST", path: "/communities/{ref}/agents/{localAgentId}/enroll" },
   "spaces.add_agent_to_room": { method: "POST", path: "/communities/{ref}/rooms/{roomId}/agents/{localAgentId}/membership" },

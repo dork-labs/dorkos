@@ -23,7 +23,14 @@ export interface SpaceConnections {
   /** The stored connections, and pairing with a space. */
   connections: Pick<
     RemoteCommunityPairingService,
-    'list' | 'status' | 'start' | 'poll' | 'cancel' | 'disconnect' | 'disconnectImpact'
+    | 'list'
+    | 'status'
+    | 'start'
+    | 'poll'
+    | 'submitCode'
+    | 'cancel'
+    | 'disconnect'
+    | 'disconnectImpact'
   >;
   /** The connections as a listing shows them. */
   directory: ConnectionDirectory;

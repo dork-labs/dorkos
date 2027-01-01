@@ -514,6 +514,7 @@
   "POST /api/communities/{ref}/rooms/{roomId}/halt": "spaces.halt_room",
   "POST /api/communities/{ref}/rooms/{roomId}/membership": "spaces.join_room",
   "POST /api/community-connections": "space-connections.connect",
+  "POST /api/community-connections/{ref}/code": "space-connections.submit_code",
   "POST /api/community-connections/{ref}/poll": "space-connections.poll",
   "POST /api/computers": "computers.create",
   "POST /api/computers/control": "computers.take_control",

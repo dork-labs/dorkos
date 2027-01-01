@@ -18,6 +18,7 @@ import {
   useOfficialSpaceOffer,
   useSpaceVisible,
 } from '@/layers/entities/community';
+import type { ConnectCommunityRequest } from './connect-community-types';
 
 /** What the switcher draws from the experiment and the official space together. */
 export interface SwitcherSpaces {
@@ -56,18 +57,27 @@ export function useSwitcherSpaces(
 }
 
 /**
- * Open the Join dialog when another surface asks for it (the offer to join the DorkOS
- * community). Taking the request clears it, so only one mounted switcher opens a dialog.
+ * Open the Join dialog when another surface asks for it: on a link (the offer to join the
+ * DorkOS community), or on a connection still waiting for its space's code. Taking the request
+ * clears it, so only one mounted switcher opens a dialog.
  *
- * @param open - Opens the switcher's Join dialog on a link.
+ * @param open - Opens the switcher's Join dialog.
  */
-export function useJoinSpaceRequestHandler(open: (url: string) => void): void {
+export function useJoinSpaceRequestHandler(open: (request: ConnectCommunityRequest) => void): void {
   const requested = useJoinSpaceRequest((state) => state.url);
   const take = useJoinSpaceRequest((state) => state.take);
+  const resumed = useJoinSpaceRequest((state) => state.ref);
+  const takeResumed = useJoinSpaceRequest((state) => state.takeResumed);
+  useEffect(() => {
+    if (resumed === null) return;
+    const ref = takeResumed();
+    if (ref !== null) open({ ref });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- as below
+  }, [resumed, takeResumed]);
   useEffect(() => {
     if (requested === null) return;
     const url = take();
-    if (url !== null) open(url);
+    if (url !== null) open({ ref: null, url });
     // `open` is a fresh closure each render; the request is what is reacted to.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [requested, take]);

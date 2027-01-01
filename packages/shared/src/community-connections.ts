@@ -197,10 +197,26 @@ export const CommunityConnectionListResponseSchema = z.strictObject({
 export const CommunityConnectionStatusResponseSchema = z.strictObject({
   connection: CommunityConnectionDescriptorSchema,
 });
-/** A poll can complete, remain pending, expire, or be cancelled. */
+/** A poll can complete, remain pending, wait for the space's code, expire, or be cancelled. */
 export const CommunityConnectionPollResponseSchema = z.strictObject({
   connection: CommunityConnectionDescriptorSchema.nullable(),
-  status: z.enum(['pending', 'connected', 'expired', 'cancelled']),
+  status: z.enum(['pending', 'code-required', 'connected', 'expired', 'cancelled']),
+  /** With `code-required`: how many more times a code may be tried, when the space said. */
+  codeTriesLeft: z.number().int().nonnegative().optional(),
+});
+/** The code a space's approval page shows, as the person typed it. */
+export const CommunityConnectionCodeRequestSchema = z.strictObject({
+  code: z.string().trim().min(1).max(32),
+});
+/**
+ * What the space made of a typed code. After `wrong-code` the connection still waits for one;
+ * after `too-many-tries`, `expired` or `cancelled` the pending connection is gone.
+ */
+export const CommunityConnectionCodeResponseSchema = z.strictObject({
+  connection: CommunityConnectionDescriptorSchema.nullable(),
+  status: z.enum(['connected', 'wrong-code', 'too-many-tries', 'expired', 'cancelled']),
+  /** With `wrong-code`: how many more times a code may be tried, when the space said. */
+  codeTriesLeft: z.number().int().nonnegative().optional(),
 });
 
 /**
@@ -300,6 +316,8 @@ export type CommunityInstallationAgent = z.infer<typeof CommunityInstallationAge
 export type CommunityDisconnectImpact = z.infer<typeof CommunityDisconnectImpactSchema>;
 /** Public outcome of polling browser approval. */
 export type CommunityConnectionPollResponse = z.infer<typeof CommunityConnectionPollResponseSchema>;
+/** What the space made of a typed code. */
+export type CommunityConnectionCodeResponse = z.infer<typeof CommunityConnectionCodeResponseSchema>;
 
 /** Owner-scoped community connection operations over the local server only. */
 export interface CommunityConnectionTransport
@@ -314,6 +332,11 @@ export interface CommunityConnectionTransport
   getCommunityConnection(ref: string): Promise<CommunityConnectionDescriptor>;
   /** Exchange a completed approval on the local server; return only its public outcome. */
   pollCommunityConnection(ref: string): Promise<CommunityConnectionPollResponse>;
+  /** Finish a connection with the code the space's approval page shows. */
+  submitCommunityConnectionCode(
+    ref: string,
+    code: string
+  ): Promise<CommunityConnectionCodeResponse>;
   /** Cancel an outstanding approval and erase the pending local proof. */
   cancelCommunityConnection(ref: string): Promise<void>;
   /**

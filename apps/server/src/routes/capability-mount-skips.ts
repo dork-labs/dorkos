@@ -366,6 +366,7 @@ export const SKIPPABLE_MIDDLEWARE: Readonly<Record<string, MiddlewareSkip>> = Ob
       'POST /api/community-connections',
       'GET /api/community-connections/:ref',
       'POST /api/community-connections/:ref/poll',
+      'POST /api/community-connections/:ref/code',
       'DELETE /api/community-connections/:ref/pairing',
       'GET /api/community-connections/:ref/disconnect-impact',
       'DELETE /api/community-connections/:ref',

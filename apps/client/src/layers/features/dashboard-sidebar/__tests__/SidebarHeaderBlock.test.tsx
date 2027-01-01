@@ -194,7 +194,8 @@ vi.mock('@/layers/entities/community', async (importOriginal) => ({
   useConfirmedCommunityAuthority: () => null,
   communityKeys: (await importOriginal<typeof import('@/layers/entities/community')>())
     .communityKeys,
-  withinCommunityAuthority: (_authority: unknown, run: () => unknown) => run(),
+  approvalCheckInterval: () => false,
+  useCommunityCodeEntry: () => null,
   // The connect dialog reads the app-level approval watcher; none runs here.
   communityOwnerAddress: () => '',
   useCommunityApprovalStore: (await importOriginal<typeof import('@/layers/entities/community')>())

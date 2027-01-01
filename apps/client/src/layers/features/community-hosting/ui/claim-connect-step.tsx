@@ -5,6 +5,11 @@
  */
 import { CheckCircle2, ExternalLink } from 'lucide-react';
 import { Button, Spinner } from '@/layers/shared/ui';
+import {
+  CommunityCodeActions,
+  CommunityCodeForm,
+  communityCodeHeading,
+} from '@/layers/entities/community';
 import type { ClaimConnectState } from '../model/use-claim-and-connect';
 import { HostingNoticeView, type HostingStep } from './hosting-step';
 
@@ -99,6 +104,24 @@ export function claimConnectStep(props: ClaimConnectStepProps): HostingStep {
             Open approval page
             <ExternalLink className="size-3.5" aria-hidden />
           </Button>
+        ),
+      };
+    case 'code':
+      return {
+        ...communityCodeHeading(name),
+        body: (
+          <CommunityCodeForm
+            address={state.address}
+            approvalHref={state.approvalHref}
+            entry={state.entry}
+          />
+        ),
+        actions: (
+          <CommunityCodeActions
+            entry={state.entry}
+            declining={state.declining}
+            onDecline={state.decline}
+          />
         ),
       };
     case 'done':

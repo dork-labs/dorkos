@@ -116259,7 +116259,7 @@
           "Space-connections"
         ],
         "summary": "Check whether a space approved this connection",
-        "description": "**Preview.** This operation may change in any release.\n\nAsks the space once whether the person approved the pending connection on the space’s own page. On approval this computer keeps the credential, which never leaves it, and the answer carries the connected connection. On `expired` or `cancelled` the pending connection is removed and `connection` is null. Only the owner of this DorkOS, as a person: with login on, from their signed-in browser; with login off, at this computer. No agent can.",
+        "description": "**Preview.** This operation may change in any release.\n\nAsks the space once whether the person approved the pending connection on the space’s own page. On approval this computer keeps the credential, which never leaves it, and the answer carries the connected connection. `code-required` means the space’s page shows a code to send next. On `expired` or `cancelled` the pending connection is removed and `connection` is null. Only the owner of this DorkOS, as a person: with login on, from their signed-in browser; with login off, at this computer. No agent can.",
         "parameters": [
           {
             "schema": {
@@ -116632,10 +116632,538 @@
                       "type": "string",
                       "enum": [
                         "pending",
+                        "code-required",
                         "connected",
                         "expired",
                         "cancelled"
                       ]
+                    },
+                    "codeTriesLeft": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  },
+                  "required": [
+                    "connection",
+                    "status"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the space’s address is not one DorkOS can use",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`person_only` (with login on, no signed-in browser session came with the request; or an agent asked), `operator_only` (with login off, the caller is not at this computer), or `owner_only` (the caller is not the owner of this DorkOS)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`spaces_disabled` (spaces are off, and this is not the official space) or `not_found` (no connection of this owner has that ref); or `spaces_disabled`: the spaces experiment is off on this computer (Settings → Advanced → Experiments).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`pairing_busy` (another check of this connection is still running: keep waiting) or `reconnect_required` (the connection needs a reconnect)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`owner_changed`: the optional `X-DorkOS-Community-Owner` header, the owner id the app last read, names someone who is no longer the owner. Reload",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`upstream_unavailable`: the space could not be reached, or answered in a way DorkOS could not use",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "preview"
+      }
+    },
+    "/api/community-connections/{ref}/code": {
+      "post": {
+        "operationId": "space-connections.submit_code",
+        "tags": [
+          "Space-connections"
+        ],
+        "summary": "Finish connecting a space with its code",
+        "description": "**Preview.** This operation may change in any release.\n\nSends the code the space’s own page showed after the person approved there. When it matches, this computer keeps the credential and the connection is connected. After `wrong-code` the connection still waits, and `codeTriesLeft` says how many tries remain. On `too-many-tries`, `expired` or `cancelled` the pending connection is removed and `connection` is null. Only the owner of this DorkOS, as a person: with login on, from their signed-in browser; with login off, at this computer. No agent can.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "The connection’s local ref, as the connection list gives it."
+            },
+            "required": true,
+            "description": "The connection’s local ref, as the connection list gives it.",
+            "name": "ref",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 32
+                  }
+                },
+                "required": [
+                  "code"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Finish connecting a space with its code result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "connection": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "ref": {
+                          "type": "string",
+                          "pattern": "^[0-9A-Za-z][0-9A-Za-z_-]*$"
+                        },
+                        "remoteCommunityId": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "label": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "pinnedOrigin": {
+                          "type": "string",
+                          "format": "uri"
+                        },
+                        "connectedHumanMemberId": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "minLength": 1
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "pending",
+                            "connected",
+                            "reconnect-required"
+                          ]
+                        },
+                        "expiresAt": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "date-time"
+                        },
+                        "access": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "state": {
+                              "type": "string",
+                              "enum": [
+                                "verified",
+                                "unverified",
+                                "reconnect-required"
+                              ]
+                            },
+                            "effective": {
+                              "type": "object",
+                              "properties": {
+                                "read": {
+                                  "type": "boolean"
+                                },
+                                "post": {
+                                  "type": "boolean"
+                                },
+                                "enrollAgent": {
+                                  "type": "boolean"
+                                },
+                                "stream": {
+                                  "type": "boolean"
+                                }
+                              },
+                              "required": [
+                                "read",
+                                "post",
+                                "enrollAgent",
+                                "stream"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "lastKnown": {
+                              "type": [
+                                "object",
+                                "null"
+                              ],
+                              "properties": {
+                                "lifecycle": {
+                                  "type": "string",
+                                  "enum": [
+                                    "active",
+                                    "archived",
+                                    "suspended",
+                                    "deletion_pending",
+                                    "deleted",
+                                    "taken_down"
+                                  ]
+                                },
+                                "capabilities": {
+                                  "type": "object",
+                                  "properties": {
+                                    "read": {
+                                      "type": "boolean"
+                                    },
+                                    "post": {
+                                      "type": "boolean"
+                                    },
+                                    "enrollAgent": {
+                                      "type": "boolean"
+                                    },
+                                    "stream": {
+                                      "type": "boolean"
+                                    }
+                                  },
+                                  "required": [
+                                    "read",
+                                    "post",
+                                    "enrollAgent",
+                                    "stream"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                "verifiedAt": {
+                                  "type": "string",
+                                  "format": "date-time"
+                                }
+                              },
+                              "required": [
+                                "lifecycle",
+                                "capabilities",
+                                "verifiedAt"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "required": [
+                            "state",
+                            "effective",
+                            "lastKnown"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "attention": {
+                          "oneOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "state": {
+                                  "type": "string",
+                                  "enum": [
+                                    "verified",
+                                    "stale"
+                                  ]
+                                },
+                                "unreadCount": {
+                                  "type": "integer",
+                                  "minimum": 0
+                                },
+                                "mentionCount": {
+                                  "type": "integer",
+                                  "minimum": 0
+                                },
+                                "verifiedAt": {
+                                  "type": "string",
+                                  "format": "date-time"
+                                }
+                              },
+                              "required": [
+                                "state",
+                                "unreadCount",
+                                "mentionCount",
+                                "verifiedAt"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "state": {
+                                  "type": "string",
+                                  "enum": [
+                                    "unavailable"
+                                  ]
+                                },
+                                "unreadCount": {
+                                  "type": "null"
+                                },
+                                "mentionCount": {
+                                  "type": "null"
+                                },
+                                "verifiedAt": {
+                                  "type": "null"
+                                }
+                              },
+                              "required": [
+                                "state",
+                                "unreadCount",
+                                "mentionCount",
+                                "verifiedAt"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "hostOperator": {
+                          "type": "boolean"
+                        },
+                        "official": {
+                          "type": "boolean"
+                        },
+                        "seemsGoneSince": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "undeliveredAgentMessages": {
+                          "type": "integer",
+                          "exclusiveMinimum": 0
+                        },
+                        "ownerNotice": {
+                          "oneOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "state": {
+                                  "type": "string",
+                                  "enum": [
+                                    "open"
+                                  ]
+                                },
+                                "replacementId": {
+                                  "type": "string",
+                                  "minLength": 1
+                                },
+                                "requestState": {
+                                  "type": "string",
+                                  "enum": [
+                                    "notifying",
+                                    "waiting",
+                                    "claimable"
+                                  ]
+                                },
+                                "requestedAt": {
+                                  "type": "string",
+                                  "format": "date-time"
+                                },
+                                "claimableAfter": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ],
+                                  "format": "date-time"
+                                },
+                                "claimReissuedAt": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ],
+                                  "format": "date-time"
+                                },
+                                "options": {
+                                  "type": "object",
+                                  "properties": {
+                                    "keep": {
+                                      "type": "boolean",
+                                      "enum": [
+                                        true
+                                      ]
+                                    },
+                                    "transfer": {
+                                      "type": "boolean"
+                                    },
+                                    "delete": {
+                                      "type": "boolean"
+                                    },
+                                    "needsPassword": {
+                                      "type": "boolean"
+                                    }
+                                  },
+                                  "required": [
+                                    "keep",
+                                    "transfer",
+                                    "delete",
+                                    "needsPassword"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              },
+                              "required": [
+                                "state",
+                                "replacementId",
+                                "requestState",
+                                "requestedAt",
+                                "claimableAfter",
+                                "claimReissuedAt",
+                                "options"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "state": {
+                                  "type": "string",
+                                  "enum": [
+                                    "completed"
+                                  ]
+                                },
+                                "replacementId": {
+                                  "type": "string",
+                                  "minLength": 1
+                                },
+                                "newOwnerDisplayName": {
+                                  "type": "string",
+                                  "minLength": 1
+                                },
+                                "completedAt": {
+                                  "type": "string",
+                                  "format": "date-time"
+                                }
+                              },
+                              "required": [
+                                "state",
+                                "replacementId",
+                                "newOwnerDisplayName",
+                                "completedAt"
+                              ],
+                              "additionalProperties": false
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "ref",
+                        "remoteCommunityId",
+                        "label",
+                        "pinnedOrigin",
+                        "connectedHumanMemberId",
+                        "status",
+                        "expiresAt",
+                        "access",
+                        "attention"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "connected",
+                        "wrong-code",
+                        "too-many-tries",
+                        "expired",
+                        "cancelled"
+                      ]
+                    },
+                    "codeTriesLeft": {
+                      "type": "integer",
+                      "minimum": 0
                     }
                   },
                   "required": [

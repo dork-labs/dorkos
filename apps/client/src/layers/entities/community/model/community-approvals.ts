@@ -11,7 +11,7 @@
  * @module entities/community/model/community-approvals
  */
 import { useEffect, useRef } from 'react';
-import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQueries, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { create } from 'zustand';
 import type {
@@ -27,11 +27,17 @@ import {
   withinCommunityAuthority,
 } from './use-community-connections';
 import { useConfirmedCommunityAuthority } from './use-community-navigation';
+import { useJoinSpaceRequest } from './join-space-request';
+
+/** What is known of one wait: a check's answer, or what a typed code came to. */
+export type CommunityApprovalAnswer = Omit<CommunityConnectionPollResponse, 'status'> & {
+  status: CommunityConnectionPollResponse['status'] | 'too-many-tries';
+};
 
 /** How a wait for approval ended. */
 export type CommunityApprovalOutcome = Exclude<
-  CommunityConnectionPollResponse['status'],
-  'pending'
+  CommunityApprovalAnswer['status'],
+  'pending' | 'code-required'
 >;
 
 /** One ending of an on-screen wait, numbered so a dialog handles it once. */
@@ -101,8 +107,10 @@ export function communityOwnerAddress(authority: ConfirmedCommunityAuthority | n
 /**
  * Whether a check failed only because another check of the same connection
  * was in flight. Every open window checks, so this is routine, not a failure.
+ *
+ * @param error - Why the check failed.
  */
-function isPairingBusy(error: unknown): boolean {
+export function isPairingBusy(error: unknown): boolean {
   return (
     typeof error === 'object' &&
     error !== null &&
@@ -111,19 +119,49 @@ function isPairingBusy(error: unknown): boolean {
   );
 }
 
-function approvalQuery(
+/**
+ * When to check a wait again: every two seconds until it is approved, then only now and then
+ * while the person types the space's code, and not at all once it ended or a check failed.
+ *
+ * @param state - The check's state.
+ */
+export function approvalCheckInterval(state: {
+  error: unknown;
+  data: CommunityApprovalAnswer | undefined;
+}): number | false {
+  if (state.error) return false;
+  if (!state.data || state.data.status === 'pending') return 2_000;
+  return state.data.status === 'code-required' ? 10_000 : false;
+}
+
+/**
+ * The one check of a wait, shared by every place that runs it.
+ *
+ * @param transport - Reaches this DorkOS.
+ * @param client - Holds what is already known of the wait.
+ * @param authority - The owner the connection belongs to.
+ * @param connection - The waiting connection.
+ */
+export function communityApprovalQuery(
   transport: Transport,
+  client: QueryClient,
   authority: ConfirmedCommunityAuthority,
   connection: CommunityConnectionDescriptor
 ) {
   return {
     queryKey: communityKeys.approval(authority, connection.ref),
     queryFn: () =>
-      withinCommunityAuthority(authority, async (): Promise<CommunityConnectionPollResponse> => {
+      withinCommunityAuthority(authority, async (): Promise<CommunityApprovalAnswer> => {
         try {
           return await transport.pollCommunityConnection(connection.ref);
         } catch (error) {
-          if (isPairingBusy(error)) return { status: 'pending', connection };
+          // Another check, or a code being sent, has it: what is known stays as it is.
+          if (isPairingBusy(error))
+            return (
+              client.getQueryData<CommunityApprovalAnswer>(
+                communityKeys.approval(authority, connection.ref)
+              ) ?? { status: 'pending', connection }
+            );
           throw error;
         }
       }),
@@ -160,13 +198,10 @@ export function useCommunityApprovalWatcher(): void {
     : [];
   const checks = useQueries({
     queries: pending.map((connection) => ({
-      ...approvalQuery(transport, authority!, connection),
+      ...communityApprovalQuery(transport, client, authority!, connection),
       refetchInterval: (query: {
-        state: { error: unknown; data: CommunityConnectionPollResponse | undefined };
-      }) =>
-        !query.state.error && (!query.state.data || query.state.data.status === 'pending')
-          ? 2_000
-          : false,
+        state: { error: unknown; data: CommunityApprovalAnswer | undefined };
+      }) => approvalCheckInterval(query.state),
     })),
   });
 
@@ -176,7 +211,7 @@ export function useCommunityApprovalWatcher(): void {
   const endings = pending.flatMap((connection, index) => {
     const check = checks[index];
     const status = check?.data?.status;
-    return status && status !== 'pending'
+    return status && status !== 'pending' && status !== 'code-required'
       ? [{ connection, outcome: status, key: `${connection.ref}:${check.dataUpdatedAt}` }]
       : [];
   });
@@ -192,7 +227,39 @@ export function useCommunityApprovalWatcher(): void {
     // `endingKey` stands for `endings`, which is rebuilt every render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [endingKey, authority, client]);
+
+  // A space waiting for its code, with no dialog showing it, asks once per time it is left.
+  const onScreen = useCommunityApprovalStore((state) => state.onScreen);
+  const codes = pending.filter(
+    (connection, index) =>
+      checks[index]?.data?.status === 'code-required' && connection.ref !== onScreen
+  );
+  const asked = useRef(new Set<string>());
+  const codeKey = codes.map((connection) => connection.ref).join('|');
+  useEffect(() => {
+    for (const connection of codes) if (!asked.current.has(connection.ref)) askForCode(connection);
+    asked.current = new Set(codes.map((connection) => connection.ref));
+    // `codeKey` stands for `codes`, which is rebuilt every render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [codeKey]);
 }
+
+function approvalToastId(ref: string): string {
+  return `community-approval-${ref}`;
+}
+
+function askForCode({ ref, label }: CommunityConnectionDescriptor) {
+  toast.info(`Enter the code to finish connecting ${label}.`, {
+    id: approvalToastId(ref),
+    action: {
+      label: 'Enter code',
+      onClick: () => useJoinSpaceRequest.getState().resume(ref),
+    },
+  });
+}
+
+/** What the app says once a space takes no more codes for one connection. */
+export const TOO_MANY_CODES = 'Too many wrong codes. Connect again to get a new one.';
 
 function report(connection: CommunityConnectionDescriptor, outcome: CommunityApprovalOutcome) {
   const store = useCommunityApprovalStore.getState();
@@ -200,8 +267,9 @@ function report(connection: CommunityConnectionDescriptor, outcome: CommunityApp
     store.end({ ref: connection.ref, label: connection.label, outcome });
     return;
   }
-  const id = `community-approval-${connection.ref}`;
+  const id = approvalToastId(connection.ref);
   if (outcome === 'connected') toast.success(`${connection.label} is connected.`, { id });
+  else if (outcome === 'too-many-tries') toast.warning(TOO_MANY_CODES, { id });
   else
     toast.warning(
       outcome === 'expired'
@@ -213,6 +281,8 @@ function report(connection: CommunityConnectionDescriptor, outcome: CommunityApp
 
 /** What a connect dialog can see of one wait's check. */
 export interface CommunityApprovalCheck {
+  /** Approved, and waiting for the code the space's page shows. */
+  needsCode: boolean;
   error: unknown;
   isFetching: boolean;
   /** Check again now, after a failed check. */
@@ -229,20 +299,22 @@ export function useCommunityApprovalCheck(
   connection: CommunityConnectionDescriptor | null
 ): CommunityApprovalCheck {
   const transport = useTransport();
+  const client = useQueryClient();
   const authority = useConfirmedCommunityAuthority();
-  const query = useQuery<CommunityConnectionPollResponse>({
+  const query = useQuery<CommunityApprovalAnswer>({
     queryKey:
       authority && connection
         ? communityKeys.approval(authority, connection.ref)
         : [...communityKeys.all, 'approval', 'none'],
     queryFn:
       authority && connection
-        ? approvalQuery(transport, authority, connection).queryFn
+        ? communityApprovalQuery(transport, client, authority, connection).queryFn
         : () => Promise.reject(new Error('Nothing is waiting for approval.')),
     retry: false,
     enabled: false,
   });
   return {
+    needsCode: query.data?.status === 'code-required',
     error: query.error,
     isFetching: query.isFetching,
     retry: () => void query.refetch(),

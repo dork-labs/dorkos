@@ -699,6 +699,7 @@
   "space-connections.poll tier=act area=- audience=person mcp=-",
   "space-connections.save_last_page tier=act area=- audience=person mcp=-",
   "space-connections.save_last_room tier=act area=- audience=person mcp=-",
+  "space-connections.submit_code tier=act area=- audience=person mcp=-",
   "spaces.accept_rules tier=act area=- audience=person mcp=-",
   "spaces.add_agent tier=act area=- audience=person mcp=-",
   "spaces.add_agent_to_room tier=act area=- audience=person mcp=-",

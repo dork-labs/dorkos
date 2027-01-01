@@ -11,7 +11,7 @@
     "[\"duplicates\",\"packages/connector-providers/src/connector-schemas.ts\",[[\"ConnectorAccessLevelSchema\",\"\",\"\",\"\"],[\"ConnectorRequestAccessSchema\",\"\",\"\",\"\"]]]": 1,
     "[\"duplicates\",\"packages/icons/src/adapter-logos.tsx\",[[\"CodexLogo\",\"\",\"\",\"\"],[\"OpenAILogo\",\"\",\"\",\"\"]]]": 1,
     "[\"duplicates\",\"packages/shared/src/community-admin-accounts.ts\",[[\"CommunityAdminAccountLookupRequestSchema\",\"\",\"\",\"\"],[\"CommunityAdminAccountSpacesRequestSchema\",\"\",\"\",\"\"]]]": 1,
-    "[\"duplicates\",\"packages/shared/src/community-wire.ts\",[[\"CommunityWirePairingCancelRequestSchema\",\"\",\"\",\"\"],[\"CommunityWirePairingPollRequestSchema\",\"\",\"\",\"\"]]]": 1,
+    "[\"duplicates\",\"packages/shared/src/community-pairing-wire.ts\",[[\"CommunityWirePairingCancelRequestSchema\",\"\",\"\",\"\"],[\"CommunityWirePairingPollRequestSchema\",\"\",\"\",\"\"]]]": 1,
     "[\"exports\",\"apps/client/src/app/config-failure-memory.ts\",[\"resetFailureMemoryForTests\",\"\",\"\",\"\"]]": 1,
     "[\"exports\",\"apps/client/src/app/init-extensions.ts\",[\"registerRightPanelTabs\",\"\",\"\",\"\"]]": 1,
     "[\"exports\",\"apps/client/src/app/use-window-focus-dimming.ts\",[\"WINDOW_BLURRED_CLASS\",\"\",\"\",\"\"]]": 1,

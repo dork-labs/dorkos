@@ -945,6 +945,12 @@
       "reach": "refused",
       "reason": "Connecting a space always waits for the owner to confirm it's them, and that hold's front-door bar refuses the network, as it did on the hand route."
     },
+    "POST /api/community-connections/:ref/code": {
+      "reach": "handler-rules",
+      "rules": ["none"],
+      "bar": "space-owner",
+      "reason": "The space-owner bar decides, as it does for the check beside it: the owner of this DorkOS, signed in, may finish a pending connection from another device."
+    },
     "POST /api/community-connections/:ref/poll": {
       "reach": "handler-rules",
       "rules": ["none"],

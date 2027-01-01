@@ -34,6 +34,7 @@ export function communityConnectionTransportMocks(): CommunityConnectionTranspor
     startCommunityConnection: vi.fn(),
     getCommunityConnection: vi.fn(),
     pollCommunityConnection: vi.fn(),
+    submitCommunityConnectionCode: vi.fn(),
     cancelCommunityConnection: vi.fn().mockResolvedValue(undefined),
     disconnectCommunity: vi.fn().mockResolvedValue({ remoteRevoked: true, agentsNotRemoved: [] }),
     getCommunityDisconnectImpact: vi.fn().mockResolvedValue({ agents: [] }),

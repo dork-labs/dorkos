@@ -24,7 +24,6 @@ import {
 } from './community-moderation-wire.js';
 import * as agentWire from './community-agent-wire.js';
 import { COMMUNITY_DM_ERROR_CODES, COMMUNITY_DM_ROUTES } from './community-dm-wire.js';
-import { CommunityWirePairingScopeSchema } from './community-features-wire.js';
 
 // Bans, mutes, slow mode, rules, display names and reports live in their own module.
 export * from './community-moderation-wire.js';
@@ -35,6 +34,7 @@ export * from './community-directory-wire.js';
 // Direct messages with an agent, and what a space's server understands, likewise.
 export * from './community-dm-wire.js';
 export * from './community-features-wire.js';
+export * from './community-pairing-wire.js';
 
 export * from './community-export-archive.js';
 
@@ -1008,51 +1008,6 @@ export const CommunityWireOpenAdmissionJoinRequestSchema = z.strictObject({});
 /** The membership an open join created, kept or reactivated. */
 export const CommunityWireOpenAdmissionJoinResponseSchema = z.strictObject({ memberId: id });
 
-/** A local install begins pairing with a verifier-derived challenge. */
-export const CommunityWirePairingStartRequestSchema = z.strictObject({
-  installName: z.string().min(1).max(120),
-  challenge: id,
-  scopes: z.array(CommunityWirePairingScopeSchema).min(1),
-});
-/** Start receipt used to open the same-origin human approval page. */
-export const CommunityWirePairingStartResponseSchema = z.strictObject({
-  pairingId: id,
-  approvalUrl: z.url(),
-  expiresAt: timestamp,
-});
-// Human approval of a pending request lives beside the pairing scopes it can consent to.
-/** Human approval receipt without a verifier, code or bearer. */
-export const CommunityWirePairingApproveResponseSchema = z.strictObject({
-  approved: z.literal(true),
-});
-/** An authenticated member may decline an approval request in the browser. */
-export const CommunityWirePairingDeclineRequestSchema = z.strictObject({ pairingId: id });
-/** Browser decline receipt; no verifier or one-time code is exposed. */
-export const CommunityWirePairingDeclineResponseSchema = z.strictObject({
-  cancelled: z.literal(true),
-});
-/** The requesting local server must prove its verifier to poll a pairing. */
-export const CommunityWirePairingPollRequestSchema = z.strictObject({
-  pairingId: id,
-  verifier: id,
-});
-/** Cancellation uses the same verifier-bound identity as polling. */
-export const CommunityWirePairingCancelRequestSchema = CommunityWirePairingPollRequestSchema;
-/** Browser-safe pairing status; neither code nor bearer appears here. */
-export const CommunityWirePairingStatusResponseSchema = z.strictObject({
-  pairingId: id,
-  status: z.enum(['pending', 'approved', 'expired', 'cancelled', 'redeemed']),
-  installName: z.string().min(1),
-  /** What the request asks for; `administer` only when the person reading may grant it. */
-  scopes: z.array(CommunityWirePairingScopeSchema),
-  expiresAt: timestamp,
-});
-/** Private exchange request is verifier-bound and accepted server-to-server only. */
-export const CommunityWirePairingExchangeRequestSchema = z.strictObject({
-  pairingId: id,
-  code: id,
-  verifier: id,
-});
 /** Effective operations granted to one local installation credential. */
 export const CommunityWireGrantCapabilitiesSchema = z.strictObject({
   read: z.boolean(),
@@ -1429,6 +1384,11 @@ export const CommunityWireErrorCodeSchema = z.enum([
    * readers see an unknown code.
    */
   'ALREADY_LINKED',
+  /**
+   * `403`: the code typed to finish a pairing is not the one the approval page shows. Added
+   * later; older readers see an unknown code.
+   */
+  'PAIRING_CODE_INVALID',
   /**
    * `403`: the account may not sign in right now (its erasure is running, or the host closed
    * it). A mailed link that meets this stays usable. Added later; older readers see an unknown

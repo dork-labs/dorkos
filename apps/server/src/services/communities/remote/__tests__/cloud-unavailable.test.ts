@@ -272,6 +272,8 @@ beforeAll(async () => {
           createdAt: new Date().toISOString(),
         },
       });
+    // Anyone may read what a space offers; one from before that read has no such route.
+    if (path === `${tenant}/features`) return send({ code: 'NOT_FOUND' }, 404);
     if (!authorized) return send({ code: 'UNAUTHENTICATED', message: 'Sign in.' }, 401);
     if (path === `${tenant}/me/connection-access`)
       return send({

@@ -580,6 +580,7 @@
     "POST /api/communities/:ref/rooms/:roomId/halt",
     "POST /api/communities/:ref/rooms/:roomId/membership",
     "POST /api/community-connections",
+    "POST /api/community-connections/:ref/code",
     "POST /api/community-connections/:ref/poll",
     "POST /api/computers",
     "POST /api/computers/control",

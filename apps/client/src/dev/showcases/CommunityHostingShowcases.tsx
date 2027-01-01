@@ -177,6 +177,29 @@ function StartShowcase() {
             })}
           />
           <State
+            label="Type the space's code"
+            step={claimConnectStep({
+              ...claimBase,
+              state: {
+                kind: 'code',
+                address: 'https://community.example.invalid',
+                approvalHref: 'https://community.example.invalid/approve',
+                entry: {
+                  formId: 'showcase-code',
+                  code: 'ABCD-2345',
+                  canSubmit: true,
+                  isPending: false,
+                  error: 'That code didn’t match. 4 tries left.',
+                  tries: 1,
+                  change: () => {},
+                  submit: () => {},
+                },
+                declining: false,
+                decline: () => {},
+              },
+            })}
+          />
+          <State
             label="Done"
             step={claimConnectStep({ ...claimBase, state: { kind: 'done', ref: 'r' } })}
           />

@@ -4512,9 +4512,31 @@ export interface paths {
          * Check whether a space approved this connection
          * @description **Preview.** This operation may change in any release.
          *
-         *     Asks the space once whether the person approved the pending connection on the space’s own page. On approval this computer keeps the credential, which never leaves it, and the answer carries the connected connection. On `expired` or `cancelled` the pending connection is removed and `connection` is null. Only the owner of this DorkOS, as a person: with login on, from their signed-in browser; with login off, at this computer. No agent can.
+         *     Asks the space once whether the person approved the pending connection on the space’s own page. On approval this computer keeps the credential, which never leaves it, and the answer carries the connected connection. `code-required` means the space’s page shows a code to send next. On `expired` or `cancelled` the pending connection is removed and `connection` is null. Only the owner of this DorkOS, as a person: with login on, from their signed-in browser; with login off, at this computer. No agent can.
          */
         post: operations["space-connections.poll"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/community-connections/{ref}/code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Finish connecting a space with its code
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     Sends the code the space’s own page showed after the person approved there. When it matches, this computer keeps the credential and the connection is connected. After `wrong-code` the connection still waits, and `codeTriesLeft` says how many tries remain. On `too-many-tries`, `expired` or `cancelled` the pending connection is removed and `connection` is null. Only the owner of this DorkOS, as a person: with login on, from their signed-in browser; with login off, at this computer. No agent can.
+         */
+        post: operations["space-connections.submit_code"];
         delete?: never;
         options?: never;
         head?: never;
@@ -62776,7 +62798,211 @@ export interface operations {
                             };
                         } | null;
                         /** @enum {string} */
-                        status: "pending" | "connected" | "expired" | "cancelled";
+                        status: "pending" | "code-required" | "connected" | "expired" | "cancelled";
+                        codeTriesLeft?: number;
+                    };
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the space’s address is not one DorkOS can use */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `person_only` (with login on, no signed-in browser session came with the request; or an agent asked), `operator_only` (with login off, the caller is not at this computer), or `owner_only` (the caller is not the owner of this DorkOS) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `spaces_disabled` (spaces are off, and this is not the official space) or `not_found` (no connection of this owner has that ref); or `spaces_disabled`: the spaces experiment is off on this computer (Settings → Advanced → Experiments). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `pairing_busy` (another check of this connection is still running: keep waiting) or `reconnect_required` (the connection needs a reconnect) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `owner_changed`: the optional `X-DorkOS-Community-Owner` header, the owner id the app last read, names someone who is no longer the owner. Reload */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `upstream_unavailable`: the space could not be reached, or answered in a way DorkOS could not use */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "space-connections.submit_code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The connection’s local ref, as the connection list gives it. */
+                ref: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    code: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Finish connecting a space with its code result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        connection: {
+                            ref: string;
+                            remoteCommunityId: string;
+                            label: string;
+                            /** Format: uri */
+                            pinnedOrigin: string;
+                            connectedHumanMemberId: string | null;
+                            /** @enum {string} */
+                            status: "pending" | "connected" | "reconnect-required";
+                            /** Format: date-time */
+                            expiresAt: string | null;
+                            access: {
+                                /** @enum {string} */
+                                state: "verified" | "unverified" | "reconnect-required";
+                                effective: {
+                                    read: boolean;
+                                    post: boolean;
+                                    enrollAgent: boolean;
+                                    stream: boolean;
+                                };
+                                lastKnown: {
+                                    /** @enum {string} */
+                                    lifecycle: "active" | "archived" | "suspended" | "deletion_pending" | "deleted" | "taken_down";
+                                    capabilities: {
+                                        read: boolean;
+                                        post: boolean;
+                                        enrollAgent: boolean;
+                                        stream: boolean;
+                                    };
+                                    /** Format: date-time */
+                                    verifiedAt: string;
+                                } | null;
+                            } | null;
+                            attention: {
+                                /** @enum {string} */
+                                state: "verified" | "stale";
+                                unreadCount: number;
+                                mentionCount: number;
+                                /** Format: date-time */
+                                verifiedAt: string;
+                            } | {
+                                /** @enum {string} */
+                                state: "unavailable";
+                                unreadCount: null;
+                                mentionCount: null;
+                                verifiedAt: null;
+                            } | null;
+                            hostOperator?: boolean;
+                            official?: boolean;
+                            /** Format: date-time */
+                            seemsGoneSince?: string;
+                            undeliveredAgentMessages?: number;
+                            ownerNotice?: {
+                                /** @enum {string} */
+                                state: "open";
+                                replacementId: string;
+                                /** @enum {string} */
+                                requestState: "notifying" | "waiting" | "claimable";
+                                /** Format: date-time */
+                                requestedAt: string;
+                                /** Format: date-time */
+                                claimableAfter: string | null;
+                                /** Format: date-time */
+                                claimReissuedAt: string | null;
+                                options: {
+                                    /** @enum {boolean} */
+                                    keep: true;
+                                    transfer: boolean;
+                                    delete: boolean;
+                                    needsPassword: boolean;
+                                };
+                            } | {
+                                /** @enum {string} */
+                                state: "completed";
+                                replacementId: string;
+                                newOwnerDisplayName: string;
+                                /** Format: date-time */
+                                completedAt: string;
+                            };
+                        } | null;
+                        /** @enum {string} */
+                        status: "connected" | "wrong-code" | "too-many-tries" | "expired" | "cancelled";
+                        codeTriesLeft?: number;
                     };
                 };
             };

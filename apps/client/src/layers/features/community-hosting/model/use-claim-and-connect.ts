@@ -20,6 +20,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { Problem } from '@dork-labs/cloud-api';
 import type { CloudCommunityRefusal } from '@dorkos/shared/cloud-schemas';
+import type { CommunityConnectionDescriptor } from '@dorkos/shared/community-connections';
 import {
   isCommunityAuthorityCurrent,
   openExternalLink,
@@ -27,10 +28,17 @@ import {
 } from '@/layers/shared/lib';
 import { useTransport } from '@/layers/shared/model';
 import {
+  approvalCheckInterval,
+  communityApprovalQuery,
   communityKeys,
+  TOO_MANY_CODES,
   useCommunityAccountSignIn,
+  useCommunityCodeEntry,
   useConfirmedCommunityAuthority,
-  withinCommunityAuthority,
+  useEndCommunityConnection,
+  useShowCommunityApproval,
+  type CommunityApprovalAnswer,
+  type CommunityCodeEntry,
 } from '@/layers/entities/community';
 import { hostedCommunityKeys } from './hosted-communities';
 
@@ -75,6 +83,15 @@ export type ClaimConnectState =
       busy: boolean;
       notice: HostingNotice | null;
     }
+  | {
+      /** Approved; the space's page shows a code to type here. */
+      kind: 'code';
+      address: string;
+      approvalHref: string | null;
+      entry: CommunityCodeEntry;
+      declining: boolean;
+      decline: () => void;
+    }
   | { kind: 'done'; ref: string };
 
 /** Everything the claim-and-connect view needs. */
@@ -99,9 +116,17 @@ const POPUP_BLOCKED: HostingNotice = {
 const CONNECT_FAILED: HostingNotice = {
   message: 'Couldn’t connect this DorkOS to the space. Try again.',
 };
+const CANCEL_UNCONFIRMED: HostingNotice = {
+  message: 'Couldn’t confirm it was cancelled. Connect again.',
+};
 const APPROVAL_ENDED: HostingNotice = {
   message: 'The approval ran out. Connect again.',
 };
+
+/** No connection is waiting, and why. */
+function notConnected(notice: HostingNotice) {
+  return { connection: null, approvalUrl: null, busy: false, notice };
+}
 
 /**
  * Drive claim, then connect, for one community.
@@ -129,7 +154,7 @@ export function useClaimAndConnect(
     notice: null,
   });
   const [connect, setConnect] = useState<{
-    ref: string | null;
+    connection: CommunityConnectionDescriptor | null;
     approvalUrl: string | null;
     busy: boolean;
     notice: HostingNotice | null;
@@ -188,24 +213,24 @@ export function useClaimAndConnect(
   const startConnect = useCallback(async () => {
     if (!target) return;
     if (!authority || !isCommunityAuthorityCurrent(authority)) {
-      setConnect({ ref: null, approvalUrl: null, busy: false, notice: CONNECT_FAILED });
+      setConnect(notConnected(CONNECT_FAILED));
       return;
     }
-    setConnect({ ref: null, approvalUrl: null, busy: true, notice: null });
+    setConnect({ connection: null, approvalUrl: null, busy: true, notice: null });
     try {
       const started = await transport.startCommunityConnection({
         url: target.communityUrl,
         installName,
       });
       setConnect({
-        ref: started.connection.ref,
+        connection: started.connection,
         approvalUrl: started.approvalUrl,
         busy: false,
         notice: null,
       });
       await client.invalidateQueries({ queryKey: communityKeys.connections(authority) });
     } catch {
-      setConnect({ ref: null, approvalUrl: null, busy: false, notice: CONNECT_FAILED });
+      setConnect(notConnected(CONNECT_FAILED));
     }
   }, [target, authority, transport, installName, client]);
 
@@ -234,17 +259,14 @@ export function useClaimAndConnect(
       .catch(() => setClaim((c) => ({ ...c, busy: false, notice: UNREACHABLE_NOTICE })));
   }, [target, claim.busy, transport, client, startConnect]);
 
-  const ref = connect?.ref ?? null;
-  const poll = useQuery({
+  const waitingFor = connect?.connection ?? null;
+  const ref = waitingFor?.ref ?? null;
+  const poll = useQuery<CommunityApprovalAnswer>({
     queryKey: authority && ref ? communityKeys.approval(authority, ref) : ['cloud', 'no-approval'],
-    queryFn: () =>
-      withinCommunityAuthority(authority!, () => transport.pollCommunityConnection(ref!)),
+    queryFn: () => communityApprovalQuery(transport, client, authority!, waitingFor!).queryFn(),
     enabled: authority !== null && ref !== null,
     retry: false,
-    refetchInterval: (query) =>
-      !query.state.error && (!query.state.data || query.state.data.status === 'pending')
-        ? 2_000
-        : false,
+    refetchInterval: (query) => approvalCheckInterval(query.state),
   });
   const outcome = ref !== null ? (poll.data?.status ?? 'pending') : 'pending';
   const doneRef = outcome === 'connected' ? ref : null;
@@ -258,25 +280,53 @@ export function useClaimAndConnect(
   }, [doneRef, authority, client, onConnected]);
   const approvalEnded = outcome === 'expired' || outcome === 'cancelled';
 
+  // This dialog shows the wait, so its code is asked for here and not in a toast.
+  const waiting = outcome === 'pending' || outcome === 'code-required';
+  useShowCommunityApproval(target !== null && waiting ? ref : null);
+  const entry = useCommunityCodeEntry(ref);
+  const end = useEndCommunityConnection();
+  const decline = () => {
+    if (!waitingFor || !target) return;
+    end.mutate(waitingFor, {
+      onSuccess: () => setConnect(notConnected({ message: `${target.name} wasn’t connected.` })),
+      onError: () => setConnect(notConnected(CANCEL_UNCONFIRMED)),
+    });
+  };
+
   const state: ClaimConnectState =
     doneRef !== null
       ? { kind: 'done', ref: doneRef }
-      : connect !== null
+      : waitingFor && outcome === 'code-required'
         ? {
-            kind: 'connecting',
-            approvalUrl: connect.approvalUrl,
-            busy: connect.busy,
-            notice:
-              connect.notice ??
-              (approvalEnded ? APPROVAL_ENDED : poll.error ? CONNECT_FAILED : null),
+            kind: 'code',
+            address: waitingFor.pinnedOrigin,
+            approvalHref: connect?.approvalUrl ? linkFor(connect.approvalUrl) : null,
+            entry,
+            declining: end.isPending,
+            decline,
           }
-        : preparing
-          ? { kind: 'preparing' }
-          : {
-              kind: 'claim',
-              ...claim,
-              withAccount: target !== null && signsInWithAccount(target.communityUrl),
-            };
+        : connect !== null
+          ? {
+              kind: 'connecting',
+              approvalUrl: connect.approvalUrl,
+              busy: connect.busy,
+              notice:
+                connect.notice ??
+                (outcome === 'too-many-tries'
+                  ? { message: TOO_MANY_CODES }
+                  : approvalEnded
+                    ? APPROVAL_ENDED
+                    : poll.error
+                      ? CONNECT_FAILED
+                      : null),
+            }
+          : preparing
+            ? { kind: 'preparing' }
+            : {
+                kind: 'claim',
+                ...claim,
+                withAccount: target !== null && signsInWithAccount(target.communityUrl),
+              };
 
   return {
     state,

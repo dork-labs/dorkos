@@ -50,6 +50,13 @@ export const SPACE_NETWORK_MODE_SURFACES: readonly (readonly (string | undefined
     '/api/community-connections/navigation/destination',
     'person',
   ],
+  [
+    'space-connections.submit_code',
+    'handler-rules',
+    'post',
+    '/api/community-connections/{ref}/code',
+    'person',
+  ],
   // The owner's side of a space (DOR-4978): the owner on another device, as the hand routes let them.
   [
     'spaces.accept_rules',

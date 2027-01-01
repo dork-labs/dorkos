@@ -12,6 +12,8 @@
  */
 import { z } from 'zod';
 import {
+  CommunityConnectionCodeRequestSchema,
+  CommunityConnectionCodeResponseSchema,
   CommunityConnectionListResponseSchema,
   CommunityConnectionPollResponseSchema,
   CommunityConnectionStartRequestSchema,
@@ -163,8 +165,9 @@ export const spaceConnectionsDomain: CapabilityDomain = {
       description:
         'Asks the space once whether the person approved the pending connection on the space’s ' +
         'own page. On approval this computer keeps the credential, which never leaves it, and ' +
-        'the answer carries the connected connection. On `expired` or `cancelled` the pending ' +
-        'connection is removed and `connection` is null.' +
+        'the answer carries the connected connection. `code-required` means the space’s page ' +
+        'shows a code to send next. On `expired` or `cancelled` the pending connection is ' +
+        'removed and `connection` is null.' +
         OWNER_ONLY,
       tier: 'act',
       area: null,
@@ -182,6 +185,40 @@ export const spaceConnectionsDomain: CapabilityDomain = {
         return withConnectionProblems(async () =>
           CommunityConnectionPollResponseSchema.parse(
             await spaceConnectionsOf(deps).connections.poll(ref, owner)
+          )
+        );
+      },
+    }),
+    defineCapability({
+      id: 'space-connections.submit_code',
+      title: 'Finish connecting a space with its code',
+      description:
+        'Sends the code the space’s own page showed after the person approved there. When it ' +
+        'matches, this computer keeps the credential and the connection is connected. After ' +
+        '`wrong-code` the connection still waits, and `codeTriesLeft` says how many tries ' +
+        'remain. On `too-many-tries`, `expired` or `cancelled` the pending connection is ' +
+        'removed and `connection` is null.' +
+        OWNER_ONLY,
+      tier: 'act',
+      area: null,
+      areaNote: OWNER_NOTE,
+      network: 'handler-rules',
+      input: RefInputSchema.extend(CommunityConnectionCodeRequestSchema.shape),
+      output: CommunityConnectionCodeResponseSchema,
+      surfaces: {
+        http: {
+          ...connectionDoor('post', '/{ref}/code', 'ref'),
+          params: { ref: 'ref' },
+          inputRefusal: { detail: 'Enter the code from the space’s page.' },
+        },
+      },
+      httpErrors: CONNECTION_ERRORS,
+      invoke: async (deps, input, context) => {
+        const owner = spaceOwnerOf(context.personBar);
+        const ref = connectionRefOf(input.ref);
+        return withConnectionProblems(async () =>
+          CommunityConnectionCodeResponseSchema.parse(
+            await spaceConnectionsOf(deps).connections.submitCode(ref, owner, input.code)
           )
         );
       },
