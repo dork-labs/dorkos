@@ -51,9 +51,10 @@ name: queue-reentry
 # WHEN IT RUNS. Scheduled workflows are throttled here (a median gap of about
 # 162 minutes against a 10-minute ask; review-redispatch.yml ran once in the
 # 15 hours after it landed), so the schedule is only the backstop. The sweep
-# also runs when `test` or `pr-gates` finishes: on a merge group, which is when
-# the queue ejects, and on a pull request that went green, which is when an
-# ejected PR whose author merged `main` becomes ready. A conflicting PR starts
+# is dispatched by queue-ejection.yml once the queue has taken a pull request
+# out, whichever required check failed, and runs when `test` or `pr-gates`
+# finishes: on a merge group, and on a pull request that went green, which is
+# when an ejected PR whose author merged `main` becomes ready. A conflicting PR starts
 # no runs of its own, so any other PR's run finishing is what notices it.
 # `workflow_run` runs the
 # default branch's copy of this file, like `schedule`; nothing from a pull
@@ -100,8 +101,10 @@ env:
 
 jobs:
   sweep:
-    # A merge-group run finishing is when an ejection happens; a pull-request
-    # run matters only when it went green. Anything else skips, without a runner.
+    # After a merge-group run an entry may have been ejected (queue-ejection.yml
+    # waits for the exact moment; this is its backstop); a
+    # pull-request run matters only when it went green. Anything else skips,
+    # without a runner.
     if: >-
       github.event_name != 'workflow_run' ||
       github.event.workflow_run.event == 'merge_group' ||
@@ -162,16 +165,11 @@ jobs:
           RERUN_TOKEN: ${{ github.token }}
           DRY_RUN: ${{ inputs.dry_run }}
           ONLY_PR: ${{ inputs.pr }}
-          QUEUE_BUILD_FAILED: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.event == 'merge_group' && github.event.workflow_run.conclusion != 'success' }}
         run: |
           # Not -e (GitHub's default shell sets it): every failure is handled.
           set +e -uo pipefail
           [[ -n "$GH_TOKEN" ]] || { echo "::warning::queue-reentry: no app token; nothing swept"; exit 0; }
           [[ -f scripts/queue-reentry.sh ]] || { echo "::warning::queue-reentry: main has no scripts/queue-reentry.sh"; exit 0; }
-          # GitHub takes the pull request out of the queue some seconds after its
-          # queue build fails. On 2026-12-30 the sweep read the list 6 seconds
-          # before #6556 was taken out, and nothing started another sweep.
-          [[ "$QUEUE_BUILD_FAILED" == true ]] && sleep 60
           args=()
           [[ "$DRY_RUN" == true ]] && args=(--dry-run)
           bash scripts/queue-reentry.sh sweep "${args[@]}" \
