@@ -533,10 +533,14 @@ Imported chats show one card per recorded helper, with untracked when its outcom
 The app-server client logs one fingerprint per unknown thread item type, with a fixed cap
 per connection.
 
-**Open (live, T21).** Verify whether the parent connection receives a spawned helper's own item
-events (protocol risk 11) and whether `thread/read {includeTurns}` followed by `turn/interrupt`
-stops the helper. The wake path for a helper that outlives the parent turn uses the parent's
-`subAgentActivity`. It still needs a real-model witness, so `RT-LIFE-03` remains `partial` for Codex.
+**T21 on Codex 0.180.0.** With scripted loopback responses on macOS, the parent connection
+also received the helper thread's own items. A helper that finished normally after the parent
+turn produced a final parent `subAgentActivity`. Stop and Stop All each read the helper's running
+turn with `thread/read {includeTurns: true}` and interrupted that exact turn. Only the helper's
+`turn/completed` reported the interruption. Either thread can now finish the tracked task once.
+The regression in `app-server/__tests__/helper-stop.test.ts` checks that a stopped helper
+releases its process and never wakes the model. Live inference remains unverified, so
+`RT-LIFE-03` stays `partial` for Codex.
 
 **Configured roles.** The pinned upstream loader discovers role files, validates their metadata
 and merges definitions in layer order. The app-server's `config/read` can expose raw role

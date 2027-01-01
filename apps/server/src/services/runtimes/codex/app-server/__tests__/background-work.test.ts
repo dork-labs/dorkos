@@ -280,11 +280,31 @@ describe('stops and lost processes', () => {
     expect(wakes[0]).toMatchObject({ startTurn: false });
   });
 
+  it('retires a helper listener before a late acknowledgement can affect reused work', () => {
+    const work = tracker();
+    const first = task({ kind: 'agent', taskId: 'worker' });
+    work.track([first]);
+    work.markStopping(first.taskId);
+    const initial = work.watchHelperStop(first);
+    const lifetime = work.watchHelperStop(first);
+    expect(initial?.aborted).toBe(true);
+    expect(lifetime?.aborted).toBe(false);
+    work.finish(first.taskId);
+    work.track([{ ...first }]);
+    expect(lifetime?.aborted).toBe(true);
+    expect(work.watchHelperStop(first)).toBeUndefined();
+    work.markTerminated(first);
+    work.processGone('p1');
+    vi.advanceTimersByTime(WAKE_COALESCE_MS);
+    expect(wakes[0]).toMatchObject({ completions: [], notices: [BACKGROUND_WORK_LOST_COPY] });
+  });
+
   it('reports a task Codex confirmed it terminated as stopped when the process then goes', () => {
     const work = tracker();
-    work.track([task(), task({ taskId: 'cmd-2', processId: '9' })]);
+    const first = task();
+    work.track([first, task({ taskId: 'cmd-2', processId: '9' })]);
     work.markStopping('cmd-1');
-    work.markTerminated('cmd-1');
+    work.markTerminated(first);
     work.processGone('p1');
     vi.advanceTimersByTime(WAKE_COALESCE_MS);
     expect(wakes).toHaveLength(1);
