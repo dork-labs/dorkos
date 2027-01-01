@@ -17,6 +17,7 @@ import {
   CONNECTOR_AUTH_SETUP_HEADER,
   CONNECTOR_AUTH_SETUP_VERSION,
 } from '@dorkos/shared/connector-provider';
+import type { LaunchChangeAction } from '@dorkos/shared/computer-records';
 import { PERSON_APP_HEADER } from '@dorkos/shared/person-session';
 
 import type { RequestFacts } from '../http/request-facts.js';
@@ -103,7 +104,7 @@ const FACTS: {
       placeRefusal: (
         meshCore: Parameters<typeof chatPlaceRefusal>[1],
         sessionId: string,
-        action?: string,
+        action?: LaunchChangeAction,
         named?: string
       ) => chatPlaceRefusal(facts, meshCore, sessionId, action, named),
       folderRefusal: (

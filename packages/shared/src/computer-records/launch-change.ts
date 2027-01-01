@@ -17,6 +17,9 @@ import { recordBase, RecordIdSchema } from './base.js';
 /** What a launch row records: a new chat, a fork, or a message waiting in a chat. */
 export const LAUNCH_CHANGE_ACTIONS = ['session.launch', 'session.fork', 'session.queue'] as const;
 
+/** One of {@link LAUNCH_CHANGE_ACTIONS}. */
+export type LaunchChangeAction = (typeof LAUNCH_CHANGE_ACTIONS)[number];
+
 /** Which place rule refused a launch: `launchPlaceRefusal`'s own codes. */
 export const LAUNCH_REFUSAL_CODES = [
   'NOT_THE_CALLER',

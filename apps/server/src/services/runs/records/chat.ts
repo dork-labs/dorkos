@@ -7,8 +7,16 @@
  */
 import type { ComputerRecordOf } from '@dorkos/shared/computer-records';
 import { agentOfRecord, folderAgentOfRun } from './audit.js';
+import { computerWord } from './clean.js';
+import { andMore, LINES_PER_HOUR, lineAllowed, NOTABLE_LINES_PER_HOUR } from './hourly-cap.js';
 import { portOf, type RecordContext, type RecordPorts } from './ports.js';
 import type { ReadMarkSource } from '../../core/turn-power/mark-record/mark-source.js';
+
+/** A sign-in's own facts. */
+type SigninNotice = Extract<
+  ComputerRecordOf<'notice'>['notice'],
+  { notificationKind: 'account.signin_review' }
+>;
 
 /**
  * One mark on a run's or a chat's turn. Each only adds: outside words are
@@ -175,15 +183,72 @@ export function writeBeatNoted(
 }
 
 /**
+ * A new or changed Claude sign-in on another computer: a notice, and for a changed one a line in
+ * Activity too, as on a Mac (`notifications/emitters/account-signin-review.ts`). A Mac's own never
+ * comes as a record.
+ */
+function writeSignin(
+  record: ComputerRecordOf<'notice'>,
+  { accountId, change, orgChanged, fingerprint }: SigninNotice,
+  ports: RecordPorts,
+  { reportedBy }: RecordContext
+): boolean {
+  if (!reportedBy) return false;
+  const { hostId } = reportedBy;
+  const notice = portOf(ports, 'notice', record.kind);
+  const activity = portOf(ports, 'activity', record.kind);
+  const where = computerWord(ports, hostId);
+  const place = `${where[0]!.toUpperCase()}${where.slice(1)}`;
+  const isNew = change === 'new';
+  const what = isNew
+    ? `New Claude sign-in on ${where}`
+    : `${place}'s Claude sign-in changed${orgChanged ? ', to one in another organization' : ''}`;
+  const line = (more?: number) =>
+    void activity.emit({
+      actorType: 'system',
+      actorLabel: 'DorkOS',
+      category: 'system',
+      eventType: isNew ? 'account.login_new' : 'account.login_changed',
+      resourceType: 'account',
+      resourceId: fingerprint,
+      summary: `${what}${more === undefined ? '' : andMore(more)}`,
+      metadata: {
+        accountId,
+        orgChanged: orgChanged === true,
+        ...(more !== undefined ? { more } : {}),
+        reportedBy,
+      },
+    });
+  const raise = () => notice(record, undefined, { hostId, name: isNew ? where : place });
+  // Past the cap a new one has no notice, and Activity counts it. A changed one has its own line
+  // up to a higher cap, so its notice needs no count.
+  if (isNew) {
+    if (lineAllowed({ hostId, kind: 'new sign-in' }, LINES_PER_HOUR, line)) raise();
+    return true;
+  }
+  if (lineAllowed({ hostId, kind: 'changed sign-in notice' }, LINES_PER_HOUR, () => {})) raise();
+  if (lineAllowed({ hostId, kind: 'changed sign-in' }, NOTABLE_LINES_PER_HOUR, line)) line();
+  return true;
+}
+
+/**
  * A notice, rendered and raised by the space side's own notification registry.
  * A notice about an agent is named from the space's own directory (M4), and
  * refused when the directory does not know it.
  *
  * @param record - The checked record.
  * @param ports - The registered ports.
+ * @param ctx - Where it came from.
  * @returns Whether it was written.
  */
-export function writeNotice(record: ComputerRecordOf<'notice'>, ports: RecordPorts): boolean {
+export function writeNotice(
+  record: ComputerRecordOf<'notice'>,
+  ports: RecordPorts,
+  ctx: RecordContext = {}
+): boolean {
+  if (record.notice.notificationKind === 'account.signin_review') {
+    return writeSignin(record, record.notice, ports, ctx);
+  }
   const notice = portOf(ports, 'notice', record.kind);
   const agent = agentOfRecord(record, ports);
   if (record.notice.notificationKind === 'agent.folder_rules_too_long' && !agent) return false;
