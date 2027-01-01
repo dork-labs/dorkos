@@ -57,6 +57,7 @@ import {
 } from './key-level/rules-in-force.js';
 import { failClosed } from './mcp-tool-guards.js';
 import {
+  codeLookupStaysInside,
   fileReadStaysInside,
   isPlainReadCommand,
   locate,
@@ -156,6 +157,7 @@ export function createHeldTurnHook(
     }
     const here: ReadFolders = { ...folders, shellCwd: hookInput.cwd };
     if (fileReadStaysInside(toolName, input, here)) return {};
+    if (!held && !byKey && codeLookupStaysInside(toolName, input, here)) return {};
     if (
       toolName === 'Bash' &&
       typeof input.command === 'string' &&
