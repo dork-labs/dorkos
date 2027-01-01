@@ -144,7 +144,7 @@ function ConfirmMove({
   const move = useContinueOnRuntime(sessionId);
   const name = getRuntimeDescriptor(runtime).label;
   return (
-    <AlertDialog open onOpenChange={(next) => !next && onClose()}>
+    <AlertDialog open onOpenChange={(next) => !next && !move.isPending && onClose()}>
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>Continue on {name}?</AlertDialogTitle>
@@ -159,13 +159,13 @@ function ConfirmMove({
           </p>
         )}
         <AlertDialogFooter>
-          <AlertDialogCancel>Cancel</AlertDialogCancel>
+          <AlertDialogCancel disabled={move.isPending}>Cancel</AlertDialogCancel>
           <AlertDialogAction
             disabled={move.isPending}
             onClick={(event) => {
               // Stays open until the new chat opens, or to show why it didn't.
               event.preventDefault();
-              move.mutate(runtime, { onSuccess: onClose });
+              move.start(runtime, onClose);
             }}
           >
             {move.isPending ? 'Starting…' : 'Start new chat'}

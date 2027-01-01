@@ -28,6 +28,7 @@ import { createTestQueryClient } from '@dorkos/test-utils/react-helpers';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { TransportProvider } from '@/layers/shared/model';
 import { TooltipProvider } from '@/layers/shared/ui';
+import { beginSessionNavigation } from '@/layers/entities/session';
 
 const mockSetSessionId = vi.fn();
 vi.mock('@/layers/entities/session', async (importOriginal) => ({
@@ -517,28 +518,27 @@ describe('a session that cannot carry over (Codex, S4 RUNTIME_NOT_OFFERED)', () 
   });
 });
 
-describe('closing while a continue is in flight', () => {
-  it('stays open until the answer lands, then opens the new session', async () => {
-    let answer!: (value: { sessionId?: string }) => void;
-    const { onOpenChange } = renderDialog({
-      answer: options([row(2, 72)]),
-      overrides: {
-        continueSession: vi.fn(
-          () => new Promise<{ sessionId?: string }>((resolve) => (answer = resolve))
-        ),
-      },
-    });
-    await radios();
-    await user().click(screen.getByRole('button', { name: 'Continue on Acct 2' }));
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled());
-    await user().keyboard('{Escape}');
-    expect(onOpenChange).not.toHaveBeenCalled();
-    expect(screen.getByRole('dialog')).toBeInTheDocument();
-
-    answer({ sessionId: 'session-new' });
-    await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
-    expect(mockSetSessionId).toHaveBeenCalledWith('session-new');
+it.each([true, false])('waits for the reply, later click %s', async (later) => {
+  let answer!: (value: { sessionId?: string }) => void;
+  const { onOpenChange } = renderDialog({
+    answer: options([row(2, 72)]),
+    overrides: {
+      continueSession: vi.fn(
+        () => new Promise<{ sessionId?: string }>((resolve) => (answer = resolve))
+      ),
+    },
   });
+  await radios();
+  await user().click(screen.getByRole('button', { name: 'Continue on Acct 2' }));
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled());
+  await user().keyboard('{Escape}');
+  expect(onOpenChange).not.toHaveBeenCalled();
+  expect(screen.getByRole('dialog')).toBeInTheDocument();
+
+  if (later) beginSessionNavigation(() => ({ pathname: '/session', search: {} }));
+  answer({ sessionId: 'session-new' });
+  await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
+  expect(mockSetSessionId.mock.calls).toEqual(later ? [] : [['session-new']]);
 });
 
 describe('an error with no message of its own', () => {
