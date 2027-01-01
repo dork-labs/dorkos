@@ -5,10 +5,13 @@ name: ci-auto-revert
 #
 # When a push-to-main workflow fails, scripts/auto-revert.sh decides:
 #   - first failure of the run: re-run the failed jobs once, so a flake never
-#     reverts anyone's work;
-#   - failed again, the same workflow was green on the parent commit, main has
-#     not moved on, and no revert is open: open a revert PR, which goes through
-#     the queue like any PR, with auto-merge on.
+#     reverts anyone's work, and with it the parent commit's run, since a pass
+#     from before the failure is no proof (THE CONTROL in the script);
+#   - failed again, the parent passed in that re-run, main has not moved on, and
+#     no revert is open: open a revert PR, which goes through the queue like any
+#     PR, with auto-merge on. `decide` waits for the parent's re-run if needed;
+#   - failed again, and the parent fails now too: no revert. `report` says so on
+#     the failure issues, since a person must look.
 # ci-after-merge-alert.yml has already told the author. The revert PR names them.
 #
 # SWITCHED OFF BY DEFAULT. The revert step runs only when the repo variable
@@ -48,7 +51,10 @@ permissions:
   contents: read
 
 concurrency:
-  group: auto-revert-${{ github.event.workflow_run.head_sha }}
+  # One group per run, not per commit: `decide` can wait for an hour, and GitHub
+  # keeps only the newest waiting run of a group, so another workflow's failure
+  # on the same commit would be dropped. `revert` takes the commit's group.
+  group: auto-revert-run-${{ github.event.workflow_run.id }}
   cancel-in-progress: false
 
 env:
@@ -63,11 +69,13 @@ jobs:
       github.event.workflow_run.head_branch == github.event.repository.default_branch &&
       contains(fromJSON('["failure","timed_out"]'), github.event.workflow_run.conclusion)
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    # settle reads at most 90 times, a minute apart; the slowest of these
+    # workflows (desktop-smoke) takes up to 55 minutes.
+    timeout-minutes: 110
     permissions:
       contents: read
       pull-requests: read
-      # Only to re-run the failed jobs once.
+      # Only to re-run the failed jobs, and the parent commit's run, once.
       actions: write
     outputs:
       decision: ${{ steps.decide.outputs.decision }}
@@ -86,14 +94,39 @@ jobs:
           REPO: ${{ github.repository }}
           RUN_ID: ${{ github.event.workflow_run.id }}
         run: |
-          bash scripts/auto-revert.sh facts "$RUN_ID" >facts.json
-          cat facts.json
-          decision=$(bash scripts/auto-revert.sh decide facts.json)
+          decision=$(bash scripts/auto-revert.sh settle "$RUN_ID")
           echo "Decision: $decision"
           echo "decision=$decision" >>"$GITHUB_OUTPUT"
-          if [ "$decision" = rerun ]; then
-            gh run rerun "$RUN_ID" --failed --repo "$REPO" || echo "::warning::could not re-run $RUN_ID"
-          fi
+
+  report:
+    needs: decide
+    if: startsWith(needs.decide.outputs.decision, 'outside ')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+          sparse-checkout: |
+            scripts/after-merge-alert.sh
+            scripts/ci/failure-key.sh
+          sparse-checkout-cone-mode: false
+
+      - name: Say that no merge can be blamed
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          DECISION: ${{ needs.decide.outputs.decision }}
+          WORKFLOW: ${{ github.event.workflow_run.name }}
+          RUN_URL: ${{ github.event.workflow_run.html_url }}
+        run: |
+          read -r _ parent <<<"$DECISION"
+          bash scripts/after-merge-alert.sh outside "$RUN_ID" "$parent" "$WORKFLOW" "$RUN_URL"
 
   revert:
     needs: decide
@@ -102,6 +135,10 @@ jobs:
     # The merge-tail App key lives only in `automation`, which deploys main
     # only (DOR-4030). A workflow_run run is main's copy on main, so it enters.
     environment: automation
+    # Two workflows can blame one commit; the second finds the revert branch.
+    concurrency:
+      group: auto-revert-${{ github.event.workflow_run.head_sha }}
+      cancel-in-progress: false
     timeout-minutes: 10
     steps:
       - name: Mint the merge-tail app token

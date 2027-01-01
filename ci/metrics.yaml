@@ -594,6 +594,14 @@ tracked:
       reverted change landed again unchanged and stayed green. Read by hand
       from the PRs and the workflow's push runs (ledger 270101-172819); not
       computed by the daily collector.
+  - id: tracked.reverts-on-old-pass
+    unit: count
+    definition: >-
+      Revert pull requests ci-auto-revert.yml opened (head
+      `auto-revert/<sha12>`, body "failed twice on main after") in the window
+      whose parent commit's newest push run of that workflow started before the
+      failing run's first attempt ended. Read by hand from the PRs and the two
+      runs (ledger 270101-184240); not computed by the daily collector.
   - id: tracked.auto-revert-open-to-merge
     unit: minutes
     definition: >-

@@ -79,6 +79,7 @@ jobs:
           REPO: ${{ github.repository }}
           CONCLUSION: ${{ github.event.workflow_run.conclusion }}
           RUN_ID: ${{ github.event.workflow_run.id }}
+          RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
           HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
           WORKFLOW: ${{ github.event.workflow_run.name }}
           RUN_URL: ${{ github.event.workflow_run.html_url }}
@@ -87,6 +88,13 @@ jobs:
           # previous run.
           ROLLING: ${{ (github.event.workflow_run.name == 'browser-test' || github.event.workflow_run.name == 'test') && '1' || '' }}
         run: |
+          if [ "$RUN_ATTEMPT" -gt 1 ]; then
+            superseded=$(bash scripts/after-merge-alert.sh superseded "$RUN_ID")
+            if [ "$superseded" = yes ]; then
+              echo "A re-run of an older commit; main's newest run speaks for main."
+              exit 0
+            fi
+          fi
           if [ "$CONCLUSION" = success ]; then
             bash scripts/after-merge-alert.sh passed "$WORKFLOW" "$RUN_URL"
           else
