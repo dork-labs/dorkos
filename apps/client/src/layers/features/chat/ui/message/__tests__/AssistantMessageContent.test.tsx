@@ -101,6 +101,8 @@ vi.mock('../MessageContext', () => ({
     // silently gate every future Retry assertion in this file shut (DOR-1677).
     isFinalMessage: true,
     activeToolCallId: null,
+    // No input zone on this surface, so the transcript draws the full card.
+    inputZoneToolCallId: null,
     onToolRef: undefined,
     focusedOptionIndex: -1,
     onToolDecided: undefined,

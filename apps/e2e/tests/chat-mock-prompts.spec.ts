@@ -1,4 +1,5 @@
 import { registerInteractivePromptTests } from './chat/interactive-prompts.js';
+import { registerOneApprovalCardTests } from './chat/interactive-prompts-one-card.js';
 import { MOCK_API_URL, useMockServer } from './chat/mock-server.js';
 import { registerAskAnywhereTests } from './conversation/ask-anywhere.js';
 import { registerAskParksTests } from './conversation/ask-parks.js';
@@ -18,6 +19,9 @@ const agentDir = useMockServer();
 // tracked session down: a parked turn living on a concurrent worker would be
 // disposed mid-click. See the module header.
 registerInteractivePromptTests({ apiUrl: MOCK_API_URL, agentDir });
+
+// Several approvals waiting at once, and what stays in view around them.
+registerOneApprovalCardTests({ apiUrl: MOCK_API_URL, agentDir });
 
 // A prompt answered from a route that is not the session's (DOR-1330). Same
 // reason as the suite above: it parks a turn and then LEAVES the session, so the

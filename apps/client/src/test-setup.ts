@@ -294,6 +294,8 @@ vi.mock('motion/react', () => ({
   LayoutGroup: ({ children }: { children: React.ReactNode }) => children,
   MotionConfig: ({ children }: { children: React.ReactNode }) => children,
   useReducedMotion: () => reducedMotionState.current,
+  // Nothing lingers on its way out here, so whatever is drawn is present.
+  useIsPresent: () => true,
   useAnimate: () => [{ current: document.createElement('div') }, vi.fn()],
   // Inert drag/animation controls: gesture and imperative-animation mechanics
   // are browser territory, not jsdom's.

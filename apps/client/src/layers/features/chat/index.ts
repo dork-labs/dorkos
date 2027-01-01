@@ -66,7 +66,7 @@ export { StopConfirmDialog } from './ui/input/StopConfirmDialog';
 export { AnimatedPlaceholder } from './ui/input/AnimatedPlaceholder';
 export { ChatStatusSection } from './ui/status';
 export { default as placeholderHints } from './config/placeholder-hints.json';
-export type { InteractionProps, SyncPresenceProps } from './ui/input/composer-slots';
+export type { InteractionProps, OneByOne, SyncPresenceProps } from './ui/input/composer-slots';
 export { TerminalReasonChip, TurnFailedNotice } from './ui/status';
 
 export { useChatSession } from './model/use-chat-session';

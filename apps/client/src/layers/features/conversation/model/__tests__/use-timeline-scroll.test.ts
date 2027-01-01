@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, it, expect } from 'vitest';
+import { afterEach, describe, it, expect, vi } from 'vitest';
 import { act, renderHook } from '@testing-library/react';
 import { useTimelineScroll } from '../use-timeline-scroll';
 
@@ -32,7 +32,7 @@ function scrollContainer(initialScrollTop: number): HTMLDivElement {
       return scrollTop;
     },
     set scrollTop(next: number) {
-      scrollTop = Math.max(0, Math.min(next, SCROLL_HEIGHT - CLIENT_HEIGHT));
+      scrollTop = Math.max(0, Math.min(next, SCROLL_HEIGHT - el.clientHeight));
     },
     scrollTo(options: { top: number }) {
       el.scrollTop = options.top;
@@ -140,5 +140,65 @@ describe('useTimelineScroll', () => {
     });
 
     expect(result.current.atBottomRef.current).toBe(true);
+  });
+});
+
+describe('useTimelineScroll when the list itself changes height', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  /** Mount at `scrollTop`, then give the list new heights the way a card or a taller composer does. */
+  function resizeTo(heights: number | number[], scrollTop: number, scrollsFirst = false) {
+    let report = () => {};
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(callback: () => void) {
+          report = callback;
+        }
+        observe() {}
+        disconnect() {}
+      }
+    );
+    const { el, result } = mountWith(scrollTop);
+    const places = [heights].flat().map((clientHeight) => {
+      Object.assign(el, { clientHeight });
+      // A browser clamps the position as the list grows.
+      el.scrollTop = Math.min(el.scrollTop, SCROLL_HEIGHT - clientHeight);
+      if (scrollsFirst) act(() => result.current.onScroll());
+      act(() => report());
+      return el.scrollTop;
+    });
+    return Array.isArray(heights) ? places : places[0];
+  }
+
+  it('keeps a reader at the end there when it gets shorter', () => {
+    expect(resizeTo(100, MAX_SCROLL_TOP)).toBe(SCROLL_HEIGHT - 100);
+  });
+
+  it('keeps them there when the browser reports a scroll before the new height', () => {
+    expect(resizeTo(100, MAX_SCROLL_TOP, true)).toBe(SCROLL_HEIGHT - 100);
+  });
+
+  it('leaves a reader who scrolled up where they are, whichever is reported first', () => {
+    expect(resizeTo(100, 200)).toBe(200);
+    expect(resizeTo(100, 200, true)).toBe(200);
+  });
+
+  // A card appears, grows, shrinks, goes away.
+  const CARD_HEIGHTS = [200, 100, 200, CLIENT_HEIGHT];
+
+  it('leaves a reader who scrolled up in one place through a whole card', () => {
+    expect(resizeTo(CARD_HEIGHTS, 200)).toEqual([200, 200, 200, 200]);
+    expect(resizeTo(CARD_HEIGHTS, 200, true)).toEqual([200, 200, 200, 200]);
+  });
+
+  it('keeps a reader at the end there through a whole card', () => {
+    const ends = CARD_HEIGHTS.map((height) => SCROLL_HEIGHT - height);
+    expect(resizeTo(CARD_HEIGHTS, MAX_SCROLL_TOP)).toEqual(ends);
+    expect(resizeTo(CARD_HEIGHTS, MAX_SCROLL_TOP, true)).toEqual(ends);
+  });
+
+  it('moves nobody when it gets taller', () => {
+    expect(resizeTo(320, 650)).toBe(650);
   });
 });

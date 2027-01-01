@@ -926,6 +926,7 @@ export default defineConfig({
         '**/rooms/room-autonomy.spec.ts',
         '**/rooms/agent-reactions.spec.ts',
         '**/rooms/room-tool-only-replies.spec.ts',
+        '**/rooms/reading/room-reading-place.spec.ts',
         // Agent permissions (DOR-2278) act as DorkBot with a minted token, which
         // only the test-mode leg's `/api/test/agent-token` provides.
         '**/permissions/*.spec.ts',
@@ -1160,6 +1161,7 @@ export default defineConfig({
         // it un-silences an agent, so on the cockpit leg every test in it would
         // start a real, billable claude-code turn.
         '**/rooms/room-tool-only-replies.spec.ts',
+        '**/rooms/reading/room-reading-place.spec.ts',
         // The room canvas (DOR-2000), here for the same reason.
         '**/rooms/canvas/*.spec.ts',
         // An agent showing the room a file it made (spec `canvas-agent-seat`
