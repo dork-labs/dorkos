@@ -258,8 +258,21 @@ describe('DorkOS’s own checks on a DorkOS account', () => {
   it('sends nothing once the agent’s access is taken away', async () => {
     comment(ISSUE_ID);
     h.db.delete(connectionAccessLevels).run();
-    await vi.waitFor(() => expect(rows()).toMatchObject([{ detail: 'CONNECTOR_GRANT_REQUIRED' }]));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    // The write's row waits for an agent that can read, and doesn't rest.
+    expect(rows()).toMatchObject([{ detail: 'PENDING', attempts: 0, checkedAt: null }]);
     expect(sent).toEqual([]);
     expect(usageRows(h.db)).toEqual([]);
+  });
+
+  it('saves a read’s failed check while the hosted access is still syncing', async () => {
+    h.db.update(connectorManagedAuthorityOutbox).set({ state: 'pending' }).run();
+    read(ISSUE_ID);
+    await vi.waitFor(() =>
+      expect(rows()).toMatchObject([
+        { subjectId: ISSUE_ID, detail: 'CONNECTOR_MANAGED_AUTHORITY_PENDING', attempts: 1 },
+      ])
+    );
+    expect(sent).toEqual([]);
   });
 });
