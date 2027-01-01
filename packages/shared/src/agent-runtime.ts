@@ -18,12 +18,11 @@ import type {
   ReloadPluginsResult,
   SessionSettings,
   SessionListWarning,
-  MessageDisposition,
 } from './types.js';
 import type { AdditionalContext, ContextKind } from './additional-context.js';
 import type { SessionSnapshot, SessionEvent, SessionListEvent } from './session-stream.js';
-import type { RuntimeCommandIntentId } from './command-intents.js';
-import type { InterruptReceipt } from './types.js';
+import type { HomeSkillReference, RuntimeCommandIntentId } from './command-intents.js';
+import type { InterruptReceipt, MessageDisposition } from './types.js';
 import type { ChatProcessOwner, ProcessCapacity } from './running-chats.js';
 import type { DispatchHoldHandshake, TurnSlotAnswer, TurnSlotAsk } from './dispatch-hold.js';
 import type { ForkSessionOpts } from './fork-session.js';
@@ -344,8 +343,8 @@ interface CapturedSessionModel {
   /** Recheck the captured owner and choice at model handoff without a write. */
   isCurrent?(): boolean;
   replaceIfCurrent(model: string): boolean;
-  /** Commit an owned attempt. Only its attributed reply can use the returned callback. */
-  attempt?(): (() => void) | undefined;
+  /** Commit the attempt and any replacement together. Only the attributed reply may confirm it. */
+  attempt?(replacement?: string): (() => void) | undefined;
 }
 
 /**
@@ -1172,7 +1171,7 @@ export class PackageCommandUnavailableError extends Error {
 }
 
 /** Options for sending a message to a session. */
-export interface MessageOpts extends SessionSettings {
+export interface MessageOpts extends SessionSettings, HomeSkillReference {
   /** Verified package choice; the runtime still owns the native turn boundary. */
   packageCommand?: PackageCommandInvocation;
   /** The current send’s starter, for notices only. Never read from message content or persisted as a session origin. */
@@ -1415,9 +1414,13 @@ export interface MessageOpts extends SessionSettings {
    * agents': a mini app's message or start, a watcher's wake, a connected app's event, an outside
    * agent (`wordsFromOrigin`). Server-derived from the turn's origin, never from a client. A
    * runtime that labels where a message's words came from (Claude Code's SDK `origin`) reads it;
-   * it lowers nothing. Absent says nothing either way: the turn's marks still decide.
+   * it lowers nothing. `'program'` when a program's own key sent them (`wordsFromSender`): the
+   * key's level says how they are read, not the mark every such turn carries. Absent says nothing
+   * either way: the send's marks still decide.
    */
-  wordsFrom?: 'outside';
+  wordsFrom?: 'outside' | 'program';
+  /** The words go to the model exactly as typed (`wordsGoAsTyped`); absent, as words only. */
+  asTyped?: true;
   /**
    * The mode THIS turn starts from in place of the session's stored one: its
    * agent's current level, for a chat that follows its agent up (DOR-3175).
@@ -1474,7 +1477,7 @@ export interface CommandIntentOpts extends MessageOpts {
 export type DeliverMode = 'steer' | 'stage';
 
 /** Inputs for {@link AgentRuntime.deliverIntoTurn}. */
-export interface DeliverIntoTurnOpts extends Pick<MessageOpts, 'wordsFrom'> {
+export interface DeliverIntoTurnOpts extends Pick<MessageOpts, 'wordsFrom' | 'asTyped'> {
   /** `'steer'` reaches the live turn; `'stage'` reaches the transcript only. */
   mode: DeliverMode;
   /**

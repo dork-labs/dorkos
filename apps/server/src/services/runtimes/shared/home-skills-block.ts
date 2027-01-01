@@ -16,11 +16,19 @@
  * @module services/runtimes/shared/home-skills-block
  */
 import fs from 'node:fs';
+import { PACKAGE_TEXT_MAX_BYTES, readTextFileWithinSync } from '@dorkos/shared/bounded-read';
 import path from 'node:path';
 import { scanSkillDirs, AGENTS_SKILLS_DIR } from '@dorkos/harness/scan';
-import { SkillFrontmatterSchema, SKILL_FILENAME } from '@dorkos/skills';
+import { resolveCommandIntent } from '@dorkos/shared/command-intents';
+import {
+  isUserInvocable,
+  isModelInvocable,
+  SkillFrontmatterSchema,
+  SKILL_FILENAME,
+} from '@dorkos/skills';
 import { parseSkillFile } from '@dorkos/skills/parser';
 import { homeOf, type AgentHome } from '@dorkos/shared/agent-facts';
+import { scanSkillCommands } from '../codex/scan-skill-commands.js';
 import { runtimeFacts } from '../agent-facts.js';
 
 /** At most this many skills are listed, so a large home can't crowd the context. */
@@ -94,29 +102,55 @@ export function formatHomeSkillsBlock(lines: readonly string[]): string {
  *
  * @param home - The agent's registered home.
  * @param cwd - The session's working folder, when the caller knows it.
+ * @param named - A Home command the owner explicitly named on this send.
  */
-export function buildHomeSkillsBlock(home: AgentHome, cwd: string | undefined): string {
+export function buildHomeSkillsBlock(
+  home: AgentHome,
+  cwd: string | undefined,
+  named?: string
+): string {
   // No working folder means nothing to compare with, so nothing is listed.
   if (!cwd || isInsideHome(home, cwd)) return '';
   const root = path.join(home, AGENTS_SKILLS_DIR);
   const lines: string[] = [];
   const skills = scanSkillDirs(root, AGENTS_SKILLS_DIR, { includeManagedProjections: true });
+  // Match the same visible project commands as the Codex palette. A model-only
+  // skill in this project doesn't take a person's slash command away from Home.
+  const reference =
+    named &&
+    !resolveCommandIntent(named) &&
+    !scanSkillCommands(cwd).some((entry) => entry.fullCommand === '/' + named)
+      ? named
+      : undefined;
+  let overflow = 0;
   for (const skill of skills) {
-    if (lines.length === HOME_SKILLS_LIMIT) break;
     const file = path.join(root, skill.name, SKILL_FILENAME);
     try {
-      const parsed = parseSkillFile(file, fs.readFileSync(file, 'utf-8'), SkillFrontmatterSchema, {
-        requireNameMatch: false,
-      });
-      if (!parsed.ok) continue;
-      lines.push(formatHomeSkillLine(skill.name, parsed.definition.meta.description, file));
+      const parsed = parseSkillFile(
+        file,
+        readTextFileWithinSync(file, PACKAGE_TEXT_MAX_BYTES, 'The SKILL.md'),
+        SkillFrontmatterSchema,
+        {
+          requireNameMatch: false,
+        }
+      );
+      if (!parsed.ok || /[\r\n<>]/u.test(file)) continue;
+      const { meta } = parsed.definition;
+      if (skill.name === reference && isUserInvocable(meta)) {
+        lines.unshift(formatHomeSkillLine(skill.name, meta.description, file));
+        if (lines.length > HOME_SKILLS_LIMIT) {
+          lines.pop();
+          overflow++;
+        }
+      } else if (isModelInvocable(meta)) {
+        if (lines.length === HOME_SKILLS_LIMIT) overflow++;
+        else lines.push(formatHomeSkillLine(skill.name, meta.description, file));
+      }
     } catch {
       // An unreadable skill is left out; the rest still help.
     }
   }
   if (lines.length === 0) return '';
-  if (skills.length > HOME_SKILLS_LIMIT) {
-    lines.push(`(${skills.length - HOME_SKILLS_LIMIT} more in ${root})`);
-  }
+  if (overflow) lines.push(`(${overflow} more in ${root})`);
   return formatHomeSkillsBlock(lines);
 }

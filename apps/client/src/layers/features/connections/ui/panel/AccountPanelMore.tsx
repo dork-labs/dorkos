@@ -11,6 +11,7 @@ import {
   useConnectionEventSubscriptions,
   useStopSharingWithEveryAgent,
 } from '@/layers/entities/connectors';
+import { usePermissions } from '@/layers/entities/permissions';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -226,6 +227,13 @@ function DisconnectConfirm({
   const impact = useConnectorDisconnectImpact(connectionId, open);
   const disconnect = useDisconnectConnectorConnection();
   const names = detail.agents.map((agent) => agent.displayName);
+  const rows = usePermissions().data?.apps?.accounts.find(
+    (account) => account.connectionId === connectionId
+  )?.rows;
+  const ownEntries = new Set(rows?.map((row) => row.id));
+  const hasPermissions = rows?.some(
+    (row) => row.own !== null || row.differs.some((agent) => ownEntries.has(agent.entryId))
+  );
 
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
@@ -240,6 +248,11 @@ function DisconnectConfirm({
                 : 'Who loses access isn’t known yet.'}
           </AlertDialogDescription>
         </AlertDialogHeader>
+        {hasPermissions && (
+          <p className="text-muted-foreground text-sm">
+            This also clears its permissions, including anything you Blocked.
+          </p>
+        )}
         {impact.isError && (
           <p role="alert" className="text-destructive text-sm">
             Couldn’t check who loses access. Try again.

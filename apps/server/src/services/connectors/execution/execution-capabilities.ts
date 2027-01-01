@@ -35,6 +35,7 @@ import {
 } from './linear-query/linear-query-capability.js';
 import type { DestructiveHoldService } from './destructive-hold.js';
 import type { ReadScopeProver } from './read-scope/read-scope-proof.js';
+import { appRowWindowFor, rowsLetItRun } from './app-rows/app-row-window.js';
 import { allowanceMayRunUnasked, cancelWindowFor } from './destructive-hold-window.js';
 import {
   preflightWithAllowance,
@@ -248,10 +249,8 @@ function executionCapability(
     ...(classification === 'destructive'
       ? { approvalDisplayFields: ['connectionId', 'operationRevisionId'] }
       : {}),
-    // The ordinary in-session and external MCP projectors select only declared
-    // surfaces. The authenticated connector loopback registers this execution
-    // id beside its principal-bound discovery tools from
-    // CONNECTOR_RUNTIME_CAPABILITY_IDS instead.
+    // No declared surface: the authenticated connector loopback registers this id
+    // from CONNECTOR_RUNTIME_CAPABILITY_IDS instead.
     surfaces: {},
     preflight: async (deps, input, context) => {
       const executionDeps = requireExecutionDeps(deps);
@@ -281,15 +280,18 @@ function executionCapability(
             preflight: CapabilityPreflightResult
           ) => {
             const { allowance, holds } = requireExecutionDeps(deps);
-            // An archive a person's yes covers runs now, with no card and no window (DOR-5645),
-            // where the window's own rules would let it run (`allowanceMayRunUnasked`).
+            const byRows = await appRowWindowFor(holds, context, preflight);
+            if (byRows !== 'today') return byRows === 'gate' ? undefined : byRows;
+            // An archive a person's yes covers runs now, uncarded, where the window would let it.
             const allowed = allowance?.archiveAllowed;
             const mayRun = allowed !== undefined && (await allowanceMayRunUnasked(context));
             if (mayRun && allowed(preflight, context.identity)) {
               const authorityBindingDigest = preflight.authorityBinding.approvalScope.digest;
               return async () => ({ via: 'allowance' as const, authorityBindingDigest });
             }
-            return cancelWindowFor(holds, context, preflight);
+            return cancelWindowFor(holds, context, preflight, undefined, () =>
+              rowsLetItRun(context, preflight)
+            );
           },
         }
       : {}),

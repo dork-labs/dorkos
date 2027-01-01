@@ -12,7 +12,7 @@ type ModelCapture = NonNullable<
 export interface ClaudeModelAttempt {
   readonly chatId: string;
   readonly session: AgentSession;
-  readonly settings: Pick<ModelCapture, 'model' | 'attempt'>;
+  readonly settings: ModelCapture;
   isCurrent(): boolean;
 }
 
@@ -60,6 +60,7 @@ export function captureClaudeModelAttempt(
 export interface ClaudePromptPlan {
   readonly model: string | undefined;
   readonly accountRoot: string;
+  readonly credits?: { check(): void; linked(): boolean } | undefined;
   readonly nativeChatId: string | undefined;
 }
 
@@ -77,21 +78,35 @@ export function beforeClaudePrompt(
     !attempt ||
     !messageId ||
     plan.nativeChatId !== attempt.chatId ||
-    isCreditsClaudeRoot(plan.accountRoot)
-  )
-    return;
+    isCreditsClaudeRoot(plan.accountRoot) !== !!plan.credits
+  ) {
+    const credits = plan.credits;
+    if (!credits) return;
+    return () => {
+      credits.check();
+      if (!currentQuery()) throw new Error('The Claude model or account changed before sending.');
+    };
+  }
 
   return () => {
+    plan.credits?.check();
     const live = currentQuery();
     const { chatId, session, settings } = attempt;
+    // The credits check verified the original row through any acknowledged
+    // replacement. An unset choice can run the catalog suggestion without saving it.
+    const selected = session.model;
     const owns = () =>
+      (!plan.credits || (plan.credits.linked() && session.model === selected)) &&
       live !== undefined &&
       currentQuery() === live &&
       attempt.isCurrent() &&
       session.launchedAccountRoot === plan.accountRoot &&
       (session.accountRoot === undefined || session.accountRoot === plan.accountRoot) &&
       !stopWasAimedAt(session, live);
-    if (!live || !owns() || (settings.model ?? undefined) !== plan.model)
+    const matches = plan.credits
+      ? selected === undefined || selected === plan.model
+      : (settings.model ?? undefined) === plan.model;
+    if (!live || !owns() || !matches)
       throw new Error('The saved Claude model or account changed before sending.');
     const seen = usedIds.get(live) ?? new Set<string>();
     if (seen.has(messageId) || seen.size >= MAX_ATTEMPTS_PER_QUERY) return;

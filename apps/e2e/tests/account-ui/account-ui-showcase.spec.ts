@@ -207,3 +207,67 @@ test.describe('Claude account UI showcases @smoke', () => {
     });
   }
 });
+
+/** The "Agents may pick this account" switch, which the showcase draws both open and locked. */
+const PICK_SWITCH = 'claude-account-agents-may-pick';
+
+/**
+ * The whole rule row flips its switch on a phone. The tap area is pure CSS, so
+ * only a browser can tell whether a tap on the words reaches the switch.
+ */
+test.describe('Claude account rules on a phone @smoke', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  test.describe.configure({ timeout: 240_000 });
+
+  test('a tap on the words reaches the switch, and a locked row ignores it', async ({ page }) => {
+    await page.goto('/dev/settings');
+    const section = page.locator('#claude-code-accounts');
+    await expect(section).toBeVisible({ timeout: PLAYGROUND_COLD_START_MS });
+    // The page opens a demo dialog over itself.
+    await expect(page.getByRole('dialog').first()).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+
+    // Watch from the document: the playground redraws the section while it loads.
+    await page.evaluate((testId) => {
+      const { dataset } = document.documentElement;
+      const isToggle = (el: Element | null) => el?.getAttribute('data-testid') === testId;
+      document.addEventListener(
+        'pointerdown',
+        ({ target }) => {
+          const row = (target as Element).closest(`:has(> [data-testid="${testId}"])`);
+          const toggle = row?.querySelector<HTMLButtonElement>(`[data-testid="${testId}"]`);
+          dataset.tapped = toggle ? (toggle.disabled ? 'disabled' : 'enabled') : 'nothing';
+          dataset.reached = 'no';
+        },
+        true
+      );
+      document.addEventListener(
+        'click',
+        ({ target }) => {
+          if (isToggle(target as Element)) dataset.reached = 'yes';
+        },
+        true
+      );
+    }, PICK_SWITCH);
+
+    for (const [state, reached] of [
+      ['enabled', 'yes'],
+      ['disabled', 'no'],
+    ] as const) {
+      const row = section.locator(`:has(> [data-testid="${PICK_SWITCH}"]:${state})`).first();
+      // Aim again until the page has settled and the tap lands on this row.
+      await expect(async () => {
+        const words = row.locator('p');
+        await words.evaluate((el) => el.scrollIntoView({ block: 'center' }), undefined, {
+          timeout: 1000,
+        });
+        const box = (await words.boundingBox({ timeout: 1000 }))!;
+        await page.touchscreen.tap(box.x + 20, box.y + box.height / 2);
+        const html = page.locator('html');
+        await expect(html).toHaveAttribute('data-tapped', state, { timeout: 500 });
+        await expect(html).toHaveAttribute('data-reached', reached, { timeout: 500 });
+      }).toPass({ timeout: 30_000 });
+    }
+  });
+});

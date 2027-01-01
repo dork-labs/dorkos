@@ -2,7 +2,7 @@
  * The one line for a Claude program: who gets the next one. Messages, warm
  * launches and cold turns all stand in it, so one order holds for all three.
  */
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { WarmSlotBook } from '../../warm-slot-book.js';
 import { SlotLine } from '../slot-line.js';
 
@@ -90,6 +90,31 @@ describe('the line for a program', () => {
     await settle();
     await end();
     expect(got).toEqual(['person']);
+  });
+
+  it('counts the longest wait in the line for agent work, and a person’s own', async () => {
+    const waits: Record<string, number> = {};
+    line = new SlotLine(new WarmSlotBook(), {
+      occupied: () => running,
+      isClosing: () => false,
+      reclaim: async (key, _skipsGrace, waitedMs) => {
+        waits[key] = waitedMs;
+        return false;
+      },
+    });
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      launch('waiting', 300);
+      await settle();
+      vi.setSystemTime(Date.now() + 20_000);
+      message('older-but-late', 100);
+      message('person', 900, { person: true });
+      await settle();
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(waits['older-but-late']).toBeGreaterThanOrEqual(20_000);
+    expect(waits['person']).toBeLessThan(1_000);
   });
 
   it('does not let a newer message take a free program past an older one', async () => {

@@ -7,14 +7,8 @@
  * the exit code, the report on disk), and the other is the fast one. Both run in
  * `pnpm verify`, and neither reaches a model.
  *
- * The binary under `--binary` is `harness-smoke/fake-harness.ts`, which
- * discovers the fixture through each harness's own documented read paths rather
- * than being told the answers — so a projection in the wrong shape makes it fail
- * exactly as a real binary would. Each scenario bends ONE behaviour, and each
- * one is a defect a real harness could plausibly have.
- *
- * Nothing here sets a real key: `FAKE_KEY` reaches nothing, and every case that
- * arms the gate also passes `--binary`.
+ * Each armed case passes a fake key and an explicit local binary. The fake
+ * discovers the fixture through the real read paths unless it exits early.
  */
 import { describe, it, expect } from 'vitest';
 import { execFileSync } from 'node:child_process';
@@ -31,6 +25,13 @@ const REPO_ROOT = fileURLToPath(new URL('../..', import.meta.url));
 const FAKE_KEY = 'not-a-real-key-fake-binary-only';
 
 describe.runIf(ownership.canProbe())('owned OpenCode smoke probes', () => {
+  it('fails the user-tier report when a turn exits 7 with no listing', () => {
+    const run = runSmokeE2e('opencode', 'exit-7', ['--scenario', 'user-tier', '--max-usd', '0.10']);
+    expect(run.code).toBe(1);
+    expect(run.report).toContain('**Status:** FAILED');
+    expect(run.report).toContain('**FAIL** `opencode-exit`');
+    expect(run.report).toContain('The turn exited with code 7.');
+  }, 60_000);
   it('joins both fixture processes when run.sh ends abruptly', ownership.proveMainLoss, 30_000);
   it('keeps byte limits, input EOF, spawn failure and deadlines', ownership.proveResults, 60_000);
 });
@@ -38,12 +39,15 @@ describe.runIf(ownership.canProbe())('owned OpenCode smoke probes', () => {
 /** Write a shell wrapper that stands in for a harness binary under one scenario. */
 function fakeBinary(dir: string, scenario: string): string {
   const path = join(dir, `fake-${scenario}`);
-  writeFileSync(
-    path,
-    `#!/bin/sh\nexec "${join(REPO_ROOT, 'node_modules/.bin/tsx')}" ` +
-      `"${join(REPO_ROOT, 'scripts/harness-smoke/fake-harness.ts')}" --scenario ${scenario} "$@"\n`
-  );
-  chmodSync(path, 0o755);
+  const tsx = join(REPO_ROOT, 'node_modules/.bin/tsx');
+  const fake = join(REPO_ROOT, 'scripts/harness-smoke/fake-harness.ts');
+  // The runner closes stdin after observing the PID. Wait for that handshake
+  // so a fast shell cannot exit before Linux reads its process identity.
+  const command =
+    scenario === 'exit-7'
+      ? 'read -r unexpected && exit 8\nexit 7'
+      : `exec "${tsx}" "${fake}" --scenario ${scenario} "$@"`;
+  writeFileSync(path, `#!/bin/sh\n${command}\n`, { mode: 0o755 });
   return path;
 }
 

@@ -86,26 +86,6 @@ describe('composeShiftReport', () => {
     vi.useRealTimers();
   });
 
-  it('counts a blocked run as one that needs a look, never as a success', async () => {
-    // Before DOR-2101 this run was a `completed` notification, so the shift
-    // report told a person their schedule had succeeded overnight when it had
-    // read nothing at all. `runsFailed` is a shade broader than its name now;
-    // that is the right side of the line to be imprecise on.
-    vi.useFakeTimers();
-    vi.setSystemTime(new Date(2026, 7, 20, 9, 0, 0));
-    try {
-      await service.notify('run.completed', run('r1'));
-      await service.notify('run.completed', run('r2', 'needs_attention'));
-
-      expect(composeShiftReport(store, Date.now(), SETTLED)).toMatchObject({
-        runsSucceeded: 1,
-        runsFailed: 1,
-      });
-    } finally {
-      vi.useRealTimers();
-    }
-  });
-
   it('counts turns, runs by outcome, asks by outcome, and messages', async () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date(2026, 7, 20, 9, 0, 0));
@@ -114,6 +94,8 @@ describe('composeShiftReport', () => {
     await service.notify('turn.completed', turn('s2'));
     await service.notify('run.completed', run('r1'));
     await service.notify('run.completed', run('r2', 'failed'));
+    // Refused its tools: it needs a look, and was once told as a success (DOR-2101).
+    await service.notify('run.completed', run('r3', 'needs_attention'));
     await service.resolveStanding(
       'ask.pending',
       { sessionId: 's1', interactionId: 'i1', sessionLabel: 'acme', summary: 'q' },
@@ -130,7 +112,7 @@ describe('composeShiftReport', () => {
     expect(composeShiftReport(store, Date.now(), SETTLED)).toEqual({
       turnsCompleted: 2,
       runsSucceeded: 1,
-      runsFailed: 1,
+      runsFailed: 2,
       asksAnswered: 1,
       asksExpired: 1,
       messages: 2,

@@ -74,10 +74,10 @@ import { writeLaunchChange } from './launch.js';
 import { runlessToolUse } from './runless.js';
 import { addOutsiderMark, MarkNotKeptError } from '../turn-levels/run-marks.js';
 import {
+  SETUP_LINE_KINDS,
   writeHeldTurn,
-  writeOwnFolderChanged,
-  writePackageHooks,
-  writeRecordsLost,
+  writeSetupLine,
+  type SetupLineKind,
 } from './setup-lines.js';
 import { isLocalRecordFrom, isMintedRecordFrom, type RecordFrom } from './from.js';
 import {
@@ -148,7 +148,7 @@ type CheckedKind = Exclude<ComputerRecordKind, 'background_work_registered' | St
  * Kinds that name no actor to check: this side finds the agent itself and
  * always writes the line, so nothing here refuses one for a run or a chat.
  */
-type StampedKind = 'turn_held' | 'own_folder_changed' | 'package_hooks' | 'records_lost';
+type StampedKind = 'turn_held' | SetupLineKind;
 
 /** The closed map: a new kind without a writer is a type error here. */
 const WRITERS: { [K in CheckedKind]: Writer<K> } = {
@@ -175,9 +175,7 @@ const WRITERS: { [K in CheckedKind]: Writer<K> } = {
 /** The kinds stamped here, closed like {@link WRITERS}. */
 const STAMPED: { [K in StampedKind]: true } = {
   turn_held: true,
-  own_folder_changed: true,
-  package_hooks: true,
-  records_lost: true,
+  ...SETUP_LINE_KINDS,
 };
 
 /** Whether a record is one of the kinds stamped here. */
@@ -512,11 +510,7 @@ export function createRecordWriters(deps: RecordWriterDeps): RecordWriters {
   function writeStamped(record: ComputerRecordOf<StampedKind>, from: RecordFrom): boolean {
     if (from.kind !== 'computer') return false;
     if (record.kind === 'turn_held') return writeTurnHeld(record, from);
-    if (record.kind === 'package_hooks') {
-      return writePackageHooks(record, recordPorts(), from.hostId);
-    }
-    if (record.kind === 'records_lost') return writeRecordsLost(record, recordPorts(), from.hostId);
-    return writeOwnFolderChanged(record, recordPorts(), from.hostId, (chatId) =>
+    return writeSetupLine(record, recordPorts(), from.hostId, (chatId) =>
       placedRunsOf(chatId, from).map((run) => run.agentId)
     );
   }

@@ -1,6 +1,12 @@
 /** Runtime-neutral turn ports shared by immediate and recovered dispatches. */
-import type { AgentRuntime, InterruptReceipt, TurnStarter } from '@dorkos/shared/agent-runtime';
+import type {
+  AgentRuntime,
+  InterruptReceipt,
+  MessageOpts,
+  TurnStarter,
+} from '@dorkos/shared/agent-runtime';
 import { AGENT_PAUSED_CODE } from '@dorkos/shared/mesh-schemas';
+import { wordsGoAsTyped } from '@dorkos/shared/message-words';
 import type { PermissionModeId } from '@dorkos/shared/schemas';
 import type { StreamEvent } from '@dorkos/shared/types';
 import { tapEachEvent } from '../turn-stream/tap-each-event.js';
@@ -37,6 +43,14 @@ export async function interruptChatOrStart(
 }
 
 /**
+ * A send with how its words are read, decided here from who sent it: the last step before the
+ * registry's seam adds the marks of the chat and the agent, which say nothing of the sender.
+ */
+function withWordsRead<T extends MessageOpts>(opts: T): T {
+  return { ...opts, asTyped: wordsGoAsTyped(opts) || undefined };
+}
+
+/**
  * Build the runtime-neutral port `triggerTurn` needs from a resolved runtime.
  * @param runtime - The resolved runtime
  */
@@ -48,8 +62,8 @@ export function turnDeps(runtime: AgentRuntime): TriggerTurnDeps {
     // A runtime refuses an installed command by throwing; the chat reads it as a line.
     sendMessage: (sid, text, opts) =>
       opts.packageCommand
-        ? packageCommandTurn(sid, runtime.sendMessage(sid, text, opts))
-        : runtime.sendMessage(sid, text, opts),
+        ? packageCommandTurn(sid, runtime.sendMessage(sid, text, withWordsRead(opts)))
+        : runtime.sendMessage(sid, text, withWordsRead(opts)),
     preparePackageCommand: (sid, text, cwd, choice) =>
       prepareQueuedPackageCommand(runtime, sid, text, cwd, choice),
     // Omitted rather than stubbed when the runtime cannot strand a turn: the
@@ -186,10 +200,11 @@ export function commandIntentTurns(
       });
       // Called now, so a runtime that refuses at once still refuses the request, not the stream.
       // The run's id rides the send, as a message's does, so the turn holds its rules object.
+      const sent = opts && withWordsRead(opts);
       const events = runtime.executeCommandIntent(
         sid,
         intent,
-        runId !== undefined ? { ...opts, runId } : opts
+        runId !== undefined ? { ...sent, runId } : sent
       );
       meters.set(sid, meter);
       return (async function* () {

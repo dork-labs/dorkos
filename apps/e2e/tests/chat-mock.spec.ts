@@ -961,10 +961,14 @@ test.describe('conversations in the command palette', () => {
     return input;
   }
 
-  /** The palette row for the conversation this suite started. */
+  /**
+   * The palette row for the conversation this suite started. Only conversation
+   * rows count: the `Search messages for “zanzibar”…` row holds the same word
+   * and can draw first, and Enter on it opens message search instead.
+   */
   const namedRow = (page: Page) =>
     page
-      .locator('[cmdk-root] [role="option"]')
+      .locator('[cmdk-root] [role="option"]:has([data-slot="palette-session-line"])')
       .filter({ hasText: new RegExp(TITLE_WORD, 'i') })
       .first();
 

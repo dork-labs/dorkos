@@ -524,6 +524,7 @@ export class FakeAppServer extends EventEmitter {
       });
     }
     if (!this.initialized) return this.fail(id, 'Not initialized');
+    const threadId = params.threadId as string;
     switch (method) {
       case 'thread/start':
         if (this.home.threadStartError) return this.fail(id, this.home.threadStartError);
@@ -569,17 +570,14 @@ export class FakeAppServer extends EventEmitter {
         });
       case 'thread/backgroundTerminals/list':
         // Like the binary: a thread this process has not loaded is not found.
-        if (!this.loaded.has(params.threadId as string)) {
-          return this.fail(id, `thread not found: ${String(params.threadId)}`);
-        }
+        if (!this.loaded.has(threadId)) return this.fail(id, `thread not found: ${threadId}`);
         return this.reply(id, {
-          data: this.backgroundTerminals.get(params.threadId as string) ?? [],
+          data: this.backgroundTerminals.get(threadId) ?? [],
           nextCursor: null,
         });
       case 'thread/backgroundTerminals/terminate': {
         // Like the binary: an unknown thread is not found, an unknown process
         // answers `terminated: false`.
-        const threadId = params.threadId as string;
         if (!this.loaded.has(threadId)) return this.fail(id, `thread not found: ${threadId}`);
         const terminals = (this.backgroundTerminals.get(threadId) ?? []) as Array<{
           processId?: string;
@@ -592,19 +590,18 @@ export class FakeAppServer extends EventEmitter {
         return;
       }
       case 'thread/read': {
-        // Like the binary (verified on 0.154): a loaded thread, or one with a
-        // rollout, reads; anything else is "not loaded".
-        const threadId = params.threadId as string;
-        const record = this.home.threads.get(threadId);
-        if (!this.loaded.has(threadId) && !record?.hasRollout) {
+        // A loaded thread or one with a rollout reads. Only includeTurns exposes active work.
+        const loaded = this.loaded.get(threadId);
+        if (!loaded && !this.home.threads.get(threadId)?.hasRollout)
           return this.fail(id, `thread not loaded: ${threadId}`);
-        }
-        return this.reply(id, { thread: { id: threadId, turns: [] } });
+        const turn = params.includeTurns === true ? loaded?.activeTurn : undefined;
+        const turns = turn && !turn.done ? [{ id: turn.id, status: 'inProgress' }] : [];
+        return this.reply(id, { thread: { id: threadId, turns } });
       }
       case 'thread/fork':
         return this.threadFork(id, params);
       case 'thread/unsubscribe':
-        this.unsubscribed.add(params.threadId as string);
+        this.unsubscribed.add(threadId);
         return this.reply(id, { status: 'unsubscribed' });
       case 'model/list':
         try {

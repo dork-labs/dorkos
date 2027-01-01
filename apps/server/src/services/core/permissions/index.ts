@@ -149,6 +149,8 @@ export interface PermissionServiceWiring {
   arrivals: ArrivalRecord;
   /** What a person set for each agent, the floor under its own file. */
   personSet: PersonSetPermissions;
+  /** What the connected-app rows read; absent, there are none. */
+  apps?: PermissionServiceDeps['apps'];
   /** How many existing chats a change to agents' levels reaches (DOR-3175). */
   levelReach?: PermissionServiceDeps['levelReach'];
 }
@@ -425,6 +427,7 @@ export function createPermissionService(wiring: PermissionServiceWiring): Permis
       readStoredPermissions: readAgentPermissionsFromManifest,
     },
     actions: () => permissionActions(wiring.registry()),
+    ...(wiring.apps ? { apps: wiring.apps } : {}),
     arrivalsHealthy: () => wiring.arrivals.isHealthy(),
     activity: wiring.activity,
     ...(wiring.levelReach ? { levelReach: wiring.levelReach } : {}),

@@ -20,25 +20,24 @@ export function preparePumpPrompt(
   attempt: ClaudeModelAttempt | undefined,
   isCurrent: (owner: SessionBundle) => boolean
 ): PumpDispatch {
-  const beforeSend =
-    plan.substitution?.check ??
-    beforeClaudePrompt(
-      attempt,
-      messageId,
-      {
-        model: plan.sdkOptions.model,
-        accountRoot: plan.fingerprint.account.root,
-        nativeChatId: plan.sdkOptions.resume ?? plan.sdkOptions.sessionId,
-      },
-      () =>
-        isCurrent(owner) &&
-        owner.pump.state !== 'reaped' &&
-        owner.pump.state !== 'cold' &&
-        owner.fingerprint?.live.model === plan.sdkOptions.model &&
-        owner.fingerprint?.account.root === plan.fingerprint.account.root
-          ? owner.live
-          : undefined
-    );
+  const beforeSend = beforeClaudePrompt(
+    attempt,
+    messageId,
+    {
+      model: plan.sdkOptions.model,
+      accountRoot: plan.fingerprint.account.root,
+      credits: plan.credits,
+      nativeChatId: plan.sdkOptions.resume ?? plan.sdkOptions.sessionId,
+    },
+    () =>
+      isCurrent(owner) &&
+      owner.pump.state !== 'reaped' &&
+      owner.pump.state !== 'cold' &&
+      owner.fingerprint?.live.model === plan.sdkOptions.model &&
+      owner.fingerprint?.account.root === plan.fingerprint.account.root
+        ? owner.live
+        : undefined
+  );
   return { content: plan.enrichedContent, messageId, beforeSend, origin: plan.origin };
 }
 

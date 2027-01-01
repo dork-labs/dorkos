@@ -14,6 +14,7 @@ import type {
 } from '@dorkos/shared/permissions';
 import type { ActivityService } from '../../record/activity/activity-service.js';
 import type { PermissionAgentRef } from './permission-service.js';
+import type { AppRowSources } from './app-rows/app-row-entries.js';
 import type { LevelReach } from './level-reach-note.js';
 import type { PersonSetWrite } from './person-set/person-set-write.js';
 
@@ -37,6 +38,8 @@ export interface PermissionActionInfo {
   readMayAsk?: true;
   /** It runs someone else's code, so an area-level Allowed still asks. */
   consent?: ActionConsent;
+  /** A connected-app row, listed apart from the area's actions (`app-rows/app-row-entries.ts`). */
+  appRow?: true;
   /** The running extension it came from; absent on DorkOS's own actions (DOR-2685). */
   source?: CapabilitySource;
 }
@@ -91,6 +94,8 @@ export interface PermissionServiceDeps {
   };
   /** Every action an agent can reach, with its area. Read per call. */
   actions: () => PermissionActionInfo[];
+  /** What the connected-app rows read; absent, there are none. */
+  apps?: AppRowSources;
   /** Whether the record of screened arrivals can be read and saved. */
   arrivalsHealthy?: () => boolean;
   /** The Activity log, absent in a process with none. */

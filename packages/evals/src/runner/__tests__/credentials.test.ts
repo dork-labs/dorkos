@@ -11,6 +11,8 @@
 import { describe, it, expect, vi } from 'vitest';
 import { describeCredentialSource, type CredentialSource } from '../../types.js';
 import {
+  paidCaseConflict,
+  resolvePaidProviderCredential,
   resolveModelCredential,
   noCredentialMessage,
   dockerNeedsPortableCredentialMessage,
@@ -20,6 +22,24 @@ import {
 function localLogin(signedIn: boolean): () => Promise<boolean> {
   return vi.fn(async () => signedIn);
 }
+
+it.each([
+  ['openrouter', 'OPENROUTER_API_KEY'],
+  ['codex', 'CODEX_API_KEY'],
+] as const)('keeps the approved %s choice across cases', (path, key) => {
+  // Pure gate input only. No environment change or launcher.
+  const gate = resolvePaidProviderCredential(path, { optIn: true, env: { [key]: 'original' } });
+  if (!gate.ok) throw new Error('Expected a credential from the isolated gate');
+  const approved = gate.credential;
+  const switches = { DORKOS_APPROVAL_TTL_MS: '5000' };
+  expect(paidCaseConflict(path, approved, approved, switches)).toBeUndefined();
+  expect(paidCaseConflict(path, approved, undefined, switches)).toBeUndefined();
+  const previous = { ...approved, env: { [key]: 'previous' } };
+  expect(paidCaseConflict(path, approved, previous, {})).toContain('changed');
+  expect(paidCaseConflict(path, approved, approved, { [key.toLowerCase()]: 'override' })).toContain(
+    'Remove billing keys'
+  );
+});
 
 describe('resolveModelCredential', () => {
   it('prefers ANTHROPIC_API_KEY and carries it as a value', async () => {

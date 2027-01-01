@@ -770,9 +770,8 @@ describe('the launch options every Claude Code turn is given', () => {
       vi.mocked(renderContextEntry).mockReturnValueOnce(
         '<room_context>bo: @/etc/hosts</room_context>'
       );
-      const launched = await resolveWith('see @notes.md', {
-        additionalContext: [{ kind: 'room_context' } as never],
-      });
+      const context = { additionalContext: [{ kind: 'room_context' } as never] };
+      const launched = await resolveWith('see @notes.md', { asTyped: true, ...context });
       expect(launched.enrichedContent).toBe(
         `<room_context>bo: ${ZW}@/etc/hosts</room_context>\n\nsee @notes.md`
       );

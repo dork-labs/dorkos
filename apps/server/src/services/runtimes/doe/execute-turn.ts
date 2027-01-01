@@ -37,12 +37,17 @@ import { DOE_CAPABILITIES } from './runtime-constants.js';
 import { DoeToolTurnContext } from './tool-turn/context.js';
 import type { RuntimeEventQueue } from '../shared/session/event-queue.js';
 import { DoeApprovals } from './approvals.js';
-import { DoeTurnEvents, doeErrorEvent } from './turn.js';
+import { DoeTurnEvents, doeErrorEvent, substitutionNotice } from './turn.js';
 import { assembleDoeHost, type DoeHostAssembly } from './tools.js';
 import { assertDoeTurnFits } from './window-fit.js';
 import { doeContextRecorder } from './turn-context-record.js';
 import { verifyProfile, withProfileCheck } from './named-profile.js';
-import { resolveDoeInference, freezeDoeInference, readProfiles } from './credentials.js';
+import {
+  doeTurnCredits,
+  resolveDoeInference,
+  freezeDoeInference,
+  readProfiles,
+} from './credentials.js';
 import { prepareDoeChoice } from './first-model-response.js';
 import { chooseDoeCreditsInference } from './auto-model.js';
 import type { DoeRuntimeOptions } from './doe-runtime.js';
@@ -76,22 +81,6 @@ function stoppedWithPrivateReply(messages: readonly ModelMessage[]): boolean {
   );
 }
 
-/** The notice a chat gets when DorkOS's pick stands in for a model credits do not serve. */
-function substitutionNotice(
-  replaced: { from: string; fromName: string; toName: string },
-  to: string
-): StreamEvent {
-  return {
-    type: 'model_substituted',
-    data: {
-      from: replaced.from,
-      fromName: replaced.fromName,
-      to,
-      toName: replaced.toName,
-      reason: 'credits-not-covered',
-    },
-  };
-}
 export interface ActiveTurn {
   controller: AbortController;
   engine?: Doe;
@@ -146,6 +135,7 @@ export async function executeDoeTurn(
   let mapper: DoeTurnEvents | undefined;
   let reason = 'completed';
   try {
+    const credits = doeTurnCredits(turn, hostState.options.captureCreditsLink);
     const snapshot = hostState.settingsPort?.captureRuntimeModel?.(id, 'doe');
     const revision = hostState.settingsRevision.get(id) ?? 0;
     let persisted = await hostState.settingsPort?.getSessionSettings(id);
@@ -164,8 +154,10 @@ export async function executeDoeTurn(
         : clampModeToCeiling(DOE_CAPABILITIES.permissionModes, modeChoice, opts.permissionCeiling);
     turn.mode = mode;
     const record = hostState.sessions.get(id)!;
-    const verify = () =>
+    const verify = () => {
+      credits.verify();
       verifyProfile(hostState.options.profiles ?? readProfiles, record, opts?.accountHint);
+    };
     verify();
     const agentPath = homeOf(runtimeFacts().home(cwd, turnAgentOf(opts)));
     const firstChoice = !record.inference;
@@ -197,6 +189,7 @@ export async function executeDoeTurn(
           { id: manifest?.id, account: manifest?.account },
           false
         );
+      if (creditsChosen) credits.bind();
       const requested = opts?.model ?? savedModel;
       let frozen: DoeInferenceConfig;
       if (configured)
@@ -228,7 +221,7 @@ export async function executeDoeTurn(
       record.inference = JSON.parse(JSON.stringify(frozen));
     }
     const config = DoeInferenceConfigSchema.parse(record.inference);
-    turn.credits = config.source === CREDITS_PROVIDER_ID;
+    if (config.source === CREDITS_PROVIDER_ID) credits.bind();
     const room = opts?.additionalContext?.find((entry) => entry.kind === 'room_context')?.data;
     const localRoomAnswer =
       config.source === 'local' &&
@@ -373,7 +366,7 @@ export async function executeDoeTurn(
       {
         sessionId: id,
         workingDirectory: cwd,
-        model: record.session.accountId ? withProfileCheck(model, verify) : model,
+        model: turn.credits || record.session.accountId ? withProfileCheck(model, verify) : model,
         store: hostState.sessions.models,
         resources,
         registry: host.registry,
@@ -456,6 +449,7 @@ export async function executeDoeTurn(
         ...(plainTextRoomReply ? { finishTurn } : {}),
       });
       if (result.stopReason === 'error') {
+        if (credits.refusal) throw credits.refusal;
         const error = result.messages.at(-1)?.errorMessage;
         throw new Error(
           typeof error === 'string' ? error : 'The model could not finish this reply.'

@@ -60,6 +60,21 @@ export function cleanText(text: string): string | undefined {
 }
 
 /**
+ * What this home calls the computer that reported a record.
+ *
+ * @param ports - What this home names its linked computers from.
+ * @param ports.computerName - A computer's name, or `undefined` when it has none.
+ * @param hostId - The computer, as a `dork:host:` reference.
+ */
+export function computerWord(
+  ports: { computerName?: (hostId: string) => string | undefined },
+  hostId: string
+): string {
+  const name = ports.computerName?.(hostId);
+  return (name !== undefined ? cleanText(name) : undefined) ?? 'a linked computer';
+}
+
+/**
  * Another computer's resource id: cleaned and capped, or `undefined` when it
  * is too long or nothing is left.
  *

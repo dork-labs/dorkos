@@ -147,6 +147,11 @@ export function setAccountLoginNoticeSink(next: AccountLoginNoticeSink | null): 
   noticeSink = next;
 }
 
+/** Whether a new or changed sign-in has somewhere to go. */
+export function accountLoginNoticeSinkReady(): boolean {
+  return noticeSink !== null;
+}
+
 /** Test seam: forget which sign-ins were already said. */
 export function resetAccountLoginNotices(): void {
   noticed.clear();
@@ -212,7 +217,8 @@ export function noteAccountLogin(root: string): void {
       fingerprint,
     });
   } catch (err) {
-    // A notice that could not be said never costs the turn.
+    // A notice that could not be taken never costs the turn; the next turn tries again.
+    noticed.delete(fingerprint);
     logger.warn('[account-signin] Could not say a sign-in needs a look', { err: String(err) });
   }
 }

@@ -392,6 +392,8 @@ export function attachUpgradeRouter(
       if (socket.destroyed) return;
 
       (claimed.route.webSocketServer ?? wss).handleUpgrade(req, socket, head, (ws) => {
+        // Every upgraded socket handles its own errors.
+        ws.on('error', () => ws.terminate());
         if (decision.ok) {
           decision.open(ws);
           closeWithCredential(ws, locals);
@@ -404,11 +406,16 @@ export function attachUpgradeRouter(
           noteUpgradeAdmitted(req, ws);
           return;
         }
+        // The close frame is the whole answer, so do not wait long for the peer.
         ws.close(STREAM_CLOSE_CODE_BASE + decision.status, decision.message);
+        setTimeout(() => ws.terminate(), REFUSED_CLOSE_GRACE_MS).unref();
       });
     })();
   });
 }
+
+/** How long a refused socket stays open for its close frame to arrive. */
+const REFUSED_CLOSE_GRACE_MS = 1_000;
 
 /** Standard "service restart": a client reads it as a drop and connects again. */
 const RECONNECT_CLOSE_CODE = 1012;

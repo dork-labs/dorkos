@@ -58,7 +58,7 @@ async function resolveLaunchModel(
 }
 
 /** A model-selection persistence refusal, rendered by the turn's normal closing path. */
-interface ModelSaveError {
+export interface ModelSaveError {
   message: string;
   code: string;
 }
@@ -100,11 +100,12 @@ export class CodexLaunchModels {
     mode: 'turn' | 'compact'
   ): Promise<PreparedLaunchModel> {
     const personal = request.launch.home === 'person' && mode === 'turn';
-    const first = personal ? request.firstResponse : undefined;
+    const first = mode === 'turn' ? request.firstResponse : undefined;
     const account = this.accounts.get(process);
     const owns = (threadId?: string) =>
       first !== undefined &&
       !request.signal.aborted &&
+      Boolean(process.spec.onCredits) === (request.launch.home === 'credits') &&
       this.accounts.get(process) === account &&
       this.current(process) &&
       first.owns(threadId);
@@ -134,22 +135,34 @@ export class CodexLaunchModels {
         }
       },
       observe(notification, threadId, turnId) {
-        if (!establish || !turnId || notification.method !== 'item/agentMessage/delta') return;
-        // JSON-RPC validates these fields. The channel also carries thread-wide
-        // events, so require the returned main turn explicitly before consuming.
-        const item = notification.params as {
-          threadId: string;
-          turnId: string;
-          itemId: string;
-          delta: string;
-        };
+        if (!establish || !turnId) return;
         if (
-          item.threadId !== threadId ||
-          item.turnId !== turnId ||
-          !item.itemId ||
-          !item.delta.trim()
+          notification.method !== 'item/agentMessage/delta' &&
+          notification.method !== 'item/completed'
         )
           return;
+        // A completed agent message can carry the entire reply without a delta.
+        // Both events must belong to the returned main turn, not a sibling.
+        const params = notification.params as {
+          threadId: string;
+          turnId: string;
+          itemId?: string;
+          delta?: string;
+          item?: { type: string; id?: string; text?: unknown };
+        };
+        if (params.threadId !== threadId || params.turnId !== turnId) return;
+        if (notification.method === 'item/agentMessage/delta') {
+          if (!params.itemId || !params.delta?.trim()) return;
+        } else {
+          const item = params.item;
+          if (
+            item?.type !== 'agentMessage' ||
+            !item.id ||
+            typeof item.text !== 'string' ||
+            !item.text.trim()
+          )
+            return;
+        }
         const commit = establish;
         establish = undefined;
         try {

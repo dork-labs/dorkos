@@ -350,10 +350,14 @@ function defaultRunId(): string {
  * Run the given cases end-to-end and write `results.json`.
  *
  * @param cases - The eval cases to run (already selected by suite).
- * @param opts - Tier, budget, output dir; see {@link RunSuiteOptions}.
+ * @param options - Tier, budget, output dir; see {@link RunSuiteOptions}.
  * @returns The summary, run directory, and results path.
  */
-export async function runSuite(cases: EvalCase[], opts: RunSuiteOptions): Promise<RunSuiteResult> {
+export async function runSuite(
+  cases: EvalCase[],
+  options: RunSuiteOptions
+): Promise<RunSuiteResult> {
+  const opts = { ...options };
   const paid = opts.tier === 'real-provider';
   const runId = opts.runId ?? defaultRunId();
   const runDir = path.join(opts.outDir, runId);
@@ -413,8 +417,8 @@ export async function runSuite(cases: EvalCase[], opts: RunSuiteOptions): Promis
   const model = resolveRunModel(opts.tier, runtime, opts.model);
   if (runtime === 'codex' && opts.model !== undefined) notify(codexIgnoresModelNotice(opts.model));
 
-  // Resolve the model credential ONCE for the whole run: probing the local
-  // `claude` sign-in costs a subprocess, and the answer cannot change mid-run.
+  // Cache the local sign-in probe to avoid a subprocess per case. Paid cases
+  // recheck approval and the selected credential in runEval before setup.
   // `test-mode` needs no credential and never probes. A credentialed run that
   // resolves nothing still proceeds to `runEval`, which errors each case with the
   // fix-it message rather than silently passing.

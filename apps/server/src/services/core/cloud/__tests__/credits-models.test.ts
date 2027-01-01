@@ -28,9 +28,9 @@ vi.mock('../../../../lib/logger.js', () => ({
 
 import {
   __resetCreditsModelsForTests,
-  baseModelId,
   creditsLinkKey,
   creditsMenuFor,
+  decideCreditsLaunchModel,
   peekCreditsModelsFor,
   readCreditsCatalog,
   creditsModelOptions,
@@ -38,6 +38,7 @@ import {
   readCreditsCatalogWithContext,
   resolveCreditsLaunchModel,
 } from '../credits-models.js';
+import { baseModelId } from '../../../../lib/credits/model-match.js';
 
 const CLAUDE = {
   credits: { protocol: 'anthropic-messages' as const, scope: 'conversation' as const },
@@ -249,6 +250,40 @@ const OLD_LIST = {
 };
 
 describe('a runtime on credits, end to end against the fake service', () => {
+  it('announces a different replacement even when the requested model stays the same', async () => {
+    let clock = Date.now();
+    restart(() => clock);
+    let pick = 'first';
+    cloud.context = fakeCloud(() =>
+      answer({
+        catalogVersion: pick,
+        models: [
+          model(pick, { protocols: ['anthropicMessages'], recommendedOn: ['anthropicMessages'] }),
+        ],
+      })
+    ).context;
+    // A one-turn request can keep naming the same model across catalog refreshes.
+    async function notice() {
+      const { swap } = await decideCreditsLaunchModel({
+        capabilities: CLAUDE,
+        runtimeLabel: 'Claude Code',
+        sessionId: 'changing-pick',
+        model: 'requested',
+        remember: async () => {},
+      });
+      expect(swap?.from).toBe('requested');
+      await swap!.commit();
+      return swap!.notice;
+    }
+    expect(await notice()).toMatchObject({ data: { from: 'requested', to: 'first' } });
+    expect(await notice()).toBeUndefined();
+    for (pick of ['second', 'first']) {
+      clock += 6 * 60_000;
+      expect(await notice()).toMatchObject({ data: { from: 'requested', to: pick } });
+      expect(await notice()).toBeUndefined();
+    }
+  });
+
   it('checks cached protocol metadata without a new catalog request, and forgets an unlinked account', async () => {
     const service = fakeCloud(() => answer(LIST));
     cloud.context = service.context;
@@ -389,6 +424,25 @@ describe('a runtime on credits, end to end against the fake service', () => {
       answer({ catalogVersion: 'cv', models: [model('md_gpt', { protocols: ['openaiChat'] })] })
     ).context;
     expect(await resolveCreditsLaunchModel(CLAUDE, 'opus')).toEqual({ kind: 'none-served' });
+  });
+
+  it('keeps serving cached choices after restart without replacing an unlisted one', async () => {
+    cloud.context = fakeCloud(() => answer(LIST)).context;
+    await readCreditsCatalog();
+    restart();
+    cloud.context = fakeCloud(() => answer({}, 500)).context;
+    expect(await resolveCreditsLaunchModel(CLAUDE, 'md_both')).toEqual({
+      kind: 'as-named',
+      model: 'md_both',
+    });
+    expect(await resolveCreditsLaunchModel(CLAUDE, 'new-model')).toEqual({ kind: 'unverified' });
+  });
+
+  it('does not replace an alias whose target has no format information', async () => {
+    cloud.context = fakeCloud(() => answer(LIST)).context;
+    expect(await resolveCreditsLaunchModel(CLAUDE, 'alias', 'md_unsaid[1m]')).toEqual({
+      kind: 'unverified',
+    });
   });
 
   it('offers nothing on credits to a runtime that declares no credits protocol', async () => {

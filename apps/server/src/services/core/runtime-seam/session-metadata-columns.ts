@@ -309,7 +309,8 @@ export function captureRuntimeModel(
   };
   const update = (
     before: typeof state,
-    patch: { model: string } | { modelLaunchState: 'attempted-v1' | 'established-v1' }
+    patch:
+      { model: string } | { modelLaunchState: 'attempted-v1' | 'established-v1'; model?: string }
   ) => {
     const current = predicate(before);
     if (!current) return false;
@@ -336,10 +337,14 @@ export function captureRuntimeModel(
       return saved;
     },
     ...(state && {
-      attempt() {
-        if (!update(state, { modelLaunchState: 'attempted-v1' })) return;
-        // A summary can precede Doe's ordinary request in the same turn.
-        if (runtime === 'doe') state = 'attempted-v1';
+      attempt(replacement?: string) {
+        // A failed handoff write must leave the previous choice available for retry.
+        const patch = replacement === undefined ? {} : { model: replacement };
+        if (!update(state, { modelLaunchState: 'attempted-v1', ...patch })) return;
+        if (replacement !== undefined) expected = replacement;
+        // Keep the original owner predicate for Doe after a summary and
+        // for Claude after an SDK resume that needs another launch.
+        if (boundOnly) state = 'attempted-v1';
         return () => {
           update('attempted-v1', { modelLaunchState: 'established-v1' });
         };

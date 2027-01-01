@@ -1,3 +1,5 @@
+import { dirname, join } from 'node:path';
+import Database from 'better-sqlite3';
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { createTestDb } from '@dorkos/test-utils/db';
 import { RuntimeRegistry } from '../../../core/runtime-registry.js';
@@ -76,6 +78,35 @@ beforeEach(() => {
 });
 
 describe('a DorkOS chat with nothing configured', () => {
+  it.each(['relink', 'stop'])(
+    'stops before committing a pick during discovery (%s)',
+    async (action) => {
+      let current = true;
+      const resolveModel = vi.fn(async () => model);
+      const runtime = makeRuntime({
+        inference: () => null,
+        captureCreditsLink: () => () => current,
+        chooseCreditsInference: async () => {
+          if (action === 'stop') runtime.stopCreditsTurns();
+          else current = false;
+          return { inference: picked };
+        },
+        resolveModel,
+      });
+      const events = await drain(runtime, 'discover');
+      expect(resolveModel).not.toHaveBeenCalled();
+      expect(runtime.sessions.get('discover')?.inference).toBeUndefined();
+      expect(events.some((event) => event.type === 'model_substituted')).toBe(false);
+      if (action === 'relink')
+        expect(events).toContainEqual(
+          expect.objectContaining({
+            type: 'error',
+            data: expect.objectContaining({ code: 'credits_unavailable' }),
+          })
+        );
+    }
+  );
+
   it('asks the payer rule about this chat’s agent, then freezes what DorkOS picks', async () => {
     const resolveModel = vi.fn(async () => model);
     const chooseCreditsInference = vi.fn(async () => ({ inference: picked }));
@@ -134,53 +165,104 @@ describe('a DorkOS chat with nothing configured', () => {
     expect(runtime.sessions.get('swap')?.session.model).toBe('picked');
   });
 
-  it('saves a credits replacement before the real request and attributes only that model’s response', async () => {
-    const wire = await protocolFixture('openai-completions', { holdFirst: true });
-    const db = createTestDb();
-    const settings = new RuntimeRegistry();
-    settings.setDb(db);
-    useBirthDb(db);
-    const runtime = makeRuntime({
-      engineFactory: undefined,
-      inference: () => null,
-      chooseCreditsInference: async () => ({
-        inference: picked,
-        replaced: { from: 'gone', fromName: 'Gone', toName: 'Picked' },
-      }),
-      resolveModel: async (config) => ({ ...model, endpoint: wire.endpoint, id: config.model }),
-    });
-    runtime.setSessionSettings(settings);
-    try {
-      await settings.persistSessionRuntime(
-        sessionId,
-        'doe',
-        { kind: 'interactive' },
-        undefined,
-        locationBirth()
-      );
-      await settings.saveSessionSettings(sessionId, { model: 'gone' });
-      const saved = () =>
-        db.$client
-          .prepare('SELECT model, model_launch_state FROM session_metadata WHERE session_id = ?')
-          .get(sessionId);
-      const running = drain(runtime, sessionId);
+  it.each(['normal', 'attempt failure', 'local failure'])(
+    'announces a credits replacement once at the winning write (%s)',
+    async (scenario) => {
+      const wire = await protocolFixture('openai-completions', { holdFirst: true });
+      const db = createTestDb();
+      const settings = new RuntimeRegistry();
+      settings.setDb(db);
+      useBirthDb(db);
+      const runtime = makeRuntime({
+        engineFactory: undefined,
+        inference: () => null,
+        chooseCreditsInference: async ([requested]) =>
+          requested === 'picked'
+            ? { inference: picked }
+            : {
+                inference: picked,
+                replaced: { from: 'gone', fromName: 'Gone', toName: 'Picked' },
+              },
+        resolveModel: async (config) => ({ ...model, endpoint: wire.endpoint, id: config.model }),
+      });
+      runtime.setSessionSettings(settings);
       try {
-        await vi.waitFor(() => expect(wire.bodies.map((body) => body.model)).toEqual(['picked']));
-        expect(runtime.sessions.get(sessionId)?.session.model).toBe('picked');
-        expect(runtime.sessions.get(sessionId)?.inference).toMatchObject({ model: 'picked' });
-        expect(saved()).toMatchObject({ model: 'picked', model_launch_state: 'attempted-v1' });
+        await settings.persistSessionRuntime(
+          sessionId,
+          'doe',
+          { kind: 'interactive' },
+          undefined,
+          locationBirth()
+        );
+        await settings.saveSessionSettings(sessionId, { model: 'gone' });
+        runtime.ensureSession(sessionId, {
+          cwd: projectDir,
+          permissionMode: 'default',
+          model: 'gone',
+        });
+        const saved = () =>
+          db.$client
+            .prepare('SELECT model, model_launch_state FROM session_metadata WHERE session_id = ?')
+            .get(sessionId);
+        const notice = { data: { from: 'gone', to: 'picked' } };
+        const localFailure = scenario === 'local failure';
+        if (scenario !== 'normal') {
+          const store = localFailure
+            ? new Database(join(dirname(runtime.sessions.models.identity!), 'sessions.sqlite'), {
+                fileMustExist: true,
+              })
+            : db.$client;
+          try {
+            store.exec(
+              localFailure
+                ? `CREATE TRIGGER reject_write BEFORE UPDATE ON sessions
+               WHEN json_extract(NEW.record, '$.session.model') = 'picked'
+               BEGIN SELECT RAISE(ABORT, 'local failure'); END`
+                : `CREATE TEMP TRIGGER reject_write BEFORE UPDATE OF model_launch_state
+               ON session_metadata WHEN NEW.model_launch_state = 'attempted-v1'
+               BEGIN SELECT RAISE(ABORT, 'attempt failure'); END`
+            );
+            const failed = await drain(runtime, sessionId);
+            expect(failed.some((event) => event.type === 'error')).toBe(true);
+            expect(wire.requests()).toBe(0);
+            expect(saved()).toMatchObject(
+              localFailure
+                ? { model: 'picked', model_launch_state: 'attempted-v1' }
+                : { model: 'gone', model_launch_state: 'pending-v1' }
+            );
+            expect(runtime.sessions.get(sessionId)?.session.model).toBe('gone');
+            expect(runtime.sessions.get(sessionId)?.inference).toBeUndefined();
+            expect(failed.filter((event) => event.type === 'model_substituted')).toMatchObject(
+              localFailure ? [notice] : []
+            );
+            store.exec('DROP TRIGGER reject_write');
+          } finally {
+            if (localFailure) store.close();
+          }
+        }
+        const running = drain(runtime, sessionId);
+        try {
+          await vi.waitFor(() => expect(wire.bodies.map((body) => body.model)).toEqual(['picked']));
+          expect(runtime.sessions.get(sessionId)?.session.model).toBe('picked');
+          expect(runtime.sessions.get(sessionId)?.inference).toMatchObject({ model: 'picked' });
+          expect(saved()).toMatchObject({ model: 'picked', model_launch_state: 'attempted-v1' });
+        } finally {
+          wire.release();
+          await running;
+        }
+        const events = await running;
+        expect(wire.requests()).toBe(1);
+        expect(events.some((event) => event.type === 'error')).toBe(false);
+        expect(events.filter((event) => event.type === 'model_substituted')).toMatchObject(
+          localFailure ? [] : [notice]
+        );
+        expect(saved()).toMatchObject({ model: 'picked', model_launch_state: 'established-v1' });
       } finally {
-        wire.release();
-        await running;
+        await wire.close();
+        db.$client.close();
       }
-      const events = await running;
-      expect(events.filter((event) => event.type === 'model_substituted')).toHaveLength(1);
-      expect(saved()).toMatchObject({ model: 'picked', model_launch_state: 'established-v1' });
-    } finally {
-      await wire.close();
-      db.$client.close();
     }
-  });
+  );
 
   it.each(['choice', 'resolution', 'credentials', 'beat', 'compact', 'durable edit'])(
     'keeps a newer saved model during first %s and sends only the retry',

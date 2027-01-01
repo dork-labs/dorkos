@@ -108,7 +108,7 @@ export interface CodexTurnRequest {
   onModelReplacement?(model: string): void | Promise<void>;
   /** Recheck the saved credits choice after thread setup, immediately before the prompt. */
   creditsModelCurrent?(): boolean;
-  /** A bound personal choice can advance only on this turn and its live main thread. */
+  /** A saved choice can advance only on this turn and its live main thread. */
   firstResponse?: {
     owns(threadId?: string): boolean;
     attempt(): (() => void) | undefined;
@@ -145,6 +145,7 @@ export type CodexCompactRequest = Pick<
   | 'signal'
   | 'events'
   | 'onThreadBound'
+  | 'creditsModelCurrent'
 >;
 
 /** How one transport talks to Codex. */
@@ -177,12 +178,12 @@ export interface CodexTransport {
     approved: boolean,
     alwaysAllow?: boolean
   ): boolean;
-  /** Answer a question card (canonical index-keyed answers). */
+  /** Report the accepted answer or dismissal, or false for a stale question. */
   answerQuestion?(
     sessionId: string,
     interactionId: string,
     answers: Record<string, string>
-  ): boolean;
+  ): 'answered' | 'denied' | false;
   /** Answer an elicitation card. */
   answerElicitation?(
     sessionId: string,

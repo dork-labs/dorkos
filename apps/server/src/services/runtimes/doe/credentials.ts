@@ -1,4 +1,4 @@
-import { isCloudLinked } from '../../core/cloud/v1-client.js';
+import { captureCloudV1Context, isCloudLinked } from '../../core/cloud/v1-client.js';
 /** Explicit payer and lazy, endpoint-bound credential resolution for DorkOS. */
 import type { ModelDescriptor } from '@dorkos/doe';
 import type { InferenceModel, InferenceToken } from '@dork-labs/cloud-api';
@@ -7,11 +7,8 @@ import { RUNTIME_CREDITS_PROTOCOLS, type RuntimeCapabilities } from '@dorkos/sha
 import { credentialProvider, type CredentialProvider } from '../../core/credential-provider.js';
 import { configReader } from '../../core/config-port.js';
 import { heldCreditsToken, resolveCreditsLaunch } from '../../core/cloud/credits-inference.js';
-import {
-  baseModelId,
-  creditsModelsFor,
-  peekCreditsModelsFor,
-} from '../../core/cloud/credits-models.js';
+import { creditsModelsFor, peekCreditsModelsFor } from '../../core/cloud/credits-models.js';
+import { findCreditsModel } from '../../../lib/credits/model-match.js';
 import {
   creditsFormatOf,
   creditsProtocolServed,
@@ -36,6 +33,44 @@ export interface DoeInferenceDeps {
   providers?: () => Readonly<Record<string, string>>;
   credits?: (protocol: DoeInferenceConfig['protocol']) => Promise<CreditsLaunch>;
   creditsModels?: (protocol: DoeInferenceConfig['protocol']) => Promise<InferenceModel[]>;
+}
+
+/** Bind one turn to its link, allowing the same account to renew its inference token. */
+export function doeTurnCredits(
+  turn: { credits: boolean },
+  capture: () => (() => boolean) | null = () => captureCloudV1Context()?.isCurrent ?? null
+) {
+  // The payer may still be loading. Never acquire a later link on its behalf.
+  let current: (() => boolean) | null;
+  let refusal: CreditsUnavailableError | undefined;
+  try {
+    current = capture();
+  } catch {
+    // An unavailable Cloud must not prevent a local or named-key turn.
+    current = null;
+    refusal = new CreditsUnavailableError('unreachable', 'DorkOS');
+  }
+
+  function verify() {
+    if (!turn.credits) return;
+    if (refusal) throw refusal;
+    if (!current?.()) {
+      refusal = new CreditsUnavailableError(current ? 'stopped' : 'not-linked', 'DorkOS');
+      throw refusal;
+    }
+  }
+
+  return {
+    bind() {
+      turn.credits = true;
+      verify();
+    },
+    verify,
+    // The model engine returns only a redacted message for credential errors.
+    get refusal() {
+      return turn.credits ? refusal : undefined;
+    },
+  };
 }
 
 /** Honest metadata-only readiness. A configured key may still be expired or unavailable. */
@@ -129,9 +164,7 @@ export async function resolveDoeInference(
     deps.credits ??
     ((protocol) => resolveCreditsLaunch(capabilities, 'DorkOS', undefined, protocol));
   const models = await (deps.creditsModels ?? creditsModelsFor)(config.protocol);
-  // By base id: a `[1m]` variant names the same model, and the request carries
-  // the catalog's own id.
-  const model = models.find((candidate) => baseModelId(candidate.id) === baseModelId(config.model));
+  const model = findCreditsModel(models, config.model);
   if (!model) throw new CreditsUnavailableError('no-models', 'DorkOS');
   const first = await launch(config.protocol);
   const metadata = {

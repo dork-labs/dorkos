@@ -38,8 +38,9 @@ export const PROBE_CALL: ToolCall = { name: 'Bash', input: { command: COMMAND } 
 /** Every request body the fake model was sent, so a test can see what a tool result carried. */
 export const MODEL_BODIES: string[] = [];
 
-/** A streamed reply: `call` when `toolUse`, plain text otherwise. */
-function reply(toolUse: boolean, call: ToolCall, id = 'toolu_probe'): string {
+/** A streamed reply: these calls, or plain text when there are none. */
+function reply(calls: readonly ToolCall[], id = 'toolu_probe'): string {
+  const toolUse = calls.length > 0;
   const message = {
     id: `msg_${toolUse ? 1 : 2}`,
     type: 'message',
@@ -50,17 +51,19 @@ function reply(toolUse: boolean, call: ToolCall, id = 'toolu_probe'): string {
     stop_sequence: null,
     usage: { input_tokens: 1, output_tokens: 1 },
   };
-  const block = toolUse
-    ? { type: 'tool_use', id, name: call.name, input: {} }
-    : { type: 'text', text: '' };
-  const delta = toolUse
-    ? { type: 'input_json_delta', partial_json: JSON.stringify(call.input) }
-    : { type: 'text_delta', text: 'done' };
+  const parts = toolUse
+    ? calls.map(({ name, input }, i) => ({
+        block: { type: 'tool_use', id: i === 0 ? id : `${id}_and_${i}`, name, input: {} },
+        delta: { type: 'input_json_delta', partial_json: JSON.stringify(input) },
+      }))
+    : [{ block: { type: 'text', text: '' }, delta: { type: 'text_delta', text: 'done' } }];
   return [
     sse('message_start', { type: 'message_start', message }),
-    sse('content_block_start', { type: 'content_block_start', index: 0, content_block: block }),
-    sse('content_block_delta', { type: 'content_block_delta', index: 0, delta }),
-    sse('content_block_stop', { type: 'content_block_stop', index: 0 }),
+    ...parts.flatMap(({ block, delta }, index) => [
+      sse('content_block_start', { type: 'content_block_start', index, content_block: block }),
+      sse('content_block_delta', { type: 'content_block_delta', index, delta }),
+      sse('content_block_stop', { type: 'content_block_stop', index }),
+    ]),
     sse('message_delta', {
       type: 'message_delta',
       delta: { stop_reason: toolUse ? 'tool_use' : 'end_turn', stop_sequence: null },
@@ -76,10 +79,12 @@ export interface FakeModel {
 }
 
 /**
- * The fake model. It makes `calls` in order, one per reply, then ends the turn
- * once every call's result is back. Non-message endpoints get 404.
+ * The fake model. It makes `calls` in order, one per reply (a list inside the list goes in one
+ * reply), then ends the turn once every call's result is back. Non-message endpoints get 404.
  */
-export function fakeModel(call: ToolCall | ToolCall[] = PROBE_CALL): Promise<FakeModel> {
+export function fakeModel(
+  call: ToolCall | (ToolCall | ToolCall[])[] = PROBE_CALL
+): Promise<FakeModel> {
   const calls = Array.isArray(call) ? call : [call];
   return new Promise((resolve) => {
     const server = http.createServer((req, res) => {
@@ -96,7 +101,7 @@ export function fakeModel(call: ToolCall | ToolCall[] = PROBE_CALL): Promise<Fak
         }
         res.writeHead(200, { 'content-type': 'text/event-stream' });
         const next = calls.findIndex((_, i) => !body.includes(callId(i)));
-        res.end(next === -1 ? reply(false, calls[0]) : reply(true, calls[next], callId(next)));
+        res.end(next === -1 ? reply([]) : reply([calls[next]!].flat(), callId(next)));
       });
     });
     server.listen(0, '127.0.0.1', () => {

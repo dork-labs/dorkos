@@ -43,6 +43,9 @@ export function dispatchOptions(
   } = snapshot;
   return {
     ...(opts.turnStarter !== undefined ? { turnStarter: opts.turnStarter } : {}),
+    ...(opts.namedHomeSkill && !handoffCarry && !opts.carriedMarks?.outsider && !opts.packageCommand
+      ? { namedHomeSkill: opts.namedHomeSkill }
+      : {}),
     ...(opts.wordsFrom !== undefined ? { wordsFrom: opts.wordsFrom } : {}),
     // Conditional, on the same idiom as the three below it. A turn with no
     // opinion about its directory must hand the runtime NO cwd, not a `cwd`

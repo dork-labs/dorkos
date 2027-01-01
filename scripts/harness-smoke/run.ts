@@ -62,7 +62,7 @@ import {
 import { userTierNotRun, userTierVerdicts } from './user-tier.js';
 import { UnsettledProbe } from './owned-probe.js';
 import { runDirectProbe, selectTurnProbe } from './probe-process.js';
-import { processStarted, turnProcessNote } from './probe-report.js';
+import { ownedProbeFailures, processStarted, turnProcessNote } from './probe-report.js';
 import {
   armLine,
   renderRunReport,
@@ -616,22 +616,7 @@ async function probeHarness(
   const result = await run(probe, fixture.repoRoot, { ...env, ...probe.env }, timeout);
   const turnRan = processStarted(result, owned);
   const turn = harness.parseTurn(result.stdout);
-  const processFailure: Verdict[] =
-    owned && result.error
-      ? [
-          {
-            id: 'opencode-probe',
-            capabilities: [],
-            cites: 'specs/opencode-run-custody',
-            status: 'fail',
-            question: 'Did the OpenCode probe finish?',
-            detail:
-              turnRan || result.start === 'unobserved'
-                ? result.error.message
-                : `The turn did not start. ${result.error.message}`,
-          },
-        ]
-      : [];
+  const processFailure = owned ? ownedProbeFailures(result) : [];
   listing ??= turn.listing;
 
   if (free && turnRan) {

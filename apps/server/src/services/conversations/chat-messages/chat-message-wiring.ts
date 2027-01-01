@@ -62,6 +62,7 @@ import {
   carriedLaunchNoteFrom,
   noteRowsJoinedTurn,
   rowsCarryWords,
+  rowsGoAsTyped,
   rowsHoldOf,
 } from './chat-message-ceiling.js';
 import {
@@ -158,7 +159,9 @@ export async function steerChatTurn(
   const rows = getChatMessageStore()?.listByQueueMessage(messageId) ?? [];
   // Whose chain the words belong to, which the running turn takes as they join it.
   noteMessageOrigin(messageId, sessionId, rowsChainOrigin(rows));
-  const result = await deliverSteer({ sessionId, clientId: holder, content, messageId, runtime });
+  const asTyped = rowsGoAsTyped(rows) || undefined;
+  const words = { sessionId, clientId: holder, content, messageId, runtime, asTyped };
+  const result = await deliverSteer(words);
   const landed = result.authorized && result.delivered;
   // What the steering rows carried joins the running chat's sources (Fewer asks §8.2).
   if (landed) noteRowsJoinedTurn(sessionId, rows);

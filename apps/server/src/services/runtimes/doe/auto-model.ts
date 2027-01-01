@@ -30,10 +30,11 @@ import { creditsKilled } from '../../core/cloud/credits-availability.js';
 import { readCreditsSettings } from '../../core/cloud/credits-defaults.js';
 import { awaitCreditsToken, heldCreditsToken } from '../../core/cloud/credits-inference.js';
 import {
-  baseModelId,
+  type CreditsCatalogRead,
   creditsModelOptions,
   creditsModelsFor,
   peekCreditsModelsFor,
+  readCreditsCatalog,
   resolveCreditsLaunchModel,
 } from '../../core/cloud/credits-models.js';
 import {
@@ -44,6 +45,7 @@ import {
 } from '../../core/cloud/credits-protocols.js';
 import { CREDITS_PROVIDER_ID } from '../shared/credits/environment.js';
 import { isCloudLinked } from '../../core/cloud/v1-client.js';
+import { findCreditsModel } from '../../../lib/credits/model-match.js';
 import { DOE_CREDITS_SUPPORT } from './credentials.js';
 
 /** The request formats DorkOS tries, best first, when it picks a chat's model. */
@@ -184,11 +186,9 @@ function frozenFor(
  * configured.
  *
  * `candidates` are the models the chat already names, best first: its own
- * model, its agent's, then `runtimes.doe.defaultModel`. The first one credits
- * serve wins, in the first served format that serves it, by the same rule
- * every credits launch uses; when that is not the first candidate,
- * `replaced` names the one it stands in for. Matched by base id, so a variant marker
- * (`[1m]`) still finds its model, and the frozen id is always the catalog's.
+ * model, its agent's, then `runtimes.doe.defaultModel`. For each candidate
+ * prefer the first eligible format with the exact id, then a base-id match.
+ * When a later candidate wins, `replaced` names the one it stands in for.
  * With none served, the catalog's recommended model in the first served format
  * runs; when it stands in for a named model, `replaced` says so, so the turn
  * can tell the person.
@@ -207,23 +207,31 @@ export async function chooseDoeCreditsInference(
   const launchModel = deps.launchModel ?? resolveCreditsLaunchModel;
   const protocols = servedProtocols(token);
   const from = candidates[0];
+  let needsChoice = false;
   for (const [index, requested] of candidates.entries()) {
-    for (const protocol of protocols) {
+    let unverified = false;
+    const pick = await findPick(requested, protocols, async (protocol) => {
       const verdict = await launchModel(
         { credits: { ...DOE_CREDITS_SUPPORT, protocol } },
         requested
       );
-      if (verdict.kind !== 'as-named') continue;
-      const entry = findModel(await modelsFor(protocol), requested);
-      if (!entry) continue;
-      const inference = frozenFor(token, protocol, entry);
-      // A later candidate standing in for the chat's own model is a swap too.
-      if (index === 0 || from === undefined) return { inference };
-      return {
-        inference,
-        replaced: { from, fromName: await nameOf(from, modelsFor), toName: entry.displayName },
-      };
-    }
+      // A legacy list or a changed second read may also fail to supply a
+      // model previously allowed as named. Neither proves exclusion.
+      if (verdict.kind === 'unverified' || verdict.kind === 'as-named') unverified = true;
+      if (verdict.kind === 'choose-model') needsChoice = true;
+      return verdict.kind === 'as-named' ? modelsFor(protocol) : [];
+    });
+    // A different format may serve this model. Check those before stopping,
+    // but never replace an unverified choice with a lower-priority candidate.
+    if (!pick && unverified) throw new CreditsUnavailableError('model-unverified', RUNTIME_LABEL);
+    if (!pick) continue;
+    const inference = frozenFor(token, pick.protocol, pick.model);
+    // A later candidate standing in for the chat's own model is a swap too.
+    if (index === 0 || from === undefined) return { inference };
+    return {
+      inference,
+      replaced: { from, fromName: await nameOf(from, modelsFor), toName: pick.model.displayName },
+    };
   }
   for (const protocol of protocols) {
     const model = recommendedIn(await modelsFor(protocol), protocol);
@@ -234,12 +242,23 @@ export async function chooseDoeCreditsInference(
       replaced: { from, fromName: await nameOf(from, modelsFor), toName: model.displayName },
     };
   }
-  throw new CreditsUnavailableError('no-models', RUNTIME_LABEL);
+  throw new CreditsUnavailableError(needsChoice ? 'choose-model' : 'no-models', RUNTIME_LABEL);
 }
 
-/** A catalog entry for a model id, matched without its variant marker. */
-function findModel(models: readonly InferenceModel[], id: string): InferenceModel | undefined {
-  return models.find((model) => baseModelId(model.id) === baseModelId(id));
+/** Keep the first compatible variant only if no eligible format lists the exact id. */
+async function findPick(
+  id: string,
+  protocols: readonly RuntimeCreditsProtocol[],
+  modelsFor: (protocol: RuntimeCreditsProtocol) => Promise<readonly InferenceModel[]>
+): Promise<DoeCreditsPick | undefined> {
+  let fallback: DoeCreditsPick | undefined;
+  for (const protocol of protocols) {
+    const model = findCreditsModel(await modelsFor(protocol), id);
+    if (!model) continue;
+    if (model.id === id) return { protocol, model };
+    fallback ??= { protocol, model };
+  }
+  return fallback;
 }
 
 /** A model's name for a person: the catalog's, in any format that lists it, else its id. */
@@ -247,17 +266,13 @@ async function nameOf(
   id: string,
   modelsFor: (protocol: RuntimeCreditsProtocol) => Promise<readonly InferenceModel[]>
 ): Promise<string> {
-  for (const protocol of DOE_CREDITS_PREFERENCE) {
-    const entry = findModel(await modelsFor(protocol), id);
-    if (entry) return entry.displayName;
-  }
-  return id;
+  return (await findPick(id, DOE_CREDITS_PREFERENCE, modelsFor))?.model.displayName ?? id;
 }
 
 /** Ports for {@link listDoeCreditsModels}. */
 export interface DoeCreditsListDeps {
   token?: () => InferenceToken | null;
-  models?: (protocol: RuntimeCreditsProtocol) => Promise<readonly InferenceModel[]>;
+  catalog?: () => Promise<CreditsCatalogRead | null>;
 }
 
 /**
@@ -270,20 +285,19 @@ export interface DoeCreditsListDeps {
  */
 export async function listDoeCreditsModels(deps: DoeCreditsListDeps = {}): Promise<ModelOption[]> {
   const protocols = servedProtocols((deps.token ?? heldCreditsToken)());
-  const modelsFor = deps.models ?? creditsModelsFor;
+  if (!protocols.length) return [];
+  // Compare formats from one snapshot so an outage can't mix old and new rows.
+  const read = await (deps.catalog ?? readCreditsCatalog)();
+  if (!read) return [];
   let fallback: ModelOption[] = [];
   for (const protocol of protocols) {
-    const models = await modelsFor(protocol);
-    const pick = recommendedIn(models, protocol);
-    const options = creditsModelOptions(models, protocol);
-    if (!pick) {
+    const options = creditsModelOptions(read.models, protocol, { outOfDate: !read.fresh });
+    if (!options.some((option) => option.isDefault)) {
       if (fallback.length === 0) fallback = options;
       continue;
     }
-    return options.map(({ isDefault: _default, ...option }) =>
-      option.value === pick.id
-        ? { ...option, description: CHOSEN_BY_DORKOS, isDefault: true }
-        : { ...option, description: '' }
+    return options.map((option) =>
+      option.isDefault ? { ...option, description: CHOSEN_BY_DORKOS } : option
     );
   }
   return fallback;

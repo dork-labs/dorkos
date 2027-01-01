@@ -45,6 +45,13 @@ import type { EveryAgentActivitySink } from '../../../services/connectors/every-
 import { principalTurnOf } from '../../../services/connectors/principal/server-principal.js';
 import { liveChainOriginOf } from '../../../services/core/turn-power/turn-start-marks.js';
 import { allowanceAllows, allowanceCardCheck } from '../../../services/core/prompts/should-ask.js';
+import {
+  appRowTakesCall,
+  setAppRowServerFacts,
+} from '../../../services/core/prompts/app-row-decision.js';
+import { permissionGateSources } from '../../../services/core/capabilities/permission-enforcement.js';
+import { getAgentIdentityService } from '../../../services/core/agent-identity/agent-identity-service.js';
+import { isLanAccessOpen } from '../../../services/core/lan-access/lan-trust.js';
 import { setAllowanceCardCheck } from '../../../services/runtimes/allowance-card.js';
 import type { ConnectorExecutionCapabilityDeps } from '../../../services/connectors/execution/execution-capabilities.js';
 
@@ -53,7 +60,7 @@ export type AllowanceGateDeps = AllowancePreflightDeps &
   NonNullable<ConnectorExecutionCapabilityDeps['allowance']>;
 
 /**
- * Switch the allowance on, wire Claude Code's card to it, and return what the connector tools read
+ * Switch the allowance on, wire the connected-app rows' server facts and Claude Code's card, and return what the connector tools read
  * it through.
  *
  * @param authorization - The connector authorization service.
@@ -70,6 +77,10 @@ export function wireAllowanceGate(
   linearQuery: SyncCheckDeps['authorization'],
   activity: QuietCheckDeps['activity'] & EveryAgentActivitySink
 ): AllowanceGateDeps {
+  setAppRowServerFacts({
+    describeAgent: async (agentPath) => getAgentIdentityService()?.describeAgent(agentPath),
+    networkOpen: isLanAccessOpen,
+  });
   setAllowanceChainOrigin(liveChainOriginOf);
   setUnaskedWriteStore(unaskedWriteStore(db));
   const syncReads = { authorization: linearQuery, broker };
@@ -78,7 +89,11 @@ export function wireAllowanceGate(
   setTeamWritesReady((connectionId) => readSyncBar(db, connectionId).met);
   setQuietSyncChecks(quietSyncChecks({ ...syncReads, db, activity }));
   const reads = { authorization, broker, db, origin: allowanceChainOriginOf };
-  setAllowanceCardCheck(allowanceCardCheck(allowancePreflightFor(reads), principalTurnOf));
+  setAllowanceCardCheck(
+    allowanceCardCheck(allowancePreflightFor(reads), principalTurnOf, (call) =>
+      appRowTakesCall(call, permissionGateSources())
+    )
+  );
   return {
     ...reads,
     archiveAllowed: (preflight, identity) =>

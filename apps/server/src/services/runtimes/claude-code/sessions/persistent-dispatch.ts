@@ -176,7 +176,6 @@ import { resolveDorkHome } from '../../../../lib/dork-home.js';
 import { observePumpToolTurnState, publishPumpToolTurn } from '../tool-turn/pump-tool-turn.js';
 import { reconcileQueryMode } from '../tool-turn/query-mode.js';
 import { createPumpLaunchOptions, pumpLaunchPlanOf, waitingOnFor } from './pump-launch.js';
-import type { PumpLaunchPlan } from './pump-launch.js';
 import { recordPumpTurnContext } from '../messaging/turn-context/turn-context-record.js';
 import { noteServersStarting } from '../sdk/launch-query.js';
 import { carryCeiling, ceilingMissed, decideCeilingedReuse } from '../warm-ceiling.js';
@@ -944,7 +943,7 @@ export class PersistentDispatch {
     if (!bundle.windows.steerOpenWindow(opts.messageId)) {
       return { delivered: false, reason: 'no-open-turn' };
     }
-    const enriched = enrichDeliveredContent(content, opts.additionalContext);
+    const enriched = enrichDeliveredContent(content, opts);
     const outcome = bundle.pump.steer(enriched, opts.messageId, joinedOrigin(bundle, opts, key));
     // A push that fails after the tag (the amnesiac stream-closed race) leaves
     // the id on the window with nothing sent under it — harmless: the window
@@ -1009,7 +1008,7 @@ export class PersistentDispatch {
     senderOpts: MessageSenderOpts
   ): Promise<RuntimeDeliveryResult> {
     const key = this.sessionKeyOf(sessionId);
-    const enriched = enrichDeliveredContent(content, opts.additionalContext);
+    const enriched = enrichDeliveredContent(content, opts);
     const existing = this.bundles.get(key);
     // A bundle the registry still backs holds a live (warm or running) process.
     // A bundle it no longer backs — an idle reap or a warm-ceiling reclaim this
@@ -1057,8 +1056,9 @@ export class PersistentDispatch {
         if (creditsRefusalEvent(err) === null) throw err;
         return { delivered: false };
       }
-      const plan: PumpLaunchPlan = {
+      const plan = {
         effectiveCwd,
+        credits: resolved.credits,
         // `enrichedContent` is unused on the stage path: `warm()` boots with the
         // IDLE prompt (no first message), and the staged text arrives separately
         // via the `shouldQuery: false` append below — not through the launch. The

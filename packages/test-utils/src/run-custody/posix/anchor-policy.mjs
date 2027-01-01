@@ -12,7 +12,7 @@ export function createAnchorPolicy({ now, schedule, signalCurrentGroup, observeM
       return true;
     },
 
-    stop({ graceMs, deadline }) {
+    stop({ graceMs, deadline, stopImmediately }) {
       if (closing) return false;
       closing = true;
       if (!authorized) {
@@ -32,6 +32,12 @@ export function createAnchorPolicy({ now, schedule, signalCurrentGroup, observeM
         return true;
       }
       cancelEscalation = schedule(escalateAt, escalate);
+      if (stopImmediately) {
+        // The anchor belongs to the group it kills. Let it report the native
+        // wait first, with the original timer still armed if reporting stalls.
+        void Promise.resolve().then(stopImmediately).then(escalate, escalate);
+        return true;
+      }
       signalCurrentGroup('SIGTERM');
       // Only a positive group-scoped observation may shorten the TERM grace.
       void Promise.resolve()

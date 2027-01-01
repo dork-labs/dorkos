@@ -32,10 +32,11 @@ check() {
 # at H that failed in browser-shard: H's second failure) unless told not to.
 N=8
 POINTS='[]'
-pt() { # sha kind status conclusion attempt [families-json] [id]
+pt() { # sha kind status conclusion attempt [families-json] [id] [origin of a bisect run]
   POINTS=$(jq --arg s "$1" --arg k "$2" --arg st "$3" --arg co "$4" --argjson a "$5" \
-    --argjson f "${6:-[\"browser-shard\"]}" --argjson id "${7:-500}" \
-    '. + [{sha: $s, kind: $k, id: $id, status: $st, conclusion: (if $co == "null" then null else $co end), attempt: $a, families: $f}]' <<<"$POINTS")
+    --argjson f "${6:-[\"browser-shard\"]}" --argjson id "${7:-500}" --argjson of "${8:-77}" \
+    '. + [{sha: $s, kind: $k, id: $id, status: $st, conclusion: (if $co == "null" then null else $co end), attempt: $a, families: $f}
+      + (if $k == "bisect" then {of: $of} else {} end)]' <<<"$POINTS")
 }
 d() {
   local range='[]' i
@@ -113,7 +114,10 @@ d
 check 'one merge: re-test it' "dispatch $(c 0)" "$out"
 reset 1
 d
-check 'one merge, failed again, G passed: it is the culprit' "culprit $(c 0) 100" "$out"
+check 'one merge, failed again, G passed before: G is tested again first' "dispatch $G" "$out"
+pt "$G" bisect completed success 1 '[]' 595
+d
+check '... and passes now: it is the culprit' "culprit $(c 0) 100" "$out"
 reset 1 noprobe
 pt "$(c 0)" bisect completed success 1 '[]' 590
 d
@@ -166,7 +170,80 @@ reset 4
 pt "$(c 1)" bisect completed failure 2
 pt "$(c 0)" bisect completed failure 2
 d
+check 'down to the oldest merge: G is tested again' "dispatch $G" "$out"
+pt "$G" bisect completed success 1 '[]' 595
+d
 check 'the oldest merge broke it' "culprit $(c 0) 100" "$out"
+
+# --- THE CONTROL (Jan 1): an old pass of the merge before it is not enough ---
+# Push run 53063249210 failed at #6675 just after midnight UTC on New Year's
+# Day, its re-test failed, and G had passed just before midnight. The test broke
+# with the date; #6675 was reverted for it (#6680) and main stayed red.
+reset 1
+d
+check 'New Year: the old pass of G names nobody' "dispatch $G" "$out"
+pt "$G" bisect in_progress null 1 '[]' 595
+d
+check 'New Year: the control in flight: wait' wait "$out"
+reset 1
+pt "$G" bisect completed failure 1 '["browser-shard"]' 595
+d
+check 'New Year: the control failed once: re-run it' 'rerun 595' "$out"
+reset 1
+pt "$G" bisect completed failure 2 '["browser-shard"]' 595
+d
+check 'New Year: G fails now too: no merge is the cause' "inconclusive parent-fails-now $G" "$out"
+reset 8
+pt "$G" bisect completed failure 2 '["browser-shard"]' 595
+d
+check 'G failing now ends the search at any width' "inconclusive parent-fails-now $G" "$out"
+reset 1
+pt "$G" bisect completed failure 2 '["first-run"]' 595
+d
+check 'the control fails in another job: a different failure' 'inconclusive different-failure' "$out"
+reset 1
+pt "$G" bisect completed cancelled 1 '[]' 595
+d
+check 'a cancelled control names nobody' 'inconclusive bisect-run-cancelled' "$out"
+reset 1
+pt "$G" bisect completed success 1 '[]' 595 66
+d
+check 'a bisect of another origin passing at G is an old pass' "dispatch $G" "$out"
+reset 1
+pt "$G" bisect completed failure 2 '["browser-shard"]' 595 66
+d
+check '... and failing there says nothing of this one' "dispatch $G" "$out"
+reset 1
+pt "$G" bisect completed failure 2 '["browser-shard"]' 595
+pt "$G" bisect completed success 1 '[]' 596
+d
+check 'G failing and passing in this bisect: flaky' 'inconclusive flaky' "$out"
+# The same for a merge in the range that was good only by its own push run.
+reset 2
+pt "$(c 0)" push completed success 1 '[]' 70
+d
+check 'a push pass just before the suspect is tested again' "dispatch $(c 0)" "$out"
+pt "$(c 0)" bisect completed failure 1 '["browser-shard"]' 601
+d
+check '... re-run on its first failure' 'rerun 601' "$out"
+reset 2
+pt "$(c 0)" push completed success 1 '[]' 70
+pt "$(c 0)" bisect completed failure 2 '["browser-shard"]' 601
+d
+check '... and failing twice: no merge is the cause' "inconclusive parent-fails-now $(c 0)" "$out"
+reset 2
+pt "$(c 0)" push completed success 1 '[]' 70
+pt "$(c 0)" bisect completed success 1 '[]' 601
+d
+check '... and passing now: the culprit' "culprit $(c 1) 101" "$out"
+reset 2
+pt "$(c 0)" bisect completed failure 2 '["browser-shard"]' 601
+pt "$(c 0)" bisect completed success 1 '[]' 602
+d
+check 'failing and passing in this bisect alone: flaky, not the date' 'inconclusive flaky' "$out"
+reset 1
+d '.range[0].pr = 0'
+check 'no run is spent on a merge that would not be named' 'inconclusive no-merged-pr' "$out"
 
 # A failed push run in the range, re-run once, counts as a bad point.
 reset 8
@@ -279,6 +356,7 @@ run_json() { # id event sha attempt conclusion title (WF names the workflow; bro
       html_url: "https://example.invalid/run/\($id)", display_title: $t, created_at: "2026-11-24T05:00:00Z"}'
 }
 run_json 77 push "$H" 2 failure 'feat: merge 102 (#102)' >"$fx/run-77"
+# The control of G, end to end, is pinned in test-rolling-bisect-wait.sh.
 run_json 601 workflow_dispatch "$H" 1 success "bisect $(c 0) for run 77" >"$fx/run-601"
 jq -n --arg g "$G" --arg h "$H" '{workflow_runs: [
   {id: 60, head_sha: $g, status: "completed", conclusion: "success", run_attempt: 1, created_at: "2026-11-24T03:00:00Z"},

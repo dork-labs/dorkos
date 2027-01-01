@@ -50,9 +50,10 @@ function getDisplayValue(
 
 /** How each unanswered ending reads, and what it looks like. */
 const UNANSWERED: Record<
-  Exclude<QuestionOutcome, 'answered'>,
+  Exclude<QuestionOutcome, 'answered'> | 'closed',
   { label: string; Icon: typeof Clock; iconClass: string }
 > = {
+  closed: { label: 'Question closed', Icon: MinusCircle, iconClass: 'text-muted-foreground' },
   expired: { label: 'Nobody answered in time', Icon: Clock, iconClass: 'text-muted-foreground' },
   denied: { label: 'Question dismissed', Icon: MinusCircle, iconClass: 'text-muted-foreground' },
   cancelled: {
@@ -87,7 +88,7 @@ export function QuestionUnansweredRow({
   result,
 }: {
   /** How it ended. Never `answered` — that has its own summary. */
-  outcome: Exclude<QuestionOutcome, 'answered'>;
+  outcome: keyof typeof UNANSWERED;
   /** What the transcript recorded, when it recorded anything. */
   result?: string;
 }) {
@@ -136,7 +137,7 @@ export function QuestionAnswerSummary({
   // No specific answers recovered (e.g. an observing client) — generic summary.
   if (answered.length === 0) {
     const generic =
-      questions.length === 1 ? 'Question answered' : `${questions.length} questions answered`;
+      questions.length <= 1 ? 'Question answered' : `${questions.length} questions answered`;
     return (
       <CompactResultRow
         data-testid="question-prompt-submitted"

@@ -24,6 +24,7 @@ import {
   parseCeiling,
   rowCarriedSources,
   rowsCarryWords,
+  rowsGoAsTyped,
   rowsCeiling,
   senderCeilingJson,
 } from '../chat-message-ceiling.js';
@@ -193,6 +194,18 @@ describe('the API key’s limit a report’s row carries', () => {
     const rows = [rowOf(LEVEL, KEY_ACT), rowOf(LEVEL), rowOf(LEVEL, KEY_ASK)];
     expect(rowsCeiling(rows.map((ceilingJson) => ({ ceilingJson })))).toEqual([KEY_ACT, KEY_ASK]);
     expect(rowsCeiling([{ ceilingJson: rowOf(LEVEL) }])).toBeUndefined();
+  });
+
+  it('keeps the words of the rows behind a turn from going as typed', () => {
+    const goes = (...rows: string[]) => rowsGoAsTyped(rows.map((ceilingJson) => ({ ceilingJson })));
+    expect(goes(rowOf(LEVEL))).toBe(true);
+    expect(goes(rowOf(CHAIN))).toBe(true);
+    expect(goes(rowOf(LEVEL, KEY_ACT))).toBe(false);
+    expect(goes(rowOf(LEVEL), rowOf(LEVEL, KEY_ACT))).toBe(false);
+    noteRoomTurnWords(CALLER.sessionId, true);
+    expect(goes(rowOf(LEVEL))).toBe(false);
+    noteRoomTurnWords(CALLER.sessionId, false);
+    expect(goes()).toBe(false);
   });
 
   it('is the lowest level when it does not read back', () => {

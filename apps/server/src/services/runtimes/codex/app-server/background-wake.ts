@@ -7,7 +7,24 @@
  * @module services/runtimes/codex/app-server/background-wake
  */
 import type { MessageOpts } from '@dorkos/shared/agent-runtime';
-import type { BackgroundCompletion } from './background-work.js';
+import type { BackgroundCompletion, BackgroundTask } from './background-work.js';
+
+/** Use the same display result whichever thread first confirms the end. */
+export function helperCompletion(
+  task: BackgroundTask,
+  completed: boolean,
+  wakes: boolean
+): BackgroundCompletion {
+  return {
+    taskId: task.taskId,
+    kind: 'agent',
+    label: task.label,
+    status: completed ? 'completed' : 'stopped',
+    summary: completed ? 'The helper agent finished.' : 'The helper agent was stopped.',
+    wakes,
+    ...(task.context !== undefined ? { context: task.context } : {}),
+  };
+}
 
 /**
  * Model turns background work may start in a row with no dispatched turn

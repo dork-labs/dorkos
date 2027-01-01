@@ -156,7 +156,7 @@ revert() {
   author=$("$GH" api "repos/$REPO/pulls/$pr" --jq .user.login) || return 1
   title="Revert #$pr: $wf failed on main (auto-revert)"
   if [ "${ANYWHERE:-}" = 1 ]; then
-    body="Auto-revert (DOR-5122): \`$wf\` failed on main in a rolling run, and a bisect found #$pr as the first merge it fails on (it failed twice there; the merge before it passed)."
+    body="Auto-revert (DOR-5122): \`$wf\` failed on main in a rolling run, and a bisect found #$pr as the first merge it fails on (it failed twice there; the merge before it passed when tested after the failure)."
   else
     body="Auto-revert (DOR-5122): \`$wf\` failed twice on main after #$pr merged, and was green on the commit before it."
   fi

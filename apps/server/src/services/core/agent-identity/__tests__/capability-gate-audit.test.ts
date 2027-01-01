@@ -146,6 +146,28 @@ describe('the gate records a call an action-level Allowed let through', () => {
     });
   });
 
+  it('names the app action a connected-app row allowed, a change too', async () => {
+    enforceCapabilityTier({
+      permission: { ...ALWAYS_ALLOWED, area: 'connections', appRowAllows: true },
+      action: { id: 'connectors.execute_write', title: 'Run', tier: 'act', area: 'connections' },
+      input: { arguments: { title: 'A private title' } },
+      identity: IDENTITY,
+      retryChannel: 'mcp-argument',
+      serviceAction: {
+        serviceName: 'Notes',
+        actionName: 'Create page',
+        accountLabel: 'Home',
+      } as never,
+    });
+    await flush();
+    const [row] = db.select().from(activityEvents).all();
+    expect(row!.summary).toBe(
+      'Researcher ran “Create page” in Notes because its permission is set to Allowed'
+    );
+    expect(JSON.parse(row!.metadata!)).toMatchObject({ appAction: 'Create page', account: 'Home' });
+    expect(JSON.stringify(row)).not.toContain('private title');
+  });
+
   it('names a moved tool by its old name, as the hand gate did', async () => {
     // The reason the line lives at the gate: an approved `mesh_unregister` used to leave a
     // "waiting for approval" line and then silence about the deletion itself. It is a

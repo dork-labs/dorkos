@@ -29,10 +29,13 @@
  *   of every agent it placed here once it hears of this boot, and each change
  *   after that, and the link holds the agent and stops its turns (W19).
  * - Asks: `asks.raise` to the home; refused at once while it is away.
- * - Space turns: a tool call, what happened to a held turn, and a package's
- *   hooks at Full go home as records (`computer-records-home.ts`). The rest are
- *   the unwired answers, each a refusal or a no, until S4.
- * - Turn-start hooks: every read a chat's birth or launch makes throws, until S4.
+ * - Space turns: a tool call and a package's hooks at Full go home as records
+ *   (`computer-records-home.ts`, with the other writers a Mac's startup fills).
+ *   The rest are the unwired answers, each a refusal or a no, until the home
+ *   answers them.
+ * - Turn-start hooks: every read a chat's birth or launch makes throws, until
+ *   the home answers them.
+ * - What each turn was sent stays on this computer (`computer-turn-context.ts`).
  *
  * @module startup/compose/computer-wire
  */
@@ -65,6 +68,7 @@ import {
   tellMarked,
 } from '../../services/session/turn-port/turn-rules/holder.js';
 import { composeRecordsHome } from './computer-records-home.js';
+import { keepTurnContextHere } from './computer-turn-context.js';
 import { gateRuntimeTurns, realRuntimeRefusal } from './real-runtime-gate.js';
 import { endChatsUnder } from '../../services/core/session-relay/runner-lease/end-chats.js';
 
@@ -79,13 +83,15 @@ export interface ComputerWireOptions {
     RuntimeRegistry,
     'listRuntimes' | 'getDefaultType' | 'has' | 'get' | 'resolveForSession' | 'getSessionSettings'
   >;
+  /** The runtimes the entry is about to register: each holds some ports itself. */
+  runtimes: readonly object[];
   /** Opens the socket to the home; the real WebSocket by default. */
   connect?: ComputerDialerOptions['connect'];
   /** The steady clock the rules copies run on. */
   steady?: ComputerDialerOptions['steady'];
   /** The wall clock the rules copies run on. */
   wall?: ComputerDialerOptions['wall'];
-  /** Test seam: the ports the home's answers fill in S4. */
+  /** Test seam: the ports the home does not answer yet. */
   agentPorts?: Pick<ComputerSpacePorts, 'spaceTurns' | 'turnStartHooks'>;
 }
 
@@ -109,7 +115,7 @@ class NoToolTurnError extends Error {
   }
 }
 
-/** The answer to every space read a chat's birth or launch makes, until the home's answers fill them (S4). */
+/** The answer to every space read a chat's birth or launch makes, until the home answers them. */
 class NoTurnStartError extends Error {
   constructor() {
     super('No turn starts on this computer yet.');
@@ -188,7 +194,8 @@ export function composeComputerWire(options: ComputerWireOptions): ComputerWire 
   // An ask opening or closing goes to the home at once (§5.9).
   const unwatchAsks = onProjectorInteractionChange(() => link.turns.changed());
   const { reports } = link;
-  const recordsHome = composeRecordsHome(link);
+  const recordsHome = composeRecordsHome(link, options.runtimes);
+  const closeTurnContext = keepTurnContextHere(options.db, options.dorkHome);
   const synced = syncedAgentFacts({
     agents: link.agents,
     agentOfChat: (chat) => link.turns.agentOfChat(chat),
@@ -241,6 +248,7 @@ export function composeComputerWire(options: ComputerWireOptions): ComputerWire 
       unwatchAsks();
       setHomeIdentityReader(undefined);
       recordsHome.close();
+      closeTurnContext();
       link.close();
     },
   };

@@ -196,6 +196,33 @@ check '... waits for nothing: none in flight of run 77' 0 "$(grep -c '^Waiting' 
 step 77 5
 check 'and with the failed run: decided too, no write' 'decided 702-2|' "$(last decision)|$(writes)"
 
+# --- THE CONTROL (Jan 1): one job tests G again before it names a merge ---
+newyear() { # the first merge is red, G passed before
+  fresh
+  on "on-dispatch-$H" 710 "$H" in_progress null 1
+  on after-710-1 710 "$H" completed failure 1
+  on "on-dispatch-$(c 0)" 711 "$(c 0)" in_progress null 1
+  on after-711-1 711 "$(c 0)" completed failure 1
+  on after-711-2 711 "$(c 0)" completed failure 2
+  on "on-dispatch-$G" 712 "$G" in_progress null 1
+}
+newyear
+on after-712-1 712 "$G" completed failure 1
+on after-712-2 712 "$G" completed failure 2
+step 77 50
+check 'control: G is dispatched last, and re-run once' \
+  "$(d "$H")|$(d "$(c 0)")|run rerun 711 --failed --repo made-up/repo|$(d "$G")|run rerun 712 --failed --repo made-up/repo" "$(writes)"
+check 'control: G fails now, so no merge is named' "inconclusive parent-fails-now $G" "$(last decision)"
+check '... recorded after the control' rolling-bisect-decided-712-2 "$(last record)"
+newyear
+on after-712-1 712 "$G" completed success 1
+step 77 50
+check 'control: G passes now: the first merge is named' "culprit $(c 0) 100" "$(last decision)"
+# The workflow passes that verdict, with the commit, to the alert that comments.
+# shellcheck disable=SC2016 # the workflow's literal text
+check 'report tells a person when no merge is the cause' 2 \
+  "$(grep -cE '^ +(elif \[ "\$a" = parent-fails-now \]; then|bash scripts/after-merge-alert\.sh outside "\$ORIGIN" "\$parent" "\$WORKFLOW" "\$RUN_URL")$' "$WFYML")"
+
 # --- the cap: the job ends green, the bisect stays resumable ---
 fresh
 on "on-dispatch-$H" 700 "$H" in_progress null 1

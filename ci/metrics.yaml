@@ -576,6 +576,15 @@ tracked:
       low-disk posts in the team rooms, and `disk_refused` notes in the local
       timings beside them. Read by hand (ledger 261211-075000); not computed
       by the daily collector.
+  - id: tracked.wrong-auto-reverts
+    unit: count
+    definition: >-
+      Revert pull requests auto-revert opened for a bisected merge (head
+      `auto-revert/<sha12>`, body "a bisect found") and merged in the window,
+      where the same test kept failing on main after the revert, or the
+      reverted change landed again unchanged and stayed green. Read by hand
+      from the PRs and the workflow's push runs (ledger 270101-172819); not
+      computed by the daily collector.
   - id: tracked.auto-revert-open-to-merge
     unit: minutes
     definition: >-

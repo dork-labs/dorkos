@@ -127,6 +127,29 @@ describe('useSessionStatus', () => {
     await waitFor(() => expect(result.current.permissionMode).toBe('default'));
   });
 
+  it('explains an unsupported remote change and restores the previous setting', async () => {
+    const detail = 'You can’t change settings here for a chat running on another computer.';
+    const body = { status: 501, code: 'not_supported', title: 'Unsupported', detail };
+    const refusal = Object.assign(new Error(detail), {
+      status: body.status,
+      code: body.code,
+      body,
+    });
+    const transport = createMockTransport({
+      getSession: vi.fn().mockResolvedValue({ id: 's1', fastMode: true }),
+      updateSession: vi.fn().mockRejectedValue(refusal),
+    });
+    const { result } = renderHook(() => useSessionStatus('s1', null, false), {
+      wrapper: createWrapper(transport),
+    });
+    await waitFor(() => expect(result.current.fastMode).toBe(true));
+    await act(async () => {
+      await result.current.updateSession({ fastMode: false });
+    });
+    expect(toast).toHaveBeenCalledExactlyOnceWith(detail);
+    expect(result.current.fastMode).toBe(true);
+  });
+
   it('a failed PATCH does not revert a later writer’s pending value', async () => {
     // Two surfaces now share one optimism store, so a rollback has to be value-scoped.
     let rejectA: (err: Error) => void = () => {};

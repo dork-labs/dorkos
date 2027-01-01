@@ -35,7 +35,7 @@ import { deriveFromParts } from './stream-event-helpers';
 import { mapHistoryMessages, trailingAssistantRun } from './stream-history-helpers';
 import { foldCapabilityApproval, foldCapabilityApprovalResolved } from './capability-approval-fold';
 import { foldMcpSignin, foldMcpSigninResolved } from './mcp-signin-fold';
-import { isPromptResolution, settledInteractionIds } from './turn-resolutions';
+import { splitTurn, settledInteractionIds } from './turn-resolutions';
 import { resolvedToolStatus } from './resolved-tool-status';
 import { applyWorkLeftEnded, isNoticeEvent, noticePart } from './notice-folds';
 import { reconcileHelperCards } from './reconcile-helper-cards';
@@ -391,7 +391,7 @@ function foldInteractionResolved(parts: MessagePart[], event: InteractionResolve
     // property of one that had been answered — no answers, no longer pending —
     // so the renderer drew "Question answered" over it (DOR-1293).
     const questionOutcome = questionOutcomeOf(event);
-    if (questionOutcome) toolCall.questionOutcome = questionOutcome;
+    if (questionOutcome) Object.assign(toolCall, { interactiveType: 'question', questionOutcome });
   }
   const elicitation = findElicitationPart(parts, event.id);
   if (elicitation && elicitation.status === 'pending') {
@@ -987,8 +987,8 @@ function buildInProgressMessage(parts: MessagePart[], id: string): ChatMessage |
  * and takes the snapshot's pending interactions. With one the turn becomes
  * assistant-segment / entry / assistant-segment…: each run of assistant events
  * before an entry is its own bubble, the entry sits between them, and the
- * snapshot's pending interactions fold into the TRAILING segment — the one still
- * open — exactly as they did when the turn was one bubble.
+ * snapshot's pending questions stay with their opening tools. Other pending
+ * interactions fold into the trailing segment.
  *
  * @param inProgressTurn - The in-progress turn's events, in seq order.
  * @param pendingInteractions - Snapshot's recoverable pending interactions.
@@ -998,43 +998,22 @@ function projectInProgressSegments(
   pendingInteractions: PendingInteractionDTO[]
 ): ChatMessage[] {
   const out: ChatMessage[] = [];
-  let run: SessionEvent[] = [];
-  let precedingSegments = 0;
-  for (const [index, event] of inProgressTurn.entries()) {
-    // Both a steer (`turn_input`) and a staged note (`context_staged`) arrive
-    // mid-turn and split it: the run of assistant events before them closes as
-    // its own bubble, then the person's entry renders in reading order — a user
-    // bubble for a steer, a quiet note for a stage.
-    if (event.type !== 'turn_input' && event.type !== 'context_staged') {
-      run.push(event);
-      continue;
-    }
-    // Close the assistant run that arrived before this entry as its own bubble.
-    // No pending-interaction fold here — those belong to the turn's OPEN tail,
-    // which is a later segment.
-    // A prompt in this run can be answered after the entry: fold those later
-    // answers here too, or its card stays pending with nothing left to answer.
-    const parts = projectInProgressTurn([
-      ...run,
-      ...inProgressTurn.slice(index + 1).filter(isPromptResolution),
-    ]);
-    const bubble = buildInProgressMessage(
-      parts,
-      `${IN_PROGRESS_ASSISTANT_ID}-${precedingSegments}`
-    );
+  const settled = settledInteractionIds(inProgressTurn);
+  for (const [index, segment] of splitTurn(inProgressTurn, pendingInteractions).entries()) {
+    const { entry } = segment;
+    const parts = projectInProgressTurn(segment.events);
+    foldPendingInteractions(parts, segment.pending, settled);
+    const id = entry ? `${IN_PROGRESS_ASSISTANT_ID}-${index}` : IN_PROGRESS_ASSISTANT_ID;
+    const bubble = buildInProgressMessage(parts, id);
     if (bubble) out.push(bubble);
-    precedingSegments += 1;
-    out.push(
-      event.type === 'turn_input' ? buildSteerUserMessage(event) : buildStagedContextMessage(event)
-    );
-    run = [];
+    if (entry) {
+      out.push(
+        entry.type === 'turn_input'
+          ? buildSteerUserMessage(entry)
+          : buildStagedContextMessage(entry)
+      );
+    }
   }
-  // The trailing (open) segment: it takes the pending interactions and keeps the
-  // stable trailing id, so a turn with no steer is identical to the old output.
-  const parts = projectInProgressTurn(run);
-  foldPendingInteractions(parts, pendingInteractions, settledInteractionIds(inProgressTurn));
-  const trailing = buildInProgressMessage(parts, IN_PROGRESS_ASSISTANT_ID);
-  if (trailing) out.push(trailing);
   return out;
 }
 

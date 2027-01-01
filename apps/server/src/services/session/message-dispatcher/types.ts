@@ -595,8 +595,9 @@ export interface DeliverSteerOpts {
   additionalContext?: AdditionalContext;
   /** The runtime this session resolves to. */
   runtime: AgentRuntime;
-  /** Where the words came from, handed to the runtime (`MessageOpts.wordsFrom`). */
+  /** Where the words came from, and whether they go as typed (`DeliverIntoTurnOpts`). */
   wordsFrom?: MessageOpts['wordsFrom'];
+  asTyped?: true;
 }
 
 /**
@@ -626,8 +627,9 @@ export interface DeliverStageOpts {
   additionalContext?: AdditionalContext;
   /** The runtime this session resolves to. */
   runtime: AgentRuntime;
-  /** Where the words came from, handed to the runtime (`MessageOpts.wordsFrom`). */
+  /** Where the words came from, and whether they go as typed (`DeliverIntoTurnOpts`). */
   wordsFrom?: MessageOpts['wordsFrom'];
+  asTyped?: true;
 }
 
 /**

@@ -11,6 +11,7 @@ import {
   peekDoeCreditsPick,
 } from '../auto-model.js';
 import { creditsFormatOf } from '../../../core/cloud/credits-protocols.js';
+import { resolveDoeInference } from '../credentials.js';
 
 /** The stored credits settings `doeCreditsInUse` reads. */
 const stored = vi.hoisted(() => ({
@@ -136,6 +137,63 @@ describe('DorkOS picks the model', () => {
     expect(choice.replaced).toEqual({ from: 'gone', fromName: 'gone', toName: 'Name a-best' });
   });
 
+  it.each([
+    ['orchard', 'orchard[1m]'],
+    ['orchard[1m]', 'orchard'],
+  ])('keeps %s and its limits even when %s is listed first', async (requested, first) => {
+    const limits = { contextWindow: 32000, maxOutputTokens: 4000 };
+    const catalog = [
+      model(first, ['openaiChat']),
+      { ...model(requested, ['openaiChat']), ...limits },
+    ];
+    const choice = await chooseDoeCreditsInference([requested], {
+      token: async () => chatOnly,
+      models: asyncInFormat(catalog),
+      launchModel: async () => ({ kind: 'as-named', model: requested }),
+    });
+    expect(choice.replaced).toBeUndefined();
+    expect(choice.inference).toMatchObject({ model: requested, ...limits });
+    const descriptor = await resolveDoeInference(choice.inference, {
+      creditsModels: async () => catalog,
+      credits: async (protocol) => ({
+        protocol,
+        baseUrl: chatOnly.endpoints.openaiChat!,
+        token: chatOnly.token,
+        tokenId: chatOnly.tokenId,
+        expiresAt: chatOnly.expiresAt,
+      }),
+    });
+    expect(descriptor).toMatchObject({ id: requested, payer: 'dorkos-credits', ...limits });
+  });
+
+  it('keeps the exact menu choice across served formats before using a base match', async () => {
+    const catalog = [
+      model('orchard', ['anthropicMessages']),
+      model('orchard[1m]', ['openaiChat'], ['openaiChat']),
+    ];
+    const models = asyncInFormat(catalog);
+    const menu = await listDoeCreditsModels({
+      token: () => everyFormat,
+      catalog: async () => ({ models: catalog, fresh: true }),
+    });
+    expect(menu[0]?.value).toBe('orchard[1m]');
+    const choose = (...candidates: string[]) =>
+      chooseDoeCreditsInference(candidates, {
+        token: async () => everyFormat,
+        models,
+        launchModel: async (_, id) => ({ kind: 'as-named', model: id }),
+      });
+    expect((await choose(menu[0]!.value)).inference).toMatchObject({
+      protocol: 'openai-chat-completions',
+      model: 'orchard[1m]',
+      endpoint: everyFormat.endpoints.openaiChat,
+    });
+    expect((await choose('orchard[old]', 'orchard[1m]')).inference).toMatchObject({
+      protocol: 'anthropic-messages',
+      model: 'orchard',
+    });
+  });
+
   it('matches a variant id by its base model, and freezes the catalog id', async () => {
     const choice = await chooseDoeCreditsInference(['c-only[1m]'], {
       token: async () => everyFormat,
@@ -193,6 +251,22 @@ describe('DorkOS picks the model', () => {
     ).rejects.toMatchObject({ reason: 'no-models' });
   });
 
+  it.each(['unverified', 'as-named'] as const)(
+    'preserves a missing %s choice ahead of lower defaults',
+    async (kind) => {
+      await expect(
+        chooseDoeCreditsInference(['missing', 'a-best'], {
+          token: async () => everyFormat,
+          models: asyncInFormat(CATALOG),
+          launchModel: async (_, requested) =>
+            requested === 'missing' && kind === 'unverified'
+              ? { kind }
+              : { kind: 'as-named', model: requested },
+        })
+      ).rejects.toMatchObject({ reason: 'model-unverified' });
+    }
+  );
+
   it('peeks the same pick from held state without any request', () => {
     const models = vi.fn(inFormat(CATALOG));
     expect(
@@ -213,14 +287,31 @@ describe('DorkOS picks the model', () => {
   it('lists the picked format with the pick first, described as chosen by DorkOS', async () => {
     const options = await listDoeCreditsModels({
       token: () => everyFormat,
-      models: asyncInFormat(CATALOG),
+      catalog: async () => ({ models: CATALOG, fresh: true }),
     });
     expect(options.map((o) => [o.value, o.description, o.isDefault ?? false])).toEqual([
       ['a-best', CHOSEN_BY_DORKOS, true],
       ['a-other', '', false],
     ]);
     expect(options.every((o) => o.paidFromCredits)).toBe(true);
+    expect(options.some((o) => o.creditsListOutOfDate)).toBe(false);
   });
+
+  it.each([true, false])(
+    'keeps the stale warning with a later recommendation = %s',
+    async (pick) => {
+      const models = [
+        model('apple', ['anthropicMessages']),
+        model('pear', ['openaiChat'], pick ? ['openaiChat'] : []),
+      ];
+      const catalog = vi.fn(async () => ({ models, fresh: false }));
+      const options = await listDoeCreditsModels({ token: () => everyFormat, catalog });
+      expect(catalog).toHaveBeenCalledOnce();
+      expect(options.map((o) => [o.value, o.creditsListOutOfDate, !!o.isDefault])).toEqual([
+        [pick ? 'pear' : 'apple', true, pick],
+      ]);
+    }
+  );
 
   it('reads as ready on credits with no token yet, and needs a pick once one is held', () => {
     const base = { inUse: () => true, linked: () => true, models: inFormat(CATALOG) };

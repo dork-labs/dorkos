@@ -152,6 +152,11 @@ describe('the computer entry', () => {
         nothing,
       ],
       [
+        'setAccountLoginNoticeSink',
+        () => import('../services/runtimes/claude-code/accounts/account-login-metadata.js'),
+        nothing,
+      ],
+      [
         'setTurnContextStore',
         () => import('../services/session/turn-context/record-turn-context.js'),
         {},
@@ -160,7 +165,8 @@ describe('the computer entry', () => {
     const writers: Record<string, (filled: boolean) => void> = {};
     for (const [name, open, filler] of slots) {
       const set = ((await open()) as Record<string, (next: unknown) => void>)[name]!;
-      const empty = name === 'setTurnContextStore' ? null : undefined;
+      const nulls = ['setTurnContextStore', 'setAccountLoginNoticeSink'];
+      const empty = nulls.includes(name) ? null : undefined;
       writers[name] = (filled) => set(filled ? filler : empty);
     }
     // Claude Code holds one itself; a rename of either name there fails the typecheck here.

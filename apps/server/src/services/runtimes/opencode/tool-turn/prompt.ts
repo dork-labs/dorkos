@@ -13,7 +13,8 @@ import { runtimeFacts } from '../../agent-facts.js';
 import type { ConnectorRuntimeMcpInjection, ConnectorRuntimeTools } from '../../connector-tools.js';
 import type { AccountsAccessContext } from '../../shared/accounts-access-context.js';
 import { creditsPromptModel } from '../credits-mode.js';
-import type { OpenCodeSidecarPlan } from '../credits-sidecar.js';
+import { creditsModelIdOf, type OpenCodeSidecarPlan } from '../credits-sidecar.js';
+import { baseModelId } from '../../../../lib/credits/model-match.js';
 import type { EnsureManagedResult } from '../mcp/mcp-manager.js';
 import { keepDorkosAsks } from '../messaging/keep-asks.js';
 import type { OpenCodeCommandInputReceipts } from '../messaging/command-input-receipts.js';
@@ -111,10 +112,10 @@ export async function dispatchOpenCodePrompt(
     !!opts?.roomTurn,
     undefined,
     dorkosApplied ? await offeredAgentTools?.() : undefined,
-    turnShownTools({ ids: [sessionId], runId: opts?.runId }).blockedNote
+    turnShownTools({ ids: [sessionId], runId: opts?.runId }).blockedNote,
+    command || opts?.packageCommand ? undefined : opts?.namedHomeSkill
   );
-  // On credits the prompt always names the credits provider: the
-  // session's model when it is a credits model, else the default one.
+  // The prepared plan supplies the exact or compatible credits id.
   const model =
     plan.mode === 'credits'
       ? creditsPromptModel(settings.model, plan)
@@ -169,9 +170,13 @@ export async function dispatchOpenCodePrompt(
     }
   }
   checkChoice?.();
-  // A silent native default or credits fallback cannot establish a different saved choice.
-  const selected =
-    model && settings.model === `${model.providerID}/${model.modelID}` ? model : undefined;
+  // A legacy sidecar default never confirms a different saved choice.
+  const requested = creditsModelIdOf(settings.model);
+  const matchesChoice =
+    plan.mode === 'credits'
+      ? requested !== undefined && model && baseModelId(requested) === baseModelId(model.modelID)
+      : model && settings.model === `${model.providerID}/${model.modelID}`;
+  const selected = matchesChoice ? model : undefined;
   if (attempt && !response)
     throw new Error('OpenCode could not start this turn. Send your message again.');
   const first = attempt && response?.begin(selected, () => attempt(plan), ocMessageId);

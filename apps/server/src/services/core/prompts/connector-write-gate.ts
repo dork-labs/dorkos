@@ -22,6 +22,8 @@ import { wasHandedOn, type CoveredTurn } from './team-write-turn-yes.js';
 
 // What the preflight read of a call, for the gate that asks {@link connectorWriteCard} with it.
 export { connectorGateFacts } from './connector-gate-facts.js';
+// The owner's connected-app rows, which the permission gate asks first.
+export { appRowDecision, takeHandedOnRowCall } from './app-row-decision.js';
 
 /**
  * The reason a card gives, or `undefined` for one that stays unsaid. A card never tells a chain
@@ -46,6 +48,10 @@ export interface ConnectorWriteCard extends MarkCardFacts {
   markAlone?: 'kept' | 'switch';
   /** Set when a yes also covers this connection for the rest of the chat's turn. */
   readonly coversTurn?: CoveredTurn;
+  /** Set when the connected-app rows let the call run, so its grant is bound to this one call. */
+  readonly appRowAllows?: true;
+  /** Set when the connected-app rows make the call ask, so a read raises a card too. */
+  readonly appRowAsks?: true;
 }
 
 /**

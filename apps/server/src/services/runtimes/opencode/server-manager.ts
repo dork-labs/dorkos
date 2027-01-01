@@ -348,11 +348,10 @@ export class OpenCodeServerManager implements OpenCodeClientProvider {
       throw new OpenCodeSwitchPendingError(running.mode, plan.mode);
     }
     if (running && running.fingerprint !== plan.fingerprint) {
-      // A sidecar on the same side with other turns running is not restarted
-      // under them: only its model list differs, and the token is the relay's
-      // to keep current. (One with no models cannot have a credits turn on it.)
+      // Keep the active boot intact. Resolve against today's catalog and
+      // require the resulting id to be present on this boot as well.
       if (running.mode === plan.mode && othersActive && running.models.length > 0) {
-        return running;
+        return { ...running, currentModels: plan.models };
       }
       await this.recycle();
       this.nextPlan = plan;

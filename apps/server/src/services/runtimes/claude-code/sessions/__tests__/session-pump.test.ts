@@ -369,6 +369,22 @@ describe('SessionPump — guards', () => {
     expect(h.live().closed).toBe(0);
   });
 
+  it('rechecks a credential after a slot wait without launching or recording a crash', async () => {
+    let current = true;
+    const h = harness({
+      reserveSlot: async () => {
+        current = false;
+      },
+      validateLaunch: () => {
+        if (!current) throw new Error('Account changed');
+      },
+    });
+    await expect(h.pump.warm()).rejects.toThrow('Account changed');
+    expect(h.queries).toEqual([]);
+    expect(h.pump.state).toBe('cold');
+    expect(h.crashes).toEqual([]);
+  });
+
   // Purpose: the ceiling guard. With nothing able to reclaim a slot (task 3.4
   // installs the LRU that can), a launch over the ceiling is refused rather
   // than quietly booting a thirteenth subprocess.

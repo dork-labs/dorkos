@@ -959,10 +959,8 @@ describe('OpenCodeServerManager', () => {
 
     it('never restarts for a new token, and keeps a busy sidecar when only the model list moved', async () => {
       let models = [MODEL];
-      const { manager } = creditsManager({
-        planSidecar: async () => creditsPlan(models),
-        planTurn: async () => creditsPlan(models),
-      });
+      const plan = async () => creditsPlan(models);
+      const { manager } = creditsManager({ planSidecar: plan, planTurn: plan });
       const { child } = await bootReady(manager);
       exitOnKill(child);
       // Same plan (a new token changes nothing the sidecar holds): kept.
@@ -970,7 +968,9 @@ describe('OpenCodeServerManager', () => {
       expect(child.kill).not.toHaveBeenCalled();
       // A new model list while another turn runs: kept, not restarted under it.
       models = [MODEL, { ...MODEL, id: 'md_2' }];
-      expect((await manager.prepareTurn(true)).fingerprint).toBe('credits:md_1');
+      const busy = await manager.prepareTurn(true);
+      expect(busy.fingerprint).toBe('credits:md_1');
+      expect(busy.currentModels).toEqual(models);
       expect(child.kill).not.toHaveBeenCalled();
       // Idle: recycled onto the new list.
       expect((await manager.prepareTurn(false)).fingerprint).toBe('credits:md_1,md_2');

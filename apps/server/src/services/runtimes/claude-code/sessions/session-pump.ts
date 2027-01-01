@@ -49,6 +49,7 @@ import { createTurnLiveness, type TurnLiveness } from '../messaging/turn-livenes
 import { logger } from '../../../../lib/logger.js';
 import { ProcessQuiet } from '../messaging/process-quiet.js';
 import {
+  deliverySignal,
   DRAIN_GRACE_MS,
   HOLDS_PROCESS,
   INIT_TIMEOUT_MS,
@@ -72,30 +73,6 @@ import {
 // Re-exported so one import site serves both the machine and its vocabulary.
 export * from './session-pump-contract.js';
 
-/** A promise plus the handles to settle it from elsewhere. */
-interface Deferred {
-  promise: Promise<void>;
-  resolve: () => void;
-  reject: (err: unknown) => void;
-}
-
-/**
- * Build a {@link Deferred}. The no-op catch is load-bearing: this is awaited by
- * at most one caller (the launch) and rejected by paths that may run with
- * nobody awaiting — a crash on a session that was explicitly warmed — which
- * would otherwise surface as an unhandled rejection.
- */
-function deferred(): Deferred {
-  let resolve!: () => void;
-  let reject!: (err: unknown) => void;
-  const promise = new Promise<void>((res, rej) => {
-    resolve = res;
-    reject = rej;
-  });
-  promise.catch(() => {});
-  return { promise, resolve, reject };
-}
-
 /**
  * One session's SDK process, and the state machine that owns its life.
  *
@@ -114,7 +91,7 @@ export class SessionPump {
   private held: HeldUserPrompt | undefined;
   private consumed: Promise<void> | undefined;
   private launchInFlight: Promise<void> | undefined;
-  private initReady: Deferred | undefined;
+  private initReady: ReturnType<typeof deliverySignal> | undefined;
   private initTimer: ReturnType<typeof setTimeout> | undefined;
   private cachedCapabilities: readonly string[] = [];
   /**
@@ -353,25 +330,25 @@ export class SessionPump {
       // carries no message — and since a launch can now wait a long time for a
       // warm slot, that window is no longer a few milliseconds (DOR-3012).
       if (this.launchInFlight) await this.launchInFlight;
-      if (this.currentState === 'cold' || this.currentState === 'crashed') {
-        // The first message rides the launch rather than being pushed after
-        // it: it is in the stream from construction, so there is no window in
-        // which the process is up and the message is merely "accepted".
-        await this.launch(first);
-        this.pushRest(rest);
-        this.openTurn();
-        return;
-      }
-      if (this.currentState !== 'warm') {
+      const starting = this.currentState === 'cold' || this.currentState === 'crashed';
+      if (!starting && this.currentState !== 'warm') {
         throw new IllegalPumpTransitionError(this.currentState, 'running');
       }
+      // Keep the first message on the launch stream. Its check can refuse
+      // during initialization too, without crashing the reader or opening a turn.
       if (first.beforeSend) {
         await sendCheckedWarmPrompt(
           first,
           first.beforeSend,
-          (message) => this.pushOrFail(message),
-          this.consumed
+          (message) => (starting ? this.launch(message) : this.pushOrFail(message)),
+          () => this.consumed,
+          (error) => {
+            // Some SDKs read the first input before sending system/init.
+            if (starting && this.currentState === 'warming') this.initReady?.reject(error);
+          }
         );
+      } else if (starting) {
+        await this.launch(first);
       } else {
         this.pushOrFail(first);
       }
@@ -842,6 +819,13 @@ export class SessionPump {
     if (this.currentState === 'crashed') this.setState('resuming');
     const resuming = this.currentState === 'resuming';
     this.setState('warming');
+    try {
+      this.opts.validateLaunch?.();
+    } catch (error) {
+      // Give the slot back without counting an account change as a crash.
+      this.setState('cold');
+      throw error;
+    }
     this.cachedCapabilities = [];
     // A fresh process has no background work, and the level signal is not
     // replayed at startup — so the old set must not carry over (DOR-1238).
@@ -859,7 +843,7 @@ export class SessionPump {
             firstMessage.origin
           );
     this.held = held;
-    const ready = deferred();
+    const ready = deliverySignal();
     this.initReady = ready;
     const credentialRoot = this.opts.credentialAccountRoot?.();
     this.launchedCredentialRoot = credentialRoot;
@@ -905,7 +889,17 @@ export class SessionPump {
     }
     this.query = live;
     this.consumed = this.consume(live);
-    await ready.promise;
+    try {
+      await ready.promise;
+    } catch (error) {
+      // A denied first frame may leave the CLI waiting for input forever.
+      // A real crash or teardown has already detached its query.
+      if (this.query === live) {
+        this.setState('cold');
+        await this.drain(true);
+      }
+      throw error;
+    }
   }
 
   /**
@@ -1010,7 +1004,7 @@ export class SessionPump {
    * person was told had been accepted; skipping the query close would leave the
    * CLI child running, because closing stdin alone does not terminate it.
    */
-  private async drain(): Promise<void> {
+  private async drain(refusedBeforeInit = false): Promise<void> {
     const held = this.held;
     const live = this.query;
     const consumed = this.consumed;
@@ -1026,7 +1020,7 @@ export class SessionPump {
     held?.close();
     if (!live) return this.reportWorkEnding(ending, true);
     const grace = this.opts.drainGraceMs ?? DRAIN_GRACE_MS;
-    if (consumed) await settleWithin(consumed, grace);
+    if (consumed && !refusedBeforeInit) await settleWithin(consumed, grace);
     live.close();
     // Bounded again rather than awaited outright: a child wedged badly enough
     // to ignore the forceful close must not take the shutdown down with it.

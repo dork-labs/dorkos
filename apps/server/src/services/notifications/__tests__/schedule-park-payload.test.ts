@@ -89,6 +89,11 @@ describe('the payload a parked schedule sends', () => {
     expect(notificationEntry('schedule.parked').title(payload)).toBe(
       'Nightly Bot proposed a scheduled task'
     );
+    // The row opens the proposing chat, and is filed under the task the buttons act on.
+    expect(notificationEntry('schedule.parked').locate(payload)).toMatchObject({
+      sessionId: 'ses-42',
+      subjectId: payload.taskId,
+    });
   });
 
   it('falls back cleanly when nothing resolves', async () => {
@@ -106,17 +111,6 @@ describe('the payload a parked schedule sends', () => {
     await identity.revoke(AGENT_PATH);
     const payload = await resolveScheduleParkPayload(parked({ proposedByAgentPath: AGENT_PATH }));
     expect(payload.proposedBy).toBe(UNNAMED_PROPOSER);
-  });
-
-  it('files the row against the proposing session, so the conversation is reachable', async () => {
-    const payload = await resolveScheduleParkPayload(
-      parked({ proposedBySessionId: 'ses-42', proposedByAgentPath: AGENT_PATH })
-    );
-    const located = notificationEntry('schedule.parked').locate(payload);
-
-    expect(located.sessionId).toBe('ses-42');
-    // Still filed under the TASK, which is what the approval actions act on.
-    expect(located.subjectId).toBe(payload.taskId);
   });
 
   it('names the proposer on the row a REMOVED proposal leaves behind', async () => {

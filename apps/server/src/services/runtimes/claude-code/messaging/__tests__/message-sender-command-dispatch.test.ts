@@ -111,12 +111,13 @@ let chats = 0;
 /**
  * The same run, returning the whole first SDK user message (its `origin` included). Sent as the
  * registry sends it: the turn's marks recorded, then its rules object held. Each run is its own
- * chat, so one case's marks never reach the next.
+ * chat, so one case's marks never reach the next. `noRules` sends it with no rules object held.
  */
 async function dispatchAndCaptureMessage(
   content: string,
   opts: MessageSenderOpts,
-  messageOpts?: MessageOpts
+  messageOpts?: MessageOpts,
+  noRules = false
 ): Promise<{ message: { content: string }; origin?: unknown }> {
   let capturedPrompt: AsyncGenerator<{ message: { content: string } }> | undefined;
 
@@ -140,7 +141,7 @@ async function dispatchAndCaptureMessage(
         sent
       ),
   } as unknown as AgentRuntime;
-  const runtime = recordTurnLevels(throughTestSeam(bare), () => undefined);
+  const runtime = noRules ? bare : recordTurnLevels(throughTestSeam(bare), () => undefined);
   chats += 1;
   for await (const event of runtime.sendMessage(`chat-${chats}`, content, messageOpts)) {
     events.push(event);
@@ -262,6 +263,34 @@ describe('executeSdkQuery command dispatch', () => {
     expect(prompt).toBe(
       '<git_status>mock</git_status>\n\n<queue_note>mock</queue_note>\n\nhello world'
     );
+  });
+});
+
+describe('executeSdkQuery: how a message’s words are read', () => {
+  const room = { roomId: 'room-a', authorId: 'seat-1', turnId: 't1' };
+  const MARKED = { carriedMarks: { outsider: true } } as const;
+
+  // Who sent them is decided before the runtime (`message-words-by-sender.test.ts`).
+  it.each<[string, MessageOpts, boolean]>([
+    ['sent as typed', { asTyped: true }, true],
+    ['sent as typed, in a room', { asTyped: true, roomTurn: room }, true],
+    ['sent as typed, in a marked turn', { asTyped: true, ...MARKED }, true],
+    ['sent with nothing said', { turnStarter: 'person' }, false],
+    ['somebody else in a room', { roomTurn: { ...room, untrustedText: true } }, false],
+  ])('%s', async (_who, sender, asTyped) => {
+    const known = makeOpts({ getKnownCommands: vi.fn().mockResolvedValue(['/echo']) });
+    for (const words of ['see @notes.md', '/echo @notes.md']) {
+      const read = asTyped ? words : words.replace('@', '\u200B@');
+      // Somebody else's room post has its leading `/` read as words too (DOR-2955).
+      const sent = await dispatchAndCapturePrompt(words, known, sender);
+      expect(sent.replace(/^\u200B/, '')).toBe(read);
+    }
+  });
+
+  it('goes as words only when the turn has no rules', async () => {
+    const typed = { asTyped: true } as const;
+    const sent = await dispatchAndCaptureMessage('see @notes.md', makeOpts(), typed, true);
+    expect(sent.message.content).toBe('see \u200B@notes.md');
   });
 });
 

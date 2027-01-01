@@ -51,15 +51,17 @@ export function verifyProfile(read: typeof readProfiles, record: DoeSessionRecor
     throw new Error(unavailable);
 }
 
-/** Require the original named payer on both sides of the asynchronous key read. */
+/** Recheck the original payer even if the asynchronous key read fails during a relink. */
 export function withProfileCheck(model: ModelDescriptor, verify: () => void): ModelDescriptor {
   return {
     ...model,
     credentials: async (signal: AbortSignal) => {
       verify();
-      const key = await model.credentials(signal);
-      verify();
-      return key;
+      try {
+        return await model.credentials(signal);
+      } finally {
+        verify();
+      }
     },
   };
 }

@@ -79,7 +79,8 @@ export function QuestionPrompt({
   const instanceId = useId();
   const [selections, setSelections] = useState<Record<string, string | string[]>>({});
   const [otherText, setOtherText] = useState<Record<string, string>>({});
-  const [submitted, setSubmitted] = useState(!!preAnswers);
+  const [submission, setSubmission] = useState<'sent' | 'closed'>();
+  const submitted = submission !== undefined || preAnswers !== undefined || outcome === 'answered';
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState('0');
@@ -123,7 +124,7 @@ export function QuestionPrompt({
   }
 
   const handleSubmit = useCallback(async () => {
-    if (!isComplete() || submitting) return;
+    if (!isComplete() || submitting || submitted || outcome !== undefined) return;
     setSubmitting(true);
     setError(null);
 
@@ -145,14 +146,14 @@ export function QuestionPrompt({
 
     try {
       await transport.submitAnswers(sessionId, toolCallId, answers);
-      setSubmitted(true);
+      setSubmission('sent');
       onDecided?.(answers);
     } catch (err) {
-      // If the server says the interaction was already resolved (409), treat as success.
+      // A late answer can race a timeout or a decision in another window.
+      // Retire the form without recording this window's rejected draft.
       const code = (err as { code?: string }).code;
       if (code === 'already_resolved') {
-        setSubmitted(true);
-        onDecided?.(answers);
+        setSubmission('closed');
       } else {
         setError(err instanceof Error ? err.message : 'Couldn’t send your answers. Try again.');
       }
@@ -160,7 +161,18 @@ export function QuestionPrompt({
       setSubmitting(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- Intentional: isComplete and onDecided are local/stable
-  }, [selections, otherText, submitting, transport, sessionId, toolCallId, questions, onDecided]);
+  }, [
+    selections,
+    otherText,
+    submitting,
+    submitted,
+    outcome,
+    transport,
+    sessionId,
+    toolCallId,
+    questions,
+    onDecided,
+  ]);
 
   useImperativeHandle(
     ref,
@@ -407,8 +419,11 @@ export function QuestionPrompt({
   // which a local submission can also set: an answer this client actually
   // sent outranks a stale outcome, but nothing else does — history's word on
   // how a question ended is the whole point of carrying it.
-  if (outcome !== undefined && outcome !== 'answered' && !submitted) {
+  if (outcome !== undefined && outcome !== 'answered' && submission !== 'sent') {
     return <QuestionUnansweredRow outcome={outcome} result={result} />;
+  }
+  if (submission === 'closed' && outcome === undefined && preAnswers === undefined) {
+    return <QuestionUnansweredRow outcome="closed" />;
   }
 
   // Collapsed submitted state — fade in the compact answer summary
@@ -422,8 +437,8 @@ export function QuestionPrompt({
         <QuestionAnswerSummary
           questions={questions}
           answers={preAnswers}
-          selections={selections}
-          otherText={otherText}
+          selections={submission === 'sent' ? selections : {}}
+          otherText={submission === 'sent' ? otherText : {}}
         />
       </motion.div>
     );

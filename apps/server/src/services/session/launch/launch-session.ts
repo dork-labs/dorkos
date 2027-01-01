@@ -43,7 +43,7 @@ import {
 } from '../message-dispatcher.js';
 import { getOrCreateProjector } from '../session-state-projector.js';
 import { persistenceModeFor } from '../projector-persistence.js';
-import { turnStarterForOrigin, wordsFromOrigin, type TurnOrigin } from '../origin/turn-origin.js';
+import { turnStarterForOrigin, wordsFromSender, type TurnOrigin } from '../origin/turn-origin.js';
 import type {
   AccountNotAllowedError,
   LaunchAccountResolution,
@@ -687,8 +687,8 @@ async function launchSessionMessage(
   const result = await runInDispatch({ dispatchId, origin: 'session' }, () =>
     dispatchMessage({
       turnStarter: turnStarterForOrigin(origin.kind, { personTyped }),
-      // A mini app, a wake, a connected app or an outside agent: never the owner's words.
-      ...(wordsFromOrigin(origin.kind) ? { wordsFrom: 'outside' as const } : {}),
+      // A mini app, a wake, a connected app or an outside agent, or a program's own key.
+      wordsFrom: wordsFromSender(origin, opts.launcher?.kind),
       origin,
       sessionId,
       clientId,

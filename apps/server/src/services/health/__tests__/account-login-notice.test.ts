@@ -99,6 +99,18 @@ describe('noteAccountLogin', () => {
     expect(mayAutoPickClaudeRoot(fresh)).toBe(false);
   });
 
+  it('a sign-in that could not be said runs, and is said by the next turn', () => {
+    signIn(folder, OTHER_ACCOUNT, ORG, 'erin@example.test');
+    setAccountLoginNoticeSink(() => {
+      throw new Error('disk is full');
+    });
+    expect(() => noteAccountLogin(folder)).not.toThrow();
+    setAccountLoginNoticeSink((notice) => notices.push(notice));
+    noteAccountLogin(folder);
+    noteAccountLogin(folder);
+    expect(notices).toHaveLength(1);
+  });
+
   it('an unreadable sign-in runs and says nothing new', () => {
     fs.rmSync(path.join(folder, '.claude.json'));
     expect(() => noteAccountLogin(folder)).not.toThrow();

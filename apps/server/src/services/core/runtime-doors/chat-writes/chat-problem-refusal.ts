@@ -40,6 +40,7 @@ const RefusalSchema = z.object({
       z.literal(412),
       z.literal(422),
       z.literal(500),
+      z.literal(501),
       z.literal(503),
     ]),
     code: z.custom<ProblemCode>(

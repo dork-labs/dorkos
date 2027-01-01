@@ -68,6 +68,7 @@ import {
   seedPersonSetOnBoot,
 } from '../../services/core/permissions/index.js';
 import { ownerMadeRecord } from '../../services/core/owner-made.js';
+import { appRowSources } from './permissions/app-rows-wiring.js';
 import { wireOutsideText } from './permissions/outside-text-wiring.js';
 import { wireTrustedSourceWrites } from './permissions/trusted-sources-wiring.js';
 import {
@@ -559,11 +560,9 @@ export function mountCoreRoutes(refs: ServerRefs, built: MountCoreRoutesInput) {
   if (refs.agentMcpOAuthService) deps.mcpOAuth = refs.agentMcpOAuthService;
 
   // Permissions (spec `agent-permissions` D10): the one way in for what agents
-  // may do. Served by the Hono app, beside the agents group under
-  // `/api/agents`. The registry is read lazily: it is composed after the
-  // routes are handed over.
-  // The one owner of every permission write (spec `agent-permissions` D10):
-  // the permissions pages and the request card's Always allow both write here.
+  // may do, and the one owner of every permission write: the pages and the request
+  // card's Always allow both write here. Served by the Hono app, under `/api/agents`.
+  // The registry is read lazily: it is composed after the routes are handed over.
   const agentRecords = {
     observer: permissionObserver,
     arrivals: arrivalRecord,
@@ -576,6 +575,7 @@ export function mountCoreRoutes(refs: ServerRefs, built: MountCoreRoutesInput) {
     activity: activityService,
     ...agentRecords,
     levelReach: levelReachFor(db, configManager),
+    apps: appRowSources(db),
   });
   // The owner's trusted sources (spec `fewer-asks` §7.2).
   wireTrustedSourceWrites(db, activityService);

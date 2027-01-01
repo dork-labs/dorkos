@@ -868,8 +868,7 @@ runtimeConformance(
           systemPromptAppendTurns: (runtime, sessionId, appends) =>
             appServerSystemPromptAppendTurns(runtime, sessionId, appends, projectDir),
           makeFailingRuntime: () => makeFailingAppServerRuntime('Simulated Codex turn failure'),
-          // DOR-110: Codex summarizing on its own inside an ordinary turn.
-          ...appServerStreamEventConformance,
+          ...appServerStreamEventConformance(projectDir),
           // DOR-1656 on app-server: Codex reports a dead sign-in as
           // `codexErrorInfo: unauthorized` with the vendor's words; the person
           // must read DorkOS's sentence, the vendor's words kept in details.
@@ -959,7 +958,7 @@ describe.skipIf(LIVE)('the model a Codex credits turn runs (DOR-2636)', () => {
 
   const useCredits = () =>
     arrangeCredits({ runsOn: 'credits', heldToken: CONFORMANCE_CREDITS_TOKEN });
-  creditsChoiceCases(projectDir, () => {
+  creditsChoiceCases(projectDir, codexRunsOnCredits, () => {
     __setCreditsCatalogForTests([served('gpt-pick', ['openaiResponses'], ['openaiResponses'])]);
     return useCredits();
   });

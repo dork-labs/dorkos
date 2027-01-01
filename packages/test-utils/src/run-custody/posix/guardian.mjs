@@ -52,7 +52,7 @@ async function guardian(directory, endpointId, observer, publishTerminal = () =>
   let closing;
   let reports = Promise.resolve();
 
-  function stop(deadline = Date.now() + 5_000, preserveOutput = false) {
+  function stop(deadline = Date.now() + 5_000, preserveOutput = false, immediate = false) {
     // Loss paths never depend on a worker remaining available to drain output.
     if (!preserveOutput) {
       for (const [role, socket] of accepted) if (role !== 'control') socket.destroy();
@@ -62,7 +62,9 @@ async function guardian(directory, endpointId, observer, publishTerminal = () =>
     accepted.get('stdin')?.destroy();
     closing = Promise.resolve()
       .then(async () => {
-        const receipt = anchor ? await anchor.stopAndJoin(cap) : { kind: 'never-acquired' };
+        const receipt = anchor
+          ? await anchor.stopAndJoin(cap, immediate)
+          : { kind: 'never-acquired' };
         if (preserveOutput && output) {
           // Active worker drains can still observe genuine native EOF during an
           // explicit stop. A stalled or failed lane cannot extend ownership.
@@ -180,7 +182,7 @@ async function guardian(directory, endpointId, observer, publishTerminal = () =>
       'guardian-to-anchor',
       (kind, payload) => {
         if (kind === 'stop' && Number.isSafeInteger(payload?.deadline)) {
-          void stop(payload.deadline, true);
+          void stop(payload.deadline, true, payload.immediate === true);
           return;
         }
         if (closing) return;

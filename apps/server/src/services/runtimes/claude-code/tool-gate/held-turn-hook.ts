@@ -25,9 +25,10 @@
  * inside the working folder, which that mode runs anyway.
  *
  * **In work a limited key started, the key's level decides**, and the lowest level does for a caller
- * DorkOS can't identify (`keyLimitsTurn`): a call an allow rule or a hook in force might run, and
- * every call of a helper, gets the same `ask` (`key-level/rules-in-force.ts`), and the same calls
- * pass through.
+ * DorkOS can't identify (`keyLimitsTurn`): a call an allow rule or a hook in force might run,
+ * every call of a helper, and every call once the chat has used a skill, gets the same `ask`
+ * (`key-level/rules-in-force.ts`), and the same calls pass through. In Plan every other call gets
+ * it too.
  *
  * @module services/runtimes/claude-code/tool-gate/held-turn-hook
  */
@@ -47,7 +48,13 @@ import { APP_ACTION_ASK_REASON, isAppActionTool } from './app-actions/app-action
 import { approvedReadFor, type ApprovedReadSession } from './approved-connector-reads.js';
 import { dorkosAutoAllows } from './auto-allow.js';
 import { editTargetOf } from './folder-rule-match.js';
-import { KEY_LEVEL_ASK_REASON, ruleMightRun, type LiveRules } from './key-level/rules-in-force.js';
+import {
+  KEY_LEVEL_ASK_REASON,
+  hasUsedSkill,
+  noteSkillUsed,
+  ruleMightRun,
+  type LiveRules,
+} from './key-level/rules-in-force.js';
 import { failClosed } from './mcp-tool-guards.js';
 import {
   fileReadStaysInside,
@@ -109,6 +116,9 @@ export function createHeldTurnHook(
 ): HookCallback {
   return async (hookInput) => {
     if (hookInput.hook_event_name !== 'PreToolUse') return {};
+    // Noted before anything is awaited, so a call sent beside the skill counts as after it.
+    const afterSkill = hasUsedSkill(session);
+    if (hookInput.tool_name === 'Skill') noteSkillUsed(session);
     // A chat set to Full autonomy asks nobody anything (DOR-3394): no mark, carried ceiling or
     // stranger's hold sends one of its calls to a person. Read from the chat's own setting, never
     // from the mode a ceiling held the launch to; `canUseTool` answers the same way.
@@ -123,12 +133,16 @@ export function createHeldTurnHook(
     const byHelper = hookInput.agent_id !== undefined;
     // A held turn runs at Default or stricter, a mode that asks. A key's level decides on a skill.
     if (PASS_THROUGH_TOOLS.has(toolName) && !(byKey && toolName === 'Skill')) return {};
+    // The model can turn Plan on during a turn, which only the call itself says.
+    const keyPlans =
+      byKey && [gatePermissionMode(session), hookInput.permission_mode].includes('plan');
     const mustAsk = async () =>
+      keyPlans ||
       (await folderAllows?.mustAsk(toolName, input, hookInput.cwd)) ||
       (byKey &&
         (await ruleMightRun(
           session,
-          { toolName, input, byHelper, runsIn: hookInput.cwd },
+          { toolName, input, byHelper, afterSkill, runsIn: hookInput.cwd },
           folders
         )));
     if (

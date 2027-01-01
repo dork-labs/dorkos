@@ -86,7 +86,8 @@ describe('preflightResultOf', () => {
     preflightResultOf({
       authorityBinding: { approvalScope: { digest: 'd' } },
       serviceAction: { actionName: 'Act', serviceName: 'Gmail' },
-      operation: { capabilityClassification, operationSlug },
+      operation: { capabilityClassification, operationSlug, toolkit: 'gmail' },
+      provider: { type: 'composio' },
       arguments: {},
     } as never);
 

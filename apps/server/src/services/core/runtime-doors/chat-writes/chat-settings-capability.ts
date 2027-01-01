@@ -243,6 +243,10 @@ export const updateChatCapability: CapabilityDefinition = defineCapability({
     },
     409: { description: '`conflict`: the chat id matches more than one chat.' },
     500: { description: '`internal_error`: the change failed. The server log says why.' },
+    501: {
+      description:
+        '`not_supported`: settings for a chat running on another computer can’t be changed here.',
+    },
     503: {
       description:
         '`runtime_not_available`: the chat’s program isn’t running here; ' +
