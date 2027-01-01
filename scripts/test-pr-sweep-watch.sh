@@ -146,7 +146,7 @@ check 'no arguments is a usage error' 2 "$rc"
 wf=$repo_root/.github/workflows/ci-main-red-alarm.yml
 check 'ci-main-red-alarm.yml runs the check' yes "$(grep -qF 'bash scripts/pr-sweep-watch.sh check' "$wf" && echo yes || echo no)"
 check 'and checks the script out' yes "$(grep -qE '^ +scripts/pr-sweep-watch.sh$' "$wf" && echo yes || echo no)"
-check 'whatever the step before it did' yes "$(grep -B2 -A12 'name: .*sweep' "$wf" | grep -qF 'if: ${{ !cancelled() }}' && echo yes || echo no)"
+check 'whatever the step before it did' yes "$(grep -B2 -A12 'name: .*sweep' "$wf" | grep -F 'if: ${{ !cancelled() }}' >/dev/null && echo yes || echo no)"
 
 echo "pr-sweep-watch fixtures: $pass passed, $fail failed"
 [ "$fail" -eq 0 ]
