@@ -22,7 +22,7 @@
   "scripts": {
     "dev": "tsx watch src/index.ts",
     "dev:tunnel": "TUNNEL_ENABLED=true tsx watch src/index.ts",
-    "build": "tsc -p tsconfig.build.json && node scripts/copy-assets.mjs",
+    "build": "node --max-old-space-size=6144 node_modules/typescript/bin/tsc -p tsconfig.build.json && node scripts/copy-assets.mjs",
     "start": "NODE_ENV=production node dist/index.js",
     "test": "vitest run",
     "test:watch": "vitest",
