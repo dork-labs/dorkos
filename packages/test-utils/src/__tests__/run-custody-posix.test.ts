@@ -13,6 +13,43 @@ const channel = '34'.repeat(16);
 const direction = 'guardian-to-anchor' as const;
 
 describe('private POSIX anchor protocol', () => {
+  it.each(['report', 'deadline'])('finishes immediate retirement once on %s', async (first) => {
+    const events: string[] = [];
+    let timeout!: () => void;
+    let report!: () => void;
+    const closed = new Promise<void>((resolve) => {
+      report = resolve;
+    });
+    const policy = createAnchorPolicy({
+      now: () => 100,
+      schedule: (_, callback) => {
+        timeout = callback;
+        return () => {};
+      },
+      signalCurrentGroup: (signal) => events.push(signal),
+      observeMembers: () => 'members-or-unknown',
+      leave: () => events.push('left'),
+    });
+    policy.authorize();
+    policy.stop({
+      deadline: 500,
+      graceMs: 3000,
+      async stopImmediately() {
+        events.push('stop-child');
+        await closed;
+      },
+    });
+    await Promise.resolve();
+    expect(events).toEqual(['stop-child']);
+    if (first === 'deadline') timeout();
+    else report();
+    await vi.waitFor(() => expect(events).toEqual(['stop-child', 'SIGKILL']));
+    timeout();
+    report();
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    expect(events).toEqual(['stop-child', 'SIGKILL']);
+  });
+
   it('authenticates ordered segmented messages and rejects replay and wrong direction', () => {
     const writer = createControlWriter(secret, channel, direction);
     const delivered = vi.fn();

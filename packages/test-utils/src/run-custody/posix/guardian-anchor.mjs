@@ -107,14 +107,14 @@ export function openGuardianAnchor({ main, scope, observer, receive }) {
   bootstrap.end(`${key}:${channel}`);
   if (main.aborted || scope.aborted) closeOnLoss();
 
-  function stopAndJoin(deadline) {
+  function stopAndJoin(deadline, immediate = false) {
     if (closing) return closing;
     if (!Number.isSafeInteger(deadline)) throw new RangeError('Invalid POSIX cleanup deadline');
     const cap = Math.min(deadline, Date.now() + 5_000);
     closing = Promise.resolve()
       .then(async () => {
         if (!control.destroyed) {
-          if (authorized) control.end(send('stop', { deadline: cap }));
+          if (authorized) control.end(send('stop', { deadline: cap, immediate }));
           else control.end();
         }
         const waited = await until(closed.promise, cap);
