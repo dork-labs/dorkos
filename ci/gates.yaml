@@ -346,7 +346,7 @@ gates:
     purpose: Never gates a merge. Picks the run the next decision follows - the failed push run, a manual run id (default branch only), or, every 15 minutes, a bisect run that finished with no decision recorded (a bisect run's completion wakes nothing) - and its workflow, whose concurrency group every path then takes (DOR-5122).
   - id: wf.ci-rolling-bisect.next
     source: .github/workflows/ci-rolling-bisect.yml
-    purpose: Never gates a merge. When a rolling main run (browser-test) still fails after its re-run, binary-searches the merges since the newest earlier run that was green or passed one of the failing job families (DOR-5579) by dispatching the workflow on each midpoint, at most ceil(log2 N) runs for N <= 16 merges, and records each decision as an artifact so no later run acts on the same bisect run twice (DOR-5122).
+    purpose: Never gates a merge. When a rolling main run (browser-test) still fails after its re-run, binary-searches the merges since the newest earlier run that was green or passed one of the failing job families (DOR-5579) by dispatching the workflow on each midpoint, at most ceil(log2 N) runs for N <= 16 merges, tests the merge before the suspect again before naming it (an older pass does not count), and records each decision as an artifact so no later run acts on the same bisect run twice (DOR-5122).
   - id: wf.ci-rolling-bisect.report
     source: .github/workflows/ci-rolling-bisect.yml
     purpose: Never gates a merge. Names the bisected merge on its PR and the failure-group issues, or says once why the bisect stopped without one (DOR-5122).

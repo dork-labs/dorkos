@@ -290,6 +290,25 @@ check 'note with no open group is quiet' 0 "$(count '--method')"
 run note 77 browser-test $URL
 check 'note: missing text is a usage error' 2 "$rc"
 
+# --- outside: the merge before the suspect fails now too (Jan 1) ---
+reset
+echo '[{"number":40,"title":"After merge: browser-test / first-run fails on main"}]' >"$fx/issues"
+run outside 77 $S browser-test $URL
+check 'outside exits 0' 0 "$rc"
+check 'outside edits the Bisect line' yes "$(has "$(log)" 'Bisect: No merge is the cause, so nothing is reverted')"
+check 'outside names the commit that passed before' yes "$(has "$(log)" "${S:0:7}, the merge before the suspect, passed earlier and fails now")"
+check 'outside comments once on the issue' 1 "$(count 'issues/40/comments -f body')"
+check 'outside marks the comment by run' yes "$(has "$(log)" '<!-- after-merge-alert outside=77 -->')"
+check 'outside comments on no PR' no "$(has "$(log)" 'issues/12')"
+printf '%s\n' '[{"id":5,"body":"<!-- after-merge-alert outside=77 -->\nold"}]' >"$fx/comments"
+run outside 77 $S browser-test $URL
+check 'outside again for the same run comments nowhere' 0 "$(count 'comments -f body')"
+reset
+run outside 77 $S browser-test $URL
+check 'outside with no open issue is quiet' 0 "$(count '--method')"
+run outside 77 abc browser-test $URL
+check 'outside: a bad sha is a usage error' 2 "$rc"
+
 # --- DOR-5648 step 2: one issue per failure key, repeats edit it in place ---
 # A Vitest failure log for job <id>: test file <1>, title <2>.
 vlog() {
