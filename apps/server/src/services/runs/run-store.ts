@@ -26,7 +26,6 @@
 import { ulid } from 'ulidx';
 import {
   and,
-  desc,
   isNull,
   eq,
   inArray,

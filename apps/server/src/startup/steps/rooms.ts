@@ -101,6 +101,8 @@ import { requireMemberDirectory } from '../member-directory.js';
 import { requireOutboxLeases } from './core-stores.js';
 import { createRoomSeatMover } from '../accounts/room-seat-mover.js';
 import { setRoomSeatMover } from '../../services/rooms/reseat/seat-mover-slot.js';
+import { createRoomSeatPlaces } from '../computers/moved-chats/room-seat-places.js';
+import { setRoomSeatPlaces } from '../../services/rooms/reseat/seat-places.js';
 
 /** What {@link wireRooms} reads from the startup steps before it. */
 export interface WireRoomsInput {
@@ -565,6 +567,8 @@ export async function wireRooms(refs: ServerRefs, built: WireRoomsInput) {
       turns: () => turnPort(),
     })
   );
+  // A seat whose agent moved to another computer gets a new chat there on its next turn.
+  setRoomSeatPlaces(createRoomSeatPlaces({ db, store: roomStore, agents: () => refs.meshCore }));
 
   // The local community (spec `community-adapter` §8) — this machine's own rooms
   // behind the `CommunityAdapter` port. Registered unconditionally and first,

@@ -621,10 +621,19 @@ export function writeMovedChatHold(
  * @param tx - The seat move's transaction.
  * @param fromId - The seat's old chat.
  * @param toId - Its fresh chat.
+ * @param opts.bridgedSender - `leave` for a fresh chat that starts with no summary of the old one:
+ *   the sender record, which no turn clears, is not copied. The hold is.
  * @throws When the records cannot be read or saved, so the seat does not move.
  */
-export function writeMovedSeatRecord(tx: DbTransaction, fromId: string, toId: string): void {
-  const record = movedChatRecord(fromId);
+export function writeMovedSeatRecord(
+  tx: DbTransaction,
+  fromId: string,
+  toId: string,
+  opts: { bridgedSender?: 'leave' } = {}
+): void {
+  const { bridgedSender, ...held } = movedChatRecord(fromId);
+  const record: MovedChatRecord =
+    bridgedSender && opts.bridgedSender !== 'leave' ? { ...held, bridgedSender } : held;
   if (Object.keys(record).length === 0) return;
   withinSessionBirthWrite(tx, toId, undefined, (writer) =>
     writer

@@ -66,7 +66,7 @@ const worker: Door = (runId) =>
     { runs: record.store, starts: record.starts, remote } as unknown as StartTurnDeps,
     { attempts: 0 } as TurnEffect,
     { now: () => NOW } as never,
-    { runId, sessionId: CHAT, agentId: AGENT } as TurnStartRequest
+    { runId, sessionId: CHAT, agentId: AGENT, origin: run(runId).origin } as TurnStartRequest
   );
 const now: Door = (runId) => leaveToRemote(remote, record.starts, record.store.get(runId)!);
 

@@ -153,9 +153,12 @@ export async function remoteHandTo(
   const retry = (waiting: WaitReason) => ({
     kind: 'wait' as const,
     // A chat never follows its agent: nothing but a move changes this wait (§9).
-    // While that move is still under way, it is asked again.
+    // While that move is still under way, it is asked again. So is a room's turn, whose
+    // next build moves its agent's seat to a new chat.
     retryAt:
-      waiting === 'bound_elsewhere' && staysForGood(remote, request.sessionId, agentId) !== null
+      waiting === 'bound_elsewhere' &&
+      request.origin.kind !== 'room' &&
+      staysForGood(remote, request.sessionId, agentId) !== null
         ? PARKED_UNTIL
         : ctx.now() + retryDelayMs(effect.attempts),
     outcome: { waiting, failures: failuresOf(effect) },

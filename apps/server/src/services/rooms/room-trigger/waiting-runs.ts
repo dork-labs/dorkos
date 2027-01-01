@@ -28,14 +28,15 @@ import type { BuiltTurn, RoomHold, RoomTrigger, TurnRun, WordSource } from '../.
 
 /** The computer face's answer to a built turn, as the space face passes it on. */
 type HandOverResult = Parameters<NonNullable<WordSource['handed']>>[2];
-import type { TriggerReason } from '../addressing.js';
 import { toAuthorRef } from '../author-registry.js';
-import { agentKey, type TriggerTarget } from '../room-claims.js';
-import { collectDueAt, type CollectedTrigger, type RoomCollection } from '../room-collect.js';
+import type { TriggerTarget } from '../room-claims.js';
+import { collectDueAt, type RoomCollection } from '../room-collect.js';
 import type { RoomTriggerDispatcher } from '../room-trigger.js';
 import { refusePausedRoomTurn, turnRefusalOf } from '../turn-guards/paused-turn.js';
 import type { TriggerCandidate } from './candidates.js';
 import { claimPicked } from './claim-collected.js';
+import { collectionOf, holdKey, notNow, type OwedRun } from './owed-run.js';
+import { moveSeat, prepareSeat, seatInTheWay } from './seat-after-move.js';
 
 /** The `source_ref` kind of a room trigger's run. Mirrors `runs/room-hold.ts`. */
 const TRIGGER_REF = 'room-trigger:';
@@ -158,82 +159,37 @@ export function holdTrigger(
 }
 
 /**
- * The entries a waiting run holds, as a collection: the room's entries now,
- * with the ones since deleted left out.
- *
- * @param self - The dispatcher.
- * @param room - The room.
- * @param hold - What the run holds.
- */
-export function collectionOf(
-  self: RoomTriggerDispatcher,
-  room: Room,
-  hold: RoomHold
-): RoomCollection {
-  const entries: CollectedTrigger[] = [];
-  for (const trigger of hold.triggers) {
-    const entry = self.deps.store.getEntryById(room.id, trigger.entryId);
-    if (!entry) continue;
-    entries.push({
-      entry,
-      depth: trigger.depth,
-      engaged: trigger.engaged
-        ? { until: new Date(trigger.engaged.until), postsLeft: trigger.engaged.postsLeft }
-        : null,
-      arrivedDuringTurn: trigger.duringTurn,
-      reason: trigger.reason as TriggerReason,
-    });
-  }
-  return {
-    room,
-    authorId: hold.authorId,
-    agentPath: hold.agentPath,
-    displayName: self.deps.authors.getById(hold.authorId)?.displayName ?? hold.displayName,
-    entries,
-  };
-}
-
-/**
  * Build a waiting run's turn now that admission let it go (`WordSource.build`):
  * the room makes the turn's frame, picks the trigger (the one a repeat already
  * picked, if any), and answers the words the runner hands over. A run with
- * nothing left to answer is ended with today's line for that case.
+ * nothing left to answer is ended with today's line for that case. One whose
+ * agent moved to another computer first moves to a new chat (`seat-after-move.ts`).
  *
  * @param self - The dispatcher.
- * @param run - The run, its slot held.
- * @param hold - What it holds.
+ * @param asked - The run, its slot held.
+ * @param held - What it holds.
  */
 export async function letGo(
   self: RoomTriggerDispatcher,
-  run: TurnRun,
-  hold: RoomHold
+  asked: TurnRun,
+  held: RoomHold
 ): Promise<BuiltTurn> {
+  let owed: OwedRun = { run: asked, hold: held };
+  const over = notNow(self, owed);
+  if (over) return over;
+  const seated = seatInTheWay(self, owed);
+  if (seated && 'answer' in seated) return seated.answer;
+  if (seated) {
+    const prepared = await prepareSeat(self, owed, seated.move);
+    if ('answer' in prepared) return prepared.answer;
+    // No wait from here to the claim: what was just asked again still holds there.
+    const moved = moveSeat(self, asked.id, prepared.write, (now) => notNow(self, now));
+    if ('answer' in moved) return moved.answer;
+    owed = moved;
+  }
+  const { run, hold } = owed;
   const { store } = self.deps;
-  // Stop reached this run once (its saved stop request), and it came back in line
-  // since (a turn the runtime opened put it back, or a restart did): it starts nothing.
-  if (run.endingDetail.stopRequests?.some((request) => request.via === 'stop')) {
-    return { kind: 'nothing', why: 'halted' };
-  }
-  // Its frame wrote the line already, and a restart came before the room took the
-  // run back: the turn is over for the room, so nothing starts (T10b-2).
-  if (store.turnAnswers.settled(run.chainId)) return { kind: 'nothing', why: 'line_written' };
-  const room = store.getRoom(hold.roomId);
-  if (!room || room.archived || store.getMember(room.id, hold.authorId) === null) {
-    logger.info('[rooms] a waiting message never ran: the agent is no longer in the room', {
-      roomId: hold.roomId,
-      authorId: hold.authorId,
-      archived: room?.archived ?? null,
-    });
-    if (room) self.reportLeft(room, collectionOf(self, room, hold));
-    return { kind: 'nothing', why: 'left' };
-  }
-  // The member's last turn here can free its slot (its run ended) a moment
-  // before its frame has finished and dropped its claim: wait for that claim,
-  // so two frames never share one member's claim (its marks, root and depth).
-  if (self.claimed.has(holdKey(hold))) {
-    self.bounced.add(holdKey(hold));
-    return { kind: 'busy' };
-  }
+  const room = store.getRoom(hold.roomId)!;
   const collection = collectionOf(self, room, hold);
   const seat = store.getRoomSession(room.id, hold.authorId);
   if (seat && seat !== run.sessionId) self.line?.moveToChat(run.id, seat);
@@ -685,9 +641,4 @@ function deferred<T>(): { promise: Promise<T>; resolve: (value: T) => void } {
     resolve = settle;
   });
   return { promise, resolve };
-}
-
-/** The room key of a hold, as the dispatcher's maps are keyed. */
-function holdKey(hold: Pick<RoomHold, 'roomId' | 'authorId'>): string {
-  return agentKey(hold.roomId, hold.authorId);
 }

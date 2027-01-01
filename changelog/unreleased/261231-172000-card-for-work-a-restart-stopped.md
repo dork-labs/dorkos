@@ -18,6 +18,7 @@ covers:
   - 'refactor(server): one check decides whether a first start keeps its agent'
   - 'fix(server): the cards for stopped work say what to do next'
   - 'fix(server): the newest run for a message is the last one made'
+  - "feat(rooms): a room's next turn follows its agent to another computer"
 ---
 
 ### Changed

@@ -40,8 +40,12 @@ export interface HomeLevelSources {
   readLevel?: typeof resolveAgentLaunchLevel;
 }
 
-/** A runtime's capabilities from this home's runtime registry. */
-function registeredCapabilities(type: string): RuntimeCapabilities | undefined {
+/**
+ * A runtime's capabilities from this home's runtime registry.
+ *
+ * @param type - The runtime.
+ */
+export function registeredCapabilities(type: string): RuntimeCapabilities | undefined {
   return runtimeRegistry.has(type) ? runtimeRegistry.get(type).getCapabilities() : undefined;
 }
 
