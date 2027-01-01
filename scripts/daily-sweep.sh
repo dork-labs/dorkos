@@ -2,6 +2,7 @@
 # daily-sweep.sh — the day's merges, for QA's, the designer's and Security's
 # batch review.
 #
+#   scripts/daily-sweep.sh since <release-created-at> <issue-title>
 #   scripts/daily-sweep.sh collect <since-iso> <out-dir>
 #   scripts/daily-sweep.sh render <out-dir> <since-label> [previous-body-file]
 #
@@ -22,6 +23,12 @@
 # security-gate.mjs), is marked P0. This list does not replace pr-gates, the
 # merge gate; it is Security's after-merge read.
 #
+# since:   prints where the sweep starts: the release's created_at, or an hour
+#          before the last sweep of an earlier release when that is older. A PR
+#          merged after that sweep and before the release commit is otherwise on
+#          no list. The hour covers GitHub's search index running behind. This
+#          release's own issues (same title) don't count: each run rewrites the
+#          issue, so the start must stay put until the next release. Reads only.
 # collect: reads every PR that landed on main since <since-iso> and writes, per PR,
 #          <out-dir>/<n>/{meta.json,labels.txt,files.txt,patches.txt}. A stacked PR
 #          keeps the branch below it as its base even when it lands on main, so
@@ -48,12 +55,29 @@ here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 gate_dir=$here/../.github/scripts
 
 usage() {
-  sed -n '4,5p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
+  sed -n '5,7p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
   exit 2
 }
 err() {
   echo "daily-sweep: $*" >&2
   exit 2
+}
+
+since() {
+  local release=$1 title=$2 issues
+  [[ "$release" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$ ]] && [ -n "$title" ] || usage
+  # Newest first, so one page is the last 100 sweeps. The workflow's own closing
+  # line says when each one ran; updated_at also moves on a tick or a comment.
+  issues=$("$GH" api -X GET "repos/$REPO/issues" -f state=all -f labels=daily-sweep -f per_page=100) ||
+    err "could not read the earlier sweep issues"
+  jq -er --arg release "$release" --arg title "$title" '
+    [.[]
+      | select(.pull_request == null and .user.login == "github-actions[bot]" and .title != $title)
+      | (.body // "")
+      | scan("(?m)^Updated ([0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2})Z by ")[0]
+      | "\(.):00Z" | fromdateiso8601 - 3600]
+    | [(max // empty), ($release | fromdateiso8601)] | min | todateiso8601' <<<"$issues" ||
+    err "could not work out where the last sweep stopped"
 }
 
 # on_main <base> <merge-commit>: prints yes or no; non-zero when it cannot tell.
@@ -218,6 +242,7 @@ render() {
 }
 
 case "${1:-}" in
+  since) [ $# -eq 3 ] || usage; since "$2" "$3" ;;
   collect) [ $# -eq 3 ] || usage; collect "$2" "$3" ;;
   render) [ $# -eq 3 ] || [ $# -eq 4 ] || usage; render "$2" "$3" "${4:-}" ;;
   *) usage ;;

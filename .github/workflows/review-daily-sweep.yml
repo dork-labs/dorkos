@@ -3,7 +3,8 @@ name: review-daily-sweep
 # The day's merges, for QA's, the designer's and Security's batch review
 # (DOR-5120, under DOR-5098; the owner, Nov 23: no local agent reviews an open PR,
 # so QA, the designer and Security review everything merged since the last
-# release, once a day).
+# release, once a day; the list reaches back to the last sweep before that
+# release when it is older, so nothing falls between two sweeps).
 #
 # One GitHub issue per release window, labelled daily-sweep and titled
 # "Daily sweep: merged since vX.Y.Z", is rewritten each run with the PRs that
@@ -123,14 +124,17 @@ jobs:
           # sweep would then list work that already shipped. created_at, not
           # published_at: a release published days after its cut must not
           # drop the merges in between.
-          read -r tag since < <(gh api --paginate "repos/$REPO/releases?per_page=100" \
+          read -r tag released < <(gh api --paginate "repos/$REPO/releases?per_page=100" \
             --jq '.[] | select(.draft == false and .prerelease == false) | "\(.tag_name) \(.created_at)"' |
             grep -E '^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*) ' | sort -V | tail -n 1)
-          [[ "${tag:-}" =~ ^v[0-9] && "${since:-}" =~ ^[0-9]{4}- ]] || { echo "::error::no published release to sweep from"; exit 1; }
+          [[ "${tag:-}" =~ ^v[0-9] && "${released:-}" =~ ^[0-9]{4}- ]] || { echo "::error::no published release to sweep from"; exit 1; }
+          title="Daily sweep: merged since $tag"
+          # Back to the last sweep of an earlier release, when that is older:
+          # what merged between it and this release is on no list yet.
+          since=$(bash scripts/daily-sweep.sh since "$released" "$title")
           work=$(mktemp -d)
           bash scripts/daily-sweep.sh collect "$since" "$work/sweep"
 
-          title="Daily sweep: merged since $tag"
           gh api "repos/$REPO/labels/daily-sweep" >/dev/null 2>&1 ||
             gh api --method POST "repos/$REPO/labels" -f name=daily-sweep -f color=0e8a16 \
               -f description="QA's, the designer's and Security's daily review list (DOR-5120)" >/dev/null || true
@@ -144,6 +148,11 @@ jobs:
           bash scripts/daily-sweep.sh render "$work/sweep" "$tag" "$work/prev.md" >"$work/body.md"
           {
             echo
+            if [ "$since" != "$released" ]; then
+              echo "This list starts at $since, where the last sweep before $tag stopped, so a PR may also be on that sweep's list."
+              echo
+            fi
+            # daily-sweep.sh since reads this line back; keep its wording.
             echo "Updated $(date -u +%Y-%m-%dT%H:%MZ) by review-daily-sweep.yml. Close this issue when every item is ticked."
           } >>"$work/body.md"
           if [ -n "$n" ]; then
