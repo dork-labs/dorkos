@@ -40,6 +40,7 @@ import {
   beforeEach,
   describe,
   expect,
+  inject,
   it,
   onTestFinished,
   vi,
@@ -53,10 +54,11 @@ import {
   type PluginRestartActivityEntry,
 } from '../messaging/project-plugin-recheck.js';
 import { preparePluginDependencies } from './project-plugin-settlement/prepare-plugin-dependencies.js';
-import { OFFLINE_PROXY_ENV, pinnedOpenCode, guardedOpenCodeSpawn } from './pinned-opencode.js';
+import { createPinnedManagerCustody } from './pinned-manager-custody.js';
+import { OFFLINE_PROXY_ENV, pinnedOpenCode } from './pinned-opencode.js';
 import { throughTestSeam } from '../../../../__tests__/setup/turn-rules-wiring.js';
 
-// Keep the real OS process, while pinning every launch of the binary.
+// Fail the test if the manager bypasses the runner's pinned launcher.
 vi.mock('node:child_process', async (importOriginal) => {
   const actual = await importOriginal<typeof import('node:child_process')>();
   return { ...actual, spawn: vi.fn(actual.spawn) };
@@ -183,15 +185,14 @@ describe.skipIf(BINARY === null)(
     let attempt: string;
     /** A chat id of this attempt's own, so a retry never reuses the last attempt's session. */
     const chat = (name: string) => `${name}-${path.basename(attempt)}`;
-    const integrityChecks: Promise<void>[] = [];
+    const suite = new AbortController();
+    let custody: ReturnType<typeof createPinnedManagerCustody> | undefined;
 
     beforeAll(async () => {
       const realSpawn = vi.mocked(childProcess.spawn).getMockImplementation()!;
       vi.spyOn(childProcess, 'spawn').mockImplementation(((binary, args, options) => {
-        if (binary !== BINARY) return realSpawn(binary, args ?? [], options ?? {});
-        const result = guardedOpenCodeSpawn(realSpawn, binary, args ?? [], options ?? {});
-        integrityChecks.push(result.verified);
-        return result.child;
+        if (binary === BINARY) throw new Error('Direct OpenCode plugin fixture launch refused');
+        return realSpawn(binary, args ?? [], options ?? {});
       }) as typeof childProcess.spawn);
       root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'oc-plugin-recheck-live-')));
       calls = [];
@@ -250,29 +251,40 @@ describe.skipIf(BINARY === null)(
       (await import('../../../core/config-manager.js')).initConfigManager(dorkHome);
       const { OpenCodeServerManager } = await import('../server-manager.js');
       const { OpenCodeRuntime } = await import('../opencode-runtime.js');
-      const live = new OpenCodeServerManager();
+      custody = createPinnedManagerCustody(inject('openCodeCustody'), suite.signal);
+      const live = new OpenCodeServerManager({ custody: custody.port });
       manager = live;
       runtime = new OpenCodeRuntime({ provider: live });
       setPluginRestartActivity((entry) => lines.push(entry));
     }, 120_000);
 
     afterAll(async () => {
-      try {
+      const [shutdown] = await Promise.allSettled([manager?.shutdown()]);
+      const proof = custody?.report();
+      suite.abort();
+      setPluginRestartActivity(undefined);
+      beforeReply = undefined;
+      vi.restoreAllMocks();
+      vi.unstubAllEnvs();
+      const failures = [...(proof?.failures ?? [])];
+      if (shutdown.status === 'rejected') failures.push(shutdown.reason);
+      await model?.close();
+      // Each attempt has a fresh directory. Keep all of them until the runner
+      // confirms that the last server and its plugin children have stopped.
+      if (shutdown.status === 'rejected' || proof?.retain) {
+        failures.push(
+          new Error('Plugin recheck cleanup unconfirmed, retaining its working folder')
+        );
+      } else {
         try {
-          await manager?.shutdown();
-        } finally {
-          await Promise.all(integrityChecks);
           await dependencies?.verifyUnchanged();
+        } catch (error) {
+          failures.push(error);
         }
-      } finally {
-        setPluginRestartActivity(undefined);
-        beforeReply = undefined;
-        vi.restoreAllMocks();
-        vi.unstubAllEnvs();
-        await model?.close();
         if (root)
           fs.rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
       }
+      if (failures.length) throw new AggregateError(failures, 'Plugin recheck shutdown failed');
     });
 
     beforeEach(() => {
@@ -281,7 +293,7 @@ describe.skipIf(BINARY === null)(
     });
 
     afterEach(() => {
-      fs.rmSync(attempt, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+      beforeReply = undefined;
     });
 
     it('ends the process that imported it before the next chat is sent', async () => {
@@ -331,9 +343,8 @@ describe.skipIf(BINARY === null)(
       expect(fs.existsSync(marker)).toBe(true);
       const importer = Number(fs.readFileSync(marker, 'utf8'));
       const spawned = Number(fs.readFileSync(`${marker}.child`, 'utf8'));
-      onTestFinished(() => {
-        if (alive(spawned)) process.kill(spawned, 'SIGKILL');
-      });
+      expect(importer).toBeGreaterThan(0);
+      expect(spawned).toBeGreaterThan(0);
 
       // Another chat in a clean folder. When its prompt reaches the model, the
       // process that imported the plugin must already be gone.
@@ -441,9 +452,7 @@ describe.skipIf(BINARY === null)(
         fs.existsSync(file) ? Number(fs.readFileSync(file, 'utf8')) : 0;
       const importer = pid(marker);
       const spawned = pid(`${marker}.child`);
-      onTestFinished(() => {
-        if (spawned && alive(spawned)) process.kill(spawned, 'SIGKILL');
-      });
+
       const lastBeat = pid(beat);
       console.info('[DOR-5258 live]', {
         loaded: importer > 0,
