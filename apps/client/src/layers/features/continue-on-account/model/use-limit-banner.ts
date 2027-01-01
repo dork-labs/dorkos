@@ -16,14 +16,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { CREDITS_ACCOUNT_ID } from '@dorkos/shared/account-usage';
 import type { Session } from '@dorkos/shared/types';
 import { creditsWiredFor, useRuntimeCapabilities } from '@/layers/entities/runtime';
-import {
-  beginSessionNavigation,
-  useLiveLocation,
-  useModels,
-  useSessionId,
-  useSessionRow,
-  watchSessionNavigation,
-} from '@/layers/entities/session';
+import { useModels, useSessionId, useSessionRow } from '@/layers/entities/session';
 import { useSessionAccount, type SessionAccount } from '@/layers/features/status';
 import {
   limitStateOf,
@@ -146,7 +139,6 @@ export function useLimitBanner(sessionId: string, injected?: LimitBannerAccount)
   const transport = useTransport();
   const queryClient = useQueryClient();
   const [, setSessionId] = useSessionId();
-  const readLocation = useLiveLocation();
   // Never a usage fetch, even with the gate open: the banner reads the cache.
   const live = useSessionAccount(sessionId, { fetchUsage: false });
   const account: LimitBannerAccount = injected ?? live;
@@ -215,7 +207,7 @@ export function useLimitBanner(sessionId: string, injected?: LimitBannerAccount)
   // A refused write belongs to the state it was made in: kept with that
   // state's key, and not shown once the limit has moved on.
   const since = limit?.since ?? null;
-  const stateKey = `${sessionId}:${since}:${state}`;
+  const stateKey = `${since}:${state}`;
   const [failed, setFailed] = useState<{ key: string; message: string } | null>(null);
   const setFailure = (message: string | null) =>
     setFailed(message === null ? null : { key: stateKey, message });
@@ -226,28 +218,18 @@ export function useLimitBanner(sessionId: string, injected?: LimitBannerAccount)
     onError,
   });
   const continueMutation = useMutation({
-    mutationFn: ({
-      from,
-      body,
-    }: {
-      from: string;
-      episode: string;
-      body: { account?: string; model?: string };
-      isStillWanted: () => boolean;
-    }) => transport.continueSession(from, body),
+    mutationFn: (body: { account?: string; model?: string }) =>
+      transport.continueSession(sessionId, body),
     retry: false,
-    onError: (error, { episode, isStillWanted }) => {
-      if (episode !== stateKey || !isStillWanted()) return;
+    onError: (error) => {
       onError(error);
       // It may be refused because the agent has moved since the chat was read.
       void refetch();
     },
-    onSuccess: (answer, { from, isStillWanted }) => {
+    onSuccess: (answer) => {
       // A carry-over names the new session; a model switch names this one; a
       // flow run names none (flow reports the move, and the banner shows it).
-      if (answer.sessionId && answer.sessionId !== from && from === sessionId && isStillWanted()) {
-        setSessionId(answer.sessionId);
-      }
+      if (answer.sessionId && answer.sessionId !== sessionId) setSessionId(answer.sessionId);
     },
   });
 
@@ -281,14 +263,7 @@ export function useLimitBanner(sessionId: string, injected?: LimitBannerAccount)
     },
     continueOn: (body) => {
       setFailure(null);
-      // A model change stays here and must not cancel another chat the person is opening.
-      const follow = body.model !== undefined ? watchSessionNavigation : beginSessionNavigation;
-      continueMutation.mutate({
-        from: sessionId,
-        episode: stateKey,
-        body,
-        isStillWanted: follow(readLocation),
-      });
+      continueMutation.mutate(body);
     },
     openSession: (id) => setSessionId(id),
     pending: waitMutation.isPending || continueMutation.isPending,
