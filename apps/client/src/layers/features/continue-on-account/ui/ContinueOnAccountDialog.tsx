@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import type { ContinueOptionAccount } from '@dorkos/shared/account-usage';
-import { beginSessionNavigation, useLiveLocation, useSessionId } from '@/layers/entities/session';
+import { useSessionId } from '@/layers/entities/session';
 import type { SessionAccount } from '@/layers/features/status';
 import {
   AccountDot,
@@ -157,7 +157,6 @@ export function ContinueOnAccountDialog({
   const sessionRuntime = account.runtime ?? DEFAULT_RUNTIME;
   const { accounts: registered, nameFor } = useClaudeAccounts();
   const [, setSessionId] = useSessionId();
-  const readLocation = useLiveLocation();
 
   const cancel = useCancelAutoContinue(sessionId);
   // One cancel per opening, even when an effect runs twice.
@@ -229,7 +228,6 @@ export function ContinueOnAccountDialog({
 
   const submit = () => {
     if (!selectedRow || !isSelectable(selectedRow)) return;
-    const isStillWanted = beginSessionNavigation(readLocation);
     move.mutate(
       isOtherRuntime(selectedRow, sessionRuntime)
         ? { account: selectedRow.id, runtime: selectedRow.runtime }
@@ -239,7 +237,7 @@ export function ContinueOnAccountDialog({
           close();
           // A flow run answers with no id: flow is moving it, and this
           // session's banner shows the handoff from the stream.
-          if (answer.sessionId && isStillWanted()) setSessionId(answer.sessionId);
+          if (answer.sessionId) setSessionId(answer.sessionId);
         },
       }
     );
