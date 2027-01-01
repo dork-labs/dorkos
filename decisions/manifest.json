@@ -8571,6 +8571,18 @@
       "supersedes": null,
       "amends": [],
       "affects": ["apps/server/src/services/spaces/**", "packages/cloud-api/**"]
+    },
+    {
+      "id": "270101-232707",
+      "slug": "six-api-actions-are-promised-to-outside-programs",
+      "title": "Six API actions are promised to outside programs; breaking one needs the owner's yes",
+      "status": "accepted",
+      "created": "2027-01-01",
+      "extractedFrom": null,
+      "specSlug": null,
+      "supersedes": null,
+      "amends": ["261123-170832"],
+      "affects": ["docs/api/openapi.json", "scripts/api-lint/**", "scripts/pr-gates-check.sh"]
     }
   ]
 }
