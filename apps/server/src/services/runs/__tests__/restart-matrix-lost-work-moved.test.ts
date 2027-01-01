@@ -376,6 +376,6 @@ it('says what became of work that was given up', () => {
   const payload = { sessionId: 'chat', sessionLabel: 'workshop', work: 'lost-work:chat:1' };
   expect(card.title(payload)).toBe('workshop couldn’t carry on');
   expect(card.body!(payload)).toBe(
-    'A restart stopped its background work. Open the chat to carry on.'
+    'A restart stopped its background work. To carry on, send the chat a message.'
   );
 });

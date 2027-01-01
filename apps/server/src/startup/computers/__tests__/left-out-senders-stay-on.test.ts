@@ -230,7 +230,9 @@ describe.each([
         home.db.select().from(notifications).where(eq(notifications.sessionId, id)).all();
       await home.until(() => cards().length > 0, SOON);
       expect(cards()).toHaveLength(1);
-      expect(cards()[0]!.body).toMatch(/^That chat stays on .+, so its watch ended\. /);
+      expect(cards()[0]!.body).toMatch(
+        /^The chat’s agent moved, so this app’s updates to it stopped\. /
+      );
       expect(wakes.get(watch.id)?.state).not.toBe('active');
       expect(runs()).toBe(before);
     });

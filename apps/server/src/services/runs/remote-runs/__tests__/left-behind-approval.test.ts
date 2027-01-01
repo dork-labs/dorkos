@@ -225,8 +225,8 @@ it('tells of it once when the server restarts in between', async () => {
 
 it.each([
   ['unused', '“Remove a package” was allowed, but nothing ran. Start a new chat.'],
-  ['granted', '“Remove a package” was allowed, but the chat couldn’t be told.'],
-  ['denied', '“Remove a package” wasn’t allowed, but the chat couldn’t be told.'],
+  ['granted', '“Remove a package” was allowed, but the chat wasn’t told. Check whether it ran.'],
+  ['denied', '“Remove a package” wasn’t allowed. To carry on, start a new chat.'],
   ['expired', 'Nobody answered “Remove a package” in time. Start a new chat.'],
   ['renamed', '“Remove a package” changed, so its request ended. Start a new chat.'],
 ] as const)('words the card for an approval that ended %s', (ended, says) => {

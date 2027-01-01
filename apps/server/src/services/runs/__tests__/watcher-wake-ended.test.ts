@@ -365,7 +365,7 @@ describe('a watch whose chat stays on the computer its agent left', () => {
     expect(cards()).toHaveLength(1);
     expect(cards()[0]).toMatchObject({
       title: 'The PR Watcher app couldn’t wake a chat',
-      body: 'That chat stays on Garage box, so its watch ended. Use a new chat.',
+      body: 'The chat’s agent moved, so this app’s updates to it stopped. Use a new chat.',
       sessionId: h.sessionId,
     });
   });
