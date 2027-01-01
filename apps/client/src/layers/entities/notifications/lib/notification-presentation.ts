@@ -236,6 +236,8 @@ export function notificationRowTone(notification: NotificationDTO): Notification
   // Waiting on the person, but nothing went wrong: an agent narrowed access on
   // purpose, and Undo is right there. Muted ink, not an error's red.
   if (notification.kind === 'connector.access_narrowed') return 'neutral';
+  // Chats run again on the saved key: news about what they cost, not a failure.
+  if (notification.clearedBy === 'key') return 'neutral';
   return isFailedRun(notification) ? 'error' : notificationTone(notification);
 }
 

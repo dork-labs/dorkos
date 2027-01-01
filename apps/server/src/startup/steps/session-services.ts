@@ -139,6 +139,7 @@ import { setSigninRecheck } from '../../services/telemetry/index.js';
 import { watchAskResolution } from '../../services/notifications/emitters/ask-resolution.js';
 import { watchRuntimeSigninFailures } from '../../services/notifications/emitters/runtime-signin.js';
 import { watchAccountSigninReviews } from '../../services/notifications/emitters/account-signin-review.js';
+import { creditsTurnedOnFor } from '../../services/core/cloud/credits-defaults.js';
 import { watchCreditsRefusals } from '../../services/notifications/emitters/credits-refused.js';
 import { announceInstalledVersion } from '../../services/notifications/emitters/update-installed.js';
 import { warnAboutGitProtection } from '../../lib/git-safety.js';
@@ -560,7 +561,10 @@ export async function wireSessionServices(refs: ServerRefs, built: WireSessionSe
   watchAskResolution();
   // A runtime whose sign-in stopped working, noticed at whichever turn trips
   // over it first — including the 3am ones nobody is watching (DOR-1654).
-  watchRuntimeSigninFailures({ onSignedInAgain: wakeAccountWaits });
+  watchRuntimeSigninFailures({
+    onSignedInAgain: wakeAccountWaits,
+    creditsTurnedOnFor: (runtime) => creditsTurnedOnFor(runtime),
+  });
   // One failed sign-in is re-checked before anybody is told (DOR-4424). Not
   // under the test runtime, whose accounts are not real folders to probe.
   if (!env.DORKOS_TEST_RUNTIME) {

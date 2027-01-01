@@ -16,6 +16,7 @@ import {
   creditsChoices,
   creditsIsDefaultFor,
   creditsNotices,
+  creditsTurnedOnFor,
   dismissCreditsNotice,
   fillCreditsGaps,
   noteCreditsAccount,
@@ -54,6 +55,19 @@ function runtime(type: string, signIn: RuntimeSignInState, declares = true): Cre
 }
 
 const ACCOUNT = { key: 'acct-1' };
+
+describe('whether some chats can be on credits', () => {
+  const asDefault = { defaults: { 'claude-code': { runsOn: 'credits', chosenBy: 'user' } } };
+  it.each([
+    ['off', false, {}, false],
+    ['on, but not the default', true, {}, true],
+    ['on as the default', true, asDefault, true],
+    ['the default, but out of reach', false, asDefault, true],
+  ])('credits %s', (_when, canBeHad, credits, expected) => {
+    const config = memoryConfig({ credits });
+    expect(creditsTurnedOnFor('claude-code', config, () => canBeHad)).toBe(expected);
+  });
+});
 
 describe('filling the gaps on a new link', () => {
   it('sets credits only where there is no sign-in at all, and says so once', async () => {

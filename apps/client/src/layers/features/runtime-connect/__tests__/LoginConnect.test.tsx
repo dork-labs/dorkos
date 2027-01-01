@@ -525,3 +525,47 @@ describe('LoginConnect — the key form stays put while it works', () => {
     await waitFor(() => expect(screen.getByLabelText('Anthropic API key')).toHaveFocus());
   });
 });
+
+describe('LoginConnect — what a saved key changes', () => {
+  const openKeyForm = async (type: string, overrides = {}) => {
+    renderFlow(<LoginConnect type={type} />, overrides);
+    await userEvent.click(screen.getByTestId(`login-connect-use-key-${type}`));
+  };
+
+  it('says a Claude key is used on every account, and ties it to the field', async () => {
+    await openKeyForm('claude-code');
+    expect(screen.getByLabelText('Anthropic API key')).toHaveAccessibleDescription(
+      'Claude chats on every account will use this key, billed per use.'
+    );
+  });
+
+  it.each([
+    ['the default', true, { 'claude-code': { runsOn: 'credits', chosenBy: 'user' } }],
+    ['on, but not the default', true, {}],
+    [
+      'the default, but out of reach',
+      false,
+      { 'claude-code': { runsOn: 'credits', chosenBy: 'user' } },
+    ],
+  ])('leaves out chats on credits while credits are %s', async (_when, enabled, defaults) => {
+    await openKeyForm('claude-code', {
+      getCloudCredits: vi.fn().mockResolvedValue({
+        enabled,
+        killed: false,
+        runtimes: { 'claude-code': 'wired' },
+        defaults,
+        notices: [],
+      }),
+    });
+    expect(
+      await screen.findByText(
+        'Claude chats will use this key, billed per use, except chats on credits.'
+      )
+    ).toBeInTheDocument();
+  });
+
+  it('says nothing for Codex', async () => {
+    await openKeyForm('codex');
+    expect(screen.getByLabelText('OpenAI API key')).not.toHaveAttribute('aria-describedby');
+  });
+});

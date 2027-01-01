@@ -480,6 +480,11 @@ export const NotificationDTOSchema = z
      * · +2 more` (DOR-3292). Paths only, never contents. Absent on every other kind.
      */
     meta: z.string().optional(),
+    /**
+     * `key` on a `signin.required` row a saved API key ended: chats run again, but
+     * a Claude account is still signed out. Absent when the sign-in itself came back.
+     */
+    clearedBy: z.enum(['key']).optional(),
   })
   .openapi('Notification');
 

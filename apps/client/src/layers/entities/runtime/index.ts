@@ -71,6 +71,7 @@ export {
   creditsOfferFor,
   creditsWiredFor,
   runsOnCredits,
+  creditsTurnedOnFor,
   selectRuntimeSignIn,
   type RuntimeCreditsOffer,
 } from './lib/credits-offer';
