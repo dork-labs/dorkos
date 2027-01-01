@@ -2,10 +2,11 @@ import { expect, it, vi } from 'vitest';
 import { makeAppServerHarness, PERSON_HOME } from '../../__tests__/app-server-harness.js';
 import type { BackgroundWake } from '../background-work.js';
 
-it.each(['one', 'all'] as const)(
+it.each(['one', 'all', 'all then exit'] as const)(
   'reports one stopped helper and releases the idle process after Stop %s',
   async (mode) => {
-    const h = makeAppServerHarness({ stopAckMs: 5_000 });
+    const stopAckMs = 100;
+    const h = makeAppServerHarness({ stopAckMs });
     const seen: BackgroundWake[] = [];
     h.transport.onWake((wake) => {
       seen.push(wake);
@@ -55,21 +56,24 @@ it.each(['one', 'all'] as const)(
       await h.pool.reapOnce();
       expect(proc.isOpen).toBe(true);
       // Codex 0.180 sends this on the child and may omit the parent activity entirely.
-      end(helper, 'work');
+      if (mode === 'one') await new Promise((resolve) => setTimeout(resolve, stopAckMs + 40));
+      if (mode === 'all then exit') fake.exit(0);
+      else end(helper, 'work');
       await vi.waitFor(() => expect(seen).toHaveLength(1));
       expect(seen[0]?.startTurn).toBe(false);
       expect(seen[0]?.completions).toEqual([
         expect.objectContaining({ taskId: helper, status: 'stopped', wakes: false }),
       ]);
       expect(await h.transport.stopTask('chat', helper)).toMatchObject({ outcome: 'not-running' });
-      fake.send({
-        method: 'item/completed',
-        params: {
-          threadId: h.bindings[0]!.threadId,
-          turnId: 'parent',
-          item: { ...item, id: 'late', kind: 'interrupted' },
-        },
-      });
+      if (mode !== 'all then exit')
+        fake.send({
+          method: 'item/completed',
+          params: {
+            threadId: h.bindings[0]!.threadId,
+            turnId: 'parent',
+            item: { ...item, id: 'late', kind: 'interrupted' },
+          },
+        });
       await h.pool.reapOnce();
       expect(proc.isOpen).toBe(false);
       expect(h.transport.isSegmentPending('chat')).toBe(false);

@@ -1,5 +1,6 @@
 ---
 covers:
+  - 'fix(codex): observe interrupted helpers beyond the acknowledgement window'
   - 'fix(codex): finish stopped helpers when only the child reports its exit'
 ---
 

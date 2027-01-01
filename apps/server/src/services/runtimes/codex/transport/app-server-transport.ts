@@ -1004,9 +1004,9 @@ export class AppServerCodexTransport implements CodexTransport {
 
   private async interruptHelper(task: BackgroundTask): Promise<boolean> {
     const process = this.liveProcess(task.processKey);
-    const lifetime = this.background.helperLifetime(task);
-    if (!process || !lifetime) return false;
-    return interruptHelperTurn(process.client, task.taskId, this.stopAckMs, lifetime, () =>
+    const watch = () => this.background.watchHelperStop(task);
+    if (!process) return false;
+    return interruptHelperTurn(process.client, task.taskId, this.stopAckMs, watch, () =>
       this.completeBackground(task, helperCompletion(task, false, false))
     );
   }

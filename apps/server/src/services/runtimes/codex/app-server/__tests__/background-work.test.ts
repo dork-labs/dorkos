@@ -285,12 +285,14 @@ describe('stops and lost processes', () => {
     const first = task({ kind: 'agent', taskId: 'worker' });
     work.track([first]);
     work.markStopping(first.taskId);
-    const lifetime = work.helperLifetime(first);
+    const initial = work.watchHelperStop(first);
+    const lifetime = work.watchHelperStop(first);
+    expect(initial?.aborted).toBe(true);
     expect(lifetime?.aborted).toBe(false);
     work.finish(first.taskId);
     work.track([{ ...first }]);
     expect(lifetime?.aborted).toBe(true);
-    expect(work.helperLifetime(first)).toBeUndefined();
+    expect(work.watchHelperStop(first)).toBeUndefined();
     work.markTerminated(first);
     work.processGone('p1');
     vi.advanceTimersByTime(WAKE_COALESCE_MS);

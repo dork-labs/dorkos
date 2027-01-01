@@ -284,11 +284,13 @@ export class CodexBackgroundWork {
     return undefined;
   }
 
-  /** Limit an interrupt listener to the lifetime of this exact helper. */
-  helperLifetime(task: BackgroundTask): AbortSignal | undefined {
+  /** Keep one interrupt listener per helper until a retry, finish or disconnect. */
+  watchHelperStop(task: BackgroundTask): AbortSignal | undefined {
     const tracked = this.tasks.get(task.taskId);
     if (task.kind !== 'agent' || tracked?.task !== task) return;
-    return (tracked.interrupt ??= new AbortController()).signal;
+    tracked.interrupt?.abort();
+    tracked.interrupt = new AbortController();
+    return tracked.interrupt.signal;
   }
 
   /**

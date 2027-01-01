@@ -92,7 +92,9 @@ export async function stopSessionBackground(
   const helpers = tasks.filter((task) => task.kind === 'agent');
   const [leftovers, ...interrupted] = await Promise.allSettled([
     ways.commands(commands, (task) => background.markTerminated(task)),
-    ...helpers.map((task) => ways.helper(task)),
+    ...helpers.map(async (task) => {
+      if (await ways.helper(task)) background.markTerminated(task);
+    }),
   ]);
   // A helper whose turn had already ended answers false: nothing of it runs.
   const helpersDone = interrupted.every((result) => result.status === 'fulfilled');
@@ -113,15 +115,16 @@ export async function interruptHelperTurn(
   client: Pick<CodexJsonRpcClient, 'request' | 'subscribeThread'>,
   threadId: string,
   timeoutMs: number,
-  lifetime: AbortSignal,
+  watch: () => AbortSignal | undefined,
   onInterrupted: () => void
 ): Promise<boolean> {
   const read = await client.request('thread/read', { threadId, includeTurns: true }, { timeoutMs });
   if (read.thread.id !== threadId) throw new Error('Codex returned a different helper thread.');
   const running = read.thread.turns?.find((turn) => turn.status === 'inProgress');
-  if (!running || lifetime.aborted) return false;
+  if (!running) return false;
+  const until = watch();
+  if (!until) return false;
   const turnId = running.id;
-  const until = AbortSignal.any([lifetime, AbortSignal.timeout(timeoutMs)]);
   const unsubscribe = client.subscribeThread(threadId, {
     notification(message) {
       if (message.method !== 'turn/completed' || until.aborted) return;
@@ -138,17 +141,14 @@ export async function interruptHelperTurn(
     closed: close,
   });
   function close() {
-    until.removeEventListener('abort', close);
+    until?.removeEventListener('abort', close);
     unsubscribe();
   }
   until.addEventListener('abort', close, { once: true });
-  try {
-    await client.request('turn/interrupt', { threadId, turnId }, { timeoutMs });
-    return true;
-  } catch (error) {
-    close();
-    throw error;
-  }
+  // Even a timed-out request may have reached Codex. Only the task's lifetime
+  // bounds observation of the matching terminal event.
+  await client.request('turn/interrupt', { threadId, turnId }, { timeoutMs });
+  return true;
 }
 
 /**
