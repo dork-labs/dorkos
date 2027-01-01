@@ -235,3 +235,44 @@ it('counts every chat as renamed while the disk cannot be read, and keeps the or
     here.answered({ body: { kind: 'runless_rename', fromChatId: from, toChatId: to } });
   expect(sent).toEqual(['b!', 'c!']);
 });
+
+it('never says a mark of some chat’s is this one’s, and sends again once the home has it', () => {
+  const sent: RenameOwed[] = [];
+  let owed: (string | null)[] = ['run-gone'];
+  const here = marks(
+    () => owed,
+    [],
+    (rename) => void sent.push(rename)
+  );
+  const took = { body: { kind: 'runless_rename', fromChatId: 'a', toChatId: 'b' } };
+  expect(here.renamed('a', 'b')).toEqual({ from: 'a', to: 'b', outside: false });
+  here.answered(took);
+  expect(sent).toEqual([]);
+  // Held here all the same: it may be this chat's.
+  expect(here.owedFor('b')).toBe(true);
+  owed = [];
+  here.answered({ body: { kind: 'mark_raised' } });
+  expect(sent).toEqual([{ from: 'a', to: 'b', outside: false }]);
+  here.answered(took);
+  expect([sent.length, here.owedFor('b')]).toEqual([1, false]);
+});
+
+it('sends for a turn only what leads on from its own id, and for one no rename names all of it', () => {
+  const sent: string[] = [];
+  const here = marks(
+    () => [],
+    [],
+    ({ from, to }) => void sent.push(`${from}>${to}`),
+    () => [],
+    () => 'a'
+  );
+  for (const [from, to] of ['xy', 'ab'] as const) {
+    here.renamed(from!, to!);
+    here.answered({ body: { kind: 'runless_rename', fromChatId: from, toChatId: to } });
+  }
+  here.follow('a', false, 'a');
+  expect(sent.splice(0)).toEqual(['a>b']);
+  here.answered({ body: { kind: 'runless_rename', fromChatId: 'a', toChatId: 'b' } });
+  here.follow('a', false, 'later');
+  expect(sent).toEqual(['x>y', 'a>b']);
+});

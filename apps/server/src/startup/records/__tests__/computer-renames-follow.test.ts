@@ -35,6 +35,11 @@ let recordsHome: RecordsHome;
 const rename = (from: string, to: string) => chatRenameReporter(() => undefined)(from, to);
 const marked = (chat: string) => chatMarksKept(chat).outsider === true;
 const taken = () => both.homeIsHere();
+/** The computer restarts: it no longer knows which chat an earlier run ran in. */
+const restart = () => {
+  both.ranIn.clear();
+  both.bootComputer(NEXT_BOOT);
+};
 
 beforeEach(() => {
   test += 1;
@@ -83,7 +88,7 @@ afterEach(() => {
 
 it.each([
   ['the same boot', () => undefined],
-  ['a restart of the computer', () => both.bootComputer(NEXT_BOOT)],
+  ['a restart of the computer', () => restart()],
 ])('a mark raised while the rename waits reaches each new id, after %s', async (_when, then) => {
   rename(OLD, NEW);
   rename(NEW, LAST);
@@ -113,6 +118,25 @@ it('a mark raised when only the first rename was taken reaches the last id', asy
   both.readsOutsideWords(OLD);
   await taken();
   expect([marked(NEW), marked(LAST)]).toEqual([true, true]);
+});
+
+it('a key’s limit put on once the chat was back at its first id reaches the other one', async () => {
+  rename(OLD, NEW);
+  rename(NEW, OLD);
+  await taken();
+  keepChatMarks(OLD, {}, KEY);
+  both.marks.follow(OLD, false, OLD);
+  rename(OLD, NEW);
+  await taken();
+  expect(chatKeyLimit(NEW)).toEqual(KEY);
+});
+
+it('another chat’s mark left by an earlier boot marks no clean chat', async () => {
+  rename(OLD, NEW);
+  both.readsOutsideWords(LAST);
+  restart();
+  await taken();
+  expect([marked(OLD), marked(NEW)]).toEqual([false, false]);
 });
 
 it('leaves a clean chat clean, with nothing owed', async () => {
