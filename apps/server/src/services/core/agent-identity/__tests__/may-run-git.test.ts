@@ -185,6 +185,44 @@ describe('mayRunGitHere: the git kill switch', () => {
     });
   });
 
+  it('shows git status in a clone, a linked worktree and a repo holding a submodule', async () => {
+    registerTestHomes([path.join(scratch, 'agents', 'ana')]);
+    const origin = repoThatRunsItsOwnSettings(path.join(scratch, 'plain-origin'));
+    git(origin, 'config', '--unset', 'filter.mark.clean');
+    const clone = path.join(scratch, 'plain-clone');
+    git(scratch, 'clone', '-q', origin, clone);
+    const tree = path.join(scratch, 'plain-tree');
+    git(origin, 'worktree', 'add', '-q', '-b', 'side', tree);
+    const holder = path.join(scratch, 'plain-holder');
+    git(scratch, 'clone', '-q', origin, holder);
+    git(holder, '-c', 'protocol.file.allow=always', 'submodule', 'add', '-q', origin, 'sm');
+    commit(holder, 'submodule');
+    for (const [dir, branch] of [
+      [clone, 'main'],
+      [tree, 'side'],
+      [holder, 'main'],
+    ] as const) {
+      fs.writeFileSync(path.join(dir, 'a.txt'), 'changed\n');
+      expect(mayRunGitHere(dir), dir).toBe(true);
+      await expect(getGitStatus(dir), dir).resolves.toMatchObject({ branch, modified: 1 });
+    }
+  });
+
+  it('follows a git folder to the shared folder it names', async () => {
+    const home = repoThatRunsItsOwnSettings(path.join(scratch, 'agents', 'ivy'));
+    const project = repoThatRunsItsOwnSettings(path.join(scratch, 'sharing'));
+    git(project, 'config', '--unset', 'filter.mark.clean');
+    registerTestHomes([home]);
+    expect(mayRunGitHere(project)).toBe(true);
+    const commonDir = path.join(project, '.git', 'commondir');
+    fs.writeFileSync(commonDir, `${path.join(home, '.git')}\n`);
+    expect(mayRunGitHere(project)).toBe(false);
+    await expect(getGitStatus(project)).resolves.toEqual({ error: 'not_git_repo' });
+    fs.writeFileSync(commonDir, '../not-there\n');
+    expect(mayRunGitHere(project)).toBe(false);
+    expect(fs.existsSync(marker)).toBe(false);
+  });
+
   it('refuses a worktree whose git folder lives in an agent home', () => {
     const home = path.join(scratch, 'agents', 'bo');
     fs.mkdirSync(home, { recursive: true });
