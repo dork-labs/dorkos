@@ -4,24 +4,14 @@
  * A project plugin that appears during an OpenCode turn, on the pinned real
  * binary (DOR-4412, DOR-5258).
  *
- * The plugin writes a marker (its process id) from its module's top level and
- * keeps a heartbeat file fresh every 100 ms, so the marker says OpenCode
- * imported it and the heartbeat says that process is still running its code.
- * DorkOS's real runtime and real sidecar, a fake model on 127.0.0.1:
+ * 1. Hold the in-turn folder check until the plugin writes its PID. Its
+ *    heartbeat and child must stop before the next chat (DOR-5507).
+ * 2. Drop a plugin during a reply and require refusal on the next turn.
+ * 3. A first-event restart must precede the slow reply. It may prevent
+ *    import entirely. Only a written marker establishes a loaded plugin.
  *
- * 1. The plugin lands as the turn's prompt is sent, and the fake model waits
- *    until it has loaded, so its code is running during the turn. DorkOS's
- *    in-turn checks are kept from seeing it until then: they look within
- *    about a second and a half of the send, OpenCode imports it about half a
- *    second in, and a slow machine can swap the two (DOR-5507). Once the turn
- *    ends, the process running it must be gone before the next chat's prompt
- *    reaches the model, and its heartbeat must stop.
- * 2. The plugin lands while the model is answering, as a `git clone` in the
- *    turn would. The sidecar is restarted, the folder's next turn is refused,
- *    and the marker stays unwritten.
- * 3. The plugin is in place by the turn's first event, and the model is slow.
- *    The sidecar is restarted at that event: the plugin's process and its
- *    child are gone about a second later, long before the model would reply.
+ * Check immediate-recycle at the manager boundary. posix-sidecar-owner.test.ts
+ * separately measures production timing with a live, observed group member.
  *
  * Native calls cannot spend or reach the internet: a fake model on 127.0.0.1,
  * every other address sent to a proxy that does not answer, HOME and every
@@ -47,6 +37,7 @@ import {
 } from 'vitest';
 import type { OpencodeClient } from '@opencode-ai/sdk';
 import type { StreamEvent } from '@dorkos/shared/types';
+import { RUNTIME_ENV_PROFILES } from '../../shared/runtime-environment-catalog.js';
 import { PROJECT_PLUGINS_CODE } from '../messaging/project-plugin-guard.js';
 import {
   PLUGIN_RESTART_MESSAGE,
@@ -186,6 +177,7 @@ describe.skipIf(BINARY === null)(
     /** A chat id of this attempt's own, so a retry never reuses the last attempt's session. */
     const chat = (name: string) => `${name}-${path.basename(attempt)}`;
     const suite = new AbortController();
+    const immediateStops = new Map<number, Promise<unknown>>();
     let custody: ReturnType<typeof createPinnedManagerCustody> | undefined;
 
     beforeAll(async () => {
@@ -224,12 +216,10 @@ describe.skipIf(BINARY === null)(
       vi.stubEnv('XDG_DATA_HOME', path.join(root, 'data'));
       vi.stubEnv('XDG_CACHE_HOME', path.join(root, 'cache'));
       vi.stubEnv('XDG_STATE_HOME', path.join(root, 'state'));
+      for (const name of RUNTIME_ENV_PROFILES.OpenCode) vi.stubEnv(name, undefined);
       vi.stubEnv('OPENCODE_DISABLE_MODELS_FETCH', '1');
       vi.stubEnv('OPENCODE_DISABLE_AUTOUPDATE', '1');
       for (const [name, value] of Object.entries(OFFLINE_PROXY_ENV)) vi.stubEnv(name, value);
-      for (const name of ['OPENAI_API_KEY', 'ANTHROPIC_API_KEY', 'OPENROUTER_API_KEY']) {
-        vi.stubEnv(name, undefined);
-      }
       const dorkHome = path.join(root, 'dork');
       fs.writeFileSync(
         path.join(dorkHome, 'config.json'),
@@ -252,7 +242,21 @@ describe.skipIf(BINARY === null)(
       const { OpenCodeServerManager } = await import('../server-manager.js');
       const { OpenCodeRuntime } = await import('../opencode-runtime.js');
       custody = createPinnedManagerCustody(inject('openCodeCustody'), suite.signal);
-      const live = new OpenCodeServerManager({ custody: custody.port });
+      const { port } = custody;
+      const live = new OpenCodeServerManager({
+        custody: {
+          async start(request, signal) {
+            const child = await port.start(request, signal);
+            return {
+              ...child,
+              stopAndJoin(reason, deadline) {
+                if (reason === 'immediate-recycle') immediateStops.set(child.pid, child.exit);
+                return child.stopAndJoin(reason, deadline);
+              },
+            };
+          },
+        },
+      });
       manager = live;
       runtime = new OpenCodeRuntime({ provider: live });
       setPluginRestartActivity((entry) => lines.push(entry));
@@ -290,6 +294,7 @@ describe.skipIf(BINARY === null)(
     beforeEach(() => {
       attempt = fs.mkdtempSync(path.join(root, 'attempt-'));
       lines.length = 0;
+      immediateStops.clear();
     });
 
     afterEach(() => {
@@ -344,6 +349,11 @@ describe.skipIf(BINARY === null)(
       const importer = Number(fs.readFileSync(marker, 'utf8'));
       const spawned = Number(fs.readFileSync(`${marker}.child`, 'utf8'));
       expect(importer).toBeGreaterThan(0);
+      await expect(immediateStops.get(importer)).resolves.toEqual({
+        kind: 'exited',
+        code: null,
+        signal: 'SIGKILL',
+      });
       expect(spawned).toBeGreaterThan(0);
 
       // Another chat in a clean folder. When its prompt reaches the model, the
@@ -453,6 +463,11 @@ describe.skipIf(BINARY === null)(
       const importer = pid(marker);
       const spawned = pid(`${marker}.child`);
 
+      expect(immediateStops.size).toBe(1);
+      if (fs.existsSync(marker)) {
+        expect(immediateStops.has(importer)).toBe(true);
+        expect(spawned).toBeGreaterThan(0);
+      }
       const lastBeat = pid(beat);
       console.info('[DOR-5258 live]', {
         loaded: importer > 0,

@@ -31,7 +31,11 @@ export function createAnchorPolicy(options: {
   leave(result: 'never-started' | 'drained'): void;
 }): {
   authorize(): boolean;
-  stop(settings: { graceMs: number; deadline: number }): boolean;
+  stop(settings: {
+    graceMs: number;
+    deadline: number;
+    stopImmediately?: () => Promise<void>;
+  }): boolean;
 };
 export function observeLinuxIdentity(
   pid: number,
