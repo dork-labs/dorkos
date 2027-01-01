@@ -260,7 +260,7 @@ Beside the order: the gates G1 to G4 (one wire schema, table placement, conforma
 - **The capability registry is the one definition.** REST, MCP, the CLI and A2A are projections of it. One generic mount serves every capability's route; the hand registry shrinks to zero, except an allowlist for shapes a capability cannot express (uploads, raw files, streams).
 - **One error shape:** RFC 9457 problem+json, aligned with `packages/cloud-api`, sent only through `packages/http-kit`.
 - **One event contract:** a `DorkOsEvent` envelope with `seq` and replay on every stateful stream; duplicate streams removed; every `202` names the event that reports its outcome.
-- **Every operation is stable, preview or internal.** Before 1.0 there are no deprecation periods: a breaking change lands at once with every caller in the repo fixed and a changelog line. The computer-to-computer wire is the exception and negotiates ([the contract](#2-the-contract-between-the-two-sides)).
+- **Every operation is stable, preview or internal.** Before 1.0 there are no deprecation periods: a breaking change lands at once with every caller in the repo fixed and a changelog line. Six actions that outside programs use will be promised: once their check is built, breaking one needs the owner's yes (ADR `270101-232707`). The computer-to-computer wire is the exception and negotiates ([the contract](#2-the-contract-between-the-two-sides)).
 - **Every agent is addressable.** One "send to an agent" capability, projected to a REST route, `dorkos ask`, an MCP tool and A2A. Its target is the agent, named by its `dork:` reference or address, never a chat. An optional conversation key keeps a thread. The reply comes as a stream or later by id, with no fixed time limit. A program is its own kind of caller with its own level, and its words are marked as outside words. A server can run a single agent.
 - **One `dork:` reference for every thing**: ids for machines, addresses for people.
 
@@ -275,7 +275,7 @@ Beside the order: the gates G1 to G4 (one wire schema, table placement, conforma
 
 **Open:** the send spec's nine picks (its §22, such as whether A2A is on by default and what a caller with no identity gets once an owner exists). The spec's author proposed each; the operator confirms them.
 
-**Decided by.** ADRs `261123-170830` (the API is a projection), `261123-170831` (one error contract), `261123-170832` (stability, no deprecation periods), `261123-170833` (one event contract), `261124-150518` (send to an agent; it supersedes archived ADR 0175, so A2A is a projection and Relay is not the transport inside, and amends `261004-235818`, so an outside program's fixed level becomes its own level once the send is built), `261122-124821` (`dork:` references).
+**Decided by.** ADRs `261123-170830` (the API is a projection), `261123-170831` (one error contract), `261123-170832` (stability, no deprecation periods), `270101-232707` (amends it: six promised actions), `261123-170833` (one event contract), `261124-150518` (send to an agent; it supersedes archived ADR 0175, so A2A is a projection and Relay is not the transport inside, and amends `261004-235818`, so an outside program's fixed level becomes its own level once the send is built), `261122-124821` (`dork:` references).
 
 ## 8. Mini apps and the core test
 
