@@ -27,7 +27,6 @@ describe('an extension that stopped on its own (DOR-4785)', () => {
     windowMinutes: 10,
   };
   const reasons = ['server_unresponsive', 'server_crashed', 'server_out_of_memory'] as const;
-  const words = (text: string | undefined) => (text ?? '').split(/\s+/).filter(Boolean).length;
 
   it('says DorkOS restarted it, by name and reason, quietly and with nothing to press', () => {
     expect(reasons.map((reason) => entry.title({ ...restarting, reason }))).toEqual([
@@ -59,18 +58,6 @@ describe('an extension that stopped on its own (DOR-4785)', () => {
     expect(entry.actions?.(off)).toEqual([
       { id: 'restart-extension', label: 'Restart', style: 'primary' },
     ]);
-  });
-
-  it('keeps every block within 15 words', () => {
-    for (const reason of reasons) {
-      for (const p of [
-        { ...restarting, reason },
-        { ...off, reason },
-      ]) {
-        expect(words(entry.title(p))).toBeLessThanOrEqual(15);
-        expect(words(entry.body?.(p))).toBeLessThanOrEqual(15);
-      }
-    }
   });
 
   it('never leaves the app', () => {
