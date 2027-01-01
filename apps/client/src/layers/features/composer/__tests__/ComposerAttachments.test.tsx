@@ -175,6 +175,24 @@ describe('ComposerAttachments', () => {
     expect(screen.getByText('File too large (max 10 MB)')).toBeInTheDocument();
   });
 
+  it('keeps a failed chip inside the bar, and lets a phone read the whole reason', () => {
+    // No hover on a phone, so a cut-off reason could never be read there.
+    const error = 'The connection dropped before this file finished uploading';
+    render(
+      <ComposerAttachments
+        files={[createPendingFile({ status: 'error', error })]}
+        onRemove={vi.fn()}
+        onRetry={vi.fn()}
+      />
+    );
+
+    const reason = screen.getByText(error);
+    expect(reason).toHaveClass('max-md:line-clamp-4', 'md:truncate');
+    expect(reason).not.toHaveClass('truncate');
+    expect(reason.parentElement).toHaveClass('min-w-0');
+    expect(reason.parentElement?.parentElement).toHaveClass('max-w-full', 'min-w-0');
+  });
+
   it('falls back to plain words when a failure carried no message', () => {
     const files = [createPendingFile({ status: 'error' })];
 
