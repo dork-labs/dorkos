@@ -7,7 +7,7 @@ status: draft
 
 # Sign-in words
 
-**Status:** Draft. Planned, not built. Security and the designer read this spec on 2026-12-30, and their changes are in.
+**Status:** Part built. The command names (PR 1) shipped in 0.169.0. The app (PR 2) and the guides (PR 3) are not built. Security and the designer read this spec on 2026-12-30, and their changes are in.
 **What this is:** step 1 of [`one-account-one-app`](../one-account-one-app/02-specification.md). Every app screen, guide and command on the Mac side uses one set of names for sign-in things. The names come from §3 of that spec. If the two disagree, that spec wins.
 **Closes:** DOR-3333 (password prompts must say which password). Its wording changes from "DorkOS password" to "Computer password".
 
@@ -21,7 +21,7 @@ status: draft
 
 ## 2. What was found
 
-The words were read from the code at commit `816508546d` (version 0.168.0). A script matched each line to its file. A second pass by word search found more. The line-by-line list is [`inventory.md`](inventory.md), a working file. Where the inventory and this spec differ, this spec wins.
+The words were read from the code at commit `816508546d` (version 0.168.0). A script matched each line to its file. A second pass by word search found more. The line-by-line list is [`inventory.md`](inventory.md), a working file. Where the inventory and this spec differ, this spec wins. The top of the inventory names the rows this spec replaced.
 
 | Area                               | Lines to change or check |
 | ---------------------------------- | ------------------------ |
@@ -100,6 +100,7 @@ People may take "computer password" for the one that unlocks their Mac. One line
 - **Mac or computer** follows the computer that runs DorkOS, never the device in the person's hand. The app reads `platform` from its config: a value that starts with `darwin` says "Mac", anything else "computer". The existing `localDeviceNoun()` looks at the device in hand, so it is the wrong helper for this.
 - **This or your** follows where the person is. "This Mac" shows only when the person is at that computer. On a phone or another laptop the same line says "your Mac": "Sign out of your Mac". PR 2 uses only what the app already knows to tell the two apart. If the app can't tell for sure, the line always says "your Mac". Show "this Mac" only when the config's `isLocalCaller` is exactly `true`. Don't use `useLocalCaller()` for this: it answers yes when it doesn't know.
 - Before sign-in the platform isn't known. Those screens say "your computer".
+- On your DorkOS on the web, the lines that stay true there say "your DorkOS". It isn't a computer of the person's.
 - "The computer DorkOS runs on" becomes "your computer": "Change this at your computer."
 - Server messages never say "Mac". Their text is printed into generated API files, which must come out the same on every platform. They can reach any device, so they say "your computer". The one exception is a refusal that someone other than the owner can see. It says "this computer" (§4.1, rule 5), because "your" would be untrue for them.
 - A command's own messages say "this computer". A command runs at that computer, so "this" is always true there. The line in §4.2 keeps its words.
@@ -127,7 +128,7 @@ The command palette keeps "remote access", "tunnel", "login" and "password" as s
 | --- | ----------------------------------- | -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 1   | "Login & security" tab              | **Security**                                                                     | It holds the password, the extra check, devices and keys. The name stays true on the web, where there is no computer password. "Your devices" stays free for the screen step 2 builds                                                                                                                                                                                     |
 | 2   | "Remote access" tab                 | **Reach your computer**                                                          | The tab also holds the switch for the person's own network, so "from anywhere" would be untrue. The same tab opens on a phone, where "this computer" reads as the phone. "Your" is true everywhere, and one fixed label works on every platform. Inside it, the heading for the internet part is "Reach this Mac from anywhere", or "your Mac" from another device (§4.3) |
-| 3   | "Sign out" of the Mac's own session | **Sign out of this Mac**, or **Sign out of your Mac** from another device (§4.3) | It names what is being left, so nobody takes it for the DorkOS account. On your DorkOS on the web the same row does sign out of the account, so there it stays "Sign out"                                                                                                                                                                                                 |
+| 3   | "Sign out" of the Mac's own session | **Sign out of this Mac**, or **Sign out of your Mac** from another device (§4.3) | It names what is being left, so nobody takes it for the DorkOS account. On your DorkOS on the web the same row does sign out of the account, so there it stays "Sign out". The Security tab says it in two parts, to fit a phone: the label "Signed in to this Mac" and the button "Sign out", whose spoken name is still "Sign out of this Mac"                          |
 | 4   | The Mac's name before sign-in       | **No name in this step:** "Open DorkOS on your computer"                         | Showing a name there would send something new, which is not a words change. Step 2 of the programme decides what shows there: the network switch names the computer, and a server's own address says "this computer"                                                                                                                                                      |
 
 Two follow from these:
@@ -241,7 +242,7 @@ They land in this order. No file is in two of them, but for one line in each of 
 - **Who reads it:** the designer, for every changed screen at 390 and desktop width, in light and dark, with the Security tab opened from a phone. The Security check that runs on every PR covers the rest.
 - **If it is too big to review,** cut it into a stack of two: password and devices first, then account, reaching the Mac and keys. They share files, so never side by side.
 - **Files step 2 will redesign:** `NetworkSignInScreen`, `NetworkSignInRequests`, `OwnerFactorsSection` and `SignedInDevicesSection`. Change only their words.
-- **Done when:** the §8 search finds only lines on the "stays" list in the PR body; "Sign in to DorkOS" appears only where it means the account; the designer has seen each changed screen, as listed under "Who reads it"; no route, id, key or problem code moved.
+- **Done when:** the §8 search finds only the kinds of line the "stays" list in the PR body names, such as comments, code names and logs; "Sign in to DorkOS" appears only where it means the account; the designer has seen each changed screen, as listed under "Who reads it"; no route, id, key or problem code moved.
 
 ### PR 3. Guides and site pages
 
@@ -262,15 +263,15 @@ The last pass found 33 lines the first one missed. PR 2 starts by searching agai
 
 Run each with `git grep -niE '<terms>' -- <folders>`, leaving out tests, the frozen folders and `{@link`. The terms use no `\b`, which `git grep -E` does not read on a Mac.
 
-| Set          | Terms                                                                                                                                                                               |
-| ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Password     | `DorkOS password\|owner account\|owner login\|your password\|has no password\|login is\|(needs\|requires?\|turn on\|enable) (a )?login\|local login\|login & security`              |
-| Place        | `the computer (DorkOS\|it) runs on\|(computer\|machine) running DorkOS\|signed-in device\|sign-in request\|sign(ed)? in to DorkOS\|this machine`                                    |
-| Account      | `(un\|re-?)?link(ed\|ing)? (this\|that\|your\|my\|a\|the\|to\|it\|again\|account\|code\|request\|computer)\|(is\|isn.t\|not\|already\|no longer\|was) (un)?linked\|linked computer` |
-| The web copy | `(your\|its\|this\|that\|another) hub\|DorkOS in the cloud\|Publish account\|(this\|that\|DorkOS) (instance\|installation)`                                                         |
-| Reach        | `remote access\|tunnel\|exposing DorkOS\|exposes DorkOS\|managed access`                                                                                                            |
-| Keys         | `API keys?\|MCP token\|local token\|(your\|the\|no\|make\|save\|this) programs?`                                                                                                    |
-| Commands     | `dorkos (auth\|cloud)\|auth (enable\|reset-password)\|cloud (login\|logout\|link\|status)\|['"](auth\|cloud)['"],`                                                                  |
+| Set          | Terms                                                                                                                                                                                                                                                                        |
+| ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Password     | `DorkOS password\|owner account\|owner login\|your password\|has no password\|login is\|(needs\|requires?\|turn on\|enable) (a )?login\|local login\|login & security`                                                                                                       |
+| Place        | `the computer (DorkOS\|it) runs on\|(computer\|machine) running DorkOS\|signed-in device\|sign-in request\|sign(ed)? in to DorkOS\|this machine`                                                                                                                             |
+| Account      | `(un\|re-?)?link(ed\|ing)? (this\|that\|your\|my\|a\|the\|to\|it\|again\|account\|code\|request\|computer)\|(is\|isn.{1,3}t\|not\|already\|no longer\|was) (un)?linked\|linked computer\|linked\. send\|link (dorkos credits\|usage data)\|when you linked\|unlink and stop` |
+| The web copy | `(your\|its\|this\|that\|another) hub\|DorkOS in the cloud\|Publish account\|(this\|that\|DorkOS) (instance\|installation)`                                                                                                                                                  |
+| Reach        | `remote access\|tunnel\|exposing DorkOS\|exposes DorkOS\|managed access`                                                                                                                                                                                                     |
+| Keys         | `API keys?\|MCP token\|local token\|(your\|the\|no\|make\|save\|this) programs?`                                                                                                                                                                                             |
+| Commands     | `dorkos (auth\|cloud)\|auth (enable\|reset-password)\|cloud (login\|logout\|link\|status)\|['"](auth\|cloud)['"],`                                                                                                                                                           |
 
 In the table `\|` stands for a plain `|`.
 
@@ -288,7 +289,7 @@ Two kinds of line hide from any word search:
 - No change to what the computer password protects, or when it is asked for.
 - No rename of code, config or routes.
 - No privacy, terms or pricing pages. Their owners change those.
-- No capability titles or descriptions. Agents and the API reference read them, and no app screen was found that prints them. PR 2 lists any it finds on a screen.
+- No capability titles or descriptions. Agents and the API reference read them. Some titles do reach a screen: the Permissions page and approval cards print them. PR 2 lists the ones it finds and leaves them as they are. A later PR changes them, once the designer and Security have read the new ones.
 
 ## 10. Questions, all answered
 

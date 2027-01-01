@@ -2,6 +2,16 @@
 
 Working file. Where it and the spec differ, the spec wins. Read from code at dorkos `816508546d` (version 0.168.0). Nothing was run or changed.
 
+**Rows the spec replaced.** Don't build these as written:
+
+- "Login & security" becomes "Security", not "Your devices" (spec §5). So a path reads "Settings → Security", and keys are in "Settings → Security → Programs".
+- "Remote access", as the tab's name, becomes "Reach your computer" (spec §5).
+- The section for keys stays "Programs". Only the secret is called a key (spec §4.5).
+- "An app on this computer" in History becomes "This computer's key" (spec §4.1).
+- A server message never says "Mac" (spec §4.3).
+- "This computer already has a password" becomes "This computer already has an owner" (spec §6.2).
+- `dorkos computer password` with nothing after it prints help. The commands are `set` and `reset` (spec §6.2).
+
 **In short**
 
 - 619 strings to change or check: 586 in tables 2.1 to 2.7, 33 more in 2.11. About 719 more lines in docs and guides use the words, many with other meanings.

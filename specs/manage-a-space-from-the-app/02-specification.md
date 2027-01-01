@@ -19,7 +19,7 @@ status: draft
 1. An owner or admin runs a space from the app: invites, settings, rules, reports and roles.
 2. A member does their own things there too: delete a message, leave, download their data.
 3. Each action that needs more than the ordinary connection asks the person first, at that moment.
-4. This spec builds a person's own buttons. What agents may do in a space is set by their own permissions, in its own plan.
+4. This spec builds a person's own buttons. What agents may do in a space is set by their own permissions, in its own plan (DOR-5828).
 5. When this step is done, only sign-in, account and server admin pages are left on the web (§4.4).
 
 ## 2. What exists
@@ -473,7 +473,7 @@ Step 7.5 of the programme needs this list to be true. It serves the same screens
 ## 11. Not in this spec
 
 - The design of T4 and T4b (the team spaces spec).
-- What agents may do in a space. That has its own plan.
+- What agents may do in a space. That has its own plan (DOR-5828).
 - An agent deleting its own message. That would use the agent's own credential.
 - Sharing the busiest screens (step 7.1), a second way to reach a space (7.3), the spaces-only build (7.4 and 7.5) and deleting the pages (7.6).
 - Any host power in the app, or a host key on a person's computer.
