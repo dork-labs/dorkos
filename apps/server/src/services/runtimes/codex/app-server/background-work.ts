@@ -9,8 +9,8 @@
  * `turn/completed` arrives, `thread/backgroundTerminals/list` names it, and
  * when it ends an `item/completed` arrives under the OLD turn's id with its
  * exit code and output. Codex itself starts no turn: the model hears about it
- * only if someone opens one. A helper agent (`subAgentActivity`) that
- * outlives its turn ends the same way.
+ * only if someone opens one. A helper agent normally ends via `subAgentActivity`.
+ * On Stop, Codex can report only the helper's own interrupted turn.
  *
  * ## What DorkOS does with it
  *
@@ -50,6 +50,7 @@
  *
  * @module services/runtimes/codex/app-server/background-work
  */
+import { helperCompletion } from './background-wake.js';
 import { SESSIONS } from '../../../../config/constants.js';
 import { logger } from '../../../../lib/logger.js';
 import { markFinishedCommand } from '../tool-turn/outside-text-reads.js';
@@ -181,6 +182,7 @@ export interface CodexBackgroundWorkOptions {
 }
 
 interface TrackedTask {
+  interrupt?: AbortController;
   readonly task: BackgroundTask;
   /** Set when a person or the ceiling asked it to stop: it never wakes. */
   stopping: 'person' | 'ceiling' | undefined;
@@ -273,22 +275,20 @@ export class CodexBackgroundWork {
       if (item.kind !== 'completed' && item.kind !== 'interrupted') return undefined;
       const tracked = this.tasks.get(String(item.agentThreadId));
       if (!tracked) return undefined;
-      const status = item.kind === 'completed' && !tracked.stopping ? 'completed' : 'stopped';
+      const completed = item.kind === 'completed' && !tracked.stopping;
       return {
         task: tracked.task,
-        completion: {
-          taskId: tracked.task.taskId,
-          kind: 'agent',
-          label: tracked.task.label,
-          status,
-          summary:
-            status === 'completed' ? 'The helper agent finished.' : 'The helper agent was stopped.',
-          wakes: wakes(tracked),
-          ...(tracked.task.context !== undefined ? { context: tracked.task.context } : {}),
-        },
+        completion: helperCompletion(tracked.task, completed, wakes(tracked)),
       };
     }
     return undefined;
+  }
+
+  /** Limit an interrupt listener to the lifetime of this exact helper. */
+  helperLifetime(task: BackgroundTask): AbortSignal | undefined {
+    const tracked = this.tasks.get(task.taskId);
+    if (task.kind !== 'agent' || tracked?.task !== task) return;
+    return (tracked.interrupt ??= new AbortController()).signal;
   }
 
   /**
@@ -300,6 +300,7 @@ export class CodexBackgroundWork {
     const tracked = this.tasks.get(taskId);
     if (!tracked) return;
     clearTimeout(tracked.ceiling);
+    tracked.interrupt?.abort();
     this.tasks.delete(taskId);
   }
 
@@ -388,11 +389,11 @@ export class CodexBackgroundWork {
    * Note that Codex confirmed it terminated a task, so losing its process
    * reports it stopped rather than lost.
    *
-   * @param taskId - The task.
+   * @param task - The original task, even if its id has since been reused.
    */
-  markTerminated(taskId: string): void {
-    const tracked = this.tasks.get(taskId);
-    if (tracked) tracked.terminated = true;
+  markTerminated(task: BackgroundTask): void {
+    const tracked = this.tasks.get(task.taskId);
+    if (tracked?.task === task) tracked.terminated = true;
   }
 
   /** Every tracked task, for liveness: helpers have no terminal Codex lists. */
@@ -466,9 +467,8 @@ export class CodexBackgroundWork {
 
   /** Stop every timer (shutdown). */
   dispose(): void {
-    for (const tracked of this.tasks.values()) clearTimeout(tracked.ceiling);
+    for (const id of this.tasks.keys()) this.finish(id);
     for (const pending of this.pending.values()) clearTimeout(pending.timer);
-    this.tasks.clear();
     this.pending.clear();
   }
 
@@ -544,14 +544,14 @@ export class CodexBackgroundWork {
               sessionId,
               err: String(result.reason),
             });
-            this.finish(id);
+            if (this.tasks.get(id) === due[i]) this.finish(id);
             this.pendingFor(sessionId).notices.push(BACKGROUND_CEILING_FAILED_COPY);
             jobs += 1;
             mayRemain = true;
             return;
           }
           // `stopped: false`: it had just ended, and its result is on its way.
-          if (result.value.stopped) this.markTerminated(id);
+          if (result.value.stopped) this.markTerminated(due[i]!.task);
           if (result.value.stopped || result.value.mayRemain) jobs += 1;
           mayRemain ||= result.value.mayRemain;
         });

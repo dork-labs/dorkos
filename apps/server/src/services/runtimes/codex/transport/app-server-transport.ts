@@ -51,6 +51,7 @@ import {
   endChatBackground,
   endChatsIn,
   interruptHelperTurn,
+  stopOneBackgroundTask,
   stopSessionBackground,
 } from './stop-background-work.js';
 import {
@@ -63,6 +64,7 @@ import {
   type LoadedThread,
   type ThreadLoadInput,
 } from '../app-server/thread-loader.js';
+import { helperCompletion } from '../app-server/background-wake.js';
 import { ThreadChannel, turnIdOf, type TurnSink } from '../app-server/thread-channel.js';
 import { AppServerTurnMapper } from '../app-server/notification-mapper.js';
 import { ProcessRateLimits } from '../app-server/rate-limits.js';
@@ -299,7 +301,7 @@ export class AppServerCodexTransport implements CodexTransport {
     this.heavyAsks = new CodexHeavyAsks(options.loadGate);
     this.background = new CodexBackgroundWork({
       onWake: (wake) => this.wakeListener?.(wake) ?? false,
-      terminate: (task) => this.terminateForCeiling(task),
+      terminate: (task) => this.stopTrackedTask(task),
       onGateChange: (sessionId) => {
         for (const listener of this.gateListeners) {
           try {
@@ -982,64 +984,31 @@ export class AppServerCodexTransport implements CodexTransport {
     );
   }
 
-  /**
-   * Stop one background task (spec §12): a command through
-   * `thread/backgroundTerminals/terminate`, a helper agent by interrupting
-   * its running turn. A stopped task is reported `stopped` and never wakes
-   * the chat. Unknown or already finished: `not-running`.
-   *
-   * @param sessionId - The session.
-   * @param taskId - The task (an item id, or a helper's thread id).
-   */
-  async stopTask(sessionId: string, taskId: string): Promise<InterruptReceipt> {
-    const task = this.background.taskOf(sessionId, taskId);
-    if (!task) return { outcome: 'not-running', reason: 'no-open-turn', runtime: 'codex' };
-    this.background.markStopping(taskId);
-    try {
-      const stopped =
-        task.kind === 'bash'
-          ? (await this.terminate(task, this.stopAckMs)).stopped
-          : await this.interruptHelper(task);
-      if (stopped) {
-        this.background.markTerminated(taskId);
-        return { outcome: 'acked', runtime: 'codex' };
-      }
-      // It ended on its own a moment before the stop: its result is on its
-      // way and is still shown (never as a wake: a person asked it to stop).
-      return { outcome: 'not-running', reason: 'no-open-turn', runtime: 'codex' };
-    } catch (err) {
-      if (isCodexRpcError(err, 'thread-not-found') || err instanceof CodexProcessExitedError) {
-        this.background.finish(taskId);
-        return { outcome: 'not-running', reason: 'no-open-turn', runtime: 'codex' };
-      }
-      logger.warn('[CodexAppServer] could not stop a background task', {
-        sessionId,
-        err: String(err),
-      });
-      return { outcome: 'failed', reason: 'delivery-failed', runtime: 'codex' };
-    }
+  /** Stop the exact tracked task. Its eventual completion never starts a model turn. */
+  stopTask(sessionId: string, taskId: string): Promise<InterruptReceipt> {
+    return stopOneBackgroundTask(this.background, sessionId, taskId, (task) =>
+      this.stopTrackedTask(task)
+    );
   }
 
-  /**
-   * `terminate` one background command, then end what it started that
-   * outlived that (`command-tree.ts`): whether Codex stopped it, and whether
-   * something it started may still run.
-   */
-  private async terminate(task: BackgroundTask, timeoutMs: number): Promise<CeilingStop> {
+  /** Stop a helper or terminate a command and its surviving descendants. */
+  private async stopTrackedTask(task: BackgroundTask): Promise<CeilingStop> {
+    if (task.kind === 'agent')
+      return { stopped: await this.interruptHelper(task), mayRemain: false };
     const process = this.liveProcess(task.processKey);
     if (!process || task.processId === undefined) return { stopped: false, mayRemain: true };
     const command = { threadId: task.threadId, processId: task.processId };
-    const { terminated, leftovers } = await stopCommands(process, [command], timeoutMs);
+    const { terminated, leftovers } = await stopCommands(process, [command], this.stopAckMs);
     return { stopped: terminated[0]!, mayRemain: leftovers === 'may-remain' };
   }
 
-  /**
-   * Interrupt a helper agent's running turn: read its thread for the turn in
-   * progress, then `turn/interrupt` it (allowed for a parent-owned helper).
-   */
   private async interruptHelper(task: BackgroundTask): Promise<boolean> {
     const process = this.liveProcess(task.processKey);
-    return process ? interruptHelperTurn(process.client, task.taskId, this.stopAckMs) : false;
+    const lifetime = this.background.helperLifetime(task);
+    if (!process || !lifetime) return false;
+    return interruptHelperTurn(process.client, task.taskId, this.stopAckMs, lifetime, () =>
+      this.completeBackground(task, helperCompletion(task, false, false))
+    );
   }
 
   /** @inheritdoc Every background task the chat holds (DOR-3844, `stop-background-work.ts`). */
@@ -1048,13 +1017,6 @@ export class AppServerCodexTransport implements CodexTransport {
       commands: (tasks, onStopped) => stopTasks(tasks, this.hostOf, this.stopAckMs, onStopped),
       helper: (task) => this.interruptHelper(task),
     });
-  }
-
-  /** The ceiling's stop; `stopped` is false when it had just ended. */
-  private async terminateForCeiling(task: BackgroundTask): Promise<CeilingStop> {
-    return task.kind === 'bash'
-      ? await this.terminate(task, this.stopAckMs)
-      : { stopped: await this.interruptHelper(task), mayRemain: false };
   }
 
   private liveProcess(processKey: string): CodexAppServerProcess | undefined {
@@ -1103,16 +1065,19 @@ export class AppServerCodexTransport implements CodexTransport {
    */
   private onLate(notification: ServerNotification): void {
     const done = this.background.completionOf(notification);
-    if (!done) return;
-    this.background.finish(done.task.taskId);
-    const open = this.openBySession.get(done.task.sessionId);
-    // Only a model turn reads what finished; a summary does not, so work that
-    // ends during one is queued for the wake that follows it.
+    if (done) this.completeBackground(done.task, done.completion);
+  }
+
+  private completeBackground(task: BackgroundTask, completion: BackgroundCompletion): void {
+    if (this.background.taskOf(task.sessionId, task.taskId) !== task) return;
+    this.background.finish(task.taskId);
+    const open = this.openBySession.get(task.sessionId);
+    // A compaction cannot consume completions. Queue them for the following wake.
     if (open && !open.compaction && !open.sawTerminal && !open.abandoned) {
-      open.deliver([backgroundDoneEvent(done.completion)]);
+      open.deliver([backgroundDoneEvent(completion)]);
       return;
     }
-    this.background.queue(done.task.sessionId, done.completion);
+    this.background.queue(task.sessionId, completion);
   }
 
   /**
