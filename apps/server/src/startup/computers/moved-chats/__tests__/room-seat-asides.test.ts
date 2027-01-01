@@ -175,6 +175,12 @@ describe('a side turn that can’t run where the agent is', () => {
       end: async (room: Room) =>
         void home.db.$client.prepare('update rooms set archived = 1 where id = ?').run(room.id),
     },
+    {
+      what: 'the seat getting another chat',
+      end: async (room: Room) =>
+        void rooms.store.rebindRoomSession(room.id, rooms.ana, 'chat-given-by-hand'),
+    },
+    { what: 'the agent going back', end: async () => void home.place(home.garage) },
   ])('runs nothing and moves nothing after $what while the seat was moving', async ({ end }) => {
     const { room } = await leftBehind();
     home.dials.onRead = async () => void (await end(room));
@@ -182,6 +188,24 @@ describe('a side turn that can’t run where the agent is', () => {
     await hops();
     expect(home.sent).toHaveLength(1);
     expect(home.moves()).toHaveLength(0);
+  });
+
+  it('tells a hand-off it was stopped after a Stop while the seat was moving', async () => {
+    const { room } = await leftBehind();
+    home.dials.onRead = () => rooms.service.haltRoom(room.id, rooms.viewer).then(() => undefined);
+    const id = await handOff(room);
+    await rooms.service.handoffs.idle();
+    expect(home.sent).toHaveLength(1);
+    expect(home.moves()).toHaveLength(0);
+    expect(statusOf(id)).toMatchObject({ reason: 'somebody stopped it.' });
+  });
+
+  it('starts no run while the agent is still moving', async () => {
+    const { room, old } = await leftBehind();
+    home.beginMove(home.rented, home.garage);
+    await welcomeBack(room);
+    expect(home.db.$client.prepare('select status from turn_runs').all()).toHaveLength(1);
+    expect(rooms.seat(room)).toBe(old);
   });
 
   it('ends a hand-off with no turn when the seat can’t be moved', async () => {

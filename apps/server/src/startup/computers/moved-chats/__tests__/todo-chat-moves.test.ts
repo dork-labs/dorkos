@@ -31,6 +31,8 @@ let chats: DirectChats;
 let cards: string[];
 /** Whether the run record saves a to-do's wake. */
 let wakes: boolean;
+/** Called once a to-do's seat was read, before its turn is saved. */
+let onSeatRead: () => void;
 let turns: TodoTurns;
 let todos: TodoService;
 
@@ -71,6 +73,7 @@ beforeEach(() => {
   });
   cards = [];
   wakes = true;
+  onSeatRead = () => undefined;
   const { readTodo, turnLive, limits } = runnerSeams(home.db);
   turns = new TodoTurns({
     db: home.db,
@@ -85,7 +88,11 @@ beforeEach(() => {
       }),
       directChats: {
         chatFor: (agentPath, name) => chats.ensureForAgent(agentPath, name),
-        seatFor: (chat, agentId) => chats.turnSeat(chat, agentId),
+        seatFor: async (chat, agentId) => {
+          const seat = await chats.turnSeat(chat, agentId);
+          onSeatRead();
+          return seat;
+        },
         postCardOnce: (roomId, todoId) => void cards.push(`${roomId} ${todoId}`),
         agentLevel: async () => AGENT_LEVEL,
       },
@@ -178,6 +185,34 @@ describe('a person’s to-do once their agent moved', () => {
     await settleUntil(() => home.sent.length === 2, 'the to-do to run there');
     // The first try starts nothing; the next pass finds the agent back.
     expect(home.sent[1]!.request.sessionId).toBe(old);
+    expect(home.moves()).toHaveLength(0);
+  });
+
+  it('is settled again when the agent moves right after its chat was read', async () => {
+    home.place(home.garage);
+    const { sessionId: old } = direct();
+    await give('Sweep the shed');
+    await settleUntil(() => home.sent.length === 1, 'the first to-do to run');
+    await hops();
+    onSeatRead = () => void home.place(home.rented);
+    await give();
+    await settleUntil(() => home.sent.length === 2, 'the to-do to run there');
+    expect(direct().sessionId).not.toBe(old);
+    expect(home.sent[1]!.request.sessionId).toBe(direct().sessionId);
+    expect(home.moves()).toHaveLength(1);
+  });
+
+  it('starts nothing in a chat the seat no longer has', async () => {
+    await leftBehind();
+    const { roomId } = direct();
+    onSeatRead = () => {
+      onSeatRead = () => undefined;
+      rooms.store.rebindRoomSession(roomId, rooms.ana, 'chat-given-by-hand');
+    };
+    const id = await give();
+    await settleUntil(() => home.sent.length === 2, 'the to-do to run');
+    expect(home.sent[1]!.request.sessionId).toBe('chat-given-by-hand');
+    expect(turns.lastSessionOf(id)).toBe('chat-given-by-hand');
     expect(home.moves()).toHaveLength(0);
   });
 

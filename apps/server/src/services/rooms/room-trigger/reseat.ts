@@ -413,7 +413,6 @@ export async function reseatByHand(
       `${agent.displayName} can't switch accounts right now. Try again after its next answer.`
     );
   };
-  refuseMoved();
   let move: Awaited<ReturnType<RoomSeatMover['byHand']>> = null;
   try {
     if (mover !== null) {
