@@ -5,7 +5,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createTestDb } from '@dorkos/test-utils/db';
 import { FakeAgentRuntime } from '@dorkos/test-utils';
-import type { AgentRuntime, MessageOpts } from '@dorkos/shared/agent-runtime';
+import type { AgentRuntime } from '@dorkos/shared/agent-runtime';
 import type { StreamEvent } from '@dorkos/shared/types';
 
 import {
@@ -46,7 +46,11 @@ const turn = (hold?: Promise<void>) =>
     yield { type: 'done', data: {} } as StreamEvent;
   };
 
-const send = (content: string, sender: Partial<MessageOpts>, disposition?: 'steer' | 'stage') =>
+const send = (
+  content: string,
+  sender: Partial<Parameters<typeof dispatchMessage>[0]>,
+  disposition?: 'steer' | 'stage'
+) =>
   dispatchMessage({
     origin: { kind: 'interactive' },
     sessionId: session,
@@ -179,5 +183,20 @@ describe('a message’s words, by who sent it', () => {
     adoptQueuedMessages({ sessionId: session, projector, runtime });
     expect(await asTyped('waits')).toBe(typed);
     expect(queue.list(session)).toEqual([]);
+  });
+
+  it.each([
+    ['interactive', undefined],
+    ['extension-message', 'outside'],
+  ] as const)('sent as %s, keeps who wrote it past a restart', async (kind, wordsFrom) => {
+    await send('running', OWNER);
+    await send('waits', { ...(wordsFrom ? { wordsFrom } : {}), origin: { kind } });
+    resetMessageDispatcher();
+    release();
+    await vi.waitFor(() => expect(fake.isTurnOpen(session)).toBe(false));
+    adoptQueuedMessages({ sessionId: session, projector: getOrCreateProjector(session), runtime });
+    await asTyped('waits');
+    const sent = fake.sendMessage.mock.calls.find((call) => call[1] === 'waits');
+    expect(sent?.[2]?.wordsFrom).toBe(wordsFrom);
   });
 });

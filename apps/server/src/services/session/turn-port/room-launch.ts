@@ -212,6 +212,7 @@ export async function launchRoomTurn(
       ? { additionalDirectories: request.additionalDirectories }
       : {}),
     ...(request.carriedMarks ? { carriedMarks: request.carriedMarks } : {}),
+    ...(request.wordsFrom ? { wordsFrom: request.wordsFrom } : {}),
     // Set when a restart cut the turn: its chat's bound is read again as it starts.
     ...(request.continuationHold ? { continuationHold: true as const } : {}),
     ...(request.continues ? { continues: true as const } : {}),

@@ -15,6 +15,7 @@ import { isOwnRoomReplyPost } from './own-room-reply.js';
 import { olderSeatReaderFrom, savedOriginForEntries, type PostOriginDeps } from './post-origins.js';
 import {
   answersOutsideWords,
+  answersSomeoneElse,
   entriesHoldOutsideWords,
   isEntryAuthorExternal,
   strangerMarkForEntries,
@@ -65,7 +66,7 @@ export interface ShownMarkDeps {
  *
  * @param deps - See {@link ShownMarkDeps}.
  */
-function ownerOf(deps: ShownMarkDeps): (authorId: string) => boolean {
+function ownerOf(deps: Pick<ShownMarkDeps, 'isOwnerAuthor'>): (authorId: string) => boolean {
   return deps.isOwnerAuthor;
 }
 
@@ -160,6 +161,26 @@ export function marksForShown(
       ? { outsideWords: true as const }
       : {}),
   };
+}
+
+/**
+ * Whose words a room turn answers, as the spread a `RoomTurnRequest` takes: `outside` when someone
+ * who is neither the owner nor one of our agents wrote any of them (`answersSomeoneElse`).
+ *
+ * @param deps - The room's authors and the owner predicate.
+ * @param roomId - The room the turn runs in.
+ * @param answered - Every message the turn answers.
+ * @param inSpaceRoom - Whether the turn is in a local copy of a space's channel.
+ */
+export function wordsFromFor(
+  deps: Pick<ShownMarkDeps, 'authors' | 'isOwnerAuthor'>,
+  roomId: string,
+  answered: readonly AnsweredEntry[],
+  inSpaceRoom: boolean
+): { wordsFrom?: 'outside' } {
+  return answersSomeoneElse(deps.authors, answered, ownerOf(deps), inSpaceRoom, roomId)
+    ? { wordsFrom: 'outside' }
+    : {};
 }
 
 /**

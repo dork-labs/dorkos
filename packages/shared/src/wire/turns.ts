@@ -115,6 +115,7 @@ const CARRY_FIELDS: ReadonlySet<string> = new Set([
   'handoffCarry',
   'docEvents',
   'carriedMarks',
+  'wordsFrom',
   'continuationHold',
   'continues',
   'unattended',

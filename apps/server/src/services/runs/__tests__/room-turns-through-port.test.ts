@@ -204,6 +204,14 @@ describe('a room’s turn a restart cut', () => {
     expect(sent).toMatchObject({ permissionCeiling: 'runtime-default' });
     expect(sent).not.toHaveProperty('continuationHold');
   });
+
+  it('keeps who wrote the posts it answers', async () => {
+    expect(await carriedOnInRoom(null, { wordsFrom: 'outside' })).toHaveProperty(
+      'wordsFrom',
+      'outside'
+    );
+    expect((await carriedOnInRoom(null))?.wordsFrom).toBeUndefined();
+  });
 });
 
 describe('a room’s turn through the turn port', () => {

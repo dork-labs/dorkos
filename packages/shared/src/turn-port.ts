@@ -575,6 +575,8 @@ const callerTurnFields = {
   unattended: z.literal(true).optional(),
   /** A mark the turn carries from what started it (`MessageOpts.carriedMarks`). */
   carriedMarks: z.strictObject({ outsider: z.literal(true) }).optional(),
+  /** Someone who is neither the owner nor one of our agents wrote it (`MessageOpts.wordsFrom`). */
+  wordsFrom: z.literal('outside').optional(),
   /** A scheduled task's own level and approved rules. See {@link TaskTurnSchema}. */
   task: TaskTurnSchema.optional(),
   /**

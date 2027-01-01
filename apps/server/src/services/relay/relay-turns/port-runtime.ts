@@ -338,6 +338,7 @@ async function startInputOf(
     ...(accountHint !== undefined ? { accountHint } : {}),
     ...(opts.permissionCeiling !== undefined ? { permissionCeiling: opts.permissionCeiling } : {}),
     ...(opts.carriedMarks?.outsider === true ? { carriedMarks: { outsider: true as const } } : {}),
+    ...(opts.wordsFrom === 'outside' ? { wordsFrom: opts.wordsFrom } : {}),
     ...(task
       ? {
           ...(session?.unattended === true ? { unattended: true as const } : {}),

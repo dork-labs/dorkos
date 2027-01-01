@@ -1412,7 +1412,8 @@ export interface MessageOpts extends SessionSettings, HomeSkillReference {
   /**
    * `'outside'` when what started this turn says its words are never the owner's or one of our
    * agents': a mini app's message or start, a watcher's wake, a connected app's event, an outside
-   * agent (`wordsFromOrigin`). Server-derived from the turn's origin, never from a client. A
+   * agent (`wordsFromOrigin`), or a room post or chat-app message someone else wrote.
+   * Server-derived from the turn's origin or its author, never from a client. A
    * runtime that labels where a message's words came from (Claude Code's SDK `origin`) reads it;
    * it lowers nothing. `'program'` when a program's own key sent them (`wordsFromSender`): the
    * key's level says how they are read, not the mark every such turn carries. Absent says nothing

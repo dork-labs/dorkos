@@ -5,18 +5,12 @@
  * Only the model is a stand-in, on this computer.
  */
 import { randomUUID } from 'node:crypto';
-import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
-import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { afterEach, expect, inject, it, vi } from 'vitest';
-// A turn reads agent homes through the agent facts port, wired as boot does.
-import '../../../core/agent-identity/__tests__/wire-test-facts.js';
+import { expect, it, vi } from 'vitest';
 import { sessionMetadata } from '@dorkos/db';
 import type { MessageOpts } from '@dorkos/shared/agent-runtime';
-import { listeningServer, swappableServer } from '@dorkos/test-utils/listening-server';
+import { swappableServer } from '@dorkos/test-utils/listening-server';
 import request from '@dorkos/test-utils/supertest';
-import { registerWithTestRunIds } from '../../../../__tests__/setup/turn-rules-wiring.js';
 import { honoGroupListener } from '../../../../http/__tests__/hono-group-listener.js';
 import { initBoundary } from '../../../../lib/boundary.js';
 import {
@@ -28,27 +22,23 @@ import { installProgramReach } from '../../../../lib/program-reach/program-reach
 import { createSessionRoutes } from '../../../../routes/sessions.js';
 import { chatDoorGroup } from '../../../../routes/__tests__/chat-read-routes.js';
 import { registerClaudeCodeFacts } from '../../../../startup/register-claude-code-facts.js';
-import { initAuth } from '../../../core/auth/index.js';
-import { initConfigManager } from '../../../core/config-manager.js';
 import { markIngress } from '../../../core/remote/ingress-mark.js';
 import { runtimeRegistry } from '../../../core/runtime-registry.js';
-import {
-  dispatchMessage,
-  onDispatchLifecycle,
-  resetMessageDispatcher,
-} from '../../../session/message-dispatcher.js';
+import { dispatchMessage, resetMessageDispatcher } from '../../../session/message-dispatcher.js';
 import { MessageQueueStore, setMessageQueueStore } from '../../../session/message-queue-store.js';
 import {
   disposeProjector,
   getOrCreateProjector,
 } from '../../../session/session-state-projector.js';
-import type { OpenCodeServerManager } from '../server-manager.js';
-import { createPinnedManagerCustody } from './pinned-manager-custody.js';
-import { OFFLINE_PROXY_ENV, pinnedOpenCode } from './pinned-opencode.js';
-
-const binary = pinnedOpenCode();
-/** What the helper is asked. */
-const CHILD = 'Made-up helper work';
+import {
+  ASK,
+  binary,
+  cleanups,
+  forgetAsked,
+  helperRan,
+  modelRead,
+  startPinnedOpenCode,
+} from './helper-turns.fixtures.js';
 
 const key = (id: string, asks: string, reach: string): FixtureKey => ({
   id,
@@ -60,44 +50,6 @@ const KEYS: Record<string, FixtureKey> = {
   'key-act': key('key-act', 'when-risky', 'edit'),
   'key-full': key('key-full', 'never', 'everything'),
 };
-
-let bodies: string[] = [];
-/** A model that starts one helper, then stops. */
-const model = listeningServer((req, res) => {
-  let raw = '';
-  req.setEncoding('utf8').on('data', (part: string) => (raw += part));
-  req.on('end', () => {
-    bodies.push(raw);
-    const { tools, messages } = JSON.parse(raw) as {
-      tools?: unknown[];
-      messages: { role: string; content: unknown }[];
-    };
-    const last = messages.at(-1)!;
-    const starts =
-      !!tools?.length &&
-      last.role === 'user' &&
-      JSON.stringify(last.content).includes('start a helper');
-    const args = { description: 'Look', prompt: CHILD, subagent_type: 'general' };
-    const called = { name: 'task', arguments: JSON.stringify(args) };
-    const tool_calls = [
-      { index: 0, id: `call_${bodies.length}`, type: 'function', function: called },
-    ];
-    const send = (delta: object, finish_reason: string | null) =>
-      res.write(
-        `data: ${JSON.stringify({
-          id: 'fixture',
-          object: 'chat.completion.chunk',
-          created: 0,
-          model: 'x',
-          choices: [{ index: 0, delta, finish_reason }],
-        })}\n\n`
-      );
-    res.writeHead(200, { 'content-type': 'text/event-stream' });
-    send(starts ? { role: 'assistant', tool_calls } : { role: 'assistant', content: 'done' }, null);
-    send({}, starts ? 'tool_calls' : 'stop');
-    res.end('data: [DONE]\n\n');
-  });
-});
 
 const target = swappableServer();
 const app = () =>
@@ -118,113 +70,25 @@ const app = () =>
     })
   );
 
-const cleanups: (() => unknown)[] = [];
-afterEach(async () => {
-  for (const clean of cleanups.splice(0).reverse()) await clean();
-  vi.unstubAllEnvs();
-});
-
 /** The pinned OpenCode in a made-up home whose own settings add `agent`, and a way to send to it. */
 async function start(signal: AbortSignal, agent: object = {}) {
-  const custody = createPinnedManagerCustody(inject('openCodeCustody'), signal);
-  const root = await realpath(await mkdtemp(join(tmpdir(), 'oc-helpers-')));
-  cleanups.push(() => rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }));
-  const workspace = join(root, 'project');
-  const env: Record<string, string> = {
-    HOME: join(root, 'home'),
-    DORK_HOME: join(root, 'dork'),
-    XDG_CONFIG_HOME: join(root, 'config'),
-    XDG_DATA_HOME: join(root, 'data'),
-    XDG_CACHE_HOME: join(root, 'cache'),
-    XDG_STATE_HOME: join(root, 'state'),
-  };
-  for (const folder of [
-    ...Object.values(env),
-    join(workspace, '.git'),
-    join(root, 'config/opencode'),
-  ])
-    await mkdir(folder, { recursive: true, mode: 0o700 });
-  // Where most Linux computers keep temporary files: OpenCode's helpers are on there.
-  Object.assign(env, { TMPDIR: '/tmp', TMP: '/tmp', TEMP: '/tmp' }, OFFLINE_PROXY_ENV);
-  Object.assign(env, { OPENCODE_DISABLE_MODELS_FETCH: '1', OPENCODE_DISABLE_AUTOUPDATE: '1' });
-  for (const [name, value] of Object.entries(env)) vi.stubEnv(name, value);
-  for (const name of ['OPENAI_API_KEY', 'ANTHROPIC_API_KEY', 'OPENROUTER_API_KEY'])
-    vi.stubEnv(name, undefined);
-  const { port } = model.address() as AddressInfo;
-  const options = { baseURL: `http://127.0.0.1:${port}/v1`, apiKey: 'fixture-only' };
-  const models = { x: { name: 'x', tool_call: true } };
-  await writeFile(
-    join(root, 'config/opencode/opencode.json'),
-    JSON.stringify({
-      agent,
-      enabled_providers: ['fixture'],
-      model: 'fixture/x',
-      small_model: 'fixture/x',
-      provider: { fixture: { npm: '@ai-sdk/openai-compatible', options, models } },
-    })
-  );
-  const opencode = { enabled: true, binaryPath: binary, port: 0 };
-  await writeFile(
-    join(root, 'dork/config.json'),
-    JSON.stringify({ runtimes: { default: 'opencode', opencode } })
-  );
-
-  registerClaudeCodeFacts();
-  await initBoundary(root);
-  initConfigManager(join(root, 'dork'));
-  const db = installPrograms(Object.values(KEYS));
-  initAuth(db, join(root, 'dork'));
-  setMessageQueueStore(new MessageQueueStore(db));
-  const { OpenCodeServerManager } = await import('../server-manager.js');
-  const { OpenCodeRuntime } = await import('../opencode-runtime.js');
-  const { OpenCodeSessionMap } = await import('../sessions/session-map.js');
-  const manager: OpenCodeServerManager = new OpenCodeServerManager({
-    runsOnCredits: () => false,
-    custody: {
-      start: (spawn, owner) => {
-        const {
-          OPENCODE_CONFIG_CONTENT,
-          OPENCODE_DISABLE_PROJECT_CONFIG,
-          OPENCODE_SERVER_PASSWORD,
-        } = spawn.env;
-        const own = {
-          OPENCODE_CONFIG_CONTENT,
-          OPENCODE_DISABLE_PROJECT_CONFIG,
-          OPENCODE_SERVER_PASSWORD,
-        };
-        // Package setup must not wait on the proxy nobody answers.
-        const offline = { PATH: '/usr/bin:/bin', npm_config_offline: 'true' };
-        return custody.port.start(
-          { ...spawn, cwd: workspace, env: { ...env, ...offline, ...own } },
-          owner
-        );
-      },
+  const { runtime, db, workspace, settled } = await startPinnedOpenCode({
+    signal,
+    under: tmpdir(),
+    agent,
+    db: async (root) => {
+      registerClaudeCodeFacts();
+      await initBoundary(root);
+      const programs = installPrograms(Object.values(KEYS));
+      setMessageQueueStore(new MessageQueueStore(programs));
+      return programs;
     },
   });
-  cleanups.push(async () => {
-    await manager.shutdown();
-    expect(custody.report()).toMatchObject({ failures: [], retain: false });
+  cleanups.push(() => {
+    resetMessageDispatcher();
+    setMessageQueueStore(undefined);
+    installProgramReach(null);
   });
-  const runtime = new OpenCodeRuntime({
-    modelDirectory: workspace,
-    sessionMap: new OpenCodeSessionMap(db),
-    provider: manager,
-  });
-  runtimeRegistry.setDb(db);
-  registerWithTestRunIds(runtimeRegistry, runtime);
-  runtimeRegistry.setDefault('opencode');
-  runtime.setSessionSettings(runtimeRegistry);
-  const settled = new Map<string, string>();
-  cleanups.push(
-    onDispatchLifecycle((event) => {
-      if (event.phase === 'settled') settled.set(event.sessionId, event.outcome!);
-    }),
-    () => {
-      resetMessageDispatcher();
-      setMessageQueueStore(undefined);
-      installProgramReach(null);
-    }
-  );
 
   /** A new chat in the project, which no agent owns. */
   function chat(): string {
@@ -243,12 +107,8 @@ async function start(signal: AbortSignal, agent: object = {}) {
   }
 
   /** Send a turn whose model tries to start a helper, and say whether it started. */
-  async function turn(
-    sessionId: string,
-    from: string | Partial<MessageOpts>,
-    content = 'Please start a helper'
-  ) {
-    bodies = [];
+  async function turn(sessionId: string, from: string | Partial<MessageOpts>, content = ASK) {
+    forgetAsked();
     settled.delete(sessionId);
     if (typeof from === 'string') {
       const sent = await request(app())
@@ -270,9 +130,8 @@ async function start(signal: AbortSignal, agent: object = {}) {
       });
     }
     await vi.waitFor(() => expect(settled.get(sessionId), JSON.stringify(from)).toBe('ok'), 20_000);
-    expect(bodies.some((body) => body.includes(content))).toBe(true);
-    // The helper's own request, not the call that asks for it.
-    return bodies.some((body) => body.includes(CHILD) && !body.includes(content));
+    expect(modelRead(content)).toBe(true);
+    return helperRan(content);
   }
   return { chat, turn };
 }

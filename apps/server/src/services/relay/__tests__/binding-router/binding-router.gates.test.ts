@@ -77,6 +77,12 @@ describe('BindingRouter gates', () => {
       ['a stranger, with no one listed', [], from('stranger'), true],
       ['a sender off the list', ['owner'], from('stranger'), true],
       ['a sender with no id', ['owner'], from(), true],
+      [
+        'a Slack sender off the list',
+        ['owner'],
+        { ...from('stranger'), subject: 'relay.human.slack.slack-bot.123' },
+        true,
+      ],
       ['a listed person in a direct message', ['owner'], from('owner'), false],
       [
         'a listed person in a group',

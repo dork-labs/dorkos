@@ -15,14 +15,18 @@ import type { RoomTurnRequest } from '../room-turn-port.js';
 
 /**
  * The per-turn bounds a room turn sends: its ceiling as the dispatcher derived it, the folders
- * placement granted it, and an outsider mark from a non-owner author or earlier work (DOR-3561,
- * DOR-3858). A room without files grants nothing.
+ * placement granted it, an outsider mark from a non-owner author or earlier work (DOR-3561,
+ * DOR-3858), and whether someone else wrote what it answers. A room without files grants nothing.
  *
  * @param request - The turn about to start.
  */
 export function turnBoundsOf(
-  request: Pick<RoomTurnRequest, 'permissionCeiling' | 'additionalDirectories' | 'carriedOutsider'>
-): Pick<MessageOpts, 'permissionCeiling' | 'additionalDirectories' | 'carriedMarks'> {
+  request: Pick<
+    RoomTurnRequest,
+    'permissionCeiling' | 'additionalDirectories' | 'carriedOutsider' | 'wordsFrom'
+  >
+): Pick<MessageOpts, 'permissionCeiling' | 'additionalDirectories' | 'carriedMarks'> &
+  Pick<RoomTurnRequest, 'wordsFrom'> {
   return {
     ...(request.permissionCeiling !== undefined
       ? { permissionCeiling: request.permissionCeiling }
@@ -31,6 +35,7 @@ export function turnBoundsOf(
       ? { additionalDirectories: request.additionalDirectories }
       : {}),
     ...(request.carriedOutsider ? { carriedMarks: { outsider: true as const } } : {}),
+    ...(request.wordsFrom ? { wordsFrom: request.wordsFrom } : {}),
   };
 }
 

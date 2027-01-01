@@ -189,6 +189,11 @@ export interface RoomTurnRequest {
    */
   untrustedText?: true;
   /**
+   * Set when a message this turn answers was written by someone who is neither the owner nor one of
+   * our agents (`answersSomeoneElse`). Sent as `MessageOpts.wordsFrom`.
+   */
+  wordsFrom?: 'outside';
+  /**
    * Whether a message this turn answers came from outside the team (`answersOutsideWords`): a
    * stranger on a bridged chat, a mini app's post, or a comment a mini app forwarded. The runner
    * notes it for the chat (`outside-words.ts`), which a narrowing of another agent's access, a

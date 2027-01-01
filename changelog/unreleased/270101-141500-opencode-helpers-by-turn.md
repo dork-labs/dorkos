@@ -1,6 +1,7 @@
 ---
 covers:
   - 'fix(opencode): decide on helpers for each turn'
+  - 'fix(rooms): carry who wrote a message through to its turn'
 ---
 
 ### Fixed

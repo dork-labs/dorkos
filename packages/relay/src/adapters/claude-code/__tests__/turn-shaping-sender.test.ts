@@ -21,8 +21,12 @@ describe('turnPowerOptions', () => {
     expect(turnPowerOptions(false, false)).toEqual({ permissionCeiling: 'runtime-default' });
     expect(turnPowerOptions(true, false)).toEqual({});
     const unproven = { __untrustedWords: true };
-    expect(turnPowerOptions(true, true, unproven)).toEqual({ carriedMarks: { outsider: true } });
-    expect(turnPowerOptions(true, false, unproven)).toEqual({});
+    expect(turnPowerOptions(true, true, unproven)).toEqual({
+      carriedMarks: { outsider: true },
+      wordsFrom: 'outside',
+    });
+    // Who wrote it is said whether or not marking is on.
+    expect(turnPowerOptions(true, false, unproven)).toEqual({ wordsFrom: 'outside' });
     // Only a shaping sender's word on itself counts; anyone else is already held.
     expect(turnPowerOptions(false, true, unproven)).toEqual({
       permissionCeiling: 'runtime-default',
