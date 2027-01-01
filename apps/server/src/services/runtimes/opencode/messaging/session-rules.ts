@@ -19,6 +19,10 @@
  *   parent's denies, not its asks. So when any agent's own rules would skip
  *   the ask, `task` is refused for every target, which also passes down.
  *
+ * A turn whose sender may not start helpers refuses `task` too, for that turn
+ * only. OpenCode only ever appends to a session's rules, so the next turn that
+ * may use helpers appends its agent's own `task` rules again.
+ *
  * @module services/runtimes/opencode/messaging/session-rules
  */
 import { OPENCODE_SIDECAR_CONFIG } from '../server-manager.js';
@@ -34,6 +38,7 @@ export interface OpenCodeRule {
 export interface OpenCodeAgentRules {
   name: string;
   mode: 'primary' | 'subagent' | 'all';
+  hidden?: boolean | null;
   permission: readonly OpenCodeRule[];
 }
 
@@ -72,9 +77,12 @@ const OPENCODE_SCRATCH: OpenCodeRule = {
   action: 'allow',
 };
 
-/** OpenCode's permission wildcard: `*` stands for anything. */
+/** OpenCode's permission wildcard: `*` stands for anything, and `?` for one character. */
 function wildcard(rulePermission: string, flags = ''): RegExp {
-  const pattern = rulePermission.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*');
+  const pattern = rulePermission
+    .replace(/[.+^${}()|[\]\\]/g, '\\$&')
+    .replace(/\*/g, '.*')
+    .replace(/\?/g, '.');
   return new RegExp(`^${pattern}$`, flags);
 }
 
@@ -137,15 +145,45 @@ export function holdsDorkosAsks(
   });
 }
 
+/** Every target refused. */
+const NO_HELPERS: OpenCodeRule = { permission: 'task', pattern: '*', action: 'deny' };
+
 /**
- * Whether a session's rules refuse `task` for every target: its last rule
- * that covers `task` on every pattern is a deny.
- *
- * @param rules - A session's rules, oldest first.
+ * Goes just before the `task` rules DorkOS sets for a turn, to tell them from the lasting refusal.
+ * It names no agent, and the rule for every target that always follows it decides instead.
  */
-export function refusesTask(rules: readonly OpenCodeRule[]): boolean {
-  const last = lastIndexWhere(rules, (r) => matchesKey(r.permission, 'task') && r.pattern === '*');
-  return rules[last]?.action === 'deny';
+const SET_BY_TURN: OpenCodeRule = {
+  permission: 'task',
+  pattern: 'dorkos:set-by-turn',
+  action: 'deny',
+};
+
+/** The rules that decide `task`: the last one for every target, and what comes after it. */
+function taskRules(rules: readonly OpenCodeRule[]): OpenCodeRule[] {
+  const own = rules
+    .filter((rule) => matchesKey(rule.permission, 'task'))
+    .map((rule) => ({ ...rule, permission: 'task' }));
+  const last = lastIndexWhere(own, (rule) => rule.pattern === '*');
+  // OpenCode asks when no rule matches.
+  return last < 0 ? [{ ...NO_HELPERS, action: 'ask' }, ...own] : own.slice(last);
+}
+
+/** Whether a session's rules refuse `task` for every target. */
+function refusesTask(rules: readonly OpenCodeRule[]): boolean {
+  const deciding = taskRules(rules);
+  return deciding.length === 1 && sameRule(deciding[0]!, NO_HELPERS);
+}
+
+/** Whether a session holds the refusal made because an agent would skip DorkOS's asks. */
+function refusedForAgent(rules: readonly OpenCodeRule[]): boolean {
+  return rules.some(
+    (rule, i) => sameRule(rule, NO_HELPERS) && !(i > 0 && sameRule(rules[i - 1]!, SET_BY_TURN))
+  );
+}
+
+/** The agent a turn runs when it names none. OpenCode lists its default agent first. */
+function defaultAgent(agents: readonly OpenCodeAgentRules[]): OpenCodeAgentRules | undefined {
+  return agents.find((agent) => agent.mode !== 'subagent' && agent.hidden !== true);
 }
 
 /**
@@ -161,22 +199,34 @@ export const HELPERS_REFUSED_NOTE =
   'Helpers (the task tool) are off in this chat. They were turned off because an OpenCode ' +
   "agent set up on this computer would have skipped DorkOS's approval asks. Do the work yourself.";
 
+/** The line the model reads in a turn whose sender may not start helpers. */
+export const HELPERS_OFF_THIS_TURN_NOTE =
+  'Helpers (the task tool) are off for this turn because of who sent the message. They can be ' +
+  'on again in a later turn. Do the work yourself.';
+
+/** Why `task` is refused: an agent that would skip DorkOS's asks, or this turn's sender. */
+type HelpersOff = 'agent' | 'turn';
+
 /**
  * The rules a session needs added before a turn: DorkOS's asks when it does
- * not hold them yet (a new or older session), and a `task` deny for every
- * target when any agent's own rules would skip them. Also reports when the
+ * not hold them yet (a new or older session), and its `task` rules. Those are
+ * a lasting deny for every target when any agent's own rules would skip the
+ * asks, a deny for this turn when its sender may not start helpers, and the
+ * agent's own again on the next turn that may. Also reports when the
  * resolved agents still require the helper restriction.
  * OpenCode only ever appends to a session's rules, so this never repeats one.
  *
  * @param session - The session's stored rules, if any.
  * @param agents - The project's agents, as the sidecar resolves them.
  * @param dataDir - The sidecar's data folder.
+ * @param turn - Whether this turn's sender may start helpers.
  */
 export function planSessionRules(
   session: readonly OpenCodeRule[] | undefined,
   agents: readonly OpenCodeAgentRules[],
-  dataDir: string
-): { added: OpenCodeRule[]; requiresHelperRestriction: boolean } {
+  dataDir: string,
+  turn: { helpersAllowed: boolean }
+): { added: OpenCodeRule[]; requiresHelperRestriction: boolean; helpersOff?: HelpersOff } {
   const current = session ?? [];
   const added = holdsDorkosAsks(current, dataDir) ? [] : dorkosSessionRules(dataDir);
   // `task` starts whichever agent it is named, a primary one too, and that
@@ -187,8 +237,23 @@ export function planSessionRules(
   const requiresHelperRestriction = agents.some(
     (agent) => !holdsDorkosAsks(agent.permission, dataDir, [OPENCODE_SCRATCH])
   );
-  if (requiresHelperRestriction && !refusesTask(current)) {
-    added.push({ permission: 'task', pattern: '*', action: 'deny' });
+  if (requiresHelperRestriction || refusedForAgent(current)) {
+    // Added even over a turn's own refusal, which the next turn would lift.
+    if (!refusedForAgent(current) || !refusesTask(current)) added.push(NO_HELPERS);
+    return { added, requiresHelperRestriction, helpersOff: 'agent' };
+  }
+  if (!turn.helpersAllowed) {
+    if (!refusesTask(current)) added.push(SET_BY_TURN, NO_HELPERS);
+    return { added, requiresHelperRestriction, helpersOff: 'turn' };
+  }
+  // Only a session an earlier turn limited needs its agent's own rules again, and again after
+  // the person changes them.
+  if (current.some((rule) => sameRule(rule, SET_BY_TURN))) {
+    const own = taskRules(defaultAgent(agents)?.permission ?? []);
+    const now = taskRules(current);
+    if (own.length !== now.length || !own.every((rule, i) => sameRule(rule, now[i]!))) {
+      added.push(SET_BY_TURN, ...own);
+    }
   }
   return { added, requiresHelperRestriction };
 }

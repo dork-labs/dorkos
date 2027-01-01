@@ -22,7 +22,7 @@ const holds = (rules: OpenCodeRule[], tolerated: OpenCodeRule[] = []) =>
 const toAdd = (
   session: OpenCodeRule[] | undefined,
   agents: Parameters<typeof planSessionRules>[1]
-) => planSessionRules(session, agents, DATA).added;
+) => planSessionRules(session, agents, DATA, { helpersAllowed: true }).added;
 
 const rule = (permission: string, pattern: string, action: OpenCodeRule['action']) => ({
   permission,
@@ -151,5 +151,81 @@ describe('what a session needs before a turn (DOR-4394)', () => {
   it('does not refuse every target twice', () => {
     const current = [...DORKOS_SESSION_RULES, rule('task', '*', 'deny')];
     expect(toAdd(current, [agent('runner', 'subagent', [rule('bash', '*', 'allow')])])).toEqual([]);
+  });
+});
+
+describe('helpers, turn by turn', () => {
+  const build = (...extra: OpenCodeRule[]) => [agent('build', 'primary', extra)];
+  const unsafe = [...build(), agent('runner', 'subagent', [rule('bash', '*', 'allow')])];
+
+  /** Plan one turn after another on one session, and say what decides `task` after each. */
+  function after(...turns: [helpersAllowed: boolean, agents: ReturnType<typeof build>][]) {
+    let session: OpenCodeRule[] = [];
+    return turns.map(([helpersAllowed, agents]) => {
+      const plan = planSessionRules(session, agents, DATA, { helpersAllowed });
+      session = [...session, ...plan.added];
+      // OpenCode reads the agent's rules, then the session's, and the last match wins.
+      const latest = [...agents[0]!.permission, ...session].reverse();
+      const decides = (target: string) =>
+        latest.find(
+          (r) => ['task', '*', 'tas?'].includes(r.permission) && ['*', target].includes(r.pattern)
+        )?.action;
+      return [decides('general'), decides('explore'), plan.helpersOff, plan.added.length];
+    });
+  }
+
+  it('are off only in the turns that may not start them', () => {
+    const asks = DORKOS_SESSION_RULES.length;
+    expect(
+      after([false, build()], [false, build()], [true, build()], [true, build()], [false, build()])
+    ).toEqual([
+      ['deny', 'deny', 'turn', asks + 2],
+      ['deny', 'deny', 'turn', 0],
+      ['allow', 'allow', undefined, 2],
+      ['allow', 'allow', undefined, 0],
+      ['deny', 'deny', 'turn', 2],
+    ]);
+  });
+
+  it.each([
+    ['one helper refused', [rule('task', 'general', 'deny')], 'deny', 'allow'],
+    [
+      'every helper refused but one',
+      [rule('task', '*', 'deny'), rule('task', 'explore', 'allow')],
+      'deny',
+      'allow',
+    ],
+    ['every helper refused', [rule('task', '*', 'deny')], 'deny', 'deny'],
+    ['an ask for every helper', [rule('tas?', '*', 'ask')], 'ask', 'ask'],
+  ] as const)('come back as the person set them: %s', (_name, extra, general, explore) => {
+    const set = build(...extra);
+    const [, back, limited, again] = after([false, set], [true, set], [false, set], [true, set]);
+    expect(back!.slice(0, 3)).toEqual([general, explore, undefined]);
+    expect(limited!.slice(0, 3)).toEqual(['deny', 'deny', 'turn']);
+    expect(again!.slice(0, 3)).toEqual([general, explore, undefined]);
+  });
+
+  it('follow a setting the person changes later', () => {
+    const [, , changed] = after(
+      [false, build()],
+      [true, build()],
+      [true, build(rule('task', '*', 'deny'))]
+    );
+    expect(changed!.slice(0, 2)).toEqual(['deny', 'deny']);
+  });
+
+  it.each([
+    ['found first', [true, unsafe], [false, build()]],
+    ['found in a turn that may not start them', [false, unsafe], [false, build()]],
+    ['found after one', [false, build()], [true, unsafe]],
+  ] as const)('stay off once an agent would skip the asks: %s', (_name, first, second) => {
+    const turns = after(
+      [...first],
+      [...second],
+      [true, build()],
+      [false, build()],
+      [true, build()]
+    );
+    for (const turn of turns.slice(1)) expect(turn.slice(0, 3)).toEqual(['deny', 'deny', 'agent']);
   });
 });
