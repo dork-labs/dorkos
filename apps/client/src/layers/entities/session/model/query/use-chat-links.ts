@@ -9,6 +9,8 @@ import { useNavigate } from '@tanstack/react-router';
 import type { ContinueOnRuntimeResponse } from '@dorkos/shared/chat-links';
 import { useAppStore, useTransport } from '@/layers/shared/model';
 import { newSessionTarget } from '@/layers/shared/lib';
+import { beginSessionNavigation } from '../../lib/session-navigation-intent';
+import { useLiveLocation } from '../navigation/use-live-location';
 
 /** Query keys for a chat's links and the runtimes it can move to. */
 const chatLinkKeys = {
@@ -58,18 +60,38 @@ export function useContinueOnRuntime(sessionId: string) {
   const transport = useTransport();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
+  const readLocation = useLiveLocation();
   const setPendingRuntime = useAppStore((s) => s.setPendingRuntime);
-  return useMutation({
-    mutationFn: (runtime: string) => transport.continueOnRuntime(sessionId, runtime),
-    onSuccess: async (moved: ContinueOnRuntimeResponse) => {
-      void queryClient.invalidateQueries({ queryKey: chatLinkKeys.links(sessionId) });
+  const move = useMutation({
+    mutationFn: ({
+      from,
+      runtime,
+    }: {
+      from: string;
+      runtime: string;
+      isStillWanted: () => boolean;
+    }) => transport.continueOnRuntime(from, runtime),
+    onSuccess: async (moved: ContinueOnRuntimeResponse, { from, isStillWanted }) => {
+      // The server kept the link even if the person has since opened another chat.
+      void queryClient.invalidateQueries({ queryKey: chatLinkKeys.links(from) });
+      if (!isStillWanted()) return;
       const target = await newSessionTarget(transport, {
         dir: moved.cwd,
         session: moved.sessionId,
         runtime: moved.runtime,
       });
+      if (!isStillWanted()) return;
       setPendingRuntime({ sessionId: moved.sessionId, type: moved.runtime });
       await navigate(target);
     },
   });
+  return {
+    error: move.error,
+    isPending: move.isPending,
+    start: (runtime: string, onSuccess: () => void) =>
+      move.mutate(
+        { from: sessionId, runtime, isStillWanted: beginSessionNavigation(readLocation) },
+        { onSuccess }
+      ),
+  };
 }

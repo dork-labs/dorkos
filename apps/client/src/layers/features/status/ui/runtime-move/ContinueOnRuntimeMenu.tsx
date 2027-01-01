@@ -165,7 +165,7 @@ function ConfirmMove({
             onClick={(event) => {
               // Stays open until the new chat opens, or to show why it didn't.
               event.preventDefault();
-              move.mutate(runtime, { onSuccess: onClose });
+              move.start(runtime, onClose);
             }}
           >
             {move.isPending ? 'Starting…' : 'Start new chat'}

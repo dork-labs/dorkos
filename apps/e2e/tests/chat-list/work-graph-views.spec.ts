@@ -169,7 +169,9 @@ test.describe('pull requests by chat and by agent', () => {
       await page.setViewportSize({ width: size.width, height: size.height });
       const agent = await roomsApi.registerAgent(`E2E Work ${roomsApi.runId}`, '🧭', '#0ea5e9');
       const chatId = '44444444-4444-4444-8444-444444444444';
-      const now = Date.now();
+      // Keep the fixture and browser in the same year so these short dates stay exact.
+      const now = new Date('2026-12-01T12:00:00Z').getTime();
+      await page.clock.setFixedTime(now);
       const chat = {
         id: chatId,
         title: 'Ship the work graph views',
