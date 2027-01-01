@@ -5,7 +5,11 @@
  * zero-width space, so no start set has to be guessed right.
  */
 import { describe, expect, it } from 'vitest';
-import { defuseFileReferences, defuseUntrustedPrompt } from '../untrusted-text.js';
+import {
+  defuseFileReferences,
+  defuseUntrustedPrompt,
+  restoreFileReferences,
+} from '../untrusted-text.js';
 
 const ZW = '​';
 
@@ -39,6 +43,18 @@ describe('defuseFileReferences', () => {
   it('is idempotent', () => {
     const once = defuseFileReferences('a @b 。@c x@y');
     expect(defuseFileReferences(once)).toBe(once);
+  });
+});
+
+describe('restoreFileReferences', () => {
+  it('gives back the words as they were written', () => {
+    const words = 'ask ana@example.com about @docs/plan.md and @"a b.md"';
+    expect(restoreFileReferences(defuseFileReferences(words))).toBe(words);
+  });
+
+  it('leaves every other hidden character where it is', () => {
+    const other = `a${ZW}b ${ZW}${ZW}@c \u202e@d`;
+    expect(restoreFileReferences(other)).toBe(`a${ZW}b ${ZW}@c \u202e@d`);
   });
 });
 

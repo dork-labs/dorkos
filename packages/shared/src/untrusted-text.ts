@@ -253,6 +253,17 @@ export function defuseFileReferences(text: string): string {
 }
 
 /**
+ * Undo {@link defuseFileReferences} in text a model wrote back: take out the one zero-width
+ * space directly before an `@`. Any other hidden character stays, so a check for them still
+ * sees it.
+ *
+ * @param text - Text written by a model that read defused words.
+ */
+export function restoreFileReferences(text: string): string {
+  return text.replaceAll(`${ZERO_WIDTH_SPACE}@`, '@');
+}
+
+/**
  * Words safe to be the user message itself: no file reference, and no leading `/` that would
  * run a command (a `/` after leading whitespace is defused too, since DorkOS trims a command
  * before dispatching it). Idempotent.

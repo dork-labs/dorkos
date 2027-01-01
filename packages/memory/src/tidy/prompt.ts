@@ -16,6 +16,7 @@ import {
   TidyPlanSchema,
   type TidyPlan,
 } from '@dorkos/shared/memory-tidy';
+import { restoreFileReferences } from '@dorkos/shared/untrusted-text';
 
 import type { TidyEntry } from './entries.js';
 
@@ -74,6 +75,10 @@ export function renderTidyPrompt(
 /**
  * Read the model's answer as a plan, or `null` when it is not one.
  *
+ * The notes reach the model with a hidden mark before every `@`, and it may copy
+ * that mark into what it writes. It comes out of every string here, once the JSON
+ * is parsed (the model may write it as an escape) and before any length is checked.
+ *
  * @param text - The model's whole answer.
  */
 export function parseTidyPlan(text: string): TidyPlan | null {
@@ -81,7 +86,11 @@ export function parseTidyPlan(text: string): TidyPlan | null {
   const end = text.lastIndexOf('}');
   if (start === -1 || end <= start) return null;
   try {
-    const parsed = TidyPlanSchema.safeParse(JSON.parse(text.slice(start, end + 1)));
+    const parsed = TidyPlanSchema.safeParse(
+      JSON.parse(text.slice(start, end + 1), (_key, value: unknown) =>
+        typeof value === 'string' ? restoreFileReferences(value) : value
+      )
+    );
     return parsed.success ? parsed.data : null;
   } catch {
     return null;
