@@ -4,7 +4,7 @@ name: test
 # monorepo on merge groups, where it is a REQUIRED check of the merge queue
 # (ruleset "main: merge queue"), and the affected packages on pull requests,
 # where the same required context has to report before a PR may enqueue at all.
-# The queue and the canary split it ten ways, a pull request six, two or one;
+# The canary splits it ten ways, the queue ten or two, a pull request ten, two or one;
 # see TWO EVENTS, TWO DEPTHS below.
 #
 # Before this workflow existed, NO CI job ran the tests. The only enforcement
@@ -814,7 +814,7 @@ jobs:
   # touches apps/server/** or packages/shared/**: those make the affected sweep
   # nearly the whole monorepo, which on two shards ran into the 30-minute
   # ceiling (release PR #3357, #3221), so they get ten (six until Dec 28 2026, when
-  # those shards ran to within two minutes of the 45-minute limit). So does a change to
+  # those shards ran to within two minutes of the limit, 45 minutes then). So does a change to
   # turbo.json, the root package.json, the lockfile or the workspace file:
   # `--affected` reads those as touching every package, and #3361's turbo.json
   # edit ran all 33 suites on two shards into the same ceiling (ledger
@@ -1155,25 +1155,20 @@ jobs:
           TEXT_ONLY: ${{ steps.textonly.outputs.text_only }}
         run: |
           set -uo pipefail
-          six='[1, 2, 3, 4, 5, 6]'
           ten='[1, 2, 3, 4, 5, 6, 7, 8, 9, 10]'
           matrix=$ten
           if [ "$EVENT" = 'release_pull_request' ]; then
             echo "$EVENT run: ten shards, always"
           elif [ "$EVENT" = 'merge_group' ]; then
-            # The queue's plan (DOR-5130): ten for every suite, as before; ten
-            # for a plan that reaches packages/shared, which nearly every suite
-            # builds on, so it is the whole sweep in all but name and six would
-            # lengthen the queue build; six for one that reaches apps/server
-            # (about 60% of the sweep: six of those match ten of the whole);
-            # two for anything narrower. Any doubt keeps ten.
+            # The queue's plan (DOR-5130): ten for every suite, and for a plan
+            # that reaches packages/shared, which nearly every suite builds on,
+            # or apps/server, most of the sweep by itself (six until Jan 1, 2027,
+            # when healthy six-way shards took up to 43 minutes); two for
+            # anything narrower. Any doubt keeps ten.
             if [ "${SCOPE:-}" != 'selected' ]; then
               echo "merge queue build, every suite: ten shards"
-            elif grep <<<" ${DIRS:-} " -qE ' packages/shared '; then
-              echo "merge queue build, the plan reaches packages/shared: ten shards"
-            elif grep <<<" ${DIRS:-} " -qE ' apps/server '; then
-              matrix=$six
-              echo "merge queue build, the plan reaches apps/server: six shards"
+            elif grep <<<" ${DIRS:-} " -qE ' (apps/server|packages/shared) '; then
+              echo "merge queue build, the plan reaches apps/server or packages/shared: ten shards"
             elif grep <<<"${DIRS:-}" -qE '[^[:space:]]'; then
               matrix='[1, 2]'
               echo "merge queue build, the plan reaches neither apps/server nor packages/shared: two shards"
@@ -1277,11 +1272,11 @@ jobs:
       # would bring that back. Two did not keep the widest PR sweep near 20
       # minutes after all: a change to apps/server or packages/shared still hit
       # the 30-minute ceiling on two (ledger 261031-150702), so those PRs got six
-      # again, and ten since ledger 261228-113949. test-shard-count above picks the list; the queue and the canary
-      # always get ten (DOR-5113: the build is cached once and the suites run
+      # again, and ten since ledger 261228-113949. test-shard-count above picks the list; the canary
+      # always gets ten, and the queue ten or two (DOR-5113: the build is cached once and the suites run
       # `--only`, so a shard's fixed cost is about three minutes and a wider split
       # cuts the longest one; ten queue shards make a build about 34 jobs, not
-      # 30, so revert to six if queue wait or runner queueing rises). Every line
+      # 30, so think again if queue wait or runner queueing rises). Every line
       # below names its total as `strategy.job-total`, never a literal, which
       # scripts/__tests__/unit-shard-workdivision.test.ts holds.
       matrix:
@@ -1289,15 +1284,18 @@ jobs:
     name: test-shard (${{ matrix.shard }}/${{ strategy.job-total }})
     # Same opt-in queue-only runner as `community-pg` above.
     runs-on: ${{ github.event_name == 'merge_group' && vars.RUNNER_LABEL || 'ubuntu-latest' }}
-    # File partitions reduce suite work; fixed checkout/install/build
-    # still repeats on every runner. 45 is a stopgap (DOR-3767), not the new
-    # normal: the worst parts seen on 2026-11-03 add up to about 43 minutes
-    # (a 15.6-minute full-history checkout, a 26-minute sweep, 1.5 of the rest).
-    # A healthy shard should finish near 20 minutes; past that, fix the
-    # checkout and the work division (DOR-3769), not this deadline. (DOR-1363 is the run a
-    # too-tight ceiling cancelled with the work already finished; so is
-    # DOR-3767.)
-    timeout-minutes: 45
+    # THE LIMIT IS THE ONLY THING THAT ENDS A DEAD RUNNER. A step's own limit is
+    # enforced by the runner, so it does nothing once the runner stops answering;
+    # GitHub ends such a job about 10 minutes after this limit (three times from
+    # Dec 28, 2026 to Jan 1, 2027: 55 minutes against a limit of 45, and in the
+    # queue every build behind it starts over). So it sits close to the slowest
+    # healthy shard: 31.4 minutes in 1,058 ten-way queue jobs from Dec 29, 2026 to
+    # Jan 1, 2027 (six-way ones took up to 43, so nothing runs six now). A runner
+    # that still answers is stopped here too, and still prints its log and the
+    # memory report. If healthy shards come near it, split the work wider or fix
+    # the work division (DOR-3769) before raising it. (DOR-1363 and DOR-3767 are
+    # the runs a too-tight limit cancelled with the work already finished.)
+    timeout-minutes: 38
     # Raise the V8 old-space ceiling for every Node process this job spawns —
     # pnpm, turbo, and each `vitest run` worker inherit NODE_OPTIONS. A single
     # vitest process running many suites exhausted the default ~2GB heap and
@@ -1628,6 +1626,17 @@ jobs:
           fi
           bash scripts/build-test-deps.sh "${filters[@]}"
 
+      # MEMORY WATCH. Three shards froze here between Dec 28, 2026 and Jan 1, 2027
+      # (two on pull requests, one in the queue) until the job's limit, and their
+      # runners were gone, log and all. This samples memory every 5s until the job
+      # ends, and the report step below prints the peak on every run, so a green
+      # shard shows how much room it had. It starts before both suite steps, the
+      # queue's and the pull request's. A runner that dies outright still reports
+      # nothing. scripts/ci-memory-watch.sh says what it records and why it never
+      # prints a command line.
+      - name: Start watching the runner's memory
+        run: bash scripts/ci-memory-watch.sh start
+
       # THE QUEUE RUNS ITS PLAN (DOR-5130). On `merge_group` with a `selected`
       # plan the same line runs with one `--filter` per planned suite: the
       # retry budget, the reporters, the quarantine gate and both execution
@@ -1738,15 +1747,6 @@ jobs:
           fi
           echo "run=$run" >> "$GITHUB_OUTPUT"
 
-      # MEMORY WATCH. Two pull request shards froze here on Dec 28 and 29, 2026
-      # until the job's limit, and their runners were gone, log and all. This samples memory
-      # every 5s until the job ends, and the report step below prints the peak
-      # on every run, so a green shard shows how much room it had. A runner
-      # that dies outright still reports nothing. scripts/ci-memory-watch.sh
-      # says what it records and why it never prints a command line.
-      - name: Start watching the runner's memory
-        run: bash scripts/ci-memory-watch.sh start
-
       # The PR leg's quarter. Same split, same `--concurrency=1`, narrower
       # scope — and deliberately NOT the queue leg's line with one flag
       # changed, because three of its flags must not ride here:
@@ -1782,10 +1782,6 @@ jobs:
       # same reason.
       - name: Run the affected packages' test suites (shard ${{ matrix.shard }}/${{ strategy.job-total }})
         if: ${{ github.event_name == 'pull_request' && !startsWith(github.base_ref, 'release/') && steps.noscope.outputs.run == 'true' }}
-        # Under the job's 45, so a frozen suite is stopped while there is still
-        # time to print its log and the memory report. No finished shard in the
-        # 60 pull request runs before this took over 32 minutes.
-        timeout-minutes: 38
         env:
           SCOPE: ${{ needs.test-shard-count.outputs.scope }}
           PACKAGES: ${{ needs.test-shard-count.outputs.packages }}
