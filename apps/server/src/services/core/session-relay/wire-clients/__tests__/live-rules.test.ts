@@ -61,6 +61,15 @@ it('adds a raised mark to the running turn before the copy is acknowledged', asy
   expect(parts.face.stop).not.toHaveBeenCalled();
 });
 
+it('says what a chat is held to when a turn is built and when its copy says more, not at a renewal', async () => {
+  const parts = await running();
+  expect(parts.held.mock.calls).toEqual([[CHAT, false, SEND.sessionId]]);
+  parts.putFrame({ version: 2, lifeMs: 90_000 });
+  expect(parts.held).toHaveBeenCalledTimes(1);
+  parts.putFrame({ version: 3, lifeMs: 90_000, rules: MARKED });
+  expect(parts.held.mock.calls.slice(1)).toEqual([[CHAT, true, SEND.sessionId]]);
+});
+
 it('goes on under a renewal, whatever was raised here meanwhile', async () => {
   const parts = await running();
   const local = { ...parts.object, version: 7, marks: { outsider: true, teammate: [] } };
@@ -205,6 +214,7 @@ it.each([
     chatKeyOf: (chat) => chat,
     turns: parts.turns,
     live: parts.liveRules,
+    sendRename: () => undefined,
     chatMarked: () => undefined,
   });
   const read = () =>

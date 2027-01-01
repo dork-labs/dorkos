@@ -37,6 +37,7 @@ import type { Db } from '@dorkos/db';
 import type { ComputerAsks } from '@dorkos/shared/computer-asks';
 import type { RelayComputerFrame, RelayWebFrame } from '@dorkos/shared/session-relay';
 import type { AgentComputerFeature } from '@dorkos/shared/wire/features';
+import { renameRecord } from '@dorkos/shared/computer-records';
 import type { PauseConfigFrame } from '@dorkos/shared/wire/pause-config';
 import type { TurnRequestFrame } from '@dorkos/shared/wire/turns';
 import { logger } from '../../../../lib/logger.js';
@@ -267,6 +268,7 @@ export function composeComputerLink(options: ComputerDialerOptions): ComputerLin
     rules,
     turns,
     raise: options.turns.raiseRules,
+    held: (chat, outside, sessionId) => localMarks.follow(chat, outside, sessionId),
     stop: (runId) => taker.stopRun(runId),
   });
   const unwatchRules = live.watch();
@@ -276,6 +278,7 @@ export function composeComputerLink(options: ComputerDialerOptions): ComputerLin
     turns,
     live,
     chatKeyOf,
+    sendRename: (rename) => records.record(renameRecord(rename, Date.now())),
     chatMarked,
   });
   const endChats = chatEnder(async (agentId) => {

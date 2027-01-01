@@ -9,7 +9,7 @@
  *
  * @module services/core/record-producer/runless-records
  */
-import { recordCount, type ComputerRecordOf } from '@dorkos/shared/computer-records';
+import { recordCount, renameRecord, type ComputerRecordOf } from '@dorkos/shared/computer-records';
 import { recordProducer } from './record-producer.js';
 
 /** The producer, declared as this module loads so boot's check sees it (R4). */
@@ -86,7 +86,7 @@ export function runlessRefusalsHome(now: () => number = Date.now): RunlessRefusa
 
 /** What this computer holds of the marks and renames its home may not have (`local-marks.ts`). */
 export interface RenamesHeldHere {
-  /** Hold a chat's new id, and say what to send; `undefined` when the same rename waits already. */
+  /** Hold a chat's new id, and say what to send; `undefined` when the same rename waits already or was taken. */
   renamed(from: string, to: string): { outside: boolean } | undefined;
   /** Whether the rename that gave a chat its id waits here. */
   renameOwed(chat: string): boolean;
@@ -108,14 +108,6 @@ export function runlessRenamesHome(
     if (runSaysSo && !held.renameOwed(from)) return;
     // Held first, so a turn under the new id is marked whatever becomes of the record.
     const rename = held.renamed(from, to);
-    if (!rename) return;
-    reportRename({
-      kind: 'runless_rename',
-      actor: BY_THIS_COMPUTER,
-      at: now(),
-      fromChatId: from,
-      toChatId: to,
-      ...(rename.outside ? { outside: true as const } : {}),
-    });
+    if (rename) reportRename(renameRecord({ from, to, outside: rename.outside }, now()));
   };
 }

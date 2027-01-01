@@ -94,5 +94,11 @@ export type AsksRaiseCall = z.infer<typeof AsksRaiseCallSchema>;
  */
 export const WireReportAnswerSchema = z.strictObject({ ok: z.literal(true) });
 
+/**
+ * The code of a report the home will know the answer to in a moment: the computer sends it again
+ * soon, rather than ever later. A computer that does not know the code only waits longer.
+ */
+export const WIRE_REPORT_SOON = 'ask_again_soon';
+
 /** See {@link WireReportAnswerSchema}. */
 export type WireReportAnswer = z.infer<typeof WireReportAnswerSchema>;

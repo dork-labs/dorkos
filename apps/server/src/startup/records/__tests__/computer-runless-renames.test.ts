@@ -7,6 +7,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { encodeTime } from 'ulidx';
 import { eq, sessionMetadata } from '@dorkos/db';
+import type { AgentRuntime } from '@dorkos/shared/agent-runtime';
 import {
   chatRenameReporter,
   setRecordSinkSlot,
@@ -16,6 +17,27 @@ import type { HeldTurn } from '../../../services/core/session-relay/wire-clients
 import { chatKeyLimit } from '../../../services/core/turn-power/chat-row/chat-key-limit.js';
 import { setChatTurnRecordDb } from '../../../services/core/turn-power/chat-row/chat-turn-record.js';
 import { setContinuationHoldDb } from '../../../services/core/turn-power/continuation-hold.js';
+import {
+  chatEverReadOutsideText,
+  everSourcesOf,
+  noteTrustedRead,
+  openEverSources,
+} from '../../../services/core/turn-power/live-outsider-turns.js';
+import {
+  addEverOutside,
+  everOutsideOf,
+  setEverOutsideDb,
+} from '../../../services/core/turn-power/mark-record/ever-outside.js';
+import {
+  noteSwitchRead,
+  recordOnlyReadInTurn,
+  setSwitchReadsDb,
+} from '../../../services/core/turn-power/mark-record/switch-reads.js';
+import {
+  noteRoomTurnWords,
+  roomTurnReadOutsideWords,
+  setOutsideWordsDb,
+} from '../../../services/core/turn-power/outside-words.js';
 import {
   lastTurnLevelOf,
   recordTurnLevels,
@@ -30,7 +52,7 @@ import { runCarriesOutsiderMark } from '../../../services/runs/turn-levels/run-m
 import { CLAUDE_CODE_CAPABILITIES } from '../../../services/runtimes/claude-code/runtime-constants.js';
 import { forgetLiveRuns } from '../../../services/session/turn-port/live-runs.js';
 import { composeRecordsHome, type RecordsHome } from '../../compose/computer-records-home.js';
-import type { NativeChat } from '../../computers/renames/native-chats.js';
+import { nativeChats, type NativeChat } from '../../computers/renames/native-chats.js';
 import { chatMarksKept, keepChatMarks } from '../../computers/remote-chat-marks.js';
 import { NEW_IDS_PER_HOUR, remoteRenames } from '../../computers/renames/rename-remote.js';
 import { remoteRunlessPorts } from '../../computers/runless-remote.js';
@@ -41,6 +63,9 @@ const NEXT_BOOT = '01HZY8X3K7Q4M2N6P9R5T1V0WX';
 const HOUR_MS = 60 * 60_000;
 const KEY = { asks: 'when-risky', reach: 'edit', byKey: true } as const;
 const MAILA = { roomId: 'room-ebb', authorId: 'author-ebb' };
+
+/** Where what a chat ever read is kept. */
+const HISTORY = [setEverOutsideDb, setSwitchReadsDb, setOutsideWordsDb];
 
 let test = 0;
 /** Ids no other test used: some of what the home knows of a chat is kept in memory. */
@@ -76,6 +101,8 @@ const known = (sessionId: string) =>
 const boundTo = (chat: string) => new ChatComputerBindings(both.db).get(chat);
 const marked = (chat: string) => chatMarksKept(chat).outsider === true;
 const rename = (from = OLD, to = NEW) => chatRenameReporter(() => undefined)(from, to);
+const rowOf = (chat: string) =>
+  both.db.select().from(sessionMetadata).where(eq(sessionMetadata.sessionId, chat)).get();
 const waiting = () => both.outbox.renamesOwed().map(({ from, to }) => [from, to]);
 /** The home is here, and takes the rename. */
 const taken = () => both.homeIsHere();
@@ -107,6 +134,7 @@ beforeEach(() => {
   both = new ComputerAndHome();
   setChatTurnRecordDb(both.db);
   setContinuationHoldDb(both.db);
+  for (const set of HISTORY) set(both.db);
   both.unreadMarks = {
     chatsOn: (host) => new ChatComputerBindings(both.db).chatsOn(host),
     keep: (chat) => keepChatMarks(chat, { outsider: true }),
@@ -133,6 +161,8 @@ afterEach(() => {
   resetRecordPorts();
   setChatTurnRecordDb(undefined);
   setContinuationHoldDb(undefined);
+  for (const set of HISTORY) set(undefined);
+  vi.useRealTimers();
   forgetLiveRuns();
 });
 
@@ -232,6 +262,7 @@ describe('a new id its home cannot take', () => {
     ],
     ['is another computer’s', () => bind(NEW, OTHER_HOST)],
     ['is a chat a runtime here has', () => native.mockReturnValue('here')],
+    ['is one this Mac’s runtimes cannot say', () => native.mockReturnValue('unreadable')],
   ])('waits, with the old one marked, when it %s', async (_when, make) => {
     place(OLD);
     make();
@@ -241,6 +272,7 @@ describe('a new id its home cannot take', () => {
     expect(boundTo(NEW)).toEqual(before);
     expect(marked(NEW)).toBe(false);
     expect(marked(OLD)).toBe(true);
+    expect(chatEverReadOutsideText(OLD)).toBe(true);
     expect(both.marks.owedFor(NEW)).toBe(true);
     expect(rows).not.toHaveBeenCalled();
   });
@@ -276,6 +308,8 @@ describe('a new id its home cannot take', () => {
       raised: { mark: 'outsider', source: { kind: 'web' } },
     } as never);
     await notTaken();
+    // Nor is this Mac's runtimes' work spent on it.
+    expect(native).not.toHaveBeenCalled();
     expect(marked(OLD)).toBe(true);
     expect(marked(`${NEW}-1`)).toBe(true);
     expect(both.outbox.marksOwed()).toEqual([]);
@@ -283,6 +317,142 @@ describe('a new id its home cannot take', () => {
     both.homeIsAway();
     await taken();
     expect(boundTo(NEW)?.hostId).toBe(HOST);
+  });
+});
+
+describe('a new id tied for good', () => {
+  it('is taken by runtimes that take time to answer, however long the rename waited before', async () => {
+    place(OLD);
+    known(NEW);
+    vi.useFakeTimers();
+    const look = async () => null;
+    const runtimes = [{ findSession: look }] as unknown as AgentRuntime[];
+    native.mockImplementation(nativeChats(() => runtimes));
+    rename();
+    both.connect();
+    // Each wait is over a minute by now, longer than an answer is kept.
+    await vi.advanceTimersByTimeAsync(4 * 60_000);
+    both.db.delete(sessionMetadata).where(eq(sessionMetadata.sessionId, NEW)).run();
+    await vi.advanceTimersByTimeAsync(10 * 60_000);
+    expect(boundTo(NEW)?.hostId).toBe(HOST);
+  });
+
+  it('has the old one’s history of outside words, though the old one is not marked now', async () => {
+    place(OLD);
+    openEverSources(OLD, false);
+    noteTrustedRead(OLD, { kind: 'web', host: 'tide.example' });
+    noteSwitchRead(OLD, '/tides', 'record-only');
+    noteRoomTurnWords(OLD, true);
+    rename();
+    await taken();
+    expect(marked(NEW)).toBe(false);
+    expect(chatEverReadOutsideText(NEW)).toBe(true);
+    expect(everSourcesOf(NEW)).toEqual([{ kind: 'web', host: 'tide.example' }]);
+    expect(rowOf(NEW)?.createdAt).toBe('2026-01-01');
+    // And after the home restarts.
+    for (const set of HISTORY) set(both.db);
+    expect(everOutsideOf(NEW)).toMatchObject([{ kind: 'web' }]);
+    expect(recordOnlyReadInTurn(NEW)).toBe(true);
+    expect(roomTurnReadOutsideWords(NEW)).toBe(true);
+  });
+
+  it('has what the home saved of the old one’s history before it restarted', async () => {
+    place(OLD);
+    addEverOutside(OLD, [{ kind: 'web', host: 'tide.example' }]);
+    rename();
+    await taken();
+    expect(everOutsideOf(NEW)).toMatchObject([{ kind: 'web' }]);
+  });
+
+  it('does not pass for clean when it was theirs already and the old one’s history is lost', async () => {
+    place(OLD);
+    place(NEW);
+    openEverSources(NEW, false);
+    rename();
+    await taken();
+    expect(everSourcesOf(NEW)).toEqual([{ kind: 'unknown' }]);
+  });
+
+  it('has the limit of a key whose turn has not started yet', async () => {
+    place(OLD);
+    both.run(OLD);
+    keepChatMarks(OLD, {}, KEY);
+    rename();
+    await taken();
+    expect(chatKeyLimit(NEW)).toEqual(KEY);
+  });
+
+  it('is marked by a rename that says a mark on the old one is not home yet', async () => {
+    place(OLD);
+    both.readsOutsideWords(OLD);
+    rename();
+    expect(both.outbox.renamesOwed()).toEqual([{ from: OLD, to: NEW, outside: true }]);
+    both.connect((report) => {
+      if ('record' in report && report.record.kind === 'mark_raised') throw new Error('not yet');
+      return report;
+    });
+    await vi.waitFor(() => expect(waiting()).toEqual([]));
+    expect([marked(NEW), chatEverReadOutsideText(NEW)]).toEqual([true, true]);
+  });
+
+  it('keeps nothing of a try that failed after the tie, and is taken by the next', async () => {
+    place(OLD);
+    await runTurn(OLD, 'plan');
+    // All but one of the hour's, so a try that failed must not count.
+    for (let n = 1; n < NEW_IDS_PER_HOUR; n += 1) rename(OLD, `${NEW}-${n}`);
+    await taken();
+    keepChatMarks(OLD, { outsider: true });
+    rows.mockImplementation(() => {
+      throw new Error('the disk is full');
+    });
+    rename();
+    await notTaken();
+    expect([boundTo(NEW), rowOf(NEW)]).toEqual([undefined, undefined]);
+    expect([lastTurnLevelOf(NEW), chatEverReadOutsideText(NEW)]).toEqual([undefined, false]);
+    rows.mockReset().mockReturnValue(true);
+    both.homeIsAway();
+    await taken();
+    expect([marked(NEW), chatEverReadOutsideText(NEW)]).toEqual([true, true]);
+    expect(lastTurnLevelOf(NEW)?.reach).toBe(lastTurnLevelOf(OLD)?.reach);
+  });
+
+  it('takes what is true by then from a rename sent again because its answer was lost', async () => {
+    place(OLD);
+    rename();
+    both.losesAnswers = true;
+    both.connect();
+    await vi.waitFor(() => expect(boundTo(NEW)?.hostId).toBe(HOST));
+    both.homeIsAway();
+    keepChatMarks(OLD, { outsider: true });
+    both.losesAnswers = false;
+    await taken();
+    expect(marked(NEW)).toBe(true);
+  });
+
+  it('is marked by a mark raised in the chat later, while the computer calls both one chat', async () => {
+    place(OLD);
+    rename();
+    both.firstIds.set(NEW, OLD);
+    expect(both.marks.owedFor(OLD)).toBe(true);
+    await taken();
+    expect([marked(NEW), both.marks.owedFor(OLD)]).toEqual([false, false]);
+    both.homeIsAway();
+    both.readsOutsideWords(OLD);
+    expect(both.marks.owedFor(OLD)).toBe(true);
+    both.connect();
+    await vi.waitFor(() => expect(waiting()).toEqual([]));
+    expect(marked(NEW)).toBe(true);
+  });
+
+  it('takes what the home itself put on a turn of the old id later', async () => {
+    place(OLD);
+    rename();
+    await taken();
+    keepChatMarks(OLD, { teammate: [MAILA] }, KEY);
+    both.marks.follow(OLD, false, OLD);
+    await taken();
+    expect(chatMarksKept(NEW)).toEqual({ teammate: [MAILA] });
+    expect(chatKeyLimit(NEW)).toEqual(KEY);
   });
 });
 
@@ -369,12 +539,7 @@ it('copies the row the old id has, and none of its launch', async () => {
     .run();
   rename();
   await taken();
-  const row = both.db
-    .select()
-    .from(sessionMetadata)
-    .where(eq(sessionMetadata.sessionId, NEW))
-    .get();
-  expect(row).toMatchObject({
+  expect(rowOf(NEW)).toMatchObject({
     launchOrigin: 'relay-binding',
     bridgedSender: 'stranger',
     requiredLaunchId: null,

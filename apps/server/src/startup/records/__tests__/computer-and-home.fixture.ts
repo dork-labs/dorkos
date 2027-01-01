@@ -7,6 +7,9 @@
 import { expect, vi } from 'vitest';
 import { eq, turnRuns, type Db } from '@dorkos/db';
 import { createTestDb } from '@dorkos/test-utils/db';
+import { renameRecord } from '@dorkos/shared/computer-records';
+import { WIRE_REPORT_SOON } from '@dorkos/shared/wire/records';
+import { saysAskAgainSoon } from '../../../services/core/hub-relay/records-receiver/index.js';
 import { setRecordSinkSlot } from '../../../services/core/record-producer/record-producer.js';
 import {
   keepRecords,
@@ -51,6 +54,12 @@ export class ComputerAndHome {
   };
   /** The turns taken on the computer and not over. */
   readonly taken: HeldTurn[] = [];
+  /** The ids the computer keeps under another: each later id, and the chat's first. */
+  readonly firstIds = new Map<string, string>();
+  /** The chat each run of this boot ran in, by the id it is kept under. */
+  readonly ranIn = new Map<string, string>();
+  /** Whether the home's answers are lost on their way: the computer then sends again. */
+  losesAnswers = false;
   private sender!: OutboxSender;
   /** What marks a chat of the computer's when a report is not written. */
   unreadMarks: UnreadMarkPorts | undefined;
@@ -65,9 +74,10 @@ export class ComputerAndHome {
     this.sender = new OutboxSender(this.outbox, 10, (entry) => this.marks.answered(entry));
     this.marks = new LocalMarks({
       outbox: this.outbox,
-      turns: { chatRanIn: () => undefined, all: () => this.taken },
+      turns: { chatRanIn: (run) => this.ranIn.get(run), all: () => this.taken },
       live: { raiseChat: () => undefined },
-      chatKeyOf: (chat) => chat,
+      chatKeyOf: (chat) => this.firstIds.get(chat) ?? chat,
+      sendRename: (rename) => this.keeper.record(renameRecord(rename, Date.now())),
       chatMarked: () => undefined,
     });
     const sink = outboxReports(this.outbox);
@@ -106,8 +116,12 @@ export class ComputerAndHome {
     const call: OutboxCall = async (report) => {
       try {
         receiver.receive(change(report) as typeof report, { hostId: HOST });
-      } catch {
-        return { ok: false, error: { code: 'busy', message: 'Try again.' } as never };
+      } catch (error) {
+        const code = saysAskAgainSoon(error) ? WIRE_REPORT_SOON : 'busy';
+        return { ok: false, error: { code, message: 'Try again.' } as never };
+      }
+      if (this.losesAnswers) {
+        return { ok: false, error: { code: 'offline', message: 'Gone.' } as never };
       }
       return { ok: true, body: { ok: true } };
     };
@@ -132,5 +146,20 @@ export class ComputerAndHome {
       .where(eq(turnRuns.id, run.id))
       .run();
     return run.id;
+  }
+
+  /** Outside words are read in a turn of a chat on the computer. */
+  readsOutsideWords(chat: string): void {
+    const runId = this.run(chat);
+    this.ranIn.set(runId, chat);
+    const record = {
+      kind: 'mark_raised',
+      actor: { kind: 'runtime', runtime: 'test-mode' },
+      at: Date.now(),
+      runId,
+      raised: { mark: 'outsider', source: { kind: 'web' } },
+    } as never;
+    this.keeper.record(record);
+    this.marks.saved(record);
   }
 }

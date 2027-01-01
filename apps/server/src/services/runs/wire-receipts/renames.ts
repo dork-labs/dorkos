@@ -10,17 +10,22 @@ import type { RecordsPutCall, RunFactCall } from '@dorkos/shared/wire/records';
 import { SendAgainLaterError } from '../remote-runs/remote-facts.js';
 import type { UnreadMarkPorts } from './unread-marks.js';
 
-/** A rename that is not taken yet: the computer sends it again. */
+/**
+ * A rename that is not taken yet: the computer sends it again, and waits longer each time, unless
+ * `askAgainSoon` says the answer is on its way.
+ */
 export class RenameWaitsError extends SendAgainLaterError {
   /**
    * Refuse nothing: the rename only waits.
    *
    * @param why - Why, for the log only.
    * @param markOld - Marks the old chat instead. It runs once all this report began is undone.
+   * @param askAgainSoon - Whether only a lookup that ends by itself is waited for.
    */
   constructor(
     readonly why: string,
-    readonly markOld?: () => void
+    readonly markOld?: () => void,
+    readonly askAgainSoon = false
   ) {
     super('That chat’s new id can not be taken yet. Send it again later.');
     this.name = 'RenameWaitsError';

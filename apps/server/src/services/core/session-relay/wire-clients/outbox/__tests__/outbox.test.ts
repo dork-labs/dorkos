@@ -9,7 +9,11 @@ import { eq, turnRuns, wireReceipts, type Db } from '@dorkos/db';
 import { createTestDb } from '@dorkos/test-utils/db';
 import type { ComputerRecord } from '@dorkos/shared/computer-records';
 import type { RelayError } from '@dorkos/shared/session-relay';
-import type { RecordsPutCall, RunFactCall } from '@dorkos/shared/wire/records';
+import {
+  WIRE_REPORT_SOON,
+  type RecordsPutCall,
+  type RunFactCall,
+} from '@dorkos/shared/wire/records';
 import { COMPUTER_STATUS_MAX_OWED } from '@dorkos/shared/wire/status';
 import {
   createRecordWriters,
@@ -191,6 +195,23 @@ describe('the sender', () => {
     expect(outbox.heads()).toEqual([]);
   });
 
+  it('sends an entry on a connection that came before the last one’s answer', async () => {
+    outboxReports(outbox).report(delivered(RUN_A));
+    let hangUp: () => void = () => {};
+    const sender = new OutboxSender(outbox);
+    sender.attach(
+      () => new Promise((resolve) => (hangUp = () => resolve({ ok: false, error: OFFLINE })))
+    );
+    sender.detach();
+    const { got, call } = home(() => ({ ok: true, body: { ok: true } }));
+    sender.attach(call);
+    await settle();
+    expect(got).toEqual([]);
+    hangUp();
+    await settle();
+    expect([got.length, outbox.heads()]).toEqual([1, []]);
+  });
+
   it('keeps an entry the home did not answer and sends it again under the same id', async () => {
     vi.useFakeTimers();
     outboxReports(outbox).report(delivered(RUN_A));
@@ -263,6 +284,29 @@ describe('the sender', () => {
     sender.attach(call);
     await vi.advanceTimersByTimeAsync(20_000);
     expect(outbox.renamesOwed()).toEqual([{ from: 'chat-1', to: 'chat-2', outside: false }]);
+  });
+
+  it('sends a rename again at the usual wait while its home looks it up, but not for ever', async () => {
+    vi.useFakeTimers();
+    outboxReports(outbox).record({
+      kind: 'runless_rename',
+      actor: { kind: 'runtime', runtime: 'dorkos' },
+      at: Date.now(),
+      fromChatId: 'chat-1',
+      toChatId: 'chat-2',
+    });
+    let error: RelayError = OFFLINE;
+    const { got, call } = home(() => ({ ok: false, error }));
+    new OutboxSender(outbox, 1_000).attach(call);
+    // It waited long already: at 0, 1, 3, 7, 15 and 31 seconds.
+    await vi.advanceTimersByTimeAsync(31_000);
+    error = { ...OFFLINE, code: WIRE_REPORT_SOON };
+    await vi.advanceTimersByTimeAsync(32_000);
+    got.length = 0;
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(got).toHaveLength(10);
+    await vi.advanceTimersByTimeAsync(60 * 60_000);
+    expect(got.length).toBeLessThan(40);
   });
 
   it('keeps a mark the home cannot read, and says whose it is until the home takes it', async () => {

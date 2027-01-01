@@ -223,6 +223,26 @@ export const RunlessRenameRecordSchema = z.strictObject({
   outside: z.literal(true).optional(),
 });
 
+/**
+ * The record of a rename in a chat with no run.
+ *
+ * @param rename - The two ids, and whether a mark raised on the old one may not be home yet.
+ * @param at - When, on the computer's clock.
+ */
+export function renameRecord(
+  { from, to, outside }: { from: string; to: string; outside: boolean },
+  at: number
+): z.infer<typeof RunlessRenameRecordSchema> {
+  return {
+    kind: 'runless_rename',
+    actor: { kind: 'runtime', runtime: 'dorkos' },
+    at,
+    fromChatId: from,
+    toChatId: to,
+    ...(outside ? { outside: true as const } : {}),
+  };
+}
+
 /** What ended a held plugin reload's wait. */
 const RELOAD_RELEASES = ['cache-cold', 'ceiling', 'hand-triggered'] as const;
 

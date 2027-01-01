@@ -325,7 +325,7 @@ export function createWireReceiver(deps: WireReceiverDeps): WireReceiver {
         return dropped(caller, op, 'an id that is not a ULID');
       }
       const rename = isRunlessRename(report_);
-      // A rename taken twice writes nothing the second time, so it needs no receipt to be safe.
+      // A rename taken twice only gives its new id the same limits again, so it needs no receipt.
       if (made < now() - WIRE_RECEIPT_KEEP_MS && !rename) {
         settleMark(report_, caller);
         noteOld(caller.hostId);
@@ -359,7 +359,8 @@ export function createWireReceiver(deps: WireReceiverDeps): WireReceiver {
             })
             .onConflictDoNothing()
             .run();
-          if (inserted.changes === 0) return;
+          // A rename is taken again: part of it follows the first time's transaction, and can be lost.
+          if (inserted.changes === 0 && !rename) return;
           const applied = attempt(report_, caller);
           why = applied === true ? undefined : applied;
           written = applied === true;

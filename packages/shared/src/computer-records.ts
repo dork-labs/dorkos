@@ -83,6 +83,7 @@ export {
   fullLoadDid,
   pluginReloadLine,
   recordCount,
+  renameRecord,
   SETUP_FILES_MAX,
   shownSetupFile,
   type FullLoadPart,

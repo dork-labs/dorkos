@@ -319,6 +319,22 @@ describe('the hello both ways', () => {
     expect(calls.served).toEqual([]);
   });
 
+  it.each([
+    ['soon, when its answer is being looked up', { askAgainSoon: true }, 'ask_again_soon'],
+    ['later, for anything else', {}, 'internal'],
+  ])('fails a report it did not take, to be sent again %s', async (_when, more, code) => {
+    const calls = {
+      ...serving(),
+      features: ['records.put', 'computer.status'] as const,
+      serve: async () => Promise.reject(Object.assign(new Error('not yet'), more)),
+    };
+    const computer = rawComputer([...CHAT_ONLY, 'records.put'], { ...AGENT_HOME, calls });
+    const call = { op: 'records.put', id: AGENT, bootId: AGENT, record: { kind: 'beat_noted' } };
+    computer.send({ type: 'call', id: 'c1', call });
+    await flush(computer.wire);
+    expect(computer.results()).toMatchObject([{ id: 'c1', ok: false, error: { code } }]);
+  });
+
   it('closes on a frame it cannot read that is not a call', async () => {
     const computer = rawComputer([...CHAT_ONLY, 'tools.call'], AGENT_HOME);
     computer.send({ type: 'result', id: 'r1', ok: true, body: {}, extra: 'field' });

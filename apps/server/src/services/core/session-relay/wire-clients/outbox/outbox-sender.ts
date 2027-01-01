@@ -15,7 +15,8 @@
  *   nor a record that marks its chat or says its new id, so its lane stops, its run stays owed, and the home decides nothing about
  *   it (step W17 decides a run owed for good).
  * - **A rename** may wait long for its home to take it, so each try waits twice as
- *   long as the last, up to an hour. A new connection tries each at once.
+ *   long as the last, up to an hour. A new connection tries each at once. While its home says
+ *   the answer is on its way, it goes again after the usual wait, {@link SOON_TRIES} times at most.
  *
  * The sender is attached to a connection once the home answered its first
  * status, and detached when it closes; a write while attached wakes it.
@@ -23,7 +24,11 @@
  * @module services/core/session-relay/wire-clients/outbox/outbox-sender
  */
 import type { RelayError } from '@dorkos/shared/session-relay';
-import type { RecordsPutCall, RunFactCall } from '@dorkos/shared/wire/records';
+import {
+  WIRE_REPORT_SOON,
+  type RecordsPutCall,
+  type RunFactCall,
+} from '@dorkos/shared/wire/records';
 import { logger } from '../../../../../lib/logger.js';
 import {
   laneOf,
@@ -38,6 +43,9 @@ const OUTBOX_RETRY_MS = 5_000;
 
 /** The longest a rename waits between two tries on one connection. */
 const RENAME_RETRY_MAX_MS = 60 * 60_000;
+
+/** How many times in a row a rename is sent again at the usual wait because its home asked for it. */
+const SOON_TRIES = 24;
 
 /** Most lanes with an entry on its way at once: the computer's own call cap. */
 const OUTBOX_MAX_LANES_IN_FLIGHT = 16;
@@ -65,6 +73,8 @@ export class OutboxSender {
   private readonly waiting = new Map<string, number>();
   /** How many times in a row each rename was not taken on this connection. */
   private readonly renameTries = new Map<string, number>();
+  /** How many times in a row the home said each rename's answer is on its way. */
+  private readonly soonTries = new Map<string, number>();
   /** Whether a kick stopped at the cap, so a lane freeing up kicks again. */
   private capped = false;
   private retry: ReturnType<typeof setTimeout> | null = null;
@@ -103,6 +113,7 @@ export class OutboxSender {
     this.retry = null;
     this.waiting.clear();
     this.renameTries.clear();
+    this.soonTries.clear();
     this.capped = false;
   }
 
@@ -140,9 +151,10 @@ export class OutboxSender {
           return false;
         })
         .then((next) => {
-          // The lane is free before the next entry is looked for.
+          // The lane is free before the next entry is looked for. A connection made meanwhile
+          // passed it by.
           this.inFlight.delete(lane);
-          if (next || this.capped) {
+          if (next || this.capped || this.call !== call) {
             this.capped = false;
             this.kick();
           }
@@ -173,6 +185,7 @@ export class OutboxSender {
     if (outcome.ok) {
       this.outbox.remove(entry.id);
       this.renameTries.delete(entry.id);
+      this.soonTries.delete(entry.id);
       this.onAnswered(entry);
       return true;
     }
@@ -185,7 +198,7 @@ export class OutboxSender {
       return false;
     }
     if (refusal === 'unreadable') return this.unreadable(entry);
-    this.retryLater(entry);
+    this.retryLater(entry, outcome.error.code === WIRE_REPORT_SOON);
     return false;
   }
 
@@ -205,15 +218,18 @@ export class OutboxSender {
   }
 
   /** Try again after the retry delay, with an entry's lane held until its own time. */
-  private retryLater(entry?: OutboxEntry): void {
-    const wait = entry ? this.delayOf(entry) : this.retryMs;
+  private retryLater(entry?: OutboxEntry, soon = false): void {
+    const wait = entry ? this.delayOf(entry, soon) : this.retryMs;
     if (entry) this.waiting.set(laneOf(entry), performance.now() + wait);
     this.wakeIn(wait);
   }
 
   /** How long an entry waits: twice as long each time for a rename. */
-  private delayOf(entry: OutboxEntry): number {
+  private delayOf(entry: OutboxEntry, soon: boolean): number {
     if (!renameOf(entry.body)) return this.retryMs;
+    const soonTries = soon ? (this.soonTries.get(entry.id) ?? 0) + 1 : 0;
+    this.soonTries.set(entry.id, soonTries);
+    if (soon && soonTries <= SOON_TRIES) return this.retryMs;
     const tries = this.renameTries.get(entry.id) ?? 0;
     this.renameTries.set(entry.id, tries + 1);
     return Math.min(this.retryMs * 2 ** tries, RENAME_RETRY_MAX_MS);

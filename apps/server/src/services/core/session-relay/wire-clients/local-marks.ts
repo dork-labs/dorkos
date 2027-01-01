@@ -14,6 +14,10 @@
  * - **A chat's new id is held the same way** when no run says so, from the rename until its home
  *   takes it: only the home knows every limit the old id has. It is held in memory too, for a
  *   rename the disk did not take.
+ * - **What the chat is held to after that follows it too.** The home keeps a turn's marks and key
+ *   limit on the one id the turn came under, and only this computer knows that two ids are one
+ *   chat. So each turn built under an older id, and each mark that rises in the chat, sends the
+ *   rename again, and the home gives the new id what the old one has by then.
  *
  * @module services/core/session-relay/wire-clients/local-marks
  */
@@ -43,6 +47,8 @@ export interface LocalMarksDeps {
   live: Pick<LiveRules, 'raiseChat'>;
   /** The id a chat is kept under here. */
   chatKeyOf(sessionId: string): string;
+  /** Save a rename to send home once more. It must not throw: one not saved is kept and tried. */
+  sendRename(rename: RenameOwed): void;
   /** Tell what watches a chat that it is marked, whether or not it holds an object. */
   chatMarked(chat: string): void;
 }
@@ -51,6 +57,8 @@ export interface LocalMarksDeps {
 export class LocalMarks {
   /** The renames of this boot its home has not answered. */
   private readonly renames: RenameOwed[] = [];
+  /** The renames of this boot its home took, in order. An id is one chat with another only for a boot. */
+  private readonly given: Omit<RenameOwed, 'outside'>[] = [];
 
   /**
    * Hold nothing: the outbox does.
@@ -70,6 +78,27 @@ export class LocalMarks {
     const chat = record.runId === undefined ? undefined : this.deps.turns.chatRanIn(record.runId);
     if (chat === undefined) throw new Error('A mark names a run this computer does not know');
     this.hold(chat);
+    this.follow(chat, true);
+  }
+
+  /**
+   * What a turn of the chat is held to rose, or a turn was built: each id the home gave the chat
+   * later takes it too.
+   *
+   * @param chat - The chat, by the id it is kept under here.
+   * @param outside - Whether the turn holds outside words.
+   * @param sessionId - The id the turn runs under, whose limits the home has already.
+   */
+  follow(chat: string, outside: boolean, sessionId?: string): void {
+    const reached = new Set([chat]);
+    for (const { from, to } of this.given) {
+      if (!reached.has(from) && !reached.has(this.deps.chatKeyOf(from))) continue;
+      reached.add(to);
+      if (to === sessionId) continue;
+      const again = { from, to, outside };
+      this.renames.push(again);
+      this.deps.sendRename(again);
+    }
   }
 
   /**
@@ -77,9 +106,10 @@ export class LocalMarks {
    *
    * @param from - The id it went by.
    * @param to - The id it goes by now.
-   * @returns The rename to send, or `undefined` when the same one waits already.
+   * @returns The rename to send, or `undefined` when the same one waits already or was taken.
    */
   renamed(from: string, to: string): RenameOwed | undefined {
+    if (this.wasGiven(from, to)) return undefined;
     const rename = { from, to, outside: this.markOwed(from) };
     const waits = this.renamesWaiting()?.some(
       (one) => one.from === from && one.to === to && (one.outside || !rename.outside)
@@ -110,10 +140,15 @@ export class LocalMarks {
   answered({ body }: { body: unknown }): void {
     const taken = renameOf(body);
     if (!taken) return;
+    if (!this.wasGiven(taken.from, taken.to)) this.given.push({ from: taken.from, to: taken.to });
     const at = this.renames.findIndex(
       ({ from, to, outside }) => from === taken.from && to === taken.to && outside === taken.outside
     );
     if (at >= 0) this.renames.splice(at, 1);
+  }
+
+  private wasGiven(from: string, to: string): boolean {
+    return this.given.some((one) => one.from === from && one.to === to);
   }
 
   /** Every rename waiting, on disk or not; `undefined` when the disk cannot be read. */

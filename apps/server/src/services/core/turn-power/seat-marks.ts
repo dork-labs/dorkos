@@ -8,13 +8,21 @@
  * @module services/core/turn-power/seat-marks
  */
 import type { DbTransaction } from '@dorkos/db';
-import { forgetRoomTurnWords } from './outside-words.js';
+import { aliasRoomTurnWords, forgetRoomTurnWords } from './outside-words.js';
 import { carryTurnLevel } from './turn-levels.js';
 import { chatHoldsOutsideText } from './chat-outside-words.js';
-import { movedChatRecord, writeCopiedChatRecord, writeMovedChatHold } from './continuation-hold.js';
-import { noteTrustedRead } from './live-outsider-turns.js';
+import {
+  chatRanBefore,
+  movedChatRecord,
+  primaryOf,
+  writeCopiedChatRecord,
+  writeMovedChatHold,
+} from './continuation-hold.js';
+import { addEverSources, carriedWithRecord, noteTrustedRead } from './live-outsider-turns.js';
+import { renameEverOutside } from './mark-record/ever-outside.js';
 import { UNKNOWN_READ_SOURCE } from './mark-record/mark-source.js';
-import { carryEverSources, carryReadHistory } from './turn-start-marks.js';
+import { carrySwitchRead } from './mark-record/switch-reads.js';
+import { carryEverSources, carryReadHistory, chatEverSources } from './turn-start-marks.js';
 
 // The saved half of a seat's move, beside the marks in memory below.
 export { writeMovedSeatRecord } from './continuation-hold.js';
@@ -46,6 +54,28 @@ export function carrySummaryMarks(from: string, to: string): void {
   // Before the turn level: an outside mark it carries adds a source, and would open the set.
   carryReadHistory(from, to);
   carrySessionMarks(from, to);
+}
+
+/**
+ * Give an id a chat gained on another computer everything the chat's history says it read, as it
+ * is: nothing for a chat that read nothing, and unknown where the chat's own is not known. What
+ * holds its turns now is carried apart (`startup/computers/renames/`).
+ *
+ * @param from - The id it went by.
+ * @param to - The id it goes by now.
+ */
+export function carryRenamedHistory(from: string, to: string): void {
+  // Before the sources, which would open a set that was never recorded.
+  const hadSet = chatEverSources(to) !== undefined;
+  carryReadHistory(from, to);
+  const sources = chatEverSources(from);
+  const target = primaryOf(to);
+  if (sources !== undefined) addEverSources(target, sources, carriedWithRecord);
+  // A set the new id has of its own does not say what the old one read before it was kept.
+  else if (hadSet && chatRanBefore(from)) addEverSources(target, [UNKNOWN_READ_SOURCE]);
+  renameEverOutside(from, to);
+  carrySwitchRead(primaryOf(from), target);
+  aliasRoomTurnWords(from, to);
 }
 
 /**

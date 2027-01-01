@@ -119,10 +119,13 @@ export function takerParts() {
   );
   /** What the chat's held objects were given. */
   const raise = vi.fn<LiveRulesDeps['raise']>();
+  /** What each chat is held to, as a turn of it is built or its copy says more. */
+  const held = vi.fn<LiveRulesDeps['held']>();
   const live: LiveRules = new LiveRules({
     rules,
     turns,
     raise,
+    held,
     stop: (runId) => taker.stopRun(runId),
   });
   const ask = (request: TurnStartRun | TurnControlRequest) =>
@@ -143,6 +146,7 @@ export function takerParts() {
     /** The check on each running turn's copy. */
     liveRules: live,
     raise,
+    held,
     runtime,
     listProcesses,
     endProcesses,
