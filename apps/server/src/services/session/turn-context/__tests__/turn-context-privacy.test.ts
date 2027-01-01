@@ -42,6 +42,8 @@ const ALLOWED_IMPORTERS = new Set([
   'apps/server/src/startup/steps/after-listen.ts',
   // The computer's own boot: it asks whether a store was installed, never for the store.
   'apps/server/src/computer-entry.ts',
+  // The computer's own installer and hourly sweep: it writes and deletes, and reads nothing back.
+  'apps/server/src/startup/compose/computer-turn-context.ts',
   // Deletion with the session, live and at boot (DOR-4002).
   'apps/server/src/services/session/message-dispatcher/queue-upkeep.ts',
   'apps/server/src/services/session/catalog/boot-session-reconcile.ts',
