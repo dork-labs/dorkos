@@ -30,9 +30,11 @@ import { creditsKilled } from '../../core/cloud/credits-availability.js';
 import { readCreditsSettings } from '../../core/cloud/credits-defaults.js';
 import { awaitCreditsToken, heldCreditsToken } from '../../core/cloud/credits-inference.js';
 import {
+  type CreditsCatalogRead,
   creditsModelOptions,
   creditsModelsFor,
   peekCreditsModelsFor,
+  readCreditsCatalog,
   resolveCreditsLaunchModel,
 } from '../../core/cloud/credits-models.js';
 import {
@@ -270,7 +272,7 @@ async function nameOf(
 /** Ports for {@link listDoeCreditsModels}. */
 export interface DoeCreditsListDeps {
   token?: () => InferenceToken | null;
-  models?: (protocol: RuntimeCreditsProtocol) => Promise<readonly InferenceModel[]>;
+  catalog?: () => Promise<CreditsCatalogRead | null>;
 }
 
 /**
@@ -283,20 +285,19 @@ export interface DoeCreditsListDeps {
  */
 export async function listDoeCreditsModels(deps: DoeCreditsListDeps = {}): Promise<ModelOption[]> {
   const protocols = servedProtocols((deps.token ?? heldCreditsToken)());
-  const modelsFor = deps.models ?? creditsModelsFor;
+  if (!protocols.length) return [];
+  // Compare formats from one snapshot so an outage can't mix old and new rows.
+  const read = await (deps.catalog ?? readCreditsCatalog)();
+  if (!read) return [];
   let fallback: ModelOption[] = [];
   for (const protocol of protocols) {
-    const models = await modelsFor(protocol);
-    const pick = recommendedIn(models, protocol);
-    const options = creditsModelOptions(models, protocol);
-    if (!pick) {
+    const options = creditsModelOptions(read.models, protocol, { outOfDate: !read.fresh });
+    if (!options.some((option) => option.isDefault)) {
       if (fallback.length === 0) fallback = options;
       continue;
     }
-    return options.map(({ isDefault: _default, ...option }) =>
-      option.value === pick.id
-        ? { ...option, description: CHOSEN_BY_DORKOS, isDefault: true }
-        : { ...option, description: '' }
+    return options.map((option) =>
+      option.isDefault ? { ...option, description: CHOSEN_BY_DORKOS } : option
     );
   }
   return fallback;
