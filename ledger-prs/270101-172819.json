@@ -1,0 +1,9 @@
+{
+ "schema": 1,
+ "id": "270101-172819",
+ "file": "ci/ledger/270101-172819-bisect-retests-the-parent.md",
+ "pr": 6696,
+ "merged_at": "2027-01-01T18:24:50Z",
+ "sha": "e28de6f035a72800e180c4816443cf7066bbe062",
+ "resolved_at": "2027-01-01T22:32:04.046Z"
+}

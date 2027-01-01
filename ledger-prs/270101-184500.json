@@ -1,0 +1,9 @@
+{
+ "schema": 1,
+ "id": "270101-184500",
+ "file": "ci/ledger/270101-184500-daily-sweep-no-gap.md",
+ "pr": 6704,
+ "merged_at": "2027-01-01T21:21:46Z",
+ "sha": "17d620cc6fbf8856f1c13c402be42780ebae2e0a",
+ "resolved_at": "2027-01-01T22:32:04.046Z"
+}

@@ -1,0 +1,9 @@
+{
+ "schema": 1,
+ "id": "270101-173542",
+ "file": "ci/ledger/270101-173542-queue-ejection-wakes-reentry.md",
+ "pr": 6697,
+ "merged_at": "2027-01-01T19:05:36Z",
+ "sha": "db30fa0a112a7dd5444be85019e46e034b211372",
+ "resolved_at": "2027-01-01T22:32:04.046Z"
+}

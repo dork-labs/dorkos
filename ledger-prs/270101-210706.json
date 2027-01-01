@@ -1,0 +1,9 @@
+{
+ "schema": 1,
+ "id": "270101-210706",
+ "file": "ci/ledger/270101-210706-queue-shard-limit.md",
+ "pr": 6709,
+ "merged_at": "2027-01-01T22:19:26Z",
+ "sha": "8dec21c382cf5648d5a03d60af56f9a5c0255e09",
+ "resolved_at": "2027-01-01T22:32:04.046Z"
+}

@@ -1,0 +1,9 @@
+{
+ "schema": 1,
+ "id": "270101-184240",
+ "file": "ci/ledger/270101-184240-auto-revert-retests-parent.md",
+ "pr": 6698,
+ "merged_at": "2027-01-01T19:36:55Z",
+ "sha": "72c1f025c64c307f4924c0a33e83ec7b25effdf5",
+ "resolved_at": "2027-01-01T22:32:04.046Z"
+}
