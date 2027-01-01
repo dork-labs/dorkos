@@ -54,8 +54,8 @@ export class ComputerAndHome {
   };
   /** The turns taken on the computer and not over. */
   readonly taken: HeldTurn[] = [];
-  /** The ids the computer keeps under another: each later id, and the chat's first. */
-  readonly firstIds = new Map<string, string>();
+  /** The ids the computer keeps under another: each older id, and the chat's newest. */
+  readonly newestIds = new Map<string, string>();
   /** The chat each run of this boot ran in, by the id it is kept under. */
   readonly ranIn = new Map<string, string>();
   /** Whether the home's answers are lost on their way: the computer then sends again. */
@@ -78,7 +78,7 @@ export class ComputerAndHome {
       outbox: this.outbox,
       turns: { chatRanIn: (run) => this.ranIn.get(run), all: () => this.taken },
       live: { raiseChat: () => undefined },
-      chatKeyOf: (chat) => this.firstIds.get(chat) ?? chat,
+      chatKeyOf: (chat) => this.newestIds.get(chat) ?? chat,
       sendRename: (rename) => this.keeper.record(renameRecord(rename, Date.now())),
       chatMarked: () => undefined,
     });
@@ -154,7 +154,7 @@ export class ComputerAndHome {
   /** Outside words are read in a turn of a chat on the computer. */
   readsOutsideWords(chat: string): void {
     const runId = this.run(chat);
-    this.ranIn.set(runId, chat);
+    this.ranIn.set(runId, this.newestIds.get(chat) ?? chat);
     const record = {
       kind: 'mark_raised',
       actor: { kind: 'runtime', runtime: 'test-mode' },

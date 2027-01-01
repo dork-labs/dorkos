@@ -432,13 +432,13 @@ describe('a new id tied for good', () => {
   it('is marked by a mark raised in the chat later, while the computer calls both one chat', async () => {
     place(OLD);
     rename();
-    both.firstIds.set(NEW, OLD);
-    expect(both.marks.owedFor(OLD)).toBe(true);
+    both.newestIds.set(OLD, NEW);
+    expect(both.marks.owedFor(NEW)).toBe(true);
     await taken();
-    expect([marked(NEW), both.marks.owedFor(OLD)]).toEqual([false, false]);
+    expect([marked(NEW), both.marks.owedFor(NEW)]).toEqual([false, false]);
     both.homeIsAway();
     both.readsOutsideWords(OLD);
-    expect(both.marks.owedFor(OLD)).toBe(true);
+    expect(both.marks.owedFor(NEW)).toBe(true);
     both.connect();
     await vi.waitFor(() => expect(waiting()).toEqual([]));
     expect(marked(NEW)).toBe(true);

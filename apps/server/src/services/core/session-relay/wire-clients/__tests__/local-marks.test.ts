@@ -276,3 +276,23 @@ it('sends for a turn only what leads on from its own id, and for one no rename n
   here.follow('a', false, 'later');
   expect(sent).toEqual(['x>y', 'a>b']);
 });
+
+it('holds the new id until the rename went again, when the disk failed as the mark was answered', () => {
+  const sent: RenameOwed[] = [];
+  let owed = (): (string | null)[] => ['run-gone'];
+  const here = marks(
+    () => owed(),
+    [],
+    (rename) => void sent.push(rename)
+  );
+  here.renamed('a', 'b');
+  here.answered({ body: { kind: 'runless_rename', fromChatId: 'a', toChatId: 'b' } });
+  owed = () => {
+    throw new Error('disk is gone');
+  };
+  here.answered({ body: { kind: 'mark_raised' } });
+  owed = () => [];
+  expect([sent.length, here.owedFor('b'), here.owedFor('c')]).toEqual([0, true, false]);
+  here.follow('b', false, 'b');
+  expect(sent).toEqual([{ from: 'a', to: 'b', outside: false }]);
+});

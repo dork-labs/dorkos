@@ -118,6 +118,7 @@ export class LocalMarks {
    */
   follow(chat: string, outside: boolean, sessionId?: string): void {
     this.readLeft();
+    this.sureAgain();
     // An id no rename names is the chat's by a run's own word, so any of them may lead on from it.
     const named = this.renames.some(({ from, to }) => from === sessionId || to === sessionId);
     const id = sessionId !== undefined && named ? sessionId : chat;
@@ -131,7 +132,8 @@ export class LocalMarks {
     for (const one of reached) {
       for (const rename of this.renames) {
         const { from, to } = rename;
-        if (found.has(rename) || to === id) continue;
+        // The chat's own id may be the newest, which a rename gave it.
+        if (found.has(rename) || (to === id && !byChat)) continue;
         if (from !== one && !(byChat && this.deps.chatKeyOf(from) === one)) continue;
         found.add(rename);
         reached.push(to);
@@ -204,7 +206,7 @@ export class LocalMarks {
   }
 
   /**
-   * Whether a rename that gave a chat this id waits for its home.
+   * Whether a rename that gave a chat this id waits for its home, or must go again.
    *
    * @param chat - The chat, by either id.
    */
@@ -212,7 +214,8 @@ export class LocalMarks {
     if (!this.readLeft()) return true;
     const key = this.deps.chatKeyOf(chat);
     return this.renames.some(
-      ({ to, waits }) => waits && (to === chat || this.deps.chatKeyOf(to) === key)
+      ({ to, waits, unsure }) =>
+        (waits || unsure) && (to === chat || this.deps.chatKeyOf(to) === key)
     );
   }
 
