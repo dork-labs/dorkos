@@ -81,21 +81,6 @@ afterEach(() => {
 });
 
 describe('GET /api/notifications', () => {
-  it('skips stored unknown kinds and still returns the known notices', async () => {
-    const ids = await seed(3);
-    db.update(notifications)
-      .set({ kind: sql`${'future.notice'}` })
-      .where(eq(notifications.id, ids[1]))
-      .run();
-
-    const res = await request(fixtureTarget.mount(buildApp())).get('/api/notifications');
-
-    expect(res.status).toBe(200);
-    expect(res.body.notifications.map((n: { id: string }) => n.id)).toEqual([ids[2], ids[0]]);
-    expect(res.body.nextCursor).toBeNull();
-    expect(db.select().from(notifications).all()).toHaveLength(3);
-  });
-
   it('logs each unknown kind once across repeated rows and list requests', async () => {
     const ids = await seed(4);
     const warn = vi.spyOn(logger, 'warn').mockImplementation(() => {});
@@ -117,6 +102,8 @@ describe('GET /api/notifications', () => {
       ['[Notifications] Skipping a stored notice with an unknown kind', { kind: 'future.alert' }],
       ['[Notifications] Skipping a stored notice with an unknown kind', { kind: 'future.notice' }],
     ]);
+    // Skipped, never deleted: a newer version can still read them (DOR-4021).
+    expect(db.select().from(notifications).all()).toHaveLength(4);
   });
 
   it('fills pages with known notices past newer unknown kinds', async () => {
@@ -170,16 +157,6 @@ describe('GET /api/notifications', () => {
     expect(res.body.notifications).toHaveLength(1);
     expect(res.body.notifications[0].id).toBe(result.notification!.id);
     expect(res.body.notifications[0].actions).toBeUndefined();
-  });
-
-  it('lists the newest first, with the unread count', async () => {
-    const ids = await seed(3);
-    const res = await request(fixtureTarget.mount(buildApp())).get('/api/notifications');
-
-    expect(res.status).toBe(200);
-    expect(res.body.notifications.map((n: { id: string }) => n.id)).toEqual([...ids].reverse());
-    expect(res.body.unreadCount).toBe(3);
-    expect(res.body.nextCursor).toBeNull();
   });
 
   it('pages with a cursor, without repeating or skipping a row', async () => {

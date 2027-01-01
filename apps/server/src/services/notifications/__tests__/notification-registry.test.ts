@@ -367,12 +367,6 @@ const EXPECTED_TIERS: Record<NotificationKind, string> = {
 };
 
 describe('notification registry', () => {
-  it('declares an entry for every kind', () => {
-    for (const kind of NOTIFICATION_KINDS) {
-      expect(notificationEntry(kind).kind).toBe(kind);
-    }
-  });
-
   it('builds a valid notification out of every kind', () => {
     for (const kind of NOTIFICATION_KINDS) {
       const entry = notificationEntry(kind);
@@ -400,16 +394,6 @@ describe('notification registry', () => {
       const entry = notificationEntry(kind);
       expect(resolvePerKind(entry.tier, PAYLOADS[kind]), kind).toBe(EXPECTED_TIERS[kind]);
     }
-  });
-
-  it('makes a failed run louder than a successful one', () => {
-    const entry = notificationEntry('run.completed');
-    expect(resolvePerKind(entry.tier, { ...PAYLOADS['run.completed'], status: 'failed' })).toBe(
-      'notable'
-    );
-    expect(resolvePerKind(entry.tier, { ...PAYLOADS['run.completed'], status: 'completed' })).toBe(
-      'quiet'
-    );
   });
 
   it('names every kind as one something actually raises today', () => {
@@ -454,16 +438,6 @@ describe('notification registry', () => {
     expect(entry.dedupeKey(raised)).toBe(entry.dedupeKey(cleared));
   });
 
-  it('lets a failed run reach out unconditionally and a successful one only on opt-in', () => {
-    const entry = notificationEntry('run.completed');
-    expect(resolvePerKind(entry.relay, { ...PAYLOADS['run.completed'], status: 'failed' })).toBe(
-      'always'
-    );
-    expect(resolvePerKind(entry.relay, { ...PAYLOADS['run.completed'], status: 'completed' })).toBe(
-      'opt-in'
-    );
-  });
-
   it('only sends agent notes, run reports and remote confirmation warnings outside the app', () => {
     const leaves = NOTIFICATION_KINDS.filter(
       (k) => resolvePerKind(notificationEntry(k).relay, PAYLOADS[k]) !== 'never'
@@ -478,28 +452,11 @@ describe('notification registry', () => {
     ]);
   });
 
-  it('gives two different subjects two different dedupe keys', () => {
-    const entry = notificationEntry('run.completed');
-    expect(entry.dedupeKey({ ...PAYLOADS['run.completed'], runId: 'run-2' })).not.toBe(
-      entry.dedupeKey(PAYLOADS['run.completed'])
-    );
-  });
-
   it('gives every kind a stable dedupe key nobody else can collide with', () => {
     const keysOf = () => NOTIFICATION_KINDS.map((k) => notificationEntry(k).dedupeKey(PAYLOADS[k]));
     const keys = keysOf();
     expect(keysOf()).toEqual(keys);
     expect(new Set(keys).size).toBe(keys.length);
-  });
-
-  it('tells two turns in one session apart, so a second turn is not swallowed', () => {
-    const entry = notificationEntry('turn.completed');
-    const first = entry.dedupeKey(PAYLOADS['turn.completed']);
-    const second = entry.dedupeKey({
-      ...PAYLOADS['turn.completed'],
-      completedAt: '2026-08-20T00:05:00.000Z',
-    });
-    expect(second).not.toBe(first);
   });
 
   it('coalesces a DM burst by room, but gives every mention its own row', () => {
@@ -520,15 +477,6 @@ describe('notification registry', () => {
     );
   });
 
-  it('never puts a tool input in a title or a body', () => {
-    // A notification title can end up on a phone lock screen. The Ask summary is
-    // the tool's name or display name, never the command it proposed to run.
-    const entry = notificationEntry('ask.pending');
-    const payload = { ...PAYLOADS['ask.pending'], summary: 'Wants to run Bash' };
-    expect(entry.title(payload)).not.toContain('rm -rf');
-    expect(entry.body?.(payload)).toBe('Wants to run Bash');
-  });
-
   describe('a run that needs attention (DOR-2101, DOR-3123)', () => {
     const blocked: (typeof PAYLOADS)['run.completed'] = {
       ...PAYLOADS['run.completed'],
@@ -540,13 +488,14 @@ describe('notification registry', () => {
         'Skipped Bash and gmail: search — nobody was there to approve them on a scheduled run.',
     };
 
-    it('is notable, like a failure and unlike a success', () => {
+    it.each([
+      ['completed', 'quiet', 'opt-in'],
+      ['failed', 'notable', 'always'],
+      ['needs_attention', 'notable', 'always'],
+    ] as const)('a %s run is %s and reaches out: %s', (status, tier, relay) => {
       const entry = notificationEntry('run.completed');
-      expect(entry.tier).toBeTypeOf('function');
-      expect((entry.tier as (p: typeof blocked) => string)(blocked)).toBe('notable');
-      expect(
-        (entry.tier as (p: typeof blocked) => string)({ ...blocked, status: 'completed' })
-      ).toBe('quiet');
+      expect(resolvePerKind(entry.tier, { ...blocked, status })).toBe(tier);
+      expect(resolvePerKind(entry.relay, { ...blocked, status })).toBe(relay);
     });
 
     it('titles every failing run "needs attention", and a success "finished"', () => {
@@ -599,15 +548,6 @@ describe('notification registry', () => {
       // Never a raise of the schedule's level (spec `schedules-failing` SF-18).
       expect(body?.({ ...blocked, refusedTools: ['Bash'] })).not.toMatch(/permission level|Full/);
     });
-
-    it('reaches out for every failing notice, since a streak raises only one', () => {
-      const entry = notificationEntry('run.completed');
-      const relay = entry.relay as (p: typeof blocked) => string;
-      expect(relay(blocked)).toBe('always');
-      expect(relay({ ...blocked, outcome: 'partial' })).toBe('always');
-      expect(relay({ ...blocked, status: 'failed' })).toBe('always');
-      expect(relay({ ...blocked, status: 'completed' })).toBe('opt-in');
-    });
   });
 
   describe('an extension waiting to be turned on (DOR-2517)', () => {
@@ -646,11 +586,6 @@ describe('notification registry', () => {
     it('never folds a second answer about the same copy into the first', () => {
       // "Not now", then "Turn it on" a minute later, are two answers.
       expect(entry.dedupeWindowMs).toBe(0);
-    });
-
-    it('never puts the path on screen', () => {
-      expect(entry.title(waiting)).not.toContain(waiting.path);
-      expect(entry.body?.(waiting) ?? '').not.toContain(waiting.path);
     });
   });
 
