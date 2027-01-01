@@ -3,7 +3,7 @@
  "id": "261230-151803",
  "verdict": "pending",
  "reason": "The after-window runs to 2027-01-13T16:24:09Z; the verdict is computed on 2027-01-14.",
- "computed_at": "2026-12-31T22:28:53.320Z",
+ "computed_at": "2027-01-01T03:30:49.905Z",
  "hypothesis_hash": "e5061a5cfdb04f08",
  "metric": "review-completes",
  "anchor": "2026-12-30T16:24:09Z",
@@ -25,15 +25,15 @@
  "after": {
   "from": "2026-12-30T16:24:09Z",
   "to": "2027-01-13T16:24:09Z",
-  "n": 0,
-  "value": null
+  "n": 94,
+  "value": 1
  },
  "confounders": [],
  "slo": {
   "id": "review-completes",
   "stat": "share",
   "before": 0.9702,
-  "after": null,
-  "movement": "unknown"
+  "after": 1,
+  "movement": "better"
  }
 }

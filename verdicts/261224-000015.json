@@ -1,9 +1,9 @@
 {
  "schema": 1,
  "id": "261224-000015",
- "verdict": "pending",
- "reason": "The after-window runs to 2026-12-31T06:49:34Z; the verdict is computed on 2027-01-01.",
- "computed_at": "2026-12-31T22:28:53.320Z",
+ "verdict": "inconclusive",
+ "reason": "Too little data: n=0 in the after-window (2026-12-24T06:49:34Z to 2026-12-31T06:49:34Z), below the minimum of 10.",
+ "computed_at": "2027-01-01T03:30:49.905Z",
  "hypothesis_hash": "5dfc5636ec24e084",
  "metric": "tracked.first-try-pr-pass-rate",
  "anchor": "2026-12-24T06:49:34Z",
