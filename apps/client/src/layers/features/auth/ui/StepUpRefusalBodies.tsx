@@ -8,10 +8,26 @@ import { useState } from 'react';
 import type { StepUpExtensionRisk } from '@dorkos/shared/step-up';
 import { useSettingsDeepLink } from '@/layers/shared/model';
 import { Button } from '@/layers/shared/ui';
+import { useComputerWords } from '@/layers/entities/config';
 import { hasUnsavedWork } from '../model/unsaved-work';
 
-/** The command that sets or resets the owner's password, run on the computer DorkOS runs on. */
-export const RESET_PASSWORD_COMMAND = 'dorkos auth reset-password';
+/** Makes a password when there is no owner yet, run on the computer DorkOS runs on. */
+const SET_PASSWORD_COMMAND = 'dorkos computer password set';
+
+/** Makes a new password for an owner who has none, run on the computer DorkOS runs on. */
+const RESET_PASSWORD_COMMAND = 'dorkos computer password reset';
+
+/**
+ * What a confirm says when there is no password to check against: where to set
+ * one, for a person at the computer or answering from somewhere else.
+ */
+export function useNoPasswordLine(): (remote?: boolean) => string {
+  const { phrase } = useComputerWords();
+  return (remote) =>
+    remote
+      ? 'Set a computer password at your computer first.'
+      : `Set a computer password first: run ${RESET_PASSWORD_COMMAND} on ${phrase}.`;
+}
 
 /** The sheet once it ended: what happened, and Close. */
 export function EndedBody({ message, onClose }: { message: string; onClose: () => void }) {
@@ -75,9 +91,9 @@ export function StaleSignInBody({
   return (
     <div className="space-y-4">
       <p role="status" className="text-sm">
-        Something changed after you signed in. Sign in again, then try once more.
+        Something changed. Open DorkOS again, then retry.
       </p>
-      <TwoButtons action="Sign in again" onAction={onSignInAgain} onClose={onClose} />
+      <TwoButtons action="Open again" onAction={onSignInAgain} onClose={onClose} />
     </div>
   );
 }
@@ -152,20 +168,21 @@ export function ExtensionRiskBody({
 
 /** The sheet when the owner has no password yet: where to set one. */
 export function NoPasswordBody({ onClose, remote }: { onClose: () => void; remote?: boolean }) {
+  const computer = useComputerWords();
   return (
     <div className="space-y-4">
       <p role="status" className="text-sm">
-        This computer has no DorkOS password yet.
+        {computer.capitalized} has no computer password yet.
       </p>
       {remote ? (
         <p role="status" className="text-sm">
-          Set one on the computer running DorkOS.
+          Set one at your computer.
         </p>
       ) : (
         <p className="text-sm">
           Set one in a terminal here:{' '}
           <code className="bg-muted rounded px-1 py-0.5 font-mono text-xs">
-            {RESET_PASSWORD_COMMAND}
+            {SET_PASSWORD_COMMAND}
           </code>
         </p>
       )}

@@ -476,7 +476,7 @@ export function MessageAuthorAvatarShowcase() {
   return (
     <PlaygroundSection
       title="MessageAuthorAvatar"
-      description="Shape and fill are the colourblind-safe signal for who is speaking, in both the room feed and session chat (spec composer-identity-components, direction C): an agent draws as a filled square with a small Bot badge; a person stays a tinted circle, gaining a Send badge only when they are bridged in from outside this machine. The unbranded agent below is the common case, not the exception — its fallback letter still has to read against whatever the id hashes to. The runtime-brand agent stays square but draws TINTED rather than filled: its colour is a theme token, which the fill variant's contrast pass cannot parse, so it falls back to the same tint every person uses."
+      description="Shape and fill are the colourblind-safe signal for who is speaking, in both the room feed and session chat (spec composer-identity-components, direction C): an agent draws as a filled square with a small Bot badge; a person stays a tinted circle, gaining a Send badge only when they are bridged in from outside this computer. The unbranded agent below is the common case, not the exception — its fallback letter still has to read against whatever the id hashes to. The runtime-brand agent stays square but draws TINTED rather than filled: its colour is a theme token, which the fill variant's contrast pass cannot parse, so it falls back to the same tint every person uses."
     >
       <ShowcaseLabel>Agent — stored emoji and colour</ShowcaseLabel>
       <ShowcaseDemo>
@@ -493,7 +493,7 @@ export function MessageAuthorAvatarShowcase() {
         <MessageAuthorAvatar author={AGENT_AUTHOR_RUNTIME_BRAND} />
       </ShowcaseDemo>
 
-      <ShowcaseLabel>Person — on this machine</ShowcaseLabel>
+      <ShowcaseLabel>Person — on this computer</ShowcaseLabel>
       <ShowcaseDemo>
         <MessageAuthorAvatar author={HUMAN_AUTHOR} />
       </ShowcaseDemo>

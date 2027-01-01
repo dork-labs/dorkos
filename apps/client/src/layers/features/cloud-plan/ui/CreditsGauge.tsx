@@ -1,5 +1,6 @@
 import { FieldCard, FieldCardContent, Progress } from '@/layers/shared/ui';
 import { formatCharge, formatCreditsWithMoney, formatPosition } from '@dork-labs/cloud-api/display';
+import { useComputerWords } from '@/layers/entities/config';
 import { isReadableDenomination, withCreditUnit } from '../lib/credits';
 import { remainingFraction } from '../lib/remaining-fraction';
 import { useCloudPlan, useCloudUsage } from '../model/use-cloud-plan';
@@ -38,6 +39,7 @@ export function CreditsGauge() {
   const { data: plan } = useCloudPlan();
   const { data: usage } = useCloudUsage('seat');
   const local = useLocalSpend();
+  const computer = useComputerWords();
 
   if (!plan?.available) return null;
 
@@ -134,7 +136,7 @@ export function CreditsGauge() {
 
         {local.hasAnything && (
           <div className="space-y-1 border-t pt-3">
-            <p className="text-sm font-medium">On this machine</p>
+            <p className="text-sm font-medium">On {computer.phrase}</p>
             {local.sessionCount > 0 && (
               <p className="text-sm">
                 {/* The runtimes' own figure. Deliberately labelled as a

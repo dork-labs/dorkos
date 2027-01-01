@@ -61,7 +61,7 @@ export const HELD_READS: Readonly<Record<string, string>> = {
 /** What a key below Full autonomy reads. */
 const NEEDS_FULL =
   'A key needs Full autonomy to use this path. Its owner can set that in DorkOS: ' +
-  'Settings → Login & security → Programs. The same action may work at a lower level through ' +
+  'Settings → Security → Programs. The same action may work at a lower level through ' +
   '/mcp or POST /api/capabilities/{id}/invoke. A few actions are only for a signed-in person, ' +
   'whatever the key’s level.';
 

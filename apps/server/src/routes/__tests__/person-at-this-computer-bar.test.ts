@@ -53,7 +53,7 @@ const PERSON_ONLY = {
 const NOT_HERE = {
   status: 403,
   code: 'operator_only',
-  detail: 'Do this on the computer DorkOS runs on.',
+  detail: 'Do this at your computer.',
 };
 
 const capabilities = [listBackupsCapability, removeBackupCapability, moveBackupCapability];

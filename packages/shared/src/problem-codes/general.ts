@@ -12,11 +12,11 @@ import type { ProblemCodeDefinition } from './definition.js';
 /** The codes any route can answer with. */
 export const GENERAL_PROBLEM_CODES = [
   // Who is asking.
-  { code: 'unauthenticated', status: 401, title: 'Sign in to DorkOS to continue.' },
+  { code: 'unauthenticated', status: 401, title: 'Open DorkOS to continue.' },
   {
     code: 'person_session_required',
     status: 401,
-    title: 'Enter your password to confirm it’s you.',
+    title: 'Confirm it’s you, then try again.',
   },
   {
     code: 'agent_identity_unverified',

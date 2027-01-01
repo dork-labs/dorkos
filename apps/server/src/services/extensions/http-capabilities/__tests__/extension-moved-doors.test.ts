@@ -194,7 +194,7 @@ describe('from another device with no signed-in session', () => {
       expect(refused.status).toBe(403);
       expect(refused.body).toMatchObject({
         code: 'person_only',
-        detail: 'Sign in to DorkOS to decide an approval.',
+        detail: 'Open DorkOS to decide this.',
       });
       expect(approveToRun).not.toHaveBeenCalled();
       expect(savedSettings()).toBe(false);

@@ -40,7 +40,7 @@ function isExposureRefusal(err: unknown): boolean {
 function askForLogin(retry: () => Promise<void> | undefined): void {
   requestOwnerSetup({
     reason: 'exposure',
-    message: 'Remote access needs a login.',
+    message: 'You need it before other devices can reach your computer.',
     onComplete: () => void retry()?.catch(() => undefined),
   });
 }
@@ -138,7 +138,7 @@ export function useRemoteAccessActions(): RemoteAccessActionHandlers {
         useRemoteAccessStore.getState().abandonStart();
         requestOwnerSetup({
           reason: 'exposure',
-          message: 'Remote access needs a login.',
+          message: 'You need it before other devices can reach your computer.',
           onComplete: () => void startRef.current?.(),
         });
         return;

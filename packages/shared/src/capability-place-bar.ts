@@ -16,7 +16,7 @@ export const PLACE_SENTENCES = [
   // The DorkOS model setup's list (`GET /api/runtimes/doe/credits-models`).
   'Model setup is only available on this computer.',
   // The page a sign-in ends on (`/api/sign-in-landings/:id`, and its retry).
-  'Open this on the computer DorkOS runs on.',
+  'Open this at your computer.',
 ] as const;
 
 /** One of {@link PLACE_SENTENCES}. */

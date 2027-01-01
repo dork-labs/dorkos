@@ -116,7 +116,7 @@ describe('on both doors', () => {
       'source' in row[3]
         ? {
             code: 'operator_only',
-            detail: 'Change which sources DorkOS trusts on the computer DorkOS runs on.',
+            detail: 'Change which sources DorkOS trusts at your computer.',
           }
         : { code: 'not_from_network' }
     );

@@ -114,8 +114,7 @@ export function refuseAgentToolFiles(
 export const AGENT_FILES_OUTSIDER_REFUSAL =
   "This turn read words DorkOS can't vouch for, such as those from a sign-in on your network, so it " +
   "can't change the agent's instructions, such as SOUL.md or HEARTBEAT.md. Ask the person " +
-  'to change them at ' +
-  'the computer DorkOS runs on.';
+  'to change them at their computer.';
 
 /**
  * Every agent field that becomes instructions its runtime reads, or decides

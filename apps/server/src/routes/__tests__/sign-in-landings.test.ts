@@ -165,7 +165,7 @@ describe('/api/sign-in-landings', () => {
       expect(refused.status).toBe(403);
       expect(refused.body).toMatchObject({
         code: 'operator_only',
-        detail: 'Open this on the computer DorkOS runs on.',
+        detail: 'Open this at your computer.',
       });
     }
     expect(retry).not.toHaveBeenCalled();
@@ -184,9 +184,7 @@ describe('/api/sign-in-landings', () => {
         http.callerBar,
         http.placeSentence,
       ]);
-    expect(barred).toEqual(
-      skips.map((door) => [door, 'place', 'Open this on the computer DorkOS runs on.'])
-    );
+    expect(barred).toEqual(skips.map((door) => [door, 'place', 'Open this at your computer.']));
     expect(skips).toHaveLength(2);
   });
 });

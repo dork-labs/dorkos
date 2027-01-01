@@ -65,7 +65,7 @@ export const NOT_FROM_NETWORK = 'NOT_FROM_NETWORK';
  * approved. Those two checks live where the tier is known
  * (`routes/capabilities-invoke.ts`, `routes/approvals.ts`), not in the list.
  */
-export const NETWORK_ACTION_REFUSAL = 'Do this at this computer.';
+export const NETWORK_ACTION_REFUSAL = 'Do this at your computer.';
 
 /** What kind of action a refused route is, for tests and the audit of the list. */
 export type NetworkRefusedSurface =
@@ -107,7 +107,7 @@ export interface NetworkRefusedRoute {
 }
 
 /** Where a refused action can be done instead, as every reason ends. */
-const ON_THE_COMPUTER = 'at this computer.';
+const ON_THE_COMPUTER = 'at your computer.';
 
 /** Every route a network sign-in is refused on. The single source of the level. */
 export const NETWORK_REFUSED_ROUTES: readonly NetworkRefusedRoute[] = [

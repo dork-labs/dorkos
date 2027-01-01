@@ -24,7 +24,7 @@ export function TunnelSetup({
         DorkOS connects through ngrok, a free service. Paste your token once.
       </p>
       <p className="text-muted-foreground text-xs leading-relaxed">
-        No owner login yet? You’ll make one before remote access starts.
+        No computer password yet? You’ll set one before this starts.
       </p>
       <Field data-invalid={tokenError ? true : undefined}>
         <FieldLabel htmlFor="tunnel-auth-token" className="text-xs font-medium">

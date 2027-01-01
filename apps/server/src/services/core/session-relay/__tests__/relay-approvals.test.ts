@@ -542,7 +542,7 @@ describe('approvals from the web with a passkey', () => {
       const h = harness();
       h.cards.set('t1', card);
       const frame = await h.challenge();
-      expect(errorOf(frame)?.message).toBe('Do this at this computer.');
+      expect(errorOf(frame)?.message).toBe('Do this at your computer.');
       expect(h.audits.at(-1)).toMatchObject({
         action: 'relay.interaction.challenge',
         outcome: 'refused',
@@ -555,7 +555,7 @@ describe('approvals from the web with a passkey', () => {
       const body = h.bodyOf(await h.challenge());
       h.cards.set('t1', { toolName: 'ExitPlanMode', input: SECRET_INPUT });
       const answer = await h.respond('approve', h.sign(body));
-      expect(errorOf(answer)?.message).toBe('Do this at this computer.');
+      expect(errorOf(answer)?.message).toBe('Do this at your computer.');
       expect(h.answerTool).not.toHaveBeenCalled();
     });
 

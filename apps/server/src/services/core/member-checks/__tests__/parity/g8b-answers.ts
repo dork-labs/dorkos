@@ -52,7 +52,7 @@ const LEAD = OPERATOR('which agent answers what nobody addressed');
 const NOBODY: Refusal = {
   refuse: 'UNIDENTIFIED_CALLER',
   words:
-    'This DorkOS requires a login, and this call named nobody. Present an agent token or sign in.',
+    'This computer asks for a password, and this call named nobody. Present an agent token, or open DorkOS.',
 };
 
 const FULLER: G8bWording = ['fuller', true];
@@ -112,7 +112,7 @@ const readsOnly = (refusal: Refusal): G8bAnswer => ({
 });
 const NO_SESSION = readsOnly({
   refuse: 'PERSON_SESSION_REQUIRED',
-  words: 'Confirm it’s you with your password to do this.',
+  words: 'Confirm it’s you to do this.',
 });
 const KEY_WRITE = readsOnly({
   refuse: 'PERSON_SESSION_REQUIRED',

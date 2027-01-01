@@ -18,6 +18,7 @@ import {
   Input,
   Skeleton,
 } from '@/layers/shared/ui';
+import { useComputerWords } from '@/layers/entities/config';
 import { passkeysAvailable } from '../lib/passkey-ceremony';
 import { useOwnerFactors } from '../model/use-owner-factors';
 import { SIGN_IN_CHECKS_ID } from './NetworkSignInRequests';
@@ -31,6 +32,7 @@ import { SIGN_IN_CHECKS_ID } from './NetworkSignInRequests';
 export function OwnerFactorsSection() {
   const factors = useOwnerFactors(true);
   const canMakePasskey = passkeysAvailable();
+  const computer = useComputerWords();
   if (factors.unavailable) return null;
   // Grouped by the server's own rule: a passkey made for this computer never
   // reads as covering a sign-in from away.
@@ -42,10 +44,10 @@ export function OwnerFactorsSection() {
       <div className="space-y-1">
         <div className="flex items-center gap-2">
           <KeyRound className="text-muted-foreground size-4" />
-          <p className="text-sm font-medium">Signing in from other devices</p>
+          <p className="text-sm font-medium">Extra check for other devices</p>
         </div>
         <p className="text-muted-foreground text-xs">
-          Asked when you sign in from another device. Never at this computer.
+          Asked on other devices, never at {computer.phrase}.
         </p>
       </div>
 
@@ -65,7 +67,7 @@ export function OwnerFactorsSection() {
         )}
         {!factors.isLoading && away.length === 0 && factors.everHadAway && (
           <p className="text-muted-foreground text-xs">
-            Other devices can’t sign in until you add one.
+            Other devices can’t get in until you add one.
           </p>
         )}
       </div>
@@ -106,7 +108,7 @@ export function OwnerFactorsSection() {
 
       {here.length > 0 && (
         <div className="space-y-1.5">
-          <p className="text-sm font-medium">On this computer</p>
+          <p className="text-sm font-medium">On {computer.phrase}</p>
           {here.map((factor) => (
             <FactorRow
               key={factor.id}
@@ -119,9 +121,7 @@ export function OwnerFactorsSection() {
         </div>
       )}
 
-      <p className="text-muted-foreground text-xs">
-        Lost it? Sign in on the computer DorkOS runs on and remove it.
-      </p>
+      <p className="text-muted-foreground text-xs">Lost it? Remove it at your computer.</p>
 
       {factors.error && (
         <p className="text-destructive text-xs" role="alert">
@@ -171,7 +171,7 @@ function FactorRow({
             </AlertDialogTitle>
             {isLast && (
               <AlertDialogDescription>
-                Other devices can’t sign in until you add another here.
+                Other devices can’t get in until you add another here.
               </AlertDialogDescription>
             )}
           </AlertDialogHeader>

@@ -164,7 +164,7 @@ export function BrowserViewer({ chatId, connectionId, tabId, visible }: BrowserV
   const watching = currentPhase === 'watching' && visible && documentVisible;
   const message =
     currentPhase === 'owner-only'
-      ? 'Sign in to DorkOS as its owner to watch.'
+      ? 'Open DorkOS as its owner to watch.'
       : currentPhase === 'local-only'
         ? 'Open DorkOS on your computer to watch.'
         : currentPhase === 'unavailable'

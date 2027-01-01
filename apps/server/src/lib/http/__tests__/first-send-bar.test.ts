@@ -131,7 +131,7 @@ describe('firstSendBar', () => {
     expect(said('no_session')).toEqual({
       status: 403,
       code: 'person_only',
-      detail: 'Only a person signed in to DorkOS can change chat folders.',
+      detail: 'Only a person in DorkOS can change chat folders.',
     });
     expect(said('not_a_person')).toEqual({ status: 403, code: 'person_only', detail: COPY.agent });
   });

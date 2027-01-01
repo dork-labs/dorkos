@@ -44,6 +44,8 @@ interface AccountMenuProps {
   onOpenSettings: () => void;
   /** End the local session. Only ever called when {@link canSignOut} is true. */
   onSignOut: () => void;
+  /** The sign-out item's words. See {@link AccountMenuRows}. */
+  signOutLabel?: string;
 }
 
 /**
@@ -61,6 +63,7 @@ export function AccountMenu({
   onViewProfile,
   onOpenSettings,
   onSignOut,
+  signOutLabel,
 }: AccountMenuProps) {
   const face = teamMemberFace(member);
 
@@ -100,6 +103,7 @@ export function AccountMenu({
           onViewProfile={onViewProfile}
           onOpenSettings={onOpenSettings}
           onSignOut={onSignOut}
+          signOutLabel={signOutLabel}
         />
       </ResponsiveDropdownMenuContent>
     </ResponsiveDropdownMenu>

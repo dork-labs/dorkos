@@ -360,7 +360,7 @@ describe('proxy ctx local members', () => {
   it('answers the host refusal as is', () => {
     const body = {
       type: 'urn:dorkos:problem:person_session_required',
-      title: 'Enter your password to confirm it’s you.',
+      title: 'Confirm it’s you, then try again.',
       status: 401,
       code: 'person_session_required',
       detail: 'm',

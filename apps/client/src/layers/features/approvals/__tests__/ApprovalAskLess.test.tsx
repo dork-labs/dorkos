@@ -148,7 +148,7 @@ describe('Ask less next time', () => {
 
   it('only says where to go on a device that can’t make the change', async () => {
     const { panel } = await openPanel({ offers: [], onlyAtThisComputer: true });
-    expect(panel).toHaveTextContent('To ask less, use the computer running DorkOS.');
+    expect(panel).toHaveTextContent('To ask less, open this at your computer.');
     expect(within(panel).queryByRole('button')).not.toBeInTheDocument();
   });
 

@@ -703,7 +703,7 @@ export class OpenCodeSessionMapper {
     });
     if (saturated) {
       throw new Error(
-        `OpenCode has more than ${SESSION_LIST_LIMIT} chats on this machine, so DorkOS could not read far enough to be sure this list is complete. Showing none is safer than showing a list that looks complete.`
+        `OpenCode has more than ${SESSION_LIST_LIMIT} chats on this computer, so DorkOS could not read far enough to be sure this list is complete. Showing none is safer than showing a list that looks complete.`
       );
     }
     return rows
@@ -918,7 +918,7 @@ export class OpenCodeSessionMapper {
       // for the adapter having stopped reading.
       if (!openCodeId && saturated) {
         throw new Error(
-          `OpenCode has more than ${SESSION_REBUILD_LIMIT} chats on this machine, so DorkOS could not search far enough to open this one. The chat is not missing — the search was cut short.`
+          `OpenCode has more than ${SESSION_REBUILD_LIMIT} chats on this computer, so DorkOS could not search far enough to open this one. The chat is not missing — the search was cut short.`
         );
       }
     }

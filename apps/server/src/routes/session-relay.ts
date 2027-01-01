@@ -159,7 +159,7 @@ interface RelayRefusal {
 
 /** Each way the password step-up can refuse, with the sentence that says what to do. */
 const PASSWORD_REFUSALS: Record<Exclude<OwnerPasswordCheck, 'ok'>, RelayRefusal> = {
-  required: { code: 'forbidden', status: 403, detail: 'Enter your password for this computer.' },
+  required: { code: 'forbidden', status: 403, detail: 'Enter the computer password.' },
   wrong: { code: 'forbidden', status: 403, detail: 'That password didn’t match. Try again.' },
   'too-many-attempts': {
     code: 'rate_limited',
@@ -169,12 +169,12 @@ const PASSWORD_REFUSALS: Record<Exclude<OwnerPasswordCheck, 'ok'>, RelayRefusal>
   'no-owner': {
     code: 'conflict',
     status: 409,
-    detail: 'Create an owner account first, then link.',
+    detail: 'Set a computer password first.',
   },
   'no-password': {
     code: 'conflict',
     status: 409,
-    detail: 'Set a password for this computer’s owner first.',
+    detail: 'Set a computer password first.',
   },
 };
 
@@ -190,7 +190,7 @@ const notLinked = (c: Context<ApiEnv>) =>
 const linkChanged = (c: Context<ApiEnv>) =>
   problem(c, 'conflict', { detail: 'The link changed. Try again.' });
 const noOwner = (c: Context<ApiEnv>) =>
-  problem(c, 'conflict', { detail: 'Create an owner account first.' });
+  problem(c, 'conflict', { detail: 'Set a computer password first.' });
 
 /** Record one write, actor taken from the request's own scope. */
 function audit(
@@ -288,7 +288,7 @@ export function createSessionRelayRoutes(deps: SessionRelayRouteDeps = liveDeps)
   function refusePersonHere(c: Context<ApiEnv>): Response | undefined {
     if (isAtThisComputer(honoRequestFacts(c))) return refusePerson(c);
     return problem(c, 'operator_only', {
-      detail: 'Change this on the computer DorkOS runs on.',
+      detail: 'Change this at your computer.',
     });
   }
 

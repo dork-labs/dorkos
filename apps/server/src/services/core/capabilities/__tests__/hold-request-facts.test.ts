@@ -29,7 +29,7 @@ import { hashApprovalInput } from '../../approvals/approval-input-hash.js';
 /** A request's facts, with only the one a hold here reads. */
 const requestFrom = (fromNetwork: boolean) => ({ fromNetwork }) as CapabilityRequestFacts;
 
-const NOT_HERE = { code: 'NOT_FROM_NETWORK', error: 'Do this at this computer.' };
+const NOT_HERE = { code: 'NOT_FROM_NETWORK', error: 'Do this at your computer.' };
 
 /** A made-up setting held for "Confirm it's you", its hold handed in. */
 function held(

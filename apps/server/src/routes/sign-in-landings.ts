@@ -22,7 +22,7 @@ export function createSignInLandingRoutes(): Hono<ApiEnv> {
   const router = new Hono<ApiEnv>();
   router.use('*', async (c, next) => {
     if (!isAtThisComputer(honoRequestFacts(c))) {
-      return problem(c, 'operator_only', { detail: 'Open this on the computer DorkOS runs on.' });
+      return problem(c, 'operator_only', { detail: 'Open this at your computer.' });
     }
     return next();
   });

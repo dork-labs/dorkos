@@ -154,7 +154,7 @@ describe('useTunnelActions — handleSaveToken surfaces why the save failed', ()
     await actions.current.handleSaveToken();
 
     expect(machine.setTokenError).toHaveBeenLastCalledWith(
-      'Nothing changed. Only you can change Remote access, signed in to DorkOS.'
+      'Nothing changed. Only the owner can change this.'
     );
   });
 
@@ -236,7 +236,7 @@ describe('useTunnelActions — handleSaveDomain no longer swallows failures', ()
     await actions.current.handleSaveDomain();
 
     expect(machine.setDomainError).toHaveBeenLastCalledWith(
-      'Nothing changed. Only you can change Remote access, signed in to DorkOS.'
+      'Nothing changed. Only the owner can change this.'
     );
   });
 

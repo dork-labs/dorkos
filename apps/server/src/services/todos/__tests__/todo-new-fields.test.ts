@@ -109,7 +109,7 @@ describe("a new to-do's folder and brief", () => {
       // A person who did not prove it is told how to.
       expect(() =>
         todos.create({ kind: 'person', proven: false }, { ...FOR_B, folder: '/work/site' })
-      ).toThrow(/Sign in as the owner/);
+      ).toThrow(/Open DorkOS as the owner/);
       expect(made.folder).toBe('/work/site');
       expect(made).not.toHaveProperty('brief');
       // Never in the person's Direct chat (Security's Option A).

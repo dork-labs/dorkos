@@ -60,7 +60,7 @@ export function findOwnerAccount(db: Db): Account | null {
  */
 export class OwnerAccountUnreadableError extends Error {
   constructor(options?: { cause?: unknown }) {
-    super('The owner account could not be read.', options);
+    super('Couldn’t read this computer’s password record.', options);
     this.name = 'OwnerAccountUnreadableError';
   }
 }

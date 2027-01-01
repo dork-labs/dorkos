@@ -49,7 +49,7 @@ export function mountNetworkSignIn(app: Hono<ApiEnv>, auth: Auth): void {
   // fault, never whether a sign-in code exists or was right.
   const refused = (c: Context, code: ProblemCode): Response =>
     problem(c, code, {
-      detail: 'That didn’t work. Ask for a new code on the computer DorkOS runs on.',
+      detail: 'That didn’t work. Ask for a new code at your computer.',
     });
 
   app.post('/api/network-sign-in/start', async (c) => {
@@ -61,7 +61,7 @@ export function mountNetworkSignIn(app: Hono<ApiEnv>, auth: Auth): void {
     c.header('Cache-Control', 'no-store');
     if (!started) {
       return problem(c, 'rate_limited', {
-        detail: 'Too many sign-in requests. Try again in a few minutes.',
+        detail: 'Too many requests. Try again in a few minutes.',
       });
     }
     // What this device is called at the computer, so the person can find it there.

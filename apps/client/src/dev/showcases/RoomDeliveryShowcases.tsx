@@ -53,7 +53,7 @@ const NOTICES: ReadonlyArray<{ code: RoomNoticeCode; text: string; label: string
   {
     code: 'runtime_gone',
     label: 'runtime_gone — warm, because nothing happens until you turn something back on',
-    text: "Kai answers here through Codex, which isn't running on this machine, so it can't reply. Turn Codex back on to pick up where you left off, or remove Kai from this room and add it back to start fresh.",
+    text: "Kai answers here through Codex, which isn't running on this computer, so it can't reply. Turn Codex back on to pick up where you left off, or remove Kai from this room and add it back to start fresh.",
   },
   {
     code: 'agent_paused',

@@ -59,7 +59,7 @@ export function SignedInDevicesSection() {
       <div className="space-y-1">
         <div className="flex items-center gap-2">
           <MonitorSmartphone className="text-muted-foreground size-4" />
-          <p className="text-sm font-medium">Signed-in devices</p>
+          <p className="text-sm font-medium">Your devices</p>
         </div>
         <p className="text-muted-foreground text-xs">
           Signing a device out closes everything it had open.
@@ -73,7 +73,7 @@ export function SignedInDevicesSection() {
           <Skeleton className="h-12 w-full" />
         ) : devices.isError ? (
           <QueryErrorState
-            title="Couldn’t load signed-in devices"
+            title="Couldn’t load your devices"
             description="Nothing was signed out. Try again."
             onRetry={devices.refetch}
             isRetrying={devices.isFetching}
@@ -96,21 +96,19 @@ export function SignedInDevicesSection() {
       </div>
 
       {hasOthers && !canSignOutOthers && (
-        <p className="text-muted-foreground text-xs">
-          Sign out other devices on the computer DorkOS runs on.
-        </p>
+        <p className="text-muted-foreground text-xs">Sign out other devices at your computer.</p>
       )}
 
       {hasOthers && canSignOutOthers && (
         <AlertDialog>
           <AlertDialogTrigger asChild>
             <Button variant="secondary" size="sm" disabled={devices.signingOutOthers}>
-              {devices.signingOutOthers ? 'Signing out…' : 'Sign out everywhere else'}
+              {devices.signingOutOthers ? 'Signing out…' : 'Sign out other devices'}
             </Button>
           </AlertDialogTrigger>
           <AlertDialogContent>
             <AlertDialogHeader>
-              <AlertDialogTitle>Sign out everywhere else?</AlertDialogTitle>
+              <AlertDialogTitle>Sign out other devices?</AlertDialogTitle>
               <AlertDialogDescription>
                 Every other device must sign in again. This one stays signed in.
               </AlertDialogDescription>
@@ -118,7 +116,7 @@ export function SignedInDevicesSection() {
             <AlertDialogFooter>
               <AlertDialogCancel>Cancel</AlertDialogCancel>
               <AlertDialogAction onClick={devices.signOutEverywhereElse}>
-                Sign out everywhere else
+                Sign out other devices
               </AlertDialogAction>
             </AlertDialogFooter>
           </AlertDialogContent>
@@ -204,9 +202,7 @@ function RunsAgentsSwitch({
           aria-label={`Run agents from ${device.name}`}
         />
       </div>
-      {!trust && (
-        <p className="text-muted-foreground text-xs">Change this on the computer DorkOS runs on.</p>
-      )}
+      {!trust && <p className="text-muted-foreground text-xs">Change this at your computer.</p>}
       {trust?.lastId === device.id && <TrustNote trust={trust} />}
       <AlertDialog open={confirming} onOpenChange={setConfirming}>
         <AlertDialogContent>
@@ -255,7 +251,7 @@ function DeviceSummary({
           {device.route === 'lan' && (
             <Badge
               className="hidden sm:inline-flex"
-              title="Not encrypted between this device and the computer DorkOS runs on."
+              title="Not encrypted between this device and your computer."
             >
               Not encrypted
             </Badge>

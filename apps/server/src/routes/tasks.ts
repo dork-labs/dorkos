@@ -116,7 +116,7 @@ export function createTasksRoutes(deps: TasksRouterDeps): Hono<ApiEnv> {
     const cookieRefusal = requireOperatorCookieUnderLogin(caller, 'delete a scheduled task');
     if (cookieRefusal) {
       return problem(c, 'person_only', {
-        detail: 'Only a person signed in to DorkOS can delete a scheduled task.',
+        detail: 'Only a person in DorkOS can delete a scheduled task.',
       });
     }
 
@@ -232,7 +232,7 @@ export function createTasksRoutes(deps: TasksRouterDeps): Hono<ApiEnv> {
     const cookieRefusal = requireOperatorCookieUnderLogin(caller, 'cancel a scheduled run');
     if (cookieRefusal) {
       return problem(c, 'person_only', {
-        detail: 'Only a person signed in to DorkOS can cancel a scheduled run.',
+        detail: 'Only a person in DorkOS can cancel a scheduled run.',
       });
     }
     const body = CancelTaskRunRequestSchema.safeParse(readJsonBody(c));

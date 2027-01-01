@@ -21984,7 +21984,7 @@ export interface components {
             };
             /** @description Local login (Better Auth) state */
             auth?: {
-                /** @description "Ask for a password on this computer too": whether a request from this computer needs a sign-in. Another device always needs one, whatever this says */
+                /** @description "Ask for the computer password on this computer too": whether a request from this computer needs a sign-in. Another device always needs one, whatever this says */
                 enabled: boolean;
                 /** @description The owner account's email, or `null` when nobody has registered yet. Turning login on asks the owner to sign in as this address when an owner exists, and offers to create one when it is `null` */
                 ownerEmail?: string | null;
@@ -105478,7 +105478,7 @@ export interface operations {
              *     Says:
              *
              *     - `not_from_network` (`EXTENSION_YES_FROM_NETWORK`): “Answer at your computer or over Remote Access.”
-             *     - `person_only` (`EXTENSION_YES_NEEDS_SIGN_IN`): “Sign in to DorkOS to decide an approval.”
+             *     - `person_only` (`EXTENSION_YES_NEEDS_SIGN_IN`): “Open DorkOS to decide this.”
              */
             403: {
                 headers: {
@@ -106170,7 +106170,7 @@ export interface operations {
              *     Says:
              *
              *     - `not_from_network` (`EXTENSION_YES_FROM_NETWORK`): “Answer at your computer or over Remote Access.”
-             *     - `person_only` (`EXTENSION_YES_NEEDS_SIGN_IN`): “Sign in to DorkOS to decide an approval.”
+             *     - `person_only` (`EXTENSION_YES_NEEDS_SIGN_IN`): “Open DorkOS to decide this.”
              */
             403: {
                 headers: {
@@ -106915,7 +106915,7 @@ export interface operations {
              *     Says:
              *
              *     - `not_from_network` (`EXTENSION_YES_FROM_NETWORK`): “Answer at your computer or over Remote Access.”
-             *     - `person_only` (`EXTENSION_YES_NEEDS_SIGN_IN`): “Sign in to DorkOS to decide an approval.”
+             *     - `person_only` (`EXTENSION_YES_NEEDS_SIGN_IN`): “Open DorkOS to decide this.”
              */
             403: {
                 headers: {
@@ -107204,7 +107204,7 @@ export interface operations {
              *     Says:
              *
              *     - `not_from_network` (`EXTENSION_YES_FROM_NETWORK`): “Answer at your computer or over Remote Access.”
-             *     - `person_only` (`EXTENSION_YES_NEEDS_SIGN_IN`): “Sign in to DorkOS to decide an approval.”
+             *     - `person_only` (`EXTENSION_YES_NEEDS_SIGN_IN`): “Open DorkOS to decide this.”
              *     - `forbidden` (`APPROVE_SET_FROM_AWAY`): “From another device, allow each extension on its own.”
              */
             403: {
@@ -107773,7 +107773,7 @@ export interface operations {
              *     - `room_not_allowed` (`SDK_ROOM_NOT_ALLOWED`): “This mini app may not use that room. Pick it in Settings.”
              *     - `person_only` (`SDK_PERSON_REQUIRED`): “Only the person can do this, in their own DorkOS window.”
              *     - `not_from_network` (`EXTENSION_YES_FROM_NETWORK`): “Answer at your computer or over Remote Access.”
-             *     - `person_only` (`EXTENSION_YES_NEEDS_SIGN_IN`): “Sign in to DorkOS to decide an approval.”
+             *     - `person_only` (`EXTENSION_YES_NEEDS_SIGN_IN`): “Open DorkOS to decide this.”
              */
             403: {
                 headers: {
@@ -107938,7 +107938,7 @@ export interface operations {
              *     - `room_not_allowed` (`SDK_ROOM_NOT_ALLOWED`): “This mini app may not use that room. Pick it in Settings.”
              *     - `person_only` (`SDK_PERSON_REQUIRED`): “Only the person can do this, in their own DorkOS window.”
              *     - `not_from_network` (`EXTENSION_YES_FROM_NETWORK`): “Answer at your computer or over Remote Access.”
-             *     - `person_only` (`EXTENSION_YES_NEEDS_SIGN_IN`): “Sign in to DorkOS to decide an approval.”
+             *     - `person_only` (`EXTENSION_YES_NEEDS_SIGN_IN`): “Open DorkOS to decide this.”
              */
             403: {
                 headers: {
@@ -108210,7 +108210,7 @@ export interface operations {
              *     - `room_not_allowed` (`SDK_ROOM_NOT_ALLOWED`): “This mini app may not use that room. Pick it in Settings.”
              *     - `person_only` (`SDK_PERSON_REQUIRED`): “Only the person can do this, in their own DorkOS window.”
              *     - `not_from_network` (`EXTENSION_YES_FROM_NETWORK`): “Answer at your computer or over Remote Access.”
-             *     - `person_only` (`EXTENSION_YES_NEEDS_SIGN_IN`): “Sign in to DorkOS to decide an approval.”
+             *     - `person_only` (`EXTENSION_YES_NEEDS_SIGN_IN`): “Open DorkOS to decide this.”
              */
             403: {
                 headers: {
@@ -108366,7 +108366,7 @@ export interface operations {
              *     - `room_not_allowed` (`SDK_ROOM_NOT_ALLOWED`): “This mini app may not use that room. Pick it in Settings.”
              *     - `person_only` (`SDK_PERSON_REQUIRED`): “Only the person can do this, in their own DorkOS window.”
              *     - `not_from_network` (`EXTENSION_YES_FROM_NETWORK`): “Answer at your computer or over Remote Access.”
-             *     - `person_only` (`EXTENSION_YES_NEEDS_SIGN_IN`): “Sign in to DorkOS to decide an approval.”
+             *     - `person_only` (`EXTENSION_YES_NEEDS_SIGN_IN`): “Open DorkOS to decide this.”
              */
             403: {
                 headers: {
@@ -108518,7 +108518,7 @@ export interface operations {
              *     - `room_not_allowed` (`SDK_ROOM_NOT_ALLOWED`): “This mini app may not use that room. Pick it in Settings.”
              *     - `person_only` (`SDK_PERSON_REQUIRED`): “Only the person can do this, in their own DorkOS window.”
              *     - `not_from_network` (`EXTENSION_YES_FROM_NETWORK`): “Answer at your computer or over Remote Access.”
-             *     - `person_only` (`EXTENSION_YES_NEEDS_SIGN_IN`): “Sign in to DorkOS to decide an approval.”
+             *     - `person_only` (`EXTENSION_YES_NEEDS_SIGN_IN`): “Open DorkOS to decide this.”
              */
             403: {
                 headers: {
@@ -108676,7 +108676,7 @@ export interface operations {
              *     - `room_not_allowed` (`SDK_ROOM_NOT_ALLOWED`): “This mini app may not use that room. Pick it in Settings.”
              *     - `person_only` (`SDK_PERSON_REQUIRED`): “Only the person can do this, in their own DorkOS window.”
              *     - `not_from_network` (`EXTENSION_YES_FROM_NETWORK`): “Answer at your computer or over Remote Access.”
-             *     - `person_only` (`EXTENSION_YES_NEEDS_SIGN_IN`): “Sign in to DorkOS to decide an approval.”
+             *     - `person_only` (`EXTENSION_YES_NEEDS_SIGN_IN`): “Open DorkOS to decide this.”
              */
             403: {
                 headers: {
@@ -109736,7 +109736,7 @@ export interface operations {
              *     Says:
              *
              *     - `not_from_network` (`EXTENSION_YES_FROM_NETWORK`): “Answer at your computer or over Remote Access.”
-             *     - `person_only` (`EXTENSION_YES_NEEDS_SIGN_IN`): “Sign in to DorkOS to decide an approval.”
+             *     - `person_only` (`EXTENSION_YES_NEEDS_SIGN_IN`): “Open DorkOS to decide this.”
              */
             403: {
                 headers: {
@@ -110167,7 +110167,7 @@ export interface operations {
              *     Says:
              *
              *     - `not_from_network` (`EXTENSION_YES_FROM_NETWORK`): “Answer at your computer or over Remote Access.”
-             *     - `person_only` (`EXTENSION_YES_NEEDS_SIGN_IN`): “Sign in to DorkOS to decide an approval.”
+             *     - `person_only` (`EXTENSION_YES_NEEDS_SIGN_IN`): “Open DorkOS to decide this.”
              */
             403: {
                 headers: {
@@ -110346,7 +110346,7 @@ export interface operations {
              *     Says:
              *
              *     - `not_from_network` (`EXTENSION_YES_FROM_NETWORK`): “Answer at your computer or over Remote Access.”
-             *     - `person_only` (`EXTENSION_YES_NEEDS_SIGN_IN`): “Sign in to DorkOS to decide an approval.”
+             *     - `person_only` (`EXTENSION_YES_NEEDS_SIGN_IN`): “Open DorkOS to decide this.”
              */
             403: {
                 headers: {

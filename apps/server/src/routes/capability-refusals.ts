@@ -167,7 +167,7 @@ const TOOL_REFUSALS: Readonly<Record<string, Refusal>> = {
   },
   SESSION_REQUIRED: {
     code: 'person_session_required',
-    detail: 'Enter your password to confirm it’s you, then try again.',
+    detail: 'Confirm it’s you, then try again.',
   },
   OPERATOR_ONLY: family('operator_only'),
   OWNER_MUST_BE_PRESENT: family('operator_only'),

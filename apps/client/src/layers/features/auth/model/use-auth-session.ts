@@ -221,7 +221,7 @@ export function useNetworkCodeSignIn(): NetworkCodeSignIn {
       setStep('idle');
       setError(
         res?.status === 429
-          ? 'Too many sign-in requests. Try again in a few minutes.'
+          ? 'Too many requests. Try again in a few minutes.'
           : 'Couldn’t reach the computer. Check you’re on the same network or VPN.'
       );
       return;

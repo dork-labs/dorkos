@@ -116,7 +116,7 @@ describe('AddMcpServerForm', () => {
   }
 
   it('says a network refusal plainly and calmly, not as an error (DOR-2969)', async () => {
-    const sentence = 'Do this at this computer.';
+    const sentence = 'Do this at your computer.';
     const transport = createMockTransport({
       addAgentMcpServer: vi
         .fn()

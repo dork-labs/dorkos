@@ -39,6 +39,8 @@ const ROSTER = [...MOCK_TEAM_ROSTER, PRIYA, OTHERS_AGENT];
 function build(member: TeamMember, over: Partial<ProfileRowsContext> = {}): ProfileRowGroup[] {
   return rowsFor(member, {
     relationship: deriveRelationship(member, ROSTER),
+    computerPhrase: 'your computer',
+    isHub: false,
     manages: ROSTER.filter((row) => row.kind === 'agent' && row.ownerId === member.id),
     ...over,
   });
@@ -69,9 +71,14 @@ describe('you', () => {
   it('keeps your email visible and unopenable, with the reason attached', () => {
     const email = flat(build(SELF)).find((row) => row.id === 'email')!;
     expect(email.value).toBe('dalton@example.com');
-    expect(email.lockedReason).toContain('sign in');
+    expect(email.lockedReason).toContain('computer password');
     // No setting changes the email, so the reason must not point at one (DOR-2964).
     expect(email.lockedReason).not.toContain('Settings');
+  });
+
+  it('never names a computer password on a DorkOS on the web', () => {
+    const email = flat(build(SELF, { isHub: true })).find((row) => row.id === 'email')!;
+    expect(email.lockedReason).toBe('Your email is how you sign in, so it stays fixed.');
   });
 
   it('says what is missing rather than leaving a blank', () => {

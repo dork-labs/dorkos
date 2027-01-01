@@ -134,7 +134,7 @@ describe('RemoteSessionIndicator', () => {
     );
     await userEvent.click(await screen.findByTestId('remote-session-indicator'));
     expect(screen.queryByRole('button', { name: 'End now' })).not.toBeInTheDocument();
-    expect(screen.getByText('End it on the computer DorkOS runs on.')).toBeInTheDocument();
+    expect(screen.getByText('End it at your computer.')).toBeInTheDocument();
     expect(endSessionRelayPresence).not.toHaveBeenCalled();
   });
 

@@ -33,7 +33,7 @@ export async function confirmAuthWrite(options: {
     headers: fromNodeHeaders(headers),
     query: { disableCookieCache: true, disableRefresh: true },
   });
-  if (!found) return problem(c, 'unauthenticated', { detail: 'Sign in to change access.' });
+  if (!found) return problem(c, 'unauthenticated', { detail: 'Open DorkOS to change access.' });
   c.set('user', { userId: found.user.id, credential: 'cookie', sessionId: found.session.id });
   const input: unknown = await forHandler.json().catch(() => (signOutKind ? {} : null));
   if (!input || typeof input !== 'object' || Array.isArray(input)) {
@@ -58,7 +58,7 @@ export async function confirmAuthWrite(options: {
     (input as Record<string, unknown>).token === found.session.token
   )
     return run(honoRequestFacts(c));
-  const subject = apiKeyWrite ? 'API keys' : 'signed-in devices';
+  const subject = apiKeyWrite ? 'API keys' : 'this computer’s devices';
   const refusal = refuseFrontDoorChange(honoRequestFacts(c), subject);
   if (refusal) return frontDoorProblem(c, refusal);
   // M2 preserves the hub's existing key flow. A hub has its own owner

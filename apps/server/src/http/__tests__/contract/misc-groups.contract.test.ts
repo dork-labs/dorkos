@@ -123,7 +123,7 @@ const DOC_METRICS_PERSON_ONLY = problemBody('person_only', {
 const KEY_REACH = problemBody('person_only', {
   detail:
     'This key reaches only its own chats. Its owner can set What it may read to All chats in ' +
-    'DorkOS: Settings → Login & security → Programs.',
+    'DorkOS: Settings → Security → Programs.',
 });
 const DOC_NOT_FOUND = problemBody('not_found', { detail: 'The document is not available.' });
 const DOC_EVENT_TOO_LARGE = problemBody('request_too_large', {
@@ -550,7 +550,7 @@ contractSuite(
       expect: {
         status: 401,
         body: problemBody('agent_identity_unverified', {
-          detail: 'Sign in or use a valid agent token.',
+          detail: 'Open DorkOS, or use a valid agent token.',
         }),
       },
     },
@@ -1620,8 +1620,7 @@ describe('contract: the same groups with login on', () => {
           detail: 'Only a person can change those settings',
           extensions: {
             paths: ['auth.enabled'],
-            message:
-              'Only a person signed in to DorkOS can change the settings that protect this instance',
+            message: 'Only a person in DorkOS can change the settings that protect this instance',
           },
         }),
       },

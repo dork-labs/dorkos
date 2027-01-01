@@ -160,7 +160,7 @@ async function bothDoors(door: (typeof DOORS)[number], caller: Caller) {
   ];
 }
 
-const HERE_ONLY = 'Do this at the computer running DorkOS.';
+const HERE_ONLY = 'Do this at your computer.';
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -186,7 +186,7 @@ describe('who it refuses, the same on the REST path and on /invoke', () => {
       undefined,
       { headers: { 'X-Forwarded-For': '203.0.113.9' } },
       'person_only',
-      (c) => `Only a person signed in to DorkOS can change ${c.subject}.`,
+      (c) => `Only a person in DorkOS can change ${c.subject}.`,
     ],
     [
       'a page on a foreign origin',
@@ -218,7 +218,7 @@ describe('who it refuses, the same on the REST path and on /invoke', () => {
       undefined,
       {},
       'person_only',
-      (c) => `Only a person signed in to DorkOS can change ${c.subject}.`,
+      (c) => `Only a person in DorkOS can change ${c.subject}.`,
     ],
     [
       'login on, a key-only caller',
@@ -226,7 +226,7 @@ describe('who it refuses, the same on the REST path and on /invoke', () => {
       { userId: 'owner', credential: 'api-key', credentialId: 'key-1' },
       { headers: { Authorization: 'Bearer made-up-key' } },
       'person_only',
-      (c) => `Only a person signed in to DorkOS can change ${c.subject}.`,
+      (c) => `Only a person in DorkOS can change ${c.subject}.`,
     ],
     [
       'managed remote access, signed in',

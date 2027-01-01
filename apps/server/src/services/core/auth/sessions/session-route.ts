@@ -159,7 +159,7 @@ export function stampSessionRoute<T extends { expiresAt?: Date }>(
   if (route === null) {
     throw new APIError('FORBIDDEN', {
       code: SESSION_ROUTE_REFUSED,
-      message: 'Sign in on the computer DorkOS runs on.',
+      message: 'Do this at your computer.',
     });
   }
   const max = sessionMaxSeconds(route);

@@ -36,7 +36,7 @@ const S = CLAIM_FEED_SENTENCES;
 /** What a key's looser claim reads: the front-door bar's own two sentences. */
 export const LOOSER_CLAIM_REFUSAL = {
   notTheOwner: 'Only the owner can change what a chat connection may do, in the app.',
-  elsewhere: 'Change what a chat connection may do on the computer DorkOS runs on.',
+  elsewhere: 'Change what a chat connection may do at your computer.',
 } as const;
 
 /** The claim feed's tool codes, each with the hand route's problem code and sentence. */

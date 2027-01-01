@@ -118,12 +118,12 @@ export const CODEX_CAPABILITIES: RuntimeCapabilities = {
         // both, or a person picking this stop is told it is more contained than
         // it is.
         description:
-          'Codex can read anything on this machine, and change files and run commands in this project and in the temporary folders the sandbox allows. It cannot reach the network.',
+          'Codex can read anything on your computer, and change files and run commands in this project and in the temporary folders the sandbox allows. It cannot reach the network.',
         stop: 'act',
         asks: 'never',
         reach: 'workspace',
         promise:
-          'Codex can read anything on this machine, and change files and run commands in this project and in temporary folders. It cannot stop to ask you first.',
+          'Codex can read anything on your computer, and change files and run commands in this project and in temporary folders. It cannot stop to ask you first.',
         native: 'workspace-write',
       },
       {

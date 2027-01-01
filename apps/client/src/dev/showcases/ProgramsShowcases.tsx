@@ -102,7 +102,7 @@ export function ProgramsShowcases() {
   return (
     <PlaygroundSection
       title="Programs"
-      description="The owner's API keys in Login & security, each with a level and what it may read. Open one to change it."
+      description="The owner's API keys in Settings → Security, each with a level and what it may read. Open one to change it."
     >
       <ShowcaseLabel>
         Four programs: set to Act, carried over, Full autonomy, the command line’s own

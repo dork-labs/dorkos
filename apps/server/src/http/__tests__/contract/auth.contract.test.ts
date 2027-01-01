@@ -67,8 +67,7 @@ contractSuite(
         status: 403,
         body: {
           code: 'REGISTRATION_CLOSED',
-          message:
-            'Registration is closed. An owner account already exists for this DorkOS instance.',
+          message: 'This computer already has an owner.',
         },
       },
     },
@@ -172,7 +171,7 @@ contractSuite(
         headers: { 'set-cookie': null },
         body: problemBody('host_not_allowed', {
           detail:
-            'DorkOS doesn’t answer to "evil.example". Add it to DORKOS_TRUSTED_HOSTS, or turn on login.',
+            'DorkOS doesn’t answer to "evil.example". Add it to DORKOS_TRUSTED_HOSTS, or turn on asking for the computer password on this computer.',
         }),
       },
     },

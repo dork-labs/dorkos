@@ -115,7 +115,7 @@ describe('WebAccessSection', () => {
     const name = screen.getByLabelText('Name for this computer');
     expect(name).toHaveValue('Studio Mac');
     await userEvent.type(screen.getByLabelText('Link code'), '7K3M-Q9TD-X2HV-8RNB@me.dorkos.app');
-    expect(screen.queryByLabelText('Your password for this computer')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Computer password')).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Link' }));
     expect(linkSessionRelay).toHaveBeenCalledWith({
       linkCode: '7K3M-Q9TD-X2HV-8RNB@me.dorkos.app',
@@ -183,9 +183,7 @@ describe('WebAccessSection', () => {
 
   it('anywhere but this computer: says where to go and disables every control', async () => {
     renderSection({ getSessionRelayStatus: vi.fn().mockResolvedValue(LINKED) }, { local: false });
-    expect(
-      await screen.findByText('Change this on the computer DorkOS runs on.')
-    ).toBeInTheDocument();
+    expect(await screen.findByText('Change this at your computer.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Pause' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Unlink' })).toBeDisabled();
     expect(screen.getByRole('radio', { name: 'Chat' })).toBeDisabled();
@@ -199,7 +197,7 @@ describe('WebAccessSection', () => {
     expect(await screen.findByRole('button', { name: 'Pause' })).toBeEnabled();
     expect(screen.getByRole('button', { name: 'Unlink' })).toBeEnabled();
     expect(screen.getByRole('radio', { name: 'Chat' })).toBeEnabled();
-    expect(screen.queryByText('Change this on the computer DorkOS runs on.')).toBeNull();
+    expect(screen.queryByText('Change this at your computer.')).toBeNull();
   });
 
   it('over plain network: says where to go and disables every control', async () => {
@@ -207,9 +205,7 @@ describe('WebAccessSection', () => {
       { getSessionRelayStatus: vi.fn().mockResolvedValue(LINKED) },
       { local: false, trusted: false }
     );
-    expect(
-      await screen.findByText('Change this on the computer DorkOS runs on.')
-    ).toBeInTheDocument();
+    expect(await screen.findByText('Change this at your computer.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Pause' })).toBeDisabled();
   });
 

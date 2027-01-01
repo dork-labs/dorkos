@@ -51,9 +51,7 @@ export function YourBrowserPicker() {
         <h2 id="your-browser-heading" className="text-base font-medium">
           Your browser
         </h2>
-        <p className="text-muted-foreground text-sm">
-          Find a browser profile on the computer running DorkOS.
-        </p>
+        <p className="text-muted-foreground text-sm">Find a browser profile on your computer.</p>
         <p className="text-muted-foreground text-sm">
           Profile names and emails are read only when you tap.
         </p>

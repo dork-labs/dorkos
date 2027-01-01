@@ -30,7 +30,7 @@ const at = {
   routes: retiredMarketplaceBars,
 } as const;
 
-const NOT_HERE = 'Change where packages come from on the computer DorkOS runs on.';
+const NOT_HERE = 'Change where packages come from at your computer.';
 const WRITES = [
   {
     write: 'add',

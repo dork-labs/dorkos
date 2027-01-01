@@ -232,7 +232,7 @@ describe('every refusal is the same on every door', () => {
       {},
       403,
       'person_only',
-      'Sign in to the DorkOS app to make this decision.',
+      'Open DorkOS to make this decision.',
     ],
     [
       'an owner nobody can work out',

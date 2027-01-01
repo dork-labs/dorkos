@@ -153,7 +153,7 @@ describe('fetchJSON', () => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValue(
       new Response(
         JSON.stringify({
-          title: 'Sign in to DorkOS to continue.',
+          title: 'Open DorkOS to continue.',
           status: 401,
           code: 'unauthenticated',
         }),
@@ -161,7 +161,7 @@ describe('fetchJSON', () => {
       )
     );
 
-    await expect(fetchJSON(BASE_URL, '/api/sessions')).rejects.toThrow('Sign in');
+    await expect(fetchJSON(BASE_URL, '/api/sessions')).rejects.toThrow('Open DorkOS');
     expect(getAuthRequired()).toBe(true);
   });
 

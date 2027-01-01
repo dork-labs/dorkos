@@ -245,7 +245,7 @@ describe('SettingsDialog', () => {
     expect(screen.getByRole('tab', { name: /tools/i })).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: /^runtimes/i })).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: /^dorkos account$/i })).toBeInTheDocument();
-    expect(screen.getByRole('tab', { name: /^login & security$/i })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: /^security$/i })).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: /privacy & data/i })).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: /remote access/i })).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: /danger zone/i })).toBeInTheDocument();
@@ -269,7 +269,7 @@ describe('SettingsDialog', () => {
     expect(screen.queryByRole('tab', { name: /^dorkos account$/i })).toBeNull();
     expect(screen.queryByRole('tab', { name: /remote access/i })).toBeNull();
     // The rest stay.
-    expect(screen.getByRole('tab', { name: /^login & security$/i })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: /^security$/i })).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: /^connections$/i })).toBeInTheDocument();
   });
 
@@ -474,7 +474,7 @@ describe('SettingsDialog — one heading per panel', () => {
     { nav: /^runtimes/i, title: 'Runtimes' },
     { nav: /^connections$/i, title: 'Connections' },
     { nav: /^dorkos account$/i, title: 'DorkOS account' },
-    { nav: /^login & security$/i, title: 'Login & security' },
+    { nav: /^security$/i, title: 'Security' },
     { nav: /privacy & data/i, title: 'Privacy & data' },
     { nav: /^server/i, title: 'Server' },
   ];
@@ -504,7 +504,7 @@ describe('SettingsDialog — Advanced fold', () => {
     'Permissions',
     'Agent instructions',
     'Connections',
-    'Login & security',
+    'Security',
     'Remote access',
     'Privacy & data',
     'Backups',
@@ -551,7 +551,7 @@ describe('SettingsDialog — Advanced fold', () => {
     ['permissions', 'Permissions'],
     ['instructions', 'Agent instructions'],
     ['connections', 'Connections'],
-    ['security', 'Login & security'],
+    ['security', 'Security'],
     ['remote-access', 'Remote access'],
     ['privacy', 'Privacy & data'],
     ['backups', 'Backups'],

@@ -11,6 +11,7 @@ import { useCallback } from 'react';
 import { toast } from 'sonner';
 import { useProfileDeepLink, useSettingsDeepLink } from '@/layers/shared/model';
 import { useTeamRoster } from '@/layers/entities/team';
+import { useComputerWords, useIsHub } from '@/layers/entities/config';
 import { useCurrentUser, useSignOut } from '@/layers/features/auth';
 import { AccountMenu } from './AccountMenu';
 import { AccountMenuRows } from './AccountMenuRows';
@@ -59,6 +60,9 @@ export function AccountMenuContainer({
   const { open: openSettings } = useSettingsDeepLink();
   const currentUser = useCurrentUser();
   const signOut = useSignOut();
+  const computer = useComputerWords();
+  // On the web this signs out of the DorkOS account, not out of a computer.
+  const signOutLabel = useIsHub() ? 'Sign out' : `Sign out of ${computer.phrase}`;
 
   const self = roster.data?.members.find((member) => member.isSelf);
 
@@ -95,6 +99,7 @@ export function AccountMenuContainer({
     onViewProfile: handleViewProfile,
     onOpenSettings: handleOpenSettings,
     onSignOut: handleSignOut,
+    signOutLabel,
   };
 
   return variant === 'rows' ? (

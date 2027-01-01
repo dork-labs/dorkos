@@ -74,7 +74,7 @@ const listOwnerFactorsCapability = defineCapability({
         // The owner went away since the bar let them in (`remote/doors/front-door-refusals.ts`).
         throw new CapabilityToolError({
           code: 'SIGN_IN_CHECKS_OWNER_ONLY',
-          error: 'Sign in to change sign-in checks.',
+          error: 'Open DorkOS to change sign-in checks.',
         });
       }
       return {

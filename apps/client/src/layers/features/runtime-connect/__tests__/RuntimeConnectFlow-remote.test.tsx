@@ -61,7 +61,7 @@ describe('Settings connect flow on a browser that is not on this machine', () =>
       const transport = renderFlow({ isLocalCaller: false, kind });
 
       expect(await screen.findByTestId('remote-signin-notice')).toHaveTextContent(
-        'Signing in needs the computer DorkOS runs on.'
+        'Finish signing in at your computer.'
       );
       expect(screen.queryByTestId('login-connect-claude-code')).not.toBeInTheDocument();
       expect(screen.queryByRole('button', { name: /sign in/i })).not.toBeInTheDocument();
@@ -76,7 +76,7 @@ describe('Settings connect flow on a browser that is not on this machine', () =>
     renderFlow({ isLocalCaller: false });
 
     expect(await screen.findByTestId('remote-signin-notice')).toHaveTextContent(
-      'Sign in to DorkOS there.'
+      'Open DorkOS there.'
     );
     expect(screen.queryByRole('button', { name: /retry/i })).not.toBeInTheDocument();
   });

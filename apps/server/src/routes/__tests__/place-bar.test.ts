@@ -110,7 +110,7 @@ it('has a pass that opens no person’s bar', async () => {
 });
 
 describe('compose', () => {
-  const here = 'Open this on the computer DorkOS runs on.';
+  const here = 'Open this at your computer.';
   const compose = (http: Partial<HttpSurface>, extra: object = {}) =>
     assertNarrowDeclarations({
       ...barredCapability('testplace.made', 'POST', http),

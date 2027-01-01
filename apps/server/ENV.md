@@ -155,7 +155,7 @@ Every environment variable read by the DorkOS server and the dorkos command. A n
 - `DORKOS_TLS_HOST`: Network address DorkOS's own https listener listens on.
 - `DORKOS_TLS_KEY`: Path to the private key file for DorkOS's own https listener.
 - `DORKOS_TLS_PORT`: Port for DorkOS's own https listener, which starts only when the port, certificate and key are all set.
-- `DORKOS_TRUSTED_HOSTS`: Extra host names, comma-separated, that the server accepts when login is off, for use behind a proxy.
+- `DORKOS_TRUSTED_HOSTS`: Extra host names, comma-separated, that the server accepts when no password is asked, for use behind a proxy.
 - `DORKOS_TRUST_PROXY`: Trusts the forwarded-for header to tell callers apart for rate limits. Only behind a proxy you control.
 - `DORKOS_UPDATE_CHECK_DISABLED`: Stops the server from checking for a newer version of DorkOS.
 - `DORKOS_VERSION_OVERRIDE`: Makes the server report this version instead of its own.

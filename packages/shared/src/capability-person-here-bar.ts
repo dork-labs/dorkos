@@ -24,7 +24,7 @@ export type PersonAtThisComputerPersonOnly = (typeof PERSON_AT_THIS_COMPUTER_PER
  */
 export const PERSON_AT_THIS_COMPUTER_NOT_HERE = [
   // Settings → Backups (DOR-4978).
-  'Do this on the computer DorkOS runs on.',
+  'Do this at your computer.',
 ] as const;
 
 /** One of {@link PERSON_AT_THIS_COMPUTER_NOT_HERE}. */

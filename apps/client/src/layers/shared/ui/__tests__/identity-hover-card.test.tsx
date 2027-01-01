@@ -248,7 +248,7 @@ describe('IdentityHoverCard', () => {
 
     cleanup();
     await openOn({ kind: 'human', displayName: 'Ana', origin: 'local' });
-    expect(screen.getByText('On this machine')).toBeInTheDocument();
+    expect(screen.getByText('On your computer')).toBeInTheDocument();
   });
 
   describe('owner attribution — the managed-by chip', () => {

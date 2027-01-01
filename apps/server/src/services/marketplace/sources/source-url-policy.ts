@@ -67,7 +67,7 @@ import { isSafeGitUrl } from '@dorkos/marketplace';
  */
 export const UNSUPPORTED_SOURCE_URL_MESSAGE =
   "That address isn't one DorkOS can fetch a marketplace from. Use an https:// address for a " +
-  'git repository, or a file:// path to a folder on this machine.';
+  'git repository, or a file:// path to a folder on your computer.';
 
 /**
  * What a person is told when an address they asked DorkOS to install a package
@@ -83,7 +83,7 @@ export const UNSUPPORTED_SOURCE_URL_MESSAGE =
  */
 export const UNSUPPORTED_GIT_REMOTE_MESSAGE =
   "That address isn't one DorkOS can install a package from. Use an https://, ssh:// or " +
-  'git@host:path address for a git repository, or a file:// path to a folder on this machine.';
+  'git@host:path address for a git repository, or a file:// path to a folder on your computer.';
 
 /**
  * Thrown when an address DorkOS was asked to fetch from is refused. Carries the

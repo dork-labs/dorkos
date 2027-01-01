@@ -12,7 +12,7 @@ import {
   SettingRow,
   Switch,
 } from '@/layers/shared/ui';
-import { useConfig, useIsHub, useUpdateConfig } from '@/layers/entities/config';
+import { useComputerWords, useConfig, useIsHub, useUpdateConfig } from '@/layers/entities/config';
 import { OwnerSetupScreen } from './OwnerSetupScreen';
 import { OwnerSignInScreen } from './OwnerSignInScreen';
 import { ProgramsSection } from './ProgramsSection';
@@ -24,9 +24,9 @@ import { useCurrentUser, useSignOut } from '../model/use-auth-session';
 type EnableStep = { kind: 'create' } | { kind: 'sign-in'; email: string };
 
 /**
- * Settings › Login & security — the single entry point to local
+ * Settings › Security — the single entry point to local
  * login. Other devices always need a password (ADR 261015-125850); the one
- * switch here is "Ask for a password on this computer too" (`auth.enabled`).
+ * switch here is "Ask for the computer password on this computer too" (`auth.enabled`).
  * Progressive disclosure: signed out, only the switch shows (no sign-out, no
  * programs). Turning it on creates the owner account when there is none, or
  * asks the existing owner to sign in when there is one, and flips
@@ -44,6 +44,8 @@ export function SecurityPanel() {
   const updateConfig = useUpdateConfig();
   const currentUser = useCurrentUser();
   const signOut = useSignOut();
+  const computer = useComputerWords();
+  const askHereTitle = `Ask for the computer password on ${computer.phrase} too`;
 
   const authEnabled = config?.auth?.enabled ?? false;
   const ownerEmail = config?.auth?.ownerEmail ?? null;
@@ -80,7 +82,7 @@ export function SecurityPanel() {
         <p className="text-muted-foreground text-sm">
           {isHub
             ? 'You sign in here with your DorkOS account.'
-            : 'Other devices need a password, or a code on your network. This computer can too.'}
+            : 'Other devices need the computer password, or a code on your network.'}
         </p>
       </div>
 
@@ -89,29 +91,34 @@ export function SecurityPanel() {
           {/* A hub is never "this computer", and always asks. */}
           {!isHub && (
             <SettingRow
-              label="Ask for a password on this computer too"
+              label={askHereTitle}
               description={
                 authEnabled
-                  ? 'This computer asks for your password before DorkOS opens.'
-                  : 'This computer opens DorkOS without a password.'
+                  ? `${computer.capitalized} asks before DorkOS opens.`
+                  : `${computer.capitalized} opens DorkOS without a password.`
               }
             >
               <Switch
                 checked={authEnabled}
                 onCheckedChange={handleToggle}
-                aria-label="Ask for a password on this computer too"
+                aria-label={askHereTitle}
               />
             </SettingRow>
           )}
 
           {/* Signed in from any device, not only when this computer asks. */}
           {currentUser && (
-            <SettingRow label="Signed in" description={currentUser?.email ?? 'Owner account'}>
+            <SettingRow
+              // On the web this is the DorkOS account, not a computer.
+              label={isHub ? 'Signed in' : `Signed in to ${computer.phrase}`}
+              description={<span className="wrap-anywhere">{currentUser.email ?? 'Owner'}</span>}
+            >
               <Button
                 variant="secondary"
                 size="sm"
                 onClick={() => signOut.run()}
                 disabled={signOut.isPending}
+                aria-label={isHub ? undefined : `Sign out of ${computer.phrase}`}
               >
                 <LogOut className="mr-1.5 size-3.5" />
                 {signOut.isPending ? 'Signing out…' : 'Sign out'}
@@ -143,7 +150,7 @@ export function SecurityPanel() {
       )}
 
       {/* Keys outlive the login flag, so this card must too (DOR-1885). Turning
-          "Ask for a password on this computer too" off deletes no key, ends no session and stops nothing
+          "Ask for the computer password on this computer too" off deletes no key, ends no session and stops nothing
           working. A key needs an owner, so the card shows once there is one: the
           person at this computer reads `/api/programs` with no session, and a
           change asks for the owner's password there (DOR-5313). */}
@@ -160,8 +167,10 @@ export function SecurityPanel() {
           {step?.kind === 'sign-in' ? (
             <>
               <DialogHeader>
-                <DialogTitle>Ask for a password here too</DialogTitle>
-                <DialogDescription>This turns on once your password checks out.</DialogDescription>
+                <DialogTitle>{askHereTitle}</DialogTitle>
+                <DialogDescription>
+                  This turns on once the computer password checks out.
+                </DialogDescription>
               </DialogHeader>
               <OwnerSignInScreen
                 ownerEmail={step.email}
@@ -172,11 +181,13 @@ export function SecurityPanel() {
           ) : (
             <>
               <DialogHeader>
-                <DialogTitle>Create an owner account</DialogTitle>
-                <DialogDescription>This becomes your sign-in on every device.</DialogDescription>
+                <DialogTitle>Set a computer password</DialogTitle>
+                <DialogDescription>
+                  Other devices use it to reach {computer.phrase}.
+                </DialogDescription>
               </DialogHeader>
               <OwnerSetupScreen
-                submitLabel="Create account & ask here too"
+                submitLabel="Set password & turn on"
                 onCreated={enableLogin}
                 onOwnerExists={signInInstead}
                 onCancel={() => setStep(null)}

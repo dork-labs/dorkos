@@ -59,7 +59,7 @@ export function describeTunnelWriteFailure(err: unknown, fallback: string): stri
   const failure = (err ?? {}) as TransportFailure;
 
   if (failure.code === PERSON_ONLY) {
-    return 'Nothing changed. Only you can change Remote access, signed in to DorkOS.';
+    return 'Nothing changed. Only the owner can change this.';
   }
 
   const status = failure.status;

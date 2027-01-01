@@ -43,7 +43,7 @@ export const AUTH_REQUIRED_FOR_EXPOSURE = 'AUTH_REQUIRED_FOR_EXPOSURE';
 
 /** The user-facing message paired with {@link AUTH_REQUIRED_FOR_EXPOSURE}. */
 export const EXPOSURE_REQUIRES_LOGIN_MESSAGE =
-  'Exposing DorkOS requires a login. Create an owner account first.';
+  'Set a computer password before other devices can reach this computer.';
 
 /** The fact the exposure decision depends on. */
 export interface ExposureState {
@@ -128,11 +128,11 @@ export interface BindCheckResult {
 export function bindRefusalMessage(host: string): string {
   return (
     `Refusing to start: DORKOS_HOST is "${host}", a non-loopback address that ` +
-    `exposes DorkOS beyond this machine, but no owner account exists for other ` +
-    `devices to sign in as.\n` +
-    `Create the owner account first, then restart:\n` +
-    `  - run \`dorkos auth enable\`, or\n` +
-    `  - open DorkOS on this computer and create the owner account in Settings > Login & security.\n` +
+    `exposes DorkOS beyond this computer, but no computer password is set for other ` +
+    `devices to use.\n` +
+    `Set a computer password first, then restart:\n` +
+    `  - run \`dorkos computer password set\`, or\n` +
+    `  - open DorkOS on this computer and set a computer password in Settings > Security.\n` +
     `If this host is intentionally isolated (e.g. a container that owns the ` +
     `network boundary), set DORKOS_ALLOW_INSECURE_BIND=true to override.`
   );
@@ -141,10 +141,10 @@ export function bindRefusalMessage(host: string): string {
 /** Warning logged when a non-loopback bind is permitted only by the escape hatch. */
 function insecureBindWarning(host: string): string {
   return (
-    `⚠️ Binding to non-loopback host "${host}" with no owner account because ` +
-    `DORKOS_ALLOW_INSECURE_BIND=true. Until an owner account exists, this port ` +
+    `⚠️ Binding to non-loopback host "${host}" with no computer password because ` +
+    `DORKOS_ALLOW_INSECURE_BIND=true. Until a computer password is set, this port ` +
     `serves only the sign-up page, and signing up needs the setup code printed ` +
-    `here. Create the owner now.`
+    `here. Set a computer password now.`
   );
 }
 
@@ -208,7 +208,7 @@ export function a2aRefusalMessage(host: string): string {
     `discovery endpoints, which list agent names and descriptions) to the network.\n` +
     `Enable auth for the A2A surface, then restart:\n` +
     `  - set MCP_API_KEY=<secret> (A2A clients send it as \`Authorization: Bearer <secret>\`), or\n` +
-    `  - create an owner account (run \`dorkos auth enable\`, or Settings > Login & security).\n` +
+    `  - set a computer password (run \`dorkos computer password set\`, or Settings > Security).\n` +
     `If this host is intentionally isolated (e.g. a container that owns the network ` +
     `boundary), DORKOS_ALLOW_INSECURE_BIND=true also permits the mount.`
   );

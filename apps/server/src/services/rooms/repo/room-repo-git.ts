@@ -186,7 +186,7 @@ export const OPERATOR_GIT_EMAIL = 'operator@dorkos.local';
  */
 export class GitUnavailableError extends Error {
   constructor(cause?: unknown) {
-    super('git is not installed on this machine, or is not on the server’s PATH');
+    super('git is not installed on this computer, or is not on the server’s PATH');
     this.name = 'GitUnavailableError';
     this.cause = cause;
   }

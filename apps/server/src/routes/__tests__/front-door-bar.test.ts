@@ -40,9 +40,9 @@ import { createCapabilitiesInvokeRoutes } from '../capabilities-invoke.js';
 const OWNER_ID = 'user-owner';
 const ID = 'remote-access.withdraw';
 const WITHDRAW = '/api/remote-access/withdraw';
-const ELSEWHERE = 'Remote access can only be changed on the computer DorkOS runs on.';
+const ELSEWHERE = 'Change this at your computer.';
 const AGENT = 'Only a person can change those settings.';
-const COOKIE = 'Only a person signed in to DorkOS can change remote access.';
+const COOKIE = 'Only a person in DorkOS can change remote access.';
 const NOT_OWNER = 'Only the owner can change remote access, in the app.';
 
 const REPORT: RemoteAccessReport = {

@@ -1034,7 +1034,7 @@ describe('contract: the same groups with login on', () => {
     const cookieRefusal = problemBody('person_only', {
       detail:
         'This key reaches only its own chats. Its owner can set What it may read to All chats in ' +
-        'DorkOS: Settings → Login & security → Programs.',
+        'DorkOS: Settings → Security → Programs.',
     });
     for (const id of [grantId, denyId]) {
       for (const verb of ['decision', 'dismiss-suggestion']) {

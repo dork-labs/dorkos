@@ -26,7 +26,7 @@ export const ASK_LESS_TRIGGER = 'Ask less next time';
 export const ASK_LESS_FIRST_LINE = 'For next time. This won’t answer the request.';
 
 /** The panel on a device the change can't be made from. */
-export const ASK_LESS_AWAY = 'To ask less, use the computer running DorkOS.';
+export const ASK_LESS_AWAY = 'To ask less, open this at your computer.';
 
 /** The button while its change waits on the person's confirmation. */
 export const ASK_LESS_WAITING = 'Waiting…';

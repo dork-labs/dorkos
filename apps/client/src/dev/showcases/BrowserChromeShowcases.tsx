@@ -221,7 +221,7 @@ export function BrowserChromeShowcases() {
           </ShowcaseDemo>
         </Fragment>
       ))}
-      <ShowcaseLabel>Plain http:// off this machine says Not secure</ShowcaseLabel>
+      <ShowcaseLabel>Plain http:// off this computer says Not secure</ShowcaseLabel>
       <ShowcaseDemo>
         <ChromeDemo width={640} url="http://printer.example/status" />
       </ShowcaseDemo>
@@ -229,7 +229,7 @@ export function BrowserChromeShowcases() {
       <ShowcaseDemo>
         <ChromeDemo width={640} url="http://printer.example/status" openedOverHttp />
       </ShowcaseDemo>
-      <ShowcaseLabel>A dev server on this machine keeps its port</ShowcaseLabel>
+      <ShowcaseLabel>A dev server on this computer keeps its port</ShowcaseLabel>
       <ShowcaseDemo>
         <ChromeDemo width={640} url="http://localhost:5173/settings" />
       </ShowcaseDemo>

@@ -17,6 +17,7 @@
  */
 import type { RequestFacts } from '../http/request-facts.js';
 import { presentsAgentIdentity } from '../lib/http/agent-identity-header.js';
+import { currentServerRole } from '../lib/server-role.js';
 import { APPROVAL_TOKEN_HEADER } from '../services/core/capabilities/index.js';
 import { ownerlessPersonHere } from '../services/todos/caller.js';
 import { refuseRoomWrite, type RoomWriteRefusal } from './extensions-rooms-bar.js';
@@ -31,8 +32,8 @@ export const FORWARD_REFUSAL_MESSAGE: Readonly<Record<ForwardRefusal, string>> =
   'no-origin': 'Nothing was sent. A mini app can only forward from your own window of DorkOS.',
   'other-site': 'Nothing was sent. This request came from a page that is not DorkOS.',
   'no-app-window': 'Nothing was sent. A mini app can only forward from your own window of DorkOS.',
-  'not-a-browser-session': 'Nothing was sent. Sign in to DorkOS in your browser first.',
-  'login-off': 'Nothing was sent. Set a DorkOS password first, so your words are provably yours.',
+  'not-a-browser-session': 'Nothing was sent. Open DorkOS in your browser first.',
+  'login-off': 'Nothing was sent. Set a computer password first, to prove it’s you.',
   'not-the-owner': 'Nothing was sent. Only the person who owns DorkOS can forward to their agents.',
   'not-json': 'Nothing was sent. Send the comment as JSON.',
 };
@@ -57,7 +58,7 @@ export function refuseForward(
   // session it asked for, so an open request proves "this computer", never
   // "this person". With no owner account nobody can sign in, so the person at
   // this computer is the person (`ownerlessPersonHere`).
-  if (facts.user?.credential !== 'cookie' && !ownerlessPersonHere(facts)) return 'login-off';
+  if (facts.user?.credential !== 'cookie' && !ownerlessPersonHere(facts)) return noSession();
   if (!/^application\/json\s*(?:;|$)/iu.test(contentType ?? '')) return 'not-json';
   return undefined;
 }
@@ -80,6 +81,14 @@ export function refuseForwardRead(facts: RequestFacts): ForwardRefusal | undefin
   if (site !== undefined && site !== 'same-origin') return 'other-site';
   const clientId = facts.headers['x-client-id'];
   if (typeof clientId !== 'string' || clientId.length === 0) return 'no-app-window';
-  if (facts.user?.credential !== 'cookie' && !ownerlessPersonHere(facts)) return 'login-off';
+  if (facts.user?.credential !== 'cookie' && !ownerlessPersonHere(facts)) return noSession();
   return undefined;
+}
+
+/**
+ * Which words a caller with no browser session gets. A DorkOS on the web has
+ * no computer password, so there the missing session is the whole reason.
+ */
+function noSession(): ForwardRefusal {
+  return currentServerRole() === 'hub' ? 'not-a-browser-session' : 'login-off';
 }

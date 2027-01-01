@@ -66,7 +66,7 @@ function requireFrontDoor(context: CapabilityHandlerContext): void {
   if (context.request?.frontDoorOwner) return;
   throw new CapabilityToolError({
     code: 'OPERATOR_ONLY',
-    error: 'Set the DorkOS Publish key on the computer DorkOS runs on.',
+    error: 'Set the publishing key at your computer.',
   });
 }
 

@@ -960,7 +960,7 @@ describe('contract: remote access, reached by a name that is not this computer',
   const signedInRemote = () => ({ ...cookie, ...remote, origin: `http://${PROXIED_HOST}` });
   const AUTH_REQUIRED = z.object({ code: z.literal('AUTH_REQUIRED') }).loose();
   const NEEDS_THIS_COMPUTER = problemBody('operator_only', {
-    detail: 'Remote access can only be changed on the computer DorkOS runs on.',
+    detail: 'Change this at your computer.',
   });
 
   it('asks another device with no session to sign in, with the this-computer password off', async () => {
@@ -1075,7 +1075,7 @@ describe('contract: the same groups with login on', () => {
 
   const AUTH_REQUIRED = z.object({ code: z.literal('AUTH_REQUIRED') }).loose();
   const COOKIE_REQUIRED = (subject: string) => ({
-    error: `Only a person signed in to DorkOS can change ${subject}`,
+    error: `Only a person in DorkOS can change ${subject}`,
     code: 'operator_cookie_required',
   });
 
@@ -1106,7 +1106,7 @@ describe('contract: the same groups with login on', () => {
       expect: {
         status: 403,
         body: problemBody('person_only', {
-          detail: 'Only a person signed in to DorkOS can change Remote Access.',
+          detail: 'Only a person in DorkOS can change Remote Access.',
         }),
       },
     });
@@ -1118,7 +1118,7 @@ describe('contract: the same groups with login on', () => {
       expect: {
         status: 403,
         body: problemBody('person_only', {
-          detail: 'Only a person signed in to DorkOS can change Remote Access.',
+          detail: 'Only a person in DorkOS can change Remote Access.',
         }),
       },
     });
@@ -1138,7 +1138,7 @@ describe('contract: the same groups with login on', () => {
           status: 403,
           headers: PROBLEM_TYPE,
           body: problemBody('person_only', {
-            detail: 'Only a person signed in to DorkOS can change remote access.',
+            detail: 'Only a person in DorkOS can change remote access.',
           }),
         },
       });

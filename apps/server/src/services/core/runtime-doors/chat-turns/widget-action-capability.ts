@@ -136,7 +136,7 @@ export const sendWidgetActionCapability = defineCapability({
     if (facts.personSession.missing('window')) {
       throw new CapabilityToolError({
         code: 'SESSION_REQUIRED',
-        error: 'Enter your password to confirm it’s you, then try again.',
+        error: 'Confirm it’s you, then try again.',
       });
     }
     const click = UiActionRequestSchema.parse(input.click ?? {});

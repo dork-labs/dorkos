@@ -767,7 +767,7 @@ describe('V7: every capability cell of member-checks §6.3, before and after G4'
   const chat =
     'UNIDENTIFIED_CALLER: This chat has no agent of its own, so it cannot act in rooms. Start it from an agent.';
   const nobody =
-    'UNIDENTIFIED_CALLER: This DorkOS requires a login, and this call named nobody. Present an agent token or sign in.';
+    'UNIDENTIFIED_CALLER: This computer asks for a password, and this call named nobody. Present an agent token, or open DorkOS.';
   const all = (a: string): string[] => [a, a, a];
   // Each row: the caller, then its answer with no owner yet, with an owner and login off, and with login on.
   it.each<[string, CapabilityHandlerContext, string[]]>([

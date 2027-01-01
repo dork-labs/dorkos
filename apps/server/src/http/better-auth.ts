@@ -92,7 +92,7 @@ export function mountBetterAuth(app: Hono<ApiEnv>, options: BetterAuthOptions): 
     // password (`sessions/network-auth-paths.ts`, DOR-4744). The listener's own mark decides.
     if (ingressOf(c.env.incoming) === 'lan' && !networkAuthPathAllowed(authPath)) {
       return problem(c, 'not_from_network', {
-        detail: 'On your network, sign in with a code from the computer DorkOS runs on.',
+        detail: 'On your network, use a code from your computer.',
       });
     }
     const apiKeyWrite = c.req.method === 'POST' && writesApiKey(authPath);

@@ -45,6 +45,8 @@ export interface TeamRosterGridProps {
    * mutation knows which row it is.
    */
   identityLinkState?: { pendingId?: string; errorId?: string; errorMessage?: string };
+  /** What to call the computer DorkOS runs on, for every card's second line. */
+  computerPhrase?: string;
   className?: string;
 }
 
@@ -166,6 +168,7 @@ export function TeamRosterGrid({
   onOpenProfile,
   onSetLinkedToMe,
   identityLinkState,
+  computerPhrase,
   className,
 }: TeamRosterGridProps) {
   // One boolean, reported as `data-layout-animated` and passed to every card,
@@ -206,6 +209,7 @@ export function TeamRosterGrid({
           ? { linkError: identityLinkState.errorMessage }
           : {})}
         layoutAnimated={animated}
+        computerPhrase={computerPhrase}
       />
     );
   };

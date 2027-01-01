@@ -715,7 +715,7 @@ function staleApprovalReason(req: ConfirmationRequest, binding: MarketplaceBindi
   return (
     `That approval does not cover this ${OPERATION_NOUNS[req.operation]} — either it was granted ` +
     `for a different action, or what the package declares has changed since it was read.` +
-    `${declares} DorkOS has asked again; nothing on this machine has changed.`
+    `${declares} DorkOS has asked again; nothing on this computer has changed.`
   );
 }
 

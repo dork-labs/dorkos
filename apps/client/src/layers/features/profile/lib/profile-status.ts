@@ -73,12 +73,14 @@ export interface ProfileStatus {
  * @param now - The clock. Injectable so a fixture reads the same at any hour.
  * @param runningChats - How many of an agent's chats are mid-turn on this
  *   client's live status feed; 0 for a person, or when none are.
+ * @param computerPhrase - What to call the computer DorkOS runs on ("this Mac").
  * @returns The sentence and whether it is live (see {@link ProfileStatus}).
  */
 export function profileStatusText(
   member: TeamMember,
   now: Date = new Date(),
-  runningChats = 0
+  runningChats = 0,
+  computerPhrase = 'your computer'
 ): ProfileStatus {
   const agent = member.agent;
   if (agent) {
@@ -109,5 +111,5 @@ export function profileStatusText(
   const seen = member.isSelf ? null : (member.person?.lastSeenAt ?? null);
   const last = seen ? agoWords(seen, now) : null;
   if (last) return { text: `Last seen ${last}`, live: false };
-  return { text: 'On this machine', live: false };
+  return { text: `On ${computerPhrase}`, live: false };
 }

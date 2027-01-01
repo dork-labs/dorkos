@@ -24,7 +24,8 @@ const STEP_UP_WINDOW_CLOSE_CHANNEL = 'step-up-window:close';
 const STEP_UP_WINDOW_SIGN_IN_CHANNEL = 'step-up-window:sign-in-again';
 const STEP_UP_WINDOW_RELOAD_CHANNEL = 'step-up-window:reload';
 
-const RESET_PASSWORD_COMMAND = 'dorkos auth reset-password';
+// Shown only when there is no owner yet, so it is `set`, not `reset`.
+const SET_PASSWORD_COMMAND = 'dorkos computer password set';
 
 function byId<T extends HTMLElement>(id: string): T {
   return document.getElementById(id) as T;
@@ -64,7 +65,7 @@ function show(view: StepUpWindowView): void {
     notes.append(line);
   }
   if (view.unavailable === 'insecure-connection') {
-    end('Confirm this on the computer running DorkOS.');
+    end('Confirm this at your computer.');
     return;
   }
   if (view.unavailable === 'extension-risk') {
@@ -73,7 +74,7 @@ function show(view: StepUpWindowView): void {
   }
   // A mini app's risk cleared after this sign-in began (M1 on #3401, DOR-5086).
   if (view.unavailable === 'stale-sign-in') {
-    end('Something changed after you signed in. Sign in again, then try once more.');
+    end('Something changed. Open DorkOS again, then retry.');
     byId('close').className = '';
     byId('sign-in-again').hidden = false;
     byId<HTMLButtonElement>('sign-in-again').focus();
@@ -89,7 +90,7 @@ function show(view: StepUpWindowView): void {
   }
   if (view.unavailable === 'no-password') {
     end(
-      `This computer has no DorkOS password yet. Set one in a terminal: ${RESET_PASSWORD_COMMAND}`
+      `This computer has no computer password yet. Set one in a terminal: ${SET_PASSWORD_COMMAND}`
     );
     return;
   }
@@ -130,7 +131,7 @@ async function submit(): Promise<void> {
   if (answer.kind === 'too-short') {
     changing = true;
     const tooShort = byId('too-short');
-    tooShort.textContent = `Your password is too short. Choose one of at least ${answer.minLength} characters.`;
+    tooShort.textContent = `Your computer password is too short. Choose one of at least ${answer.minLength} characters.`;
     tooShort.hidden = false;
     byId('password-label').textContent = 'Current password';
     byId('new-password-row').hidden = false;

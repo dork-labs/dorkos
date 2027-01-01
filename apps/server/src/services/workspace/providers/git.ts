@@ -50,7 +50,7 @@ export class UnsafeWorkspaceSourceError extends Error {
    */
   constructor(readonly source: string) {
     super(
-      `The workspace source "${source}" can't be used: it must be a folder on this machine ` +
+      `The workspace source "${source}" can't be used: it must be a folder on this computer ` +
         'or an https, ssh or git address.'
     );
     this.name = 'UnsafeWorkspaceSourceError';

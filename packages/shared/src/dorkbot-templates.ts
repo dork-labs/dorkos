@@ -123,7 +123,7 @@ export const DORKBOT_ONBOARDING_LINES = {
    */
   profileCardPrompt: [
     'I work better knowing who I work with. What kind of work do you do?',
-    'Stored on this machine, for your agents only.',
+    'Stored on your computer, for your agents only.',
   ],
 } as const;
 

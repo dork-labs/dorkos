@@ -95,7 +95,7 @@ describe('http.roomCallerDoor', () => {
     // A write that declares no network mode never reaches the resolver from the network.
     const want =
       kind === 'network' && method === 'post'
-        ? { status: 403, code: 'not_from_network', detail: 'Do this at this computer.' }
+        ? { status: 403, code: 'not_from_network', detail: 'Do this at your computer.' }
         : await answer(install.as(kind, method, `/api/hand/${name}`));
     expect(await answer(install.as(kind, method, `/api/probe-${name}`))).toEqual(want);
     const invoked = install.as(kind, 'post', `/api/capabilities/probe.${name}/invoke`).send({});

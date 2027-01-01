@@ -171,7 +171,7 @@ describe('useAnswerAsk', () => {
     // `forgetAskReceipt` loop and this finds the stale receipt.
     const { result } = mount();
     vi.mocked(transport.approveTool).mockRejectedValue(
-      Object.assign(new Error('Only a person signed in to DorkOS can answer this'), {
+      Object.assign(new Error('Only a person in DorkOS can answer this'), {
         code: 'person_only',
       })
     );
@@ -187,7 +187,7 @@ describe('useAnswerAsk', () => {
     // say why rather than sitting there looking answered.
     const { result } = mount();
     vi.mocked(transport.approveTool).mockRejectedValue(
-      Object.assign(new Error('Only a person signed in to DorkOS can answer this'), {
+      Object.assign(new Error('Only a person in DorkOS can answer this'), {
         code: 'person_only',
       })
     );
@@ -195,7 +195,7 @@ describe('useAnswerAsk', () => {
     await act(async () => await result.current.answer(ask(APPROVAL), 'allow'));
 
     await waitFor(() =>
-      expect(result.current.error).toBe('Only a person signed in to DorkOS can answer this')
+      expect(result.current.error).toBe('Only a person in DorkOS can answer this')
     );
   });
 });

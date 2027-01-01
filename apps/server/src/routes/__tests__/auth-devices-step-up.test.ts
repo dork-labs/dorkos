@@ -58,7 +58,7 @@ describe('device confirmation through the auth endpoints', () => {
         .send({ token: 'made-up-other-session' });
       expect(refused.status).toBe(401);
       expect(refused.body.heldActionId).toBeUndefined();
-      expect(refused.body.detail).toBe('Sign in to change access.');
+      expect(refused.body.detail).toBe('Open DorkOS to change access.');
     }
   );
   it('keeps ending your own session free', async () => {

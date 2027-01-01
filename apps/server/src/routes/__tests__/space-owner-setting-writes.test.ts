@@ -134,7 +134,7 @@ const WRITES = [
     badSays: 'Choose who can wake your agents: me or members.',
     network: {
       narrow: 200,
-      says: 'Change who can wake your agents on the computer DorkOS runs on.',
+      says: 'Change who can wake your agents at your computer.',
     },
     failed: [502, 'The space can’t be reached right now. Try again.'],
   },
@@ -151,7 +151,7 @@ const WRITES = [
     badSays: 'List up to 20 channel names, like help or welcome.',
     network: {
       narrow: 200,
-      says: 'Change who can wake your agents on the computer DorkOS runs on.',
+      says: 'Change who can wake your agents at your computer.',
     },
     failed: [500, 'Couldn’t save where your agents answer. Try again.'],
   },
@@ -166,7 +166,7 @@ const WRITES = [
     bad: { monthlyLimitUsd: 0 },
     badField: 'monthlyLimitUsd',
     badSays: 'Enter a monthly limit of at least $0.01, or none.',
-    network: { narrow: 403, says: 'Change spending limits at this computer.' },
+    network: { narrow: 403, says: 'Change spending limits at your computer.' },
     failed: [500, 'Couldn’t save the monthly limit. Try again.'],
   },
 ] as const;

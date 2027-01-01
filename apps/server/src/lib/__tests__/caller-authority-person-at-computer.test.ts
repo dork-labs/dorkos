@@ -226,7 +226,7 @@ describe('refuseFrontDoorChange (DOR-2969)', () => {
     expect(refusal).toEqual({
       status: 403,
       code: NEEDS_PERSON_AT_THIS_COMPUTER,
-      error: 'Change network access on the computer DorkOS runs on.',
+      error: 'Change network access at your computer.',
     });
   });
 

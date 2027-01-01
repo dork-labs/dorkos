@@ -130,7 +130,7 @@ describe('MarketplaceSourceManager', () => {
       // read, never a remote to clone, so it never reaches `git` at all.
       [
         'local-folder',
-        'a file:// path to a folder on this machine',
+        'a file:// path to a folder on your computer',
         'file:///Users/me/.dork/personal-marketplace',
       ],
       ['local-folder-with-space', 'a local path containing a space', 'file:///Users/me/my%20mp'],

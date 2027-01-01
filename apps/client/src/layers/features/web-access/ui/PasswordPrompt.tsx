@@ -36,10 +36,10 @@ export function PasswordPrompt({ prompt, onClose }: { prompt: Prompt; onClose: (
         >
           <AlertDialogHeader>
             <AlertDialogTitle>{prompt?.title}</AlertDialogTitle>
-            <AlertDialogDescription>Enter your password for this computer.</AlertDialogDescription>
+            <AlertDialogDescription>Enter the computer password.</AlertDialogDescription>
           </AlertDialogHeader>
           <div className="space-y-1.5">
-            <Label htmlFor={id}>Password</Label>
+            <Label htmlFor={id}>Computer password</Label>
             <PasswordInput
               id={id}
               value={password}

@@ -32,11 +32,11 @@ export function NetworkSignInScreen() {
           <div className="bg-muted mb-3 flex size-11 items-center justify-center rounded-full">
             <Wifi className="size-5" />
           </div>
-          <h1 className="text-lg font-semibold">Sign in to DorkOS</h1>
+          <h1 className="text-lg font-semibold">Open DorkOS on your computer</h1>
           {/* While waiting, the steps below say this again. */}
           {!waiting && (
             <p className="text-muted-foreground mt-1 text-sm">
-              This device signs in with a code from the computer DorkOS runs on.
+              Approve this device at your computer first.
             </p>
           )}
         </div>
@@ -53,8 +53,8 @@ export function NetworkSignInScreen() {
           <form onSubmit={handleSubmit} className="space-y-4">
             <div className="space-y-2 text-center">
               <p className="text-sm">
-                Open DorkOS on the computer it runs on and approve{' '}
-                <span className="font-medium">{signIn.deviceName ?? 'this device'}</span>.
+                Go to your computer and approve{' '}
+                <span className="font-medium">{signIn.deviceName ?? 'this device'}</span> in DorkOS.
               </p>
               {signIn.matchCode && (
                 <div className="space-y-0.5">
@@ -80,7 +80,7 @@ export function NetworkSignInScreen() {
               />
             </Field>
             <Button type="submit" className="w-full" disabled={signIn.step === 'signing-in'}>
-              {signIn.step === 'signing-in' ? 'Signing in…' : 'Sign in'}
+              {signIn.step === 'signing-in' ? 'Opening…' : 'Open'}
             </Button>
             <Button type="button" variant="ghost" className="w-full" onClick={signIn.reset}>
               Cancel

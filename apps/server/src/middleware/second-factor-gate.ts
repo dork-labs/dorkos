@@ -181,7 +181,7 @@ export function buildSecondFactorGate(): MiddlewareHandler<RequestFactsEnv> {
       return c.json(
         {
           code: SECOND_FACTOR_GONE,
-          message: 'Sign in on the computer DorkOS runs on, then add a sign-in check.',
+          message: 'Add a passkey or authenticator app at your computer first.',
         },
         401
       );

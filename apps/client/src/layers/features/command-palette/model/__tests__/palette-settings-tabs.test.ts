@@ -79,4 +79,11 @@ describe('palette rows for Settings tabs', () => {
     expect(ranked('danger')[0]).toBe('Danger zone — Settings');
     expect(ranked('room limits')[0]).toBe('Room limits — Settings');
   });
+
+  it.each([
+    ['login', 'Security — Settings'],
+    ['password', 'Security — Settings'],
+  ])('still finds a renamed tab by its old word "%s"', (word, label) => {
+    expect(ranked(word)[0]).toBe(label);
+  });
 });

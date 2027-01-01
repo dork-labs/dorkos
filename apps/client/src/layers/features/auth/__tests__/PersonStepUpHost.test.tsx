@@ -2,7 +2,7 @@
  * @vitest-environment jsdom
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, render, screen } from './render-with-config';
 import userEvent from '@testing-library/user-event';
 import { PERSON_PROOF_STORAGE_KEY } from '@dorkos/shared/person-session';
 import { finishPersonStepUp, requestPersonStepUp } from '@/layers/shared/lib';
@@ -33,7 +33,7 @@ function answer(status: number, body: unknown): ReturnType<typeof vi.spyOn> {
 
 /** Type a password and press Confirm. */
 async function confirmWith(password: string): Promise<void> {
-  await userEvent.type(await screen.findByLabelText('DorkOS password'), password);
+  await userEvent.type(await screen.findByLabelText('Computer password'), password);
   await userEvent.click(screen.getByRole('button', { name: 'Confirm' }));
 }
 
@@ -43,7 +43,7 @@ describe('PersonStepUpHost', () => {
     expect(screen.queryByRole('alertdialog')).toBeNull();
   });
 
-  it('confirms with the DorkOS password, then lets the action run', async () => {
+  it('confirms with the computer password, then lets the action run', async () => {
     const fetchSpy = answer(200, { ok: true, proof: 'proof-1' });
     render(<PersonStepUpHost />);
     const result = ask();
@@ -69,10 +69,10 @@ describe('PersonStepUpHost', () => {
     await confirmWith('wrong');
 
     expect((await screen.findByRole('alert')).textContent).toBe(
-      'That’s not your DorkOS password. Try again.'
+      'That isn’t the computer password. It’s the one you set in DorkOS.'
     );
     expect(screen.getByRole('alertdialog')).toBeTruthy();
-    const field = screen.getByLabelText('DorkOS password');
+    const field = screen.getByLabelText('Computer password');
     expect(field.getAttribute('aria-invalid')).toBe('true');
     expect(field.getAttribute('aria-describedby')).toBe(screen.getByRole('alert').id);
   });
@@ -141,7 +141,7 @@ describe('PersonStepUpHost', () => {
         settled = true;
       });
 
-      await screen.findByLabelText('DorkOS password');
+      await screen.findByLabelText('Computer password');
       expect(screen.queryByRole('button', { name: 'Cancel' })).toBeNull();
       await userEvent.keyboard('{Escape}');
 
@@ -165,7 +165,7 @@ describe('PersonStepUpHost', () => {
       expect((await screen.findByRole('alert')).textContent).toBe(
         'Too many tries. Try again in 32 sec.'
       );
-      expect((screen.getByLabelText('DorkOS password') as HTMLInputElement).disabled).toBe(true);
+      expect((screen.getByLabelText('Computer password') as HTMLInputElement).disabled).toBe(true);
     });
 
     it('shows how to set a password when this computer has none, with nothing to type', async () => {
@@ -176,16 +176,16 @@ describe('PersonStepUpHost', () => {
       await confirmWith('whatever');
 
       expect((await screen.findByRole('alert')).textContent).toBe(
-        'This computer has no DorkOS password yet.'
+        'This Mac has no computer password yet.'
       );
-      expect(screen.getByText('dorkos auth reset-password')).toBeTruthy();
-      expect(screen.queryByLabelText('DorkOS password')).toBeNull();
+      expect(screen.getByText('dorkos computer password reset')).toBeTruthy();
+      expect(screen.queryByLabelText('Computer password')).toBeNull();
       expect(screen.queryByRole('button', { name: 'Forgot it?' })).toBeNull();
       expect(screen.queryByRole('button', { name: 'Confirm' })).toBeNull();
 
       // Once it is set in the terminal, back to the field.
       await userEvent.click(screen.getByRole('button', { name: 'I’ve set one' }));
-      expect(screen.getByLabelText('DorkOS password')).toBeTruthy();
+      expect(screen.getByLabelText('Computer password')).toBeTruthy();
       expect(screen.queryByRole('alert')).toBeNull();
     });
 
@@ -201,7 +201,7 @@ describe('PersonStepUpHost', () => {
 
       await confirmWith('pw');
       expect((await screen.findByRole('alert')).textContent).toBe(
-        'Can’t reach DorkOS on this computer.'
+        'Can’t reach DorkOS on this Mac.'
       );
       // One primary, and no reset: a reset cannot help when DorkOS is unreachable.
       expect(screen.queryByRole('button', { name: 'Confirm' })).toBeNull();

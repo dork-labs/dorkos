@@ -31,11 +31,9 @@ describe('OwnerFactorsSection', () => {
   it('says when it is asked, and how to get back in', async () => {
     setup();
     expect(
-      await screen.findByText('Asked when you sign in from another device. Never at this computer.')
+      await screen.findByText('Asked on other devices, never at this computer.')
     ).toBeInTheDocument();
-    expect(
-      screen.getByText('Lost it? Sign in on the computer DorkOS runs on and remove it.')
-    ).toBeInTheDocument();
+    expect(screen.getByText('Lost it? Remove it at your computer.')).toBeInTheDocument();
   });
 
   it('adds an authenticator app once one of its codes is confirmed', async () => {
@@ -83,7 +81,7 @@ describe('OwnerFactorsSection', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Remove Passkey' }));
     expect(await screen.findByText('Remove this passkey?')).toBeInTheDocument();
     expect(
-      screen.getByText('Other devices can’t sign in until you add another here.')
+      screen.getByText('Other devices can’t get in until you add another here.')
     ).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Remove' }));
     await waitFor(() => expect(transport.removeOwnerFactor).toHaveBeenCalledWith('k1', undefined));
@@ -119,13 +117,13 @@ describe('OwnerFactorsSection', () => {
     expect(group).not.toHaveTextContent('localhost');
     // Never having had an away check, the away group adds no empty line.
     expect(
-      screen.queryByText('Other devices can’t sign in until you add one.')
+      screen.queryByText('Other devices can’t get in until you add one.')
     ).not.toBeInTheDocument();
     // Removing it says nothing about other devices: they never relied on it.
     fireEvent.click(screen.getByRole('button', { name: 'Remove Passkey' }));
     expect(await screen.findByText('Remove this passkey?')).toBeInTheDocument();
     expect(
-      screen.queryByText('Other devices can’t sign in until you add another here.')
+      screen.queryByText('Other devices can’t get in until you add another here.')
     ).not.toBeInTheDocument();
   });
 
@@ -142,7 +140,7 @@ describe('OwnerFactorsSection', () => {
       </QueryClientProvider>
     );
     expect(
-      await screen.findByText('Other devices can’t sign in until you add one.')
+      await screen.findByText('Other devices can’t get in until you add one.')
     ).toBeInTheDocument();
     expect(screen.queryByText('On this computer')).not.toBeInTheDocument();
   });

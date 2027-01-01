@@ -20,7 +20,7 @@ const PROGRAM_SENTENCES = {
   savedKey: PROGRAM_SAVED_KEY_LINE,
   filesNeedAllChats: PROGRAM_FILES_NEED_ALL_CHATS,
   changed: 'This program changed while you were confirming. Look again, then retry.',
-  noOwner: 'Make the owner account first, then make a program.',
+  noOwner: 'Set a computer password first, then make a program.',
   personOnly: 'Programs are managed in the app, in Settings.',
 } as const;
 

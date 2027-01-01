@@ -77,7 +77,7 @@ function claudeAccount(subject: DecisionSubject, agent: DecisionSubjectSentence)
 const APPROVAL_SENTENCES: Readonly<Record<DecisionRefusalCode, DecisionSubjectSentence>> = {
   AGENT_CANNOT_DECIDE: 'Approvals are decided by a person in DorkOS, not by an agent',
   REQUESTER_CANNOT_DECIDE: 'The caller holding an approval token cannot also decide that approval',
-  AUTH_REQUIRED: 'Sign in to DorkOS to decide an approval',
+  AUTH_REQUIRED: 'Open DorkOS to decide this',
 };
 
 /**
@@ -104,15 +104,15 @@ const CHECKS: Readonly<Record<DecisionSubject, (facts: RequestFacts) => Decision
     ),
     'unlinking a dev link': marketplace(
       'Only you can unlink a dev link, not an agent.',
-      'DorkOS requires sign-in. Unlink this in the app.'
+      'Open DorkOS first. Unlink this in the app.'
     ),
     'a held-back package': marketplace(
       'Only you can decide whether a held-back package runs, not an agent.',
-      'DorkOS requires sign-in. In the app, open Marketplace, Installed, and press Review.'
+      'Open DorkOS first. In the app, open Marketplace, Installed, and press Review.'
     ),
     'keeping changed files': marketplace(
       'Only you can keep these files as yours, not an agent.',
-      'DorkOS requires sign-in. In the app, open Marketplace, Installed, then press Keep these as mine.'
+      'Open DorkOS first. In the app, open Marketplace, Installed, then press Keep these as mine.'
     ),
     "an account's usage check": claudeAccount(
       "an account's usage check",

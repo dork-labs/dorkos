@@ -106,7 +106,7 @@ async function overSocket(headers: Record<string, string>): Promise<Answer> {
   return { status: decision.status, detail: decision.message };
 }
 
-const SIGN_IN = 'Only a person signed in to DorkOS can change what the app shows live.';
+const SIGN_IN = 'Only a person in DorkOS can change what the app shows live.';
 const AGENT = 'Only a person can open the app’s live updates. Agents use their own tools.';
 const CROSS_SITE = 'Open this from the DorkOS app.';
 

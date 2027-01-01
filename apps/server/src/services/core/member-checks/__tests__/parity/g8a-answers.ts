@@ -40,7 +40,7 @@ const X: Seen = [
 const NOBODY: Refusal = {
   refuse: 'UNIDENTIFIED_CALLER',
   words:
-    'This DorkOS requires a login, and this call named nobody. Present an agent token or sign in.',
+    'This computer asks for a password, and this call named nobody. Present an agent token, or open DorkOS.',
 };
 
 /** Today's answers per cell, route door then capability door; only a nameless call differs. */

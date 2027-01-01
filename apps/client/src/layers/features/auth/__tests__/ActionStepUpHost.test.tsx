@@ -2,7 +2,7 @@
  * @vitest-environment jsdom
  */
 import { afterEach, describe, expect, it, vi, type MockInstance } from 'vitest';
-import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor } from './render-with-config';
 import userEvent from '@testing-library/user-event';
 import type { HeldStepUpView } from '@dorkos/shared/step-up';
 import {
@@ -77,7 +77,7 @@ function heldWith(view: HeldStepUpView, confirm: [number, unknown]) {
 async function confirmWith(password: string): Promise<void> {
   // The field stays disabled until the server's held action has loaded.
   await screen.findByText(VIEW.reason);
-  await userEvent.type(await screen.findByLabelText('DorkOS password'), password);
+  await userEvent.type(await screen.findByLabelText('Computer password'), password);
   await userEvent.click(screen.getByRole('button', { name: /^Confirm( setting)?$/ }));
 }
 
@@ -96,7 +96,7 @@ describe('ActionStepUpHost', () => {
     render(<ActionStepUpHost />);
     const outcome = ask();
     const button = await screen.findByRole('button', { name: label });
-    await userEvent.type(await screen.findByLabelText('DorkOS password'), 'made-up-password');
+    await userEvent.type(await screen.findByLabelText('Computer password'), 'made-up-password');
     await userEvent.click(button);
     await expect(outcome).resolves.toEqual({ kind: 'confirmed', status: 200, result: {} });
   });
@@ -250,7 +250,9 @@ describe('ActionStepUpHost', () => {
     render(<ActionStepUpHost />);
     void ask();
     await confirmWith('nope');
-    expect(await screen.findByText('That’s not your DorkOS password.')).toBeTruthy();
+    expect(
+      await screen.findByText('That isn’t the computer password. It’s the one you set in DorkOS.')
+    ).toBeTruthy();
     expect(screen.getByRole('alertdialog')).toBeTruthy();
   });
 
@@ -260,7 +262,7 @@ describe('ActionStepUpHost', () => {
     void ask();
     await confirmWith('nope');
     expect(await screen.findByText('Too many wrong passwords. Nothing changed.')).toBeTruthy();
-    expect(screen.queryByLabelText('DorkOS password')).toBeNull();
+    expect(screen.queryByLabelText('Computer password')).toBeNull();
   });
 
   it('asks for the action again once it expired, with no extra step', async () => {
@@ -343,8 +345,8 @@ describe('ActionStepUpHost', () => {
     ]);
     render(<ActionStepUpHost />);
     void ask();
-    expect(await screen.findByText('Confirm this on the computer running DorkOS.')).toBeTruthy();
-    expect(screen.queryByLabelText('DorkOS password')).toBeNull();
+    expect(await screen.findByText('Confirm this at your computer.')).toBeTruthy();
+    expect(screen.queryByLabelText('Computer password')).toBeNull();
   });
 
   it('offers no password while a mini app can be edited by an agent, and says how to fix it', async () => {
@@ -370,7 +372,7 @@ describe('ActionStepUpHost', () => {
     expect(
       screen.getByText('Confirming is off while Notes has changed since you approved it.')
     ).toBeTruthy();
-    expect(screen.queryByLabelText('DorkOS password')).toBeNull();
+    expect(screen.queryByLabelText('Computer password')).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'How to fix' }));
     await expect(outcome).resolves.toEqual({ kind: 'not-confirmed' });
   });
@@ -402,12 +404,10 @@ describe('ActionStepUpHost', () => {
     render(<ActionStepUpHost />);
     const outcome = ask();
     expect(
-      await screen.findByText(
-        'Something changed after you signed in. Sign in again, then try once more.'
-      )
+      await screen.findByText('Something changed. Open DorkOS again, then retry.')
     ).toBeTruthy();
-    expect(screen.queryByLabelText('DorkOS password')).toBeNull();
-    await userEvent.click(screen.getByRole('button', { name: 'Sign in again' }));
+    expect(screen.queryByLabelText('Computer password')).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Open again' }));
     await expect(outcome).resolves.toEqual({ kind: 'sign-in-again' });
     const dropped = fetchSpy.mock.calls.find(
       ([, init]) => (init as RequestInit)?.method === 'DELETE'
@@ -428,7 +428,7 @@ describe('ActionStepUpHost', () => {
       render(<ActionStepUpHost navigate={navigate} />);
       void ask();
       expect(await screen.findByText('Updating this page…')).toBeVisible();
-      expect(screen.queryByLabelText('DorkOS password')).toBeNull();
+      expect(screen.queryByLabelText('Computer password')).toBeNull();
       await waitFor(() => expect(navigate).toHaveBeenCalledOnce());
       const url = new URL(String(navigate.mock.calls[0]?.[0]));
       // Only the id travels: the new page asks the server what it is.
@@ -445,7 +445,7 @@ describe('ActionStepUpHost', () => {
       expect(await screen.findByText(STALE_LINE)).toBeVisible();
       await pastTheReload();
       expect(navigate).not.toHaveBeenCalled();
-      expect(screen.queryByLabelText('DorkOS password')).toBeNull();
+      expect(screen.queryByLabelText('Computer password')).toBeNull();
       await userEvent.click(screen.getByRole('button', { name: 'Reload' }));
       expect(navigate).toHaveBeenCalledOnce();
     });
@@ -522,7 +522,7 @@ describe('ActionStepUpHost', () => {
       await confirmWith('correct horse battery');
       expect(await screen.findByText(STALE_LINE)).toBeVisible();
       expect(screen.getByRole('button', { name: 'Reload' })).toBeVisible();
-      expect(screen.queryByLabelText('DorkOS password')).toBeNull();
+      expect(screen.queryByLabelText('Computer password')).toBeNull();
     });
 
     it('never reloads for a mini app that is really there: it stays named', async () => {
@@ -555,8 +555,8 @@ describe('ActionStepUpHost', () => {
     );
     render(<ActionStepUpHost />);
     void ask();
-    expect(await screen.findByText('Set one on the computer running DorkOS.')).toBeVisible();
-    expect(screen.queryByText('dorkos auth reset-password')).not.toBeInTheDocument();
+    expect(await screen.findByText('Set one at your computer.')).toBeVisible();
+    expect(screen.queryByText('dorkos computer password set')).not.toBeInTheDocument();
   });
 
   it('says how to set a password when the owner has none', async () => {
@@ -566,8 +566,8 @@ describe('ActionStepUpHost', () => {
     ]);
     render(<ActionStepUpHost />);
     void ask();
-    expect(await screen.findByText('dorkos auth reset-password')).toBeTruthy();
-    expect(screen.queryByLabelText('DorkOS password')).toBeNull();
+    expect(await screen.findByText('dorkos computer password set')).toBeTruthy();
+    expect(screen.queryByLabelText('Computer password')).toBeNull();
   });
 
   // Security's Must 3: in the Mac app the password is never typed into this page.
@@ -605,7 +605,7 @@ describe('ActionStepUpHost', () => {
       render(<ActionStepUpHost />);
       void ask();
       expect(await screen.findByText(DESKTOP_SHEET_LINE)).toBeTruthy();
-      expect(screen.queryByLabelText('DorkOS password')).toBeNull();
+      expect(screen.queryByLabelText('Computer password')).toBeNull();
     });
 
     it('ends unconfirmed when the shell’s window is closed, so the caller can say so', async () => {
@@ -631,7 +631,7 @@ describe('ActionStepUpHost', () => {
       render(<ActionStepUpHost />);
       const outcome = ask();
       expect(await screen.findByText('Update the DorkOS app to confirm this.')).toBeTruthy();
-      expect(screen.queryByLabelText('DorkOS password')).toBeNull();
+      expect(screen.queryByLabelText('Computer password')).toBeNull();
       await userEvent.click(screen.getByRole('button', { name: 'Close' }));
       await expect(outcome).resolves.toEqual({ kind: 'not-confirmed' });
     });

@@ -41,7 +41,7 @@ import { BACKUP_COPY_REFUSALS, BackupNameSchema } from './backup-refusals.js';
 /** What the Backups bar says. */
 const BACKUPS_BAR_COPY: PersonAtThisComputerCopy = {
   personOnly: 'Only you can do this, from DorkOS.',
-  notHere: 'Do this on the computer DorkOS runs on.',
+  notHere: 'Do this at your computer.',
 };
 
 const BackupCopySchema = z

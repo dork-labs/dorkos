@@ -24,7 +24,7 @@ import { presentsProgramCredential } from './http/program-credential.js';
 const refusedForSession = new WeakSet<object>();
 
 /** What the person reads before the password step-up. */
-export const PERSON_SESSION_REQUIRED_MESSAGE = 'Enter your password to confirm it’s you.';
+export const PERSON_SESSION_REQUIRED_MESSAGE = 'Confirm it’s you, then try again.';
 
 /**
  * Record that a person bar refused this request because no session proved

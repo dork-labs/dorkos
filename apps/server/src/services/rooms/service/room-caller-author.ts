@@ -188,12 +188,12 @@ export const ROOM_REFUSALS: Readonly<
   'named-nobody': {
     code: 'UNIDENTIFIED_CALLER',
     words:
-      'This DorkOS requires a login, and this call named nobody. Present an agent token or sign in.',
+      'This computer asks for a password, and this call named nobody. Present an agent token, or open DorkOS.',
   },
   'key-writes': { code: 'PERSON_SESSION_REQUIRED', words: 'Post as yourself from the DorkOS app.' },
   'no-session-write': {
     code: 'PERSON_SESSION_REQUIRED',
-    words: 'Confirm it’s you with your password to do this.',
+    words: 'Confirm it’s you to do this.',
   },
   'approval-retry': { code: 'UNIDENTIFIED_CALLER', words: CANNOT_USE_ROOMS },
   'directory-unwired': {

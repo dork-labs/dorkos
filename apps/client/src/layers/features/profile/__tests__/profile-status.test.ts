@@ -101,9 +101,9 @@ describe('an agent', () => {
 });
 
 describe('a person', () => {
-  it('puts you on this machine', () => {
-    expect(profileStatusText(byId('person-dalton'), NOW)).toEqual({
-      text: 'On this machine',
+  it('puts you on the computer, named as told', () => {
+    expect(profileStatusText(byId('person-dalton'), NOW, 0, 'this Mac')).toEqual({
+      text: 'On this Mac',
       live: false,
     });
   });

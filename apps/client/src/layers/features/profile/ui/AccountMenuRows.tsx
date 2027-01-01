@@ -56,6 +56,11 @@ export interface AccountMenuRowsProps {
    * only it offers, and yields the door.
    */
   showViewProfile?: boolean;
+  /**
+   * The sign-out item's words, which name the computer it signs out of. Default
+   * "Sign out", which is also what the web says.
+   */
+  signOutLabel?: string;
 }
 
 /**
@@ -75,6 +80,7 @@ export function AccountMenuRows({
   onSignOut,
   showSettings = true,
   showViewProfile = true,
+  signOutLabel = 'Sign out',
 }: AccountMenuRowsProps) {
   const face = teamMemberFace(member);
   const suggestedName = nameProvenanceNote(member);
@@ -127,7 +133,7 @@ export function AccountMenuRows({
         <>
           <ResponsiveDropdownMenuSeparator />
           <ResponsiveDropdownMenuItem icon={LogOut} onSelect={onSignOut}>
-            Sign out
+            {signOutLabel}
           </ResponsiveDropdownMenuItem>
         </>
       )}

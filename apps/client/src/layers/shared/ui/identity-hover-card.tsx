@@ -368,7 +368,7 @@ function IdentityHoverCard({
             </InfoChip>
           )}
           {kind === 'human' && (
-            <InfoChip>{isExternal ? origin.platform : 'On this machine'}</InfoChip>
+            <InfoChip>{isExternal ? origin.platform : 'On your computer'}</InfoChip>
           )}
           {kind === 'agent' && agent?.managedBy && (
             <InfoChip>

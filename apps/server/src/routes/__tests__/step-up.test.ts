@@ -424,7 +424,7 @@ describe('while a loaded mini app is in an agent’s folder or changed', () => {
     expect(res.status).toBe(409);
     // Named for what it is (DOR-5086), with or without a page stamp.
     expect(res.body).toMatchObject({ code: 'stale_sign_in', stale: 'stale-sign-in' });
-    expect(res.body.detail).toMatch(/Sign in again/);
+    expect(res.body.detail).toMatch(/Open DorkOS again/);
     const view = await request(app({ user: SESSION_A })).get(`/api/step-up/${id}`);
     expect(view.body).toMatchObject({
       passwordUnavailable: 'stale-sign-in',
@@ -691,7 +691,7 @@ describe('who may confirm', () => {
     expect(res.status).toBe(403);
     expect(res.body).toMatchObject({
       code: 'insecure_connection',
-      detail: 'Confirm this on the computer running DorkOS.',
+      detail: 'Confirm this at your computer.',
     });
     expect(deps.checkPassword).not.toHaveBeenCalled();
     expect(commit).not.toHaveBeenCalled();

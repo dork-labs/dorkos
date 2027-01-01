@@ -28,7 +28,7 @@ function refuseResetAway(c: Context<ApiEnv>): Response | undefined {
   const refusal = refuseFrontDoorChange(honoRequestFacts(c), 'DorkOS');
   if (!refusal) return undefined;
   return problem(c, 'operator_only', {
-    detail: 'Reset DorkOS in the app on the computer it runs on.',
+    detail: 'Reset DorkOS in the app at your computer.',
   });
 }
 

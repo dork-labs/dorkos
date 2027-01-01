@@ -10005,7 +10005,7 @@
             }
           },
           "403": {
-            "description": "`not_from_network`: a yes sent over your network. `person_only`: a yes from another device with no signed-in session.\n\nSays:\n\n- `not_from_network` (`EXTENSION_YES_FROM_NETWORK`): “Answer at your computer or over Remote Access.”\n- `person_only` (`EXTENSION_YES_NEEDS_SIGN_IN`): “Sign in to DorkOS to decide an approval.”",
+            "description": "`not_from_network`: a yes sent over your network. `person_only`: a yes from another device with no signed-in session.\n\nSays:\n\n- `not_from_network` (`EXTENSION_YES_FROM_NETWORK`): “Answer at your computer or over Remote Access.”\n- `person_only` (`EXTENSION_YES_NEEDS_SIGN_IN`): “Open DorkOS to decide this.”",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -11005,7 +11005,7 @@
             }
           },
           "403": {
-            "description": "`not_from_network`: a yes sent over your network. `person_only`: a yes from another device with no signed-in session.\n\nSays:\n\n- `not_from_network` (`EXTENSION_YES_FROM_NETWORK`): “Answer at your computer or over Remote Access.”\n- `person_only` (`EXTENSION_YES_NEEDS_SIGN_IN`): “Sign in to DorkOS to decide an approval.”",
+            "description": "`not_from_network`: a yes sent over your network. `person_only`: a yes from another device with no signed-in session.\n\nSays:\n\n- `not_from_network` (`EXTENSION_YES_FROM_NETWORK`): “Answer at your computer or over Remote Access.”\n- `person_only` (`EXTENSION_YES_NEEDS_SIGN_IN`): “Open DorkOS to decide this.”",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -11877,7 +11877,7 @@
             }
           },
           "403": {
-            "description": "`not_from_network`: a yes sent over your network. `person_only`: a yes from another device with no signed-in session.\n\nSays:\n\n- `not_from_network` (`EXTENSION_YES_FROM_NETWORK`): “Answer at your computer or over Remote Access.”\n- `person_only` (`EXTENSION_YES_NEEDS_SIGN_IN`): “Sign in to DorkOS to decide an approval.”",
+            "description": "`not_from_network`: a yes sent over your network. `person_only`: a yes from another device with no signed-in session.\n\nSays:\n\n- `not_from_network` (`EXTENSION_YES_FROM_NETWORK`): “Answer at your computer or over Remote Access.”\n- `person_only` (`EXTENSION_YES_NEEDS_SIGN_IN`): “Open DorkOS to decide this.”",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -12186,7 +12186,7 @@
             }
           },
           "403": {
-            "description": "`not_from_network`: a yes sent over your network. `person_only`: a yes from another device with no signed-in session. `forbidden`: several at once from another device.\n\nSays:\n\n- `not_from_network` (`EXTENSION_YES_FROM_NETWORK`): “Answer at your computer or over Remote Access.”\n- `person_only` (`EXTENSION_YES_NEEDS_SIGN_IN`): “Sign in to DorkOS to decide an approval.”\n- `forbidden` (`APPROVE_SET_FROM_AWAY`): “From another device, allow each extension on its own.”",
+            "description": "`not_from_network`: a yes sent over your network. `person_only`: a yes from another device with no signed-in session. `forbidden`: several at once from another device.\n\nSays:\n\n- `not_from_network` (`EXTENSION_YES_FROM_NETWORK`): “Answer at your computer or over Remote Access.”\n- `person_only` (`EXTENSION_YES_NEEDS_SIGN_IN`): “Open DorkOS to decide this.”\n- `forbidden` (`APPROVE_SET_FROM_AWAY`): “From another device, allow each extension on its own.”",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -12829,7 +12829,7 @@
             }
           },
           "403": {
-            "description": "`room_not_allowed`: the room is not picked for the mini app, or it may not post there. `person_only`: not the person in their own window. `not_from_network`: a yes sent over your network. `person_only`: a yes from another device with no signed-in session.\n\nSays:\n\n- `room_not_allowed` (`SDK_ROOM_NOT_ALLOWED`): “This mini app may not use that room. Pick it in Settings.”\n- `person_only` (`SDK_PERSON_REQUIRED`): “Only the person can do this, in their own DorkOS window.”\n- `not_from_network` (`EXTENSION_YES_FROM_NETWORK`): “Answer at your computer or over Remote Access.”\n- `person_only` (`EXTENSION_YES_NEEDS_SIGN_IN`): “Sign in to DorkOS to decide an approval.”",
+            "description": "`room_not_allowed`: the room is not picked for the mini app, or it may not post there. `person_only`: not the person in their own window. `not_from_network`: a yes sent over your network. `person_only`: a yes from another device with no signed-in session.\n\nSays:\n\n- `room_not_allowed` (`SDK_ROOM_NOT_ALLOWED`): “This mini app may not use that room. Pick it in Settings.”\n- `person_only` (`SDK_PERSON_REQUIRED`): “Only the person can do this, in their own DorkOS window.”\n- `not_from_network` (`EXTENSION_YES_FROM_NETWORK`): “Answer at your computer or over Remote Access.”\n- `person_only` (`EXTENSION_YES_NEEDS_SIGN_IN`): “Open DorkOS to decide this.”",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -13017,7 +13017,7 @@
             }
           },
           "403": {
-            "description": "`room_not_allowed`: the room is not picked for the mini app, or it may not post there. `person_only`: not the person in their own window. `not_from_network`: a yes sent over your network. `person_only`: a yes from another device with no signed-in session.\n\nSays:\n\n- `room_not_allowed` (`SDK_ROOM_NOT_ALLOWED`): “This mini app may not use that room. Pick it in Settings.”\n- `person_only` (`SDK_PERSON_REQUIRED`): “Only the person can do this, in their own DorkOS window.”\n- `not_from_network` (`EXTENSION_YES_FROM_NETWORK`): “Answer at your computer or over Remote Access.”\n- `person_only` (`EXTENSION_YES_NEEDS_SIGN_IN`): “Sign in to DorkOS to decide an approval.”",
+            "description": "`room_not_allowed`: the room is not picked for the mini app, or it may not post there. `person_only`: not the person in their own window. `not_from_network`: a yes sent over your network. `person_only`: a yes from another device with no signed-in session.\n\nSays:\n\n- `room_not_allowed` (`SDK_ROOM_NOT_ALLOWED`): “This mini app may not use that room. Pick it in Settings.”\n- `person_only` (`SDK_PERSON_REQUIRED`): “Only the person can do this, in their own DorkOS window.”\n- `not_from_network` (`EXTENSION_YES_FROM_NETWORK`): “Answer at your computer or over Remote Access.”\n- `person_only` (`EXTENSION_YES_NEEDS_SIGN_IN`): “Open DorkOS to decide this.”",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -13323,7 +13323,7 @@
             }
           },
           "403": {
-            "description": "`room_not_allowed`: the room is not picked for the mini app, or it may not post there. `person_only`: not the person in their own window. `not_from_network`: a yes sent over your network. `person_only`: a yes from another device with no signed-in session.\n\nSays:\n\n- `room_not_allowed` (`SDK_ROOM_NOT_ALLOWED`): “This mini app may not use that room. Pick it in Settings.”\n- `person_only` (`SDK_PERSON_REQUIRED`): “Only the person can do this, in their own DorkOS window.”\n- `not_from_network` (`EXTENSION_YES_FROM_NETWORK`): “Answer at your computer or over Remote Access.”\n- `person_only` (`EXTENSION_YES_NEEDS_SIGN_IN`): “Sign in to DorkOS to decide an approval.”",
+            "description": "`room_not_allowed`: the room is not picked for the mini app, or it may not post there. `person_only`: not the person in their own window. `not_from_network`: a yes sent over your network. `person_only`: a yes from another device with no signed-in session.\n\nSays:\n\n- `room_not_allowed` (`SDK_ROOM_NOT_ALLOWED`): “This mini app may not use that room. Pick it in Settings.”\n- `person_only` (`SDK_PERSON_REQUIRED`): “Only the person can do this, in their own DorkOS window.”\n- `not_from_network` (`EXTENSION_YES_FROM_NETWORK`): “Answer at your computer or over Remote Access.”\n- `person_only` (`EXTENSION_YES_NEEDS_SIGN_IN`): “Open DorkOS to decide this.”",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -13481,7 +13481,7 @@
             }
           },
           "403": {
-            "description": "`room_not_allowed`: the room is not picked for the mini app, or it may not post there. `person_only`: not the person in their own window. `not_from_network`: a yes sent over your network. `person_only`: a yes from another device with no signed-in session.\n\nSays:\n\n- `room_not_allowed` (`SDK_ROOM_NOT_ALLOWED`): “This mini app may not use that room. Pick it in Settings.”\n- `person_only` (`SDK_PERSON_REQUIRED`): “Only the person can do this, in their own DorkOS window.”\n- `not_from_network` (`EXTENSION_YES_FROM_NETWORK`): “Answer at your computer or over Remote Access.”\n- `person_only` (`EXTENSION_YES_NEEDS_SIGN_IN`): “Sign in to DorkOS to decide an approval.”",
+            "description": "`room_not_allowed`: the room is not picked for the mini app, or it may not post there. `person_only`: not the person in their own window. `not_from_network`: a yes sent over your network. `person_only`: a yes from another device with no signed-in session.\n\nSays:\n\n- `room_not_allowed` (`SDK_ROOM_NOT_ALLOWED`): “This mini app may not use that room. Pick it in Settings.”\n- `person_only` (`SDK_PERSON_REQUIRED`): “Only the person can do this, in their own DorkOS window.”\n- `not_from_network` (`EXTENSION_YES_FROM_NETWORK`): “Answer at your computer or over Remote Access.”\n- `person_only` (`EXTENSION_YES_NEEDS_SIGN_IN`): “Open DorkOS to decide this.”",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -13617,7 +13617,7 @@
             }
           },
           "403": {
-            "description": "`room_not_allowed`: the room is not picked for the mini app, or it may not post there. `person_only`: not the person in their own window. `not_from_network`: a yes sent over your network. `person_only`: a yes from another device with no signed-in session.\n\nSays:\n\n- `room_not_allowed` (`SDK_ROOM_NOT_ALLOWED`): “This mini app may not use that room. Pick it in Settings.”\n- `person_only` (`SDK_PERSON_REQUIRED`): “Only the person can do this, in their own DorkOS window.”\n- `not_from_network` (`EXTENSION_YES_FROM_NETWORK`): “Answer at your computer or over Remote Access.”\n- `person_only` (`EXTENSION_YES_NEEDS_SIGN_IN`): “Sign in to DorkOS to decide an approval.”",
+            "description": "`room_not_allowed`: the room is not picked for the mini app, or it may not post there. `person_only`: not the person in their own window. `not_from_network`: a yes sent over your network. `person_only`: a yes from another device with no signed-in session.\n\nSays:\n\n- `room_not_allowed` (`SDK_ROOM_NOT_ALLOWED`): “This mini app may not use that room. Pick it in Settings.”\n- `person_only` (`SDK_PERSON_REQUIRED`): “Only the person can do this, in their own DorkOS window.”\n- `not_from_network` (`EXTENSION_YES_FROM_NETWORK`): “Answer at your computer or over Remote Access.”\n- `person_only` (`EXTENSION_YES_NEEDS_SIGN_IN`): “Open DorkOS to decide this.”",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -13776,7 +13776,7 @@
             }
           },
           "403": {
-            "description": "`room_not_allowed`: the room is not picked for the mini app, or it may not post there. `person_only`: not the person in their own window. `not_from_network`: a yes sent over your network. `person_only`: a yes from another device with no signed-in session.\n\nSays:\n\n- `room_not_allowed` (`SDK_ROOM_NOT_ALLOWED`): “This mini app may not use that room. Pick it in Settings.”\n- `person_only` (`SDK_PERSON_REQUIRED`): “Only the person can do this, in their own DorkOS window.”\n- `not_from_network` (`EXTENSION_YES_FROM_NETWORK`): “Answer at your computer or over Remote Access.”\n- `person_only` (`EXTENSION_YES_NEEDS_SIGN_IN`): “Sign in to DorkOS to decide an approval.”",
+            "description": "`room_not_allowed`: the room is not picked for the mini app, or it may not post there. `person_only`: not the person in their own window. `not_from_network`: a yes sent over your network. `person_only`: a yes from another device with no signed-in session.\n\nSays:\n\n- `room_not_allowed` (`SDK_ROOM_NOT_ALLOWED`): “This mini app may not use that room. Pick it in Settings.”\n- `person_only` (`SDK_PERSON_REQUIRED`): “Only the person can do this, in their own DorkOS window.”\n- `not_from_network` (`EXTENSION_YES_FROM_NETWORK`): “Answer at your computer or over Remote Access.”\n- `person_only` (`EXTENSION_YES_NEEDS_SIGN_IN`): “Open DorkOS to decide this.”",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -14924,7 +14924,7 @@
             }
           },
           "403": {
-            "description": "`not_from_network`: a yes sent over your network. `person_only`: a yes from another device with no signed-in session.\n\nSays:\n\n- `not_from_network` (`EXTENSION_YES_FROM_NETWORK`): “Answer at your computer or over Remote Access.”\n- `person_only` (`EXTENSION_YES_NEEDS_SIGN_IN`): “Sign in to DorkOS to decide an approval.”",
+            "description": "`not_from_network`: a yes sent over your network. `person_only`: a yes from another device with no signed-in session.\n\nSays:\n\n- `not_from_network` (`EXTENSION_YES_FROM_NETWORK`): “Answer at your computer or over Remote Access.”\n- `person_only` (`EXTENSION_YES_NEEDS_SIGN_IN`): “Open DorkOS to decide this.”",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -15414,7 +15414,7 @@
             }
           },
           "403": {
-            "description": "`not_from_network`: a yes sent over your network. `person_only`: a yes from another device with no signed-in session.\n\nSays:\n\n- `not_from_network` (`EXTENSION_YES_FROM_NETWORK`): “Answer at your computer or over Remote Access.”\n- `person_only` (`EXTENSION_YES_NEEDS_SIGN_IN`): “Sign in to DorkOS to decide an approval.”",
+            "description": "`not_from_network`: a yes sent over your network. `person_only`: a yes from another device with no signed-in session.\n\nSays:\n\n- `not_from_network` (`EXTENSION_YES_FROM_NETWORK`): “Answer at your computer or over Remote Access.”\n- `person_only` (`EXTENSION_YES_NEEDS_SIGN_IN`): “Open DorkOS to decide this.”",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -15576,7 +15576,7 @@
             }
           },
           "403": {
-            "description": "`not_from_network`: a yes sent over your network. `person_only`: a yes from another device with no signed-in session.\n\nSays:\n\n- `not_from_network` (`EXTENSION_YES_FROM_NETWORK`): “Answer at your computer or over Remote Access.”\n- `person_only` (`EXTENSION_YES_NEEDS_SIGN_IN`): “Sign in to DorkOS to decide an approval.”",
+            "description": "`not_from_network`: a yes sent over your network. `person_only`: a yes from another device with no signed-in session.\n\nSays:\n\n- `not_from_network` (`EXTENSION_YES_FROM_NETWORK`): “Answer at your computer or over Remote Access.”\n- `person_only` (`EXTENSION_YES_NEEDS_SIGN_IN`): “Open DorkOS to decide this.”",
             "content": {
               "application/problem+json": {
                 "schema": {

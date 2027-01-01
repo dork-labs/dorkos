@@ -21,7 +21,7 @@ import { isAtThisComputer } from '../../services/core/auth/gate-policy.js';
 export const PLACE_DOORS = [
   ['GET', '/opencode/ollama', 'Runtime connect actions are only available on this computer.'],
   ['GET', '/doe/credits-models', 'Model setup is only available on this computer.'],
-  ['POST', '/landing/retries', 'Open this on the computer DorkOS runs on.'],
+  ['POST', '/landing/retries', 'Open this at your computer.'],
 ] as const;
 
 /** Each account write that asked for a person: what the cookie check named, and what an agent was told. */

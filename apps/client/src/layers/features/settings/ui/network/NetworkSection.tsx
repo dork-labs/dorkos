@@ -97,7 +97,7 @@ export function NetworkSection({
         setError(null);
         await queryClient.invalidateQueries({ queryKey: configKeys.all });
       } catch {
-        setError('Couldn’t save. Change this on the computer DorkOS runs on.');
+        setError('Couldn’t save. Change this at your computer.');
       }
     },
     [saved, transport, queryClient]

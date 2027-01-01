@@ -159,7 +159,7 @@ beforeEach(() => {
   user = undefined;
 });
 
-const SIGN_IN = 'Only a person signed in to DorkOS can change which extensions may run.';
+const SIGN_IN = 'Only a person in DorkOS can change which extensions may run.';
 const AGENT = 'Nothing changed. Only a person allows an extension to run, in Settings.';
 
 describe('every refusal is the same on every door', () => {

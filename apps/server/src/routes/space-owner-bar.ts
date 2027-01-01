@@ -39,7 +39,7 @@ export function assessSpaceOwner(facts: RequestFacts): SpaceOwnerOutcome {
   const cookieRefusal = requireOperatorCookieUnderLogin(facts, 'space connections');
   if (cookieRefusal) return refuse('person_only', `${cookieRefusal.error}.`);
   if (!facts.user && !isAtThisComputer(facts)) {
-    return refuse('operator_only', 'Manage space connections from the computer DorkOS runs on.');
+    return refuse('operator_only', 'Manage space connections at your computer.');
   }
   let caller;
   try {

@@ -109,7 +109,7 @@ function refuse(c: Context<ApiEnv>): Response | undefined {
     return c.text('Not found', 404);
   }
   if (!isAtThisComputer(honoRequestFacts(c))) {
-    return c.text('Open this on the computer DorkOS runs on.', 403);
+    return c.text('Open this at your computer.', 403);
   }
   return undefined;
 }

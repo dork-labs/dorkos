@@ -191,7 +191,7 @@ describe('errorReply and logRequestError', () => {
     const reply = errorReply(new RuntimeNotRegisteredError('opencode', 's1'));
     expect(reply.status).toBe(503);
     expect(reply.body.code).toBe('runtime_not_available');
-    expect(reply.body.detail).toContain("which isn't running on this machine");
+    expect(reply.body.detail).toContain("which isn't running on this computer");
   });
 
   it('logs the error via logger', async () => {

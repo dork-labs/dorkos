@@ -152,7 +152,7 @@ describe('every caller hears what the hand route told it (Security condition 3)'
       expect([viaRest.status, viaRest.body.code, viaRest.body.detail]).toEqual([
         403,
         'not_from_network',
-        'Change spending limits at this computer.',
+        'Change spending limits at your computer.',
       ]);
       expect([viaInvoke.status, viaInvoke.body.code]).toEqual([403, 'not_from_network']);
     } else {

@@ -232,10 +232,7 @@ export class ManagedForwarding {
       return managedRefusal('ingress_unavailable', 'Managed access is not ready yet.');
     }
     if (!(await this.owner.exposureAllowed())) {
-      return managedRefusal(
-        'exposure_not_allowed',
-        'Create an owner account before opening remote access.'
-      );
+      return managedRefusal('exposure_not_allowed', 'Set a computer password first.');
     }
     return null;
   }

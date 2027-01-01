@@ -128,7 +128,7 @@ describe('exposure-guard', () => {
       });
       expect(result.allowed).toBe(false);
       expect(result.reason).toContain('0.0.0.0');
-      expect(result.reason).toContain('dorkos auth enable');
+      expect(result.reason).toContain('dorkos computer password set');
       expect(result.reason).toContain('DORKOS_ALLOW_INSECURE_BIND');
     });
 
@@ -163,7 +163,7 @@ describe('exposure-guard', () => {
       ).toEqual({ allowed: true });
     });
 
-    it('refuses a non-loopback host with no auth, naming both fixes (env key or owner account)', () => {
+    it('refuses a non-loopback host with no auth, naming both fixes (env key or password)', () => {
       const result = checkA2aExposure({
         host: '0.0.0.0',
         authConfigured: false,
@@ -172,7 +172,7 @@ describe('exposure-guard', () => {
       expect(result.allowed).toBe(false);
       expect(result.reason).toContain('0.0.0.0');
       expect(result.reason).toContain('MCP_API_KEY');
-      expect(result.reason).toContain('create an owner account');
+      expect(result.reason).toContain('set a computer password');
       expect(result.reason).toContain('DORKOS_ALLOW_INSECURE_BIND');
     });
 
@@ -192,7 +192,7 @@ describe('exposure-guard', () => {
     it('exposes the AUTH_REQUIRED_FOR_EXPOSURE code and message', () => {
       expect(AUTH_REQUIRED_FOR_EXPOSURE).toBe('AUTH_REQUIRED_FOR_EXPOSURE');
       expect(EXPOSURE_REQUIRES_LOGIN_MESSAGE).toBe(
-        'Exposing DorkOS requires a login. Create an owner account first.'
+        'Set a computer password before other devices can reach this computer.'
       );
     });
   });

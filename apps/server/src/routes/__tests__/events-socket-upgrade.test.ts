@@ -94,6 +94,6 @@ describe('the /api/events socket, through the real upgrade path', () => {
     configManager.set('auth', { enabled: true });
     const closed = await closeOf({ authorization: `Bearer ${apiKey}` });
     expect(closed.code).toBe(STREAM_CLOSE_CODE_BASE + 403);
-    expect(closed.reason).toMatch(/^Only a person signed in to DorkOS/);
+    expect(closed.reason).toMatch(/^Only a person in DorkOS/);
   });
 });

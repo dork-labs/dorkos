@@ -16,7 +16,7 @@ import { DestinationStoreError, type DestinationStoreErrorCode } from './destina
 export const DESTINATION_SENTENCES = {
   notFound: 'No destination has that id.',
   notTheOwner: 'Only the owner can change where usage data goes, in the app.',
-  elsewhere: 'Change where usage data goes on the computer DorkOS runs on.',
+  elsewhere: 'Change where usage data goes at your computer.',
   personOnly: 'Only a person can see or change where usage data goes, in the app.',
   full: `You can add up to ${TELEMETRY_DESTINATIONS_MAX} destinations. Remove one first.`,
   badAddress:

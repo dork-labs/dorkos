@@ -24,10 +24,10 @@ const ORIGIN = 'http://localhost:4242';
 function needsStepUp(): Response {
   return new Response(
     JSON.stringify({
-      title: 'Enter your password to confirm it’s you.',
+      title: 'Confirm it’s you, then try again.',
       status: 401,
       code: PERSON_SESSION_REQUIRED_CODE,
-      detail: 'Enter your password.',
+      detail: 'Confirm it’s you, then try again.',
     }),
     { status: 401, headers: { 'Content-Type': 'application/problem+json' } }
   );
