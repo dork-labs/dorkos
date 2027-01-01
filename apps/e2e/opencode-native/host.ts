@@ -139,10 +139,21 @@ export async function bootHost(
 /** Ask the exact child to finish, then require proof that it and its OpenCode listener are gone. */
 export async function stopHost(host: FixtureHost, graceful: boolean): Promise<void> {
   const [retirement] = await Promise.allSettled([host.child.stop(graceful)]);
-  await waitFor(
-    async () => !(await isListening(host.sidecarPort)),
-    SHUTDOWN_MS,
-    'OpenCode listener retirement'
-  );
+  try {
+    await waitFor(
+      async () => !(await isListening(host.sidecarPort)),
+      SHUTDOWN_MS,
+      'OpenCode listener retirement'
+    );
+  } catch (cause) {
+    if (retirement.status === 'rejected') {
+      throw new AggregateError(
+        [retirement.reason, cause],
+        'Both API retirement and OpenCode listener verification failed.',
+        { cause }
+      );
+    }
+    throw cause;
+  }
   if (retirement.status === 'rejected') throw retirement.reason;
 }
