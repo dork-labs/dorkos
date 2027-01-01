@@ -68,6 +68,7 @@ import type { ServerPrincipalProof } from '../connections-lease/index.js';
 import type { AgentAllowanceTool } from '@dorkos/shared/connector-agent-allowance-schemas';
 import { chatsOf, teamWriteAnswer, type TeamWriteCall } from './team-write-decision.js';
 import { setUnaskedWriteActivity } from './team-write-records.js';
+import type { AppRowCall } from './app-row-decision.js';
 import { noteHandedOn } from './team-write-turn-yes.js';
 import { turnReadOutsideWords } from './turn-facts.js';
 
@@ -210,24 +211,35 @@ export function allowanceAllows(
  *
  * @param preflight - Runs the tool's own preflight for one call, as the turn's principal.
  * @param principalTurnOf - The turn a proven principal names (`connectors/principal/`).
+ * @param rowTakesCall - Whether a saved connected-app row decides the call (`app-row-decision.ts`).
  */
 export function allowanceCardCheck(
   preflight: (
     principal: ServerPrincipalProof,
-    tool: AllowanceTool,
+    tool: AllowanceTool | 'connectors.execute_read',
     input: unknown
   ) => Promise<CapabilityPreflightResult>,
-  principalTurnOf: (principal: ServerPrincipalProof) => Pick<TeamWriteCall, 'principalTurn'>
+  principalTurnOf: (principal: ServerPrincipalProof) => Pick<TeamWriteCall, 'principalTurn'>,
+  rowTakesCall: (call: AppRowCall) => Promise<boolean> = async () => false
 ): (
   principal: ServerPrincipalProof,
-  tool: AllowanceTool,
+  tool: AllowanceTool | 'connectors.execute_read',
   input: unknown,
   agent?: { agentPath: string; displayName?: string }
 ) => Promise<boolean> {
   // An archive's cancel-window step always decides it again and writes its line: this one is silent.
   return async (principal, tool, input, agent) => {
     const result = await preflight(principal, tool, input);
-    const { teamWrite } = connectorGateFacts(result);
+    const facts = connectorGateFacts(result);
+    const { teamWrite } = facts;
+    // A saved connected-app row decides the call whatever these rules say, and it covers reads.
+    const called = {
+      ...facts,
+      ...(agent ? { identity: agent } : {}),
+      ...principalTurnOf(principal),
+    };
+    if (await rowTakesCall(called)) return true;
+    if (tool === 'connectors.execute_read') return false;
     const write = {
       action: { id: tool },
       ...(agent ? { identity: agent } : {}),

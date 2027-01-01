@@ -2,9 +2,7 @@
  * Undo from the permission history (spec `agent-permissions` D14): set every
  * key a recorded `permission.changed` event moved back to its value before, as
  * one new audited change. Called by `PermissionService.undo`, which lends it
- * its dependencies and write helpers; kept in its own module because the
- * rules below (units, conflicts, the floor, the consent door) are a whole of
- * their own.
+ * its dependencies and write helpers.
  *
  * @module services/core/permissions/permission-undo
  */
@@ -41,6 +39,7 @@ import {
   isState,
   ownState,
 } from './permission-values.js';
+import { isGoneAppRow, mayNotSetRowBack } from './app-rows/forget-entries.js';
 import { chatModeNow, setChatsBack } from './existing-chats-raise.js';
 import { autoMoveFlagNow, setAutoMoveFlagsBack } from './kept-from-auto-moves.js';
 import { ownerMadeNow, setOwnerMadeBack } from './owner-made-writes.js';
@@ -64,8 +63,7 @@ export interface UndoContext {
 /**
  * Undo one recorded permission change (spec `agent-permissions` D14): write
  * each key back to its recorded `before`, as ONE new `permission.changed`
- * event with `surface: 'undo'` and `undoOf`. An Undo is a change like any
- * other, audited and itself undoable.
+ * event with `surface: 'undo'` and `undoOf`, itself undoable.
  *
  * ## A key that moved on is a conflict, never silently overwritten
  *
@@ -175,6 +173,7 @@ export async function undoPermissionChange(
 
   /** The value a recorded key holds now, or `gone` when its target no longer exists. */
   const currentOf = (change: PermissionChange): string | null | 'gone' => {
+    if (isGoneAppRow(change, actions)) return 'gone';
     if (change.key.kind === 'chat') return chatModeNow(change.key.sessionId);
     if (change.key.kind === 'account') return autoMoveFlagNow(change.key.accountId);
     if (change.key.kind === 'owner-made') {
@@ -216,6 +215,7 @@ export async function undoPermissionChange(
    * an action that asks by default Allowed, which only a person may write.
    */
   const widensFloor = (change: PermissionChange): boolean => {
+    if (mayNotSetRowBack(change, writer)) return true;
     if (change.before !== 'allowed') return false;
     if (change.key.kind === 'area') return isFloorArea(change.key.area);
     if (change.key.kind !== 'action') return false;

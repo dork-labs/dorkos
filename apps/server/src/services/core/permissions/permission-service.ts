@@ -42,7 +42,6 @@ import type { z } from 'zod';
 
 import {
   lastChangeFor,
-  listPermissionHistory,
   newestOf,
   readLastChanges,
   withLastChange,
@@ -56,6 +55,7 @@ import {
   clearAgentSettings,
   type ClearAgentSettingsInput,
 } from './person-set/clear-agent-settings.js';
+import { changedOutsideAt } from './person-set/changed-outside.js';
 import { chose, type PersonSetWrite } from './person-set/person-set-write.js';
 import {
   ARRIVAL_NOTE,
@@ -76,6 +76,14 @@ import {
   type PermissionPatch,
 } from './permission-values.js';
 import { narrowArrivedPermissions } from './arrival-narrowing.js';
+import { appRowEntries, appRowsView } from './app-rows/app-row-entries.js';
+import {
+  APP_DISCONNECTED_NOTE,
+  appAccountPrefix,
+  forgetEntries,
+  refuseAppRowChange,
+  type ForgetEntriesInput,
+} from './app-rows/forget-entries.js';
 
 import type { PermissionActionInfo, PermissionServiceDeps } from './permission-service-deps.js';
 
@@ -102,9 +110,6 @@ export interface PermissionAgentRef {
 
 /** One agent with a Files & commands stop of its own, as the overview lists it. */
 type DefaultFilesException = PermissionsResponse['filesAndCommands']['exceptions'][number];
-
-/** How far back the agent page looks for a change made outside DorkOS. */
-const OUTSIDE_HISTORY_DEPTH = 50;
 
 /** An area-level resolution: the action id no action entry ever names. */
 const AREA_PROBE_ACTION = '';
@@ -140,7 +145,9 @@ export class PermissionService {
 
   /** Actions keyed by id, for validation and titles. */
   private actionIndex(): Map<string, PermissionActionInfo> {
-    return new Map(this.deps.actions().map((a) => [a.id, a]));
+    return new Map(
+      [...this.deps.actions(), ...appRowEntries(this.deps.apps)].map((a) => [a.id, a])
+    );
   }
 
   /**
@@ -182,6 +189,7 @@ export class PermissionService {
       if (state !== null && !isState(state)) {
         throw new PermissionError('INVALID_STATE', `"${String(state)}" is not a permission state.`);
       }
+      if (action.appRow) refuseAppRowChange(action, state, writer);
       if (state === 'allowed' && mayNotAllow(action, writer)) {
         throw new PermissionError(
           'ALWAYS_ASKS',
@@ -312,7 +320,8 @@ export class PermissionService {
       const actions = this.actionIndex();
       const { kept, dropped, droppedUnknown } = narrowArrivedPermissions(stored, {
         config: this.deps.config.get(),
-        actions,
+        // Without the connected-app rows: narrowing keeps only a Blocked on those.
+        actions: new Map(this.deps.actions().map((a) => [a.id, a])),
         globalStop: this.deps.config.trustStops().global,
       });
       const target = this.agentTarget(agent);
@@ -645,52 +654,44 @@ export class PermissionService {
     extensionName: string,
     { keep = [] }: { keep?: readonly PermissionState[] } = {}
   ): Promise<PermissionChange[]> {
-    const prefix = `${extensionDomainName(extensionId)}.`;
-    const owned = (id: string): boolean => id.startsWith(prefix);
-    return this.exclusive(async () => {
-      const config = this.deps.config.get();
-      const defaults = { ...(config.defaults.actions ?? {}) };
-      const changes: PermissionChange[] = [];
-      for (const [id, state] of Object.entries(defaults)) {
-        if (!owned(id) || keep.includes(state)) continue;
-        delete defaults[id];
-        changes.push({
-          target: { kind: 'default' },
-          key: { kind: 'action', action: id, area: 'extensions' },
-          before: state,
-          after: null,
-        });
-      }
-      const write = { kind: 'forget-extension' as const, prefix, keep };
-      const agents: PermissionAgentRef[] = [];
-      for (const agent of this.deps.agents.list()) {
-        // The record can hold a tool the agent's file no longer names.
-        this.deps.agents.saveChoice(agent.id, write);
-        // Best-effort: an unreadable file is skipped, not fatal.
-        const stored = await this.deps.agents.readPermissions(agent.projectPath).catch(() => null);
-        if (Object.keys(stored?.actions ?? {}).some(owned)) agents.push(agent);
-      }
-      // The tools are already out of the registry, so their area is supplied
-      // here for the history rows rather than read from the action list.
-      const cleared = await this.clearAgents(agents, write, () => 'extensions');
-      if (changes.length === 0 && cleared.changes.length === 0) return [];
-      if (changes.length > 0) {
-        this.deps.config.set({ ...config, defaults: { ...config.defaults, actions: defaults } });
-      }
-      await cleared.write();
-      const all = [...changes, ...cleared.changes];
-      await this.record(
-        {
-          changes: all,
-          surface: 'upgrade',
-          writer: EXTENSION_REMOVAL_WRITER,
-          origin: 'extension-removed',
-          note: extensionRemovedNote(extensionName),
-        },
-        (id) => id
-      );
-      return all;
+    return this.forget({
+      prefix: `${extensionDomainName(extensionId)}.`,
+      area: 'extensions',
+      keep,
+      writer: EXTENSION_REMOVAL_WRITER,
+      origin: 'extension-removed',
+      note: extensionRemovedNote(extensionName),
     });
+  }
+
+  /**
+   * Clear every choice saved for one connected account, a Blocked too. Called once it is
+   * disconnected: connected again, it follows every app until a person sets it.
+   *
+   * @param connectionId - The account that was disconnected.
+   * @returns Every change the write made.
+   */
+  async forgetAppAccount(connectionId: string): Promise<PermissionChange[]> {
+    const prefix = appAccountPrefix(connectionId);
+    if (!prefix) return [];
+    return this.forget({
+      prefix,
+      area: 'connections',
+      writer: EXTENSION_REMOVAL_WRITER,
+      note: APP_DISCONNECTED_NOTE,
+    });
+  }
+
+  /** Clear a group of entries whose subject is gone; see {@link forgetEntries}. */
+  private forget(input: ForgetEntriesInput): Promise<PermissionChange[]> {
+    return this.exclusive(() =>
+      forgetEntries(
+        this.deps,
+        input,
+        (agents, write, areaOf) => this.clearAgents(agents, write, areaOf),
+        (record) => this.record(record, (id) => id)
+      )
+    );
   }
 
   /**
@@ -795,6 +796,7 @@ export class PermissionService {
     const exceptions: PermissionException[] = [];
     const filesExceptions: DefaultFilesException[] = [];
     const followingAgentIds: string[] = [];
+    const others: { id: string; name: string; permissions: AgentPermissions }[] = [];
     for (const agent of agents) {
       let stored: AgentPermissions | undefined;
       try {
@@ -805,6 +807,7 @@ export class PermissionService {
         continue;
       }
       const agentKey = `agent:${agent.id}`;
+      if (stored) others.push({ id: agent.id, name: agentName(agent), permissions: stored });
       if (stored?.filesAndCommands) {
         filesExceptions.push(
           withLastChange(
@@ -874,6 +877,9 @@ export class PermissionService {
       areas: this.areaEntries(config, actions, lastChanges),
       exceptions,
       agentCount: agents.length,
+      ...(this.deps.apps
+        ? { apps: appRowsView(this.deps.apps, { config, stop: stops.global, others }) }
+        : {}),
       ...(this.deps.arrivalsHealthy && !this.deps.arrivalsHealthy()
         ? { newAgentRecordUnreadable: true as const }
         : {}),
@@ -897,7 +903,7 @@ export class PermissionService {
       permissions: stored,
     });
     const inherited = this.areaEntries(config, actions, lastChanges);
-    const outside = await this.changedOutsideAt(agent!.id);
+    const outside = await changedOutsideAt(this.deps.activity, agent!.id);
     const stops = this.deps.config.trustStops();
     const perRuntime = agent!.runtime ? (stops.perRuntime[agent!.runtime] ?? null) : null;
     const inheritedFiles = resolveFilesAndCommands({ perRuntime, global: stops.global });
@@ -939,32 +945,15 @@ export class PermissionService {
         },
         filesChange(files.source)
       ),
+      ...(this.deps.apps
+        ? {
+            apps: appRowsView(this.deps.apps, {
+              config,
+              stop: files.stop,
+              agent: { id: agent!.id, choices: stored },
+            }),
+          }
+        : {}),
     };
-  }
-
-  /**
-   * For each area of one agent, when its most recent change was made outside
-   * DorkOS, or nothing when the most recent change came through DorkOS. An
-   * action's change counts for the area it belongs to.
-   */
-  private async changedOutsideAt(agentId: string): Promise<Map<string, string>> {
-    const found = new Map<string, string>();
-    if (!this.deps.activity) return found;
-    const decided = new Set<string>();
-    const history = await listPermissionHistory(this.deps.activity, {
-      agentId,
-      limit: OUTSIDE_HISTORY_DEPTH,
-    });
-    for (const entry of history.entries) {
-      for (const change of entry.metadata.changes) {
-        if (change.target.kind !== 'agent' || change.target.agentId !== agentId) continue;
-        const area =
-          change.key.kind === 'area' || change.key.kind === 'action' ? change.key.area : undefined;
-        if (!area || decided.has(area)) continue;
-        decided.add(area);
-        if (entry.metadata.attribution === 'outside') found.set(area, entry.occurredAt);
-      }
-    }
-    return found;
   }
 }

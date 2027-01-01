@@ -6,6 +6,7 @@
  * @vitest-environment node
  */
 import { describe, expect, it } from 'vitest';
+import { initPermissionGate } from '../../../../core/capabilities/permission-enforcement.js';
 import { readSourcesOf } from '../../../../core/turn-power/live-outsider-turns.js';
 import {
   ISSUE_QUERY,
@@ -36,6 +37,20 @@ describe('the shell read door, with a Linear query', () => {
       source: { surface: 'flow-cli', sessionId: chat },
     });
     expect(readSourcesOf(chat)).toMatchObject([{ kind: 'connector', connectionId: LINEAR_A }]);
+  });
+
+  it('sends nothing while the owner has Read set to Blocked', async () => {
+    grantRead(h.db, LINEAR_A);
+    initPermissionGate({
+      readConfig: () => ({
+        preset: 'trusted',
+        defaults: { areas: {}, actions: { 'app_every.read': 'blocked' } },
+      }),
+      readAgentPermissions: async () => undefined,
+    });
+    const call = shellRead(h, freshSession(), { connectionId: LINEAR_A, linearQuery });
+    expect(await outcomeOf(call)).toContain('blocked for this agent');
+    expect(h.commands).toHaveLength(0);
   });
 
   it.each([

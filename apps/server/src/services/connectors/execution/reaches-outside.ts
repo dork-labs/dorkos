@@ -18,6 +18,7 @@
 import type { CapabilityPreflightResult } from '../../core/capabilities/index.js';
 import type { AuthorizedConnectorExecution } from './authorization-service.js';
 import type { Db } from '@dorkos/db';
+import { appCallRows } from './app-rows/app-row.js';
 import { spendPreflightFor } from '../spending/spend-gate.js';
 import { writesBackUnaskedFor } from '../access/writes-back-store.js';
 
@@ -113,16 +114,27 @@ export function writeReachesOutside(operationSlug: string, args: Record<string, 
 export function preflightResultOf(
   authorized: Pick<
     AuthorizedConnectorExecution,
-    'authorityBinding' | 'serviceAction' | 'operation' | 'arguments' | 'actorKind' | 'agentId'
+    | 'authorityBinding'
+    | 'serviceAction'
+    | 'operation'
+    | 'arguments'
+    | 'actorKind'
+    | 'agentId'
+    | 'provider'
   > &
     Partial<Pick<AuthorizedConnectorExecution, 'sessionId'>>,
   db?: Db
 ): CapabilityPreflightResult {
   const { capabilityClassification, operationSlug } = authorized.operation;
+  const outward =
+    capabilityClassification !== 'read' &&
+    (capabilityClassification === 'destructive' ||
+      writeReachesOutside(operationSlug, authorized.arguments));
   // A paid run's answer from the monthly limit (DOR-4204 PR 2): run, ask, or refuse.
   const spend = spendPreflightFor(authorized);
   return {
     ...(spend ? { spend } : {}),
+    appRows: appCallRows(authorized, outward),
     authorityBinding: authorized.authorityBinding,
     approvalServiceAction: authorized.serviceAction,
     sameSource: {
@@ -134,10 +146,6 @@ export function preflightResultOf(
           ? writesBackUnaskedFor(db, authorized.authorityBinding.approvalScope.connectionId)
           : false,
     },
-    outward:
-      capabilityClassification === 'read'
-        ? false
-        : capabilityClassification === 'destructive' ||
-          writeReachesOutside(operationSlug, authorized.arguments),
+    outward,
   };
 }

@@ -1,4 +1,15 @@
 import type { ConnectorOperationClassification } from '../connector-schemas.js';
+import {
+  CREDENTIAL_REACH,
+  DELETE_ACTIONS,
+  IRREVERSIBLE_ACTIONS,
+  LIVE_CONNECTION_REACH,
+  MAIL_REACH,
+  MONEY_ACTIONS,
+  PEOPLE_REACH,
+  SECURITY_CONTROLS,
+  SHARING_REACH,
+} from './action-name-families.js';
 import { normalizeSlug } from './slug.js';
 
 /**
@@ -435,25 +446,6 @@ const ALWAYS_EXPLICIT_DELETES = exactActions([
   'NOTION_UPDATE_SCHEMA_DATABASE',
 ]);
 
-// Named reach families apply to every app, including future catalog entries.
-const MAIL_REACH =
-  /FORWARD|SEND_AS|_IMAP_|_POP_|FILTER|VACATION|AUTO_REPL|AUTOMATIC_REPLY|REDIRECT|ALIAS|MAILBOX_SETTINGS|DELEGAT|IMPORT_MESSAGE|INSERT_MESSAGE|_RULE/;
-const LIVE_CONNECTION_REACH = /WEBHOOK|_HOOK|SUBSCRI|WATCH|_RTM_|DISPATCH|UNFURL/;
-const SHARING_REACH =
-  /_ACL_|PERMISSION|SHARING|SHARE|PUBLIC|PUBLISH|VISIBILITY|COLLABORAT|MEMBER|INVIT|PARTICIPANT|_ACCESS|FOLLOW|TRANSFER|GIST|PAGES|GRANT|GUEST|EXPORT/;
-const CREDENTIAL_REACH =
-  // Camel-case "OAuth" ("createOAuthApp") normalizes to a lone O word, O_AUTH (DOR-4506).
-  /SECRET|TOKEN|_KEY|API_KEY|APIKEY|DEPLOYKEY|OAUTH|(?:^|_)O_AUTH|CREDENTIAL|GIT_?HUB_APP|INSTALL|INTEGRATION|AUTHORIZE|PASSWORD|MFA|SSO|BOT|RUNNER|OIDC|EMAIL_ADDRESS|SOCIAL_ACCOUNT/;
-const PEOPLE_REACH =
-  /ADMIN|OWNER|_ROLE|ROLE_|_USER_TO_|USERS_TO_|_TEAM(?:_|$)|ENTERPRISE|WORKSPACE|ORGANIZATION|_ORG(?:_|$)|DEFAULT_CHANNELS|USER_GROUP|USER_PROFILE|PROFILE_PHOTO/;
-const SECURITY_CONTROLS =
-  /PROTECTION|RESTRICT|RULESET|ALLOWED_ACTIONS|GIT_?HUB_ACTIONS|WORKFLOW|CODE_SCANNING|VULN|INTERACTION|SECURITY|LFS|CUSTOM_PROPERT|_VARIABLE|ENVIRONMENT|DEPLOYMENT_BRANCH_POLICY|AUTHORIZATION|DEFAULT_BRANCH/;
-const MONEY_ACTIONS =
-  // PAYROLL and REIMBURSE catch a new payroll action in any app (DOR-4624, Security Nov 18).
-  /SPONSOR|CODESPACE|PAYMENT|CHARGE|REFUND|INVOICE|PAYOUT|PURCHASE|ORDER|BILLING|CHECKOUT|PRICE|DONAT|_AD(?:_|$)|CAMPAIGN|BUDGET|BID|BOOST|CRYPTO|WITHDRAW|TRADE|BUY|SEND_MONEY|PAYROLL|REIMBURSE/;
-const IRREVERSIBLE_ACTIONS =
-  /PURGE|WIPE|RESET|REVOKE|CANCEL|EMPTY|FORCE|DESTROY|TERMINATE|PERMANENT|^GIT_?HUB_UPDATE_A_REFERENCE$/;
-const DELETE_ACTIONS = /DELETE|REMOVE|(?<!UN)TRASH|(?<!UN)ARCHIVE|_LEAVE(?:_|$)|CLOSE_DM/;
 // Reviewed catalog exception: removing paragraph bullets changes formatting only.
 // It still needs a clean write verdict; this never promotes destructive hints.
 const FORMATTING_ONLY_ACTIONS = exactActions(['GOOGLEDOCS_DELETE_PARAGRAPH_BULLETS']);
@@ -513,6 +505,33 @@ function isMoneyToolkit(toolkit: string): boolean {
   );
 }
 
+/** Whether a name says the action reaches people, keys or money, or can't be taken back. */
+function isMoreThanADelete(toolkit: string, slug: string): boolean {
+  return (
+    isMoneyToolkit(toolkit) ||
+    isRepositoryPersistenceName(toolkit, slug) ||
+    isAccountReachAction(slug) ||
+    MONEY_ACTIONS.test(slug) ||
+    IRREVERSIBLE_ACTIONS.test(slug)
+  );
+}
+
+/**
+ * Whether an action only deletes something: its name is a delete, and no other rule of
+ * {@link classifyComposioAction} makes it need an exact choice.
+ *
+ * @param toolkit - Composio's app slug.
+ * @param slug - Composio's action slug, already normalized.
+ */
+export function isPlainDelete(toolkit: string, slug: string): boolean {
+  return (
+    DELETE_ACTIONS.test(slug) &&
+    !REPOSITORY_PERSISTENCE_ACTIONS.has(exactKey(slug)) &&
+    !MONEY_EXACT_ACTIONS.has(exactKey(slug)) &&
+    !isMoreThanADelete(toolkit, slug)
+  );
+}
+
 /**
  * Classify a Composio action for any app, then tighten write verdicts by name.
  * Reads stay reads. Reach, money and irreversible writes stay explicit.
@@ -539,14 +558,7 @@ export function classifyComposioAction(
   if (MONEY_EXACT_ACTIONS.has(exactKey(slug))) return 'destructive';
   const classification = classifyComposioTags(tags);
   if (classification === 'read') return classification;
-  if (
-    isMoneyToolkit(toolkit) ||
-    isRepositoryPersistenceName(toolkit, slug) ||
-    isAccountReachAction(slug) ||
-    MONEY_ACTIONS.test(slug) ||
-    IRREVERSIBLE_ACTIONS.test(slug) ||
-    ALWAYS_EXPLICIT_DELETES.has(exactKey(slug))
-  ) {
+  if (isMoreThanADelete(toolkit, slug) || ALWAYS_EXPLICIT_DELETES.has(exactKey(slug))) {
     return 'destructive';
   }
   if (DELETE_ACTIONS.test(slug) && !FORMATTING_ONLY_ACTIONS.has(exactKey(slug))) {

@@ -7,6 +7,7 @@
  *
  * @module services/core/prompts/connector-gate-facts
  */
+import type { AppRowFacts } from './app-row-decision.js';
 import type { CapabilityPreflightResult } from '../capabilities/registry.js';
 import type { AgentAllowanceGateFacts, AgentAllowanceWrite } from './agent-allowance.js';
 import type { TeamWriteGateFacts, TeamWriteRead } from './team-write-decision.js';
@@ -33,6 +34,8 @@ declare module '../capabilities/registry.js' {
     readonly allowance?: AgentAllowanceWrite;
     /** What the owner's team-writes rule is decided on, read by the preflight. */
     readonly teamWrite?: TeamWriteRead;
+    /** Which rows of the permissions list the call follows, read by the preflight. */
+    readonly appRows?: Omit<AppRowFacts, 'connectionId' | 'digest'>;
   }
 }
 
@@ -49,6 +52,8 @@ export interface ConnectorGateFacts {
   allowance?: AgentAllowanceGateFacts;
   /** What the owner's team-writes rule is decided on, with the same binding. */
   teamWrite?: TeamWriteGateFacts;
+  /** Which rows of the permissions list the call follows, on the binding's own account. */
+  appRows?: AppRowFacts;
 }
 
 /**
@@ -63,7 +68,7 @@ export function connectorGateFacts(
   preflight: CapabilityPreflightResult | undefined
 ): ConnectorGateFacts {
   if (!preflight) return {};
-  const { sameSource, allowance, teamWrite } = preflight;
+  const { sameSource, allowance, teamWrite, appRows } = preflight;
   const scope = preflight.authorityBinding.approvalScope;
   const { connectionId, agentId, sessionId, digest } = scope;
   const bound = { connectionId, agentId, sessionId, digest };
@@ -81,5 +86,6 @@ export function connectorGateFacts(
       : {}),
     ...(allowance ? { allowance: { ...allowance, ...bound } } : {}),
     ...(teamWrite ? { teamWrite: { ...teamWrite, ...bound } } : {}),
+    ...(appRows ? { appRows: { ...appRows, connectionId, digest } } : {}),
   };
 }

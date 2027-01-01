@@ -74,7 +74,7 @@ import type { TierEnforcementAttempt } from '../capabilities/tier-enforcement.js
 export function createCapabilityGateAuditObserver(
   activityService: ActivityService
 ): (attempt: TierEnforcementAttempt) => void {
-  return ({ action, identity, person, decision, permission }) => {
+  return ({ action, identity, person, decision, permission, serviceAction }) => {
     // One naming of an actor, shared with the attribution observer next door and
     // the extension write routes (`services/record/activity/activity-actor.ts`).
     const actor =
@@ -96,6 +96,10 @@ export function createCapabilityGateAuditObserver(
     // disagree about who acted, whether or not an identity is present.
     if (decision.outcome === 'allowed') {
       const approval = decision.approval;
+      // A connected-app action by its own name, never its arguments.
+      const ran = serviceAction
+        ? `“${serviceAction.actionName}” in ${serviceAction.serviceName}`
+        : action.title;
       void activityService.emit({
         ...actor,
         category: 'agent',
@@ -103,12 +107,15 @@ export function createCapabilityGateAuditObserver(
         resourceType: 'capability',
         resourceId: action.id,
         resourceLabel: action.title,
-        summary: `${label} ran ${action.title} because its permission is set to Allowed`,
+        summary: `${label} ran ${ran} because its permission is set to Allowed`,
         metadata: {
           capabilityId: action.id,
           tier: action.tier,
           via: 'permission',
           source: approval.source,
+          ...(serviceAction
+            ? { appAction: serviceAction.actionName, account: serviceAction.accountLabel }
+            : {}),
           ...(permission ? { permission } : {}),
         },
       });

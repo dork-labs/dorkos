@@ -68,6 +68,8 @@ export function createPermissionWorld(
     extraActions?: PermissionActionInfo[];
     /** The note a change to agents' levels carries (DOR-3175). */
     levelReach?: PermissionServiceDeps['levelReach'];
+    /** The connected accounts, for the app rows. */
+    apps?: PermissionServiceDeps['apps'];
     /**
      * A real person-set record under the agents' files, over this world's own
      * defaults. Without one, an agent's file is all there is to read.
@@ -186,6 +188,7 @@ export function createPermissionWorld(
     actions: () => actions,
     arrivalsHealthy: () => options.arrivalsHealthy ?? true,
     activity,
+    ...(options.apps ? { apps: options.apps } : {}),
     ...(options.levelReach ? { levelReach: options.levelReach } : {}),
   });
 

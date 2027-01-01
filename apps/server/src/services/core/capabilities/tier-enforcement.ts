@@ -169,13 +169,13 @@ import type {
   CapabilityTierGateOptions,
   FreshAskReason,
   GatedAction,
-  GrantedApproval,
   TierEnforcementAttempt,
   TierEnforcementDecision,
 } from './approval-card/tier-decision.js';
 
 export { describeGatedAttempt } from './approval-card/gated-attempt-sentence.js';
 export type * from './approval-card/tier-decision.js';
+import { settingsGrant } from './approval-card/tier-decision.js';
 
 /** Where a retry carries its approval token, per surface. */
 export type ApprovalRetryChannel = 'mcp-argument' | 'http-header';
@@ -532,15 +532,14 @@ export function enforceCapabilityTier(request: TierEnforcementRequest): TierEnfo
 
   // Allowed runs. An `act` call is audited by the attribution observer on
   // invoke, like any other allowed call. A `destructive` call resolves Allowed
-  // from an action-level setting, or from an area-level one when the action
-  // runs no third-party code (the resolver keeps an area-level Allowed at Ask
-  // for those, ADR `261006-225605`), and it gets one Activity line saying no
-  // card was shown: a stretch in which DorkOS goes quiet must not also be one
-  // in which it goes blind.
+  // from an action-level setting, or an area-level one when the action runs no
+  // third-party code (ADR `261006-225605`). It gets one Activity line, and so does
+  // a change a connected-app row allows, so nothing runs unasked and unrecorded.
   if (standing === 'allowed' && permission) {
-    const approval: GrantedApproval = { via: 'permission', source: permission.source };
-    if (tier === 'destructive') {
-      audit({ action, ...attributed, decision: { outcome: 'allowed', approval } });
+    const approval = settingsGrant(permission, connectorAuthority?.digest);
+    if (tier === 'destructive' || (tier === 'act' && permission.appRowAllows)) {
+      const decision = { outcome: 'allowed' as const, approval };
+      audit({ action, ...attributed, decision, ...(serviceAction ? { serviceAction } : {}) });
     }
     return { outcome: 'allowed', approval };
   }

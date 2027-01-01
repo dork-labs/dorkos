@@ -20,6 +20,11 @@ export {
   type ComposioHostedClients,
 } from './hosted-client-factory.js';
 export { ComposioEventClient, type ComposioEventClientOptions } from './event-client.js';
+export {
+  CONNECTOR_ACTION_ROWS,
+  connectorActionRows,
+  type ConnectorActionRow,
+} from './action-rows.js';
 export { ComposioWebhookVerifier } from './webhook-verifier.js';
 
 export {
