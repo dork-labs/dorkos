@@ -21408,6 +21408,8 @@ export interface components {
             cleanTeams: number;
             teams: number;
             unanswered: number;
+            /** @enum {string} */
+            waitingFor: "agent-with-read" | "agent-use" | "answers";
             synced: number;
             syncedWith: string[];
         } | null;

@@ -34,6 +34,7 @@ describe('syncBarOf', () => {
       cleanTeams: 1,
       teams: 1,
       unanswered: 0,
+      started: true,
       synced: 0,
       syncedWith: [],
     });
@@ -68,7 +69,8 @@ describe('syncBarOf', () => {
       { unanswered: 1, cleanTeams: 1, teams: 2 },
     ],
     ['no team at all', issues(20), { linkedIssues: 20, teams: 0 }],
-    ['nothing saved', [], { linkedIssues: 0 }],
+    ['nothing saved', [], { linkedIssues: 0, started: false }],
+    ['only rows never asked about', [row(1, PENDING)], { unanswered: 1, started: false }],
   ])('is not met by %s', (_what, rows, counts) => {
     expect(syncBarOf(rows)).toMatchObject({ met: false, ...counts });
   });

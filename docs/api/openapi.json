@@ -25847,6 +25847,14 @@
             "type": "integer",
             "minimum": 0
           },
+          "waitingFor": {
+            "type": "string",
+            "enum": [
+              "agent-with-read",
+              "agent-use",
+              "answers"
+            ]
+          },
           "synced": {
             "type": "integer",
             "minimum": 0
@@ -25864,6 +25872,7 @@
           "cleanTeams",
           "teams",
           "unanswered",
+          "waitingFor",
           "synced",
           "syncedWith"
         ],
