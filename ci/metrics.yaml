@@ -578,6 +578,15 @@ tracked:
       pressure and disk had room, over the window: the "memory had room" lines
       in the DorkOS server log and in pnpm heavy runs' output. Read by hand
       (ledger 261209-141953); not computed by the daily collector.
+  - id: tracked.pr-sweep-stop-to-notice
+    unit: hours
+    definition: >-
+      Hours from the last finished hourly check of open pull requests to the
+      first notice that the checks had stopped, for the longest stop in the
+      window: `checked_at` in the history of pr-sweep.json on the
+      ci-steward-data branch, against the opening time of the
+      `pr-sweep-stopped` issue. Read by hand (ledger 270101-184644); not
+      computed by the daily collector.
   - id: tracked.disk-low-incidents
     unit: count
     definition: >-
