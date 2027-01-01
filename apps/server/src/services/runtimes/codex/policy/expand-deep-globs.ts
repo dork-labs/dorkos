@@ -30,7 +30,7 @@
  * whole, when its last result is older than {@link BACKGROUND_RESULT_MAX_AGE_MS},
  * when its watch failed, lost track or saw more changes than it may hold,
  * when a changed folder is too big to look through, when a match's path holds
- * a backslash, or when its exact rules would pass {@link MAX_EXACT_RULE_BYTES}
+ * a backslash or is too long for a pattern, or when its exact rules would pass {@link MAX_EXACT_RULE_BYTES}
  * (Codex passes the whole Seatbelt profile as one argument, and past the
  * system's 1 MiB argument limit no command starts). Keeping them protects the
  * secrets and only brings the folder lock back for that base.
@@ -46,7 +46,12 @@
  */
 import path from 'node:path';
 import { ripgrepScanner, type DeepGlobScanner } from './deep-glob-rg.js';
-import { codexGlobLiteral } from './codex-path-keys.js';
+import {
+  MAX_PATTERN_BYTES,
+  codexGlobLiteral,
+  longestPatternBytes,
+  withoutQuotes,
+} from './codex-path-keys.js';
 import {
   backgroundFiles,
   deepPatternsByBase,
@@ -121,7 +126,8 @@ export interface ExpandDeepGlobsOptions {
  * escaped as `codexGlobLiteral` does (DOR-4542), and the first letter, digit,
  * `.` or `_` of its last name becomes a one-character class, which Seatbelt
  * matches as the character itself. A folder also gets its contents key. A
- * backslash, which Codex reads as an escape, can't be spelled.
+ * backslash, which Codex reads as an escape, can't be spelled, nor can a path
+ * whose pattern would pass {@link MAX_PATTERN_BYTES}.
  *
  * @param literal - An absolute path in Codex's slash spelling.
  * @param folder - Whether the path is a folder refused whole.
@@ -138,7 +144,11 @@ export function explicitDenyKeys(literal: string, folder: boolean): string[] | u
   const at = name.search(/[A-Za-z0-9._]/);
   if (at < 0) return undefined;
   const key = `${escaped.slice(0, cut)}${name.slice(0, at)}[${name[at]}]${name.slice(at + 1)}`;
-  return folder ? [key, `${key}/**`] : [key];
+  const keys = folder ? [key, `${key}/**`] : [key];
+  const fits = keys
+    .flatMap(withoutQuotes)
+    .every((spelled) => longestPatternBytes(spelled) <= MAX_PATTERN_BYTES);
+  return fits ? keys : undefined;
 }
 
 /**

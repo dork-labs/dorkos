@@ -14,6 +14,7 @@ import {
   codexMountRegistry,
   withCodexRegistryLock,
 } from '../policy/mount-target-guard.js';
+import { spelledOut } from './fixtures/codex-seatbelt-glob.js';
 import { codexProtectedConfig } from '../policy/protected-profile.js';
 
 let root: string;
@@ -228,7 +229,7 @@ it('renders a busy listed ancestor as protected without unlinking or recording i
     missing
   );
   const profiles = config.permissions as Record<string, { filesystem: Record<string, string> }>;
-  expect(Object.values(profiles)[0]!.filesystem[target]).toBe('deny');
+  expect(spelledOut(Object.values(profiles)[0]!.filesystem)[target]).toBe('deny');
   expect(missing.mock.calls.flat(2)).not.toContain(target);
   expect(fs.lstatSync(target).ino).toBe(before.ino);
 });

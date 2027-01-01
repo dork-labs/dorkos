@@ -12,6 +12,8 @@ import { logger } from '../../../../lib/logger.js';
 import { creditsRefusalEvent } from '../../../core/cloud/credits-protocols.js';
 import { auditProducer } from '../../../core/record-producer/record-producer.js';
 import { CodexCrashLoopError } from '../app-server/process-pool.js';
+import { CodexLoadRestingError } from '../policy/profile-load.js';
+import { CodexProfileTooLongError } from '../policy/mac-profile-size.js';
 import { codexErrorCopy } from '../event-mapper.js';
 import { UnmarkedReadError } from '../../shared/policy/mark-report.js';
 import type { ServerNotification } from '../app-server/protocol/methods.js';
@@ -163,6 +165,12 @@ export function* failedSetup(
     yield refusal;
   } else if (err instanceof CodexCrashLoopError) {
     yield { type: 'error', data: { message: err.message, code: 'codex_crash_loop' } };
+  } else if (err instanceof CodexLoadRestingError) {
+    logger.warn('[CodexAppServer] a chat load is resting', { sessionId, waitMs: err.waitMs });
+    yield { type: 'error', data: { message: err.message, code: 'codex_load_timed_out' } };
+  } else if (err instanceof CodexProfileTooLongError) {
+    logger.warn('[CodexAppServer] profile too long to start', { sessionId, bytes: err.bytes });
+    yield { type: 'error', data: { message: err.message, code: 'codex_profile_too_long' } };
   } else if (err instanceof CodexGitMetadataPolicyError) {
     yield {
       type: 'error',

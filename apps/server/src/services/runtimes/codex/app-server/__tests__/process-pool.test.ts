@@ -468,3 +468,36 @@ describe('re-review: probe failures (N2)', () => {
     expect(host.processes[0]!.hasExited).toBe(true);
   });
 });
+
+describe('after a chat load timed out', () => {
+  it('stops that process once other chats let go, even if it no longer answers', async () => {
+    const { pool, host } = makePool();
+    const stuck = await pool.acquire(PERSON);
+    stuck.addLivenessProbe(async () => {
+      throw new Error('timed out');
+    });
+    const failedChat = stuck.hold();
+    const otherChat = stuck.hold();
+    stuck.abandonLoad();
+    failedChat();
+    await tick();
+    expect(host.processes[0]!.hasExited).toBe(false);
+    expect(await pool.acquire(PERSON)).not.toBe(stuck);
+    otherChat();
+    await vi.waitFor(() => expect(host.processes[0]!.hasExited).toBe(true));
+    expect(pool.list()).toHaveLength(1);
+  });
+
+  it('keeps it while a background command there still runs', async () => {
+    const { pool, host } = makePool();
+    const stuck = await pool.acquire(PERSON);
+    let busy = true;
+    stuck.addLivenessProbe(async () => busy);
+    stuck.abandonLoad();
+    await pool.reapOnce();
+    expect(host.processes[0]!.hasExited).toBe(false);
+    busy = false;
+    await pool.reapOnce();
+    expect(host.processes[0]!.hasExited).toBe(true);
+  });
+});

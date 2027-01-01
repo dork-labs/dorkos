@@ -38,6 +38,7 @@ const denied = Object.assign(
     Object.fromEntries(explicitDenyKeys(file, folder)!.map((key) => [key, 'deny' as const])),
   { key: (file: string) => explicitDenyKeys(file, false)![0]! }
 );
+import { spelledOut } from './fixtures/codex-seatbelt-glob.js';
 import { codexPermissionProfile, codexProtectedConfig } from '../policy/protected-profile.js';
 
 const SECRET = '.env';
@@ -502,7 +503,7 @@ describe.skipIf(!codexVendoredRg())('the macOS profile (DOR-4358)', () => {
     };
     const config = await codexProtectedConfig(base, { roots, writable: [] }, { permissionMode });
     const profiles = config.permissions as Record<string, { filesystem: Record<string, string> }>;
-    return profiles[codexPermissionProfile({ permissionMode })]!.filesystem;
+    return spelledOut(profiles[codexPermissionProfile({ permissionMode })]!.filesystem);
   }
 
   it.each(['acceptEdits', 'bypassPermissions'])(

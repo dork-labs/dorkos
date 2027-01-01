@@ -26,6 +26,8 @@ import { expandDeepGlobs } from './expand-deep-globs.js';
 import { withLinuxGlobMatches, type LinuxGlobMatchOptions } from './linux-glob-matches.js';
 import { withMountAliases } from './mount-aliases.js';
 import { withMacKnownSecrets } from './mac-known-secrets.js';
+import { GLOB } from './deep-glob-scan.js';
+import { shortenMacProfile } from './shorten-mac-profile.js';
 import { noteRenderedSecrets } from './secret-file-activity.js';
 import type { CodexHeldWrites } from './held-folders.js';
 import { isInsideAnyFolder } from '../../claude-code/folder-settings/agent-extensions-deny.js';
@@ -256,10 +258,16 @@ async function protectedEntries(
   });
   // The scan, expansion and sign-in steps add only glob keys; Linux's repeats
   // and matches add exact ones too.
-  return codexExactKeys(
+  const isGlob = (key: string) =>
+    globs.has(key) || (!(key in collapsed) && !linuxExact.has(key) && GLOB.test(key));
+  if (platform !== 'darwin') return codexExactKeys(finished, isGlob);
+  // A glob may only refuse, so a readable entry is always an exact path.
+  const short = shortenMacProfile(
     finished,
-    (key) => globs.has(key) || (!(key in collapsed) && !linuxExact.has(key))
+    (key) => finished[key] === 'deny' && isGlob(key),
+    activeFolders
   );
+  return codexExactKeys(short.entries, (key) => short.globs.has(key));
 }
 
 /**

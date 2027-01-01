@@ -8,6 +8,7 @@ import {
   type CodexAppServerPool,
   type CodexAppServerProcess,
 } from '../app-server/process-pool.js';
+import { CodexProcessGivenUpError, codexLoadGuard } from '../policy/profile-load.js';
 import { noteCodexAccountLayout } from './account-folder-notice.js';
 import type { CodexTurnRequest } from './codex-transport.js';
 import type { AppServerTransportOptions } from './app-server-transport.js';
@@ -19,9 +20,11 @@ import type { AppServerTransportOptions } from './app-server-transport.js';
  * @param accounts - Claude account folders from this turn's file policy.
  * @param pool - Processes shared by the transport.
  * @param options - Launch environment and relay collaborators.
+ * @throws {CodexLoadRestingError} While a load that timed out here rests, so a
+ *   retry starts no process either.
  */
 export async function acquireCodexProcess(
-  request: Pick<CodexTurnRequest, 'binary' | 'launch'>,
+  request: Pick<CodexTurnRequest, 'binary' | 'launch' | 'cwd'>,
   accounts: readonly string[],
   pool: CodexAppServerPool,
   options: AppServerTransportOptions
@@ -32,6 +35,7 @@ export async function acquireCodexProcess(
     ensureCreditsCodexHome();
   }
   const spec = launchSpec(request.binary, options, onCredits);
+  codexLoadGuard.assertRested(spec.codexHome, request.cwd);
   noteCodexAccountLayout(spec.codexHome, accounts);
   return pool.acquire(spec);
 }
@@ -50,6 +54,11 @@ function launchSpec(binary: string, options: AppServerTransportOptions, onCredit
   return { binary, codexHome: resolveCodexHome(env), env };
 }
 
+/** Whether a turn should open again, in a new process: see {@link CodexProcessGivenUpError}. */
+export function gaveUp(err: unknown): boolean {
+  return err instanceof CodexProcessGivenUpError;
+}
+
 /** Compare with the same local launch selection without acquiring a second process. */
 export function launchProcessCurrent(
   process: CodexAppServerProcess,
@@ -58,6 +67,7 @@ export function launchProcessCurrent(
   return (
     process.isOpen &&
     !process.stale &&
-    processKeyOf(launchSpec(process.spec.binary, options, !!process.spec.onCredits)) === process.key
+    processKeyOf(launchSpec(process.spec.binary, options, !!process.spec.onCredits)) ===
+      process.launchKey
   );
 }

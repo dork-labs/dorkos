@@ -5,6 +5,7 @@ import os from 'node:os';
 import { codexPermissionProfile, codexProtectedConfig } from '../policy/protected-profile.js';
 import { buildLoadOverrides } from '../app-server/thread-loader.js';
 import { PROTECTED_PATHS } from '../../../core/protected-paths/protected-paths.js';
+import { renderedFiles, spelledOut } from './fixtures/codex-seatbelt-glob.js';
 import { MARKETPLACE_INSTALL_SIBLING_MARKERS } from '@dorkos/shared/marketplace-schemas';
 
 // This matrix pins rendering when all literal components exist. Missing-path
@@ -66,7 +67,7 @@ describe.each(['default', 'acceptEdits', 'bypassPermissions'])(
     it('keeps secret reads and person-only writes refused even at Full', async () => {
       const config = await codexProtectedConfig(roots.cwd, filePolicy, { permissionMode });
       const profiles = config.permissions as Record<string, { filesystem: Record<string, string> }>;
-      const files = profiles[codexPermissionProfile({ permissionMode })]!.filesystem;
+      const files = spelledOut(profiles[codexPermissionProfile({ permissionMode })]!.filesystem);
       expect(files['/probe/data/host.key']).toBe('deny');
       expect(files['/probe/data/config.json']).toBe('deny');
       expect(files['/probe/home/.dork/config.json']).toBe('deny');
@@ -87,7 +88,7 @@ describe.each(['default', 'acceptEdits', 'bypassPermissions'])(
     it('keeps the Terminal command read-only, even at Full', async () => {
       const config = await codexProtectedConfig(roots.cwd, filePolicy, { permissionMode });
       const profiles = config.permissions as Record<string, { filesystem: Record<string, string> }>;
-      const files = profiles[codexPermissionProfile({ permissionMode })]!.filesystem;
+      const files = spelledOut(profiles[codexPermissionProfile({ permissionMode })]!.filesystem);
       expect(files['/probe/home/.local/bin/dorkos']).toBe('read');
     });
 
@@ -95,7 +96,7 @@ describe.each(['default', 'acceptEdits', 'bypassPermissions'])(
     it('keeps the desktop app’s data and the agent browser’s cookies from reads, even at Full', async () => {
       const config = await codexProtectedConfig(roots.cwd, filePolicy, { permissionMode });
       const profiles = config.permissions as Record<string, { filesystem: Record<string, string> }>;
-      const files = profiles[codexPermissionProfile({ permissionMode })]!.filesystem;
+      const files = spelledOut(profiles[codexPermissionProfile({ permissionMode })]!.filesystem);
       for (const folder of [
         '/probe/home/Library/Application Support/DorkOS',
         '/probe/home/AppData/Roaming/DorkOS',
@@ -118,7 +119,7 @@ describe.each(['default', 'acceptEdits', 'bypassPermissions'])(
           string,
           { filesystem: Record<string, string> }
         >;
-        return profiles[codexPermissionProfile({ permissionMode })]!.filesystem;
+        return spelledOut(profiles[codexPermissionProfile({ permissionMode })]!.filesystem);
       };
       const files = await filesOf({ ...filePolicy, held });
       for (const folder of held) expect(files[folder], folder).toBe('read');
@@ -147,10 +148,12 @@ describe.each(['default', 'acceptEdits', 'bypassPermissions'])(
       }
     });
 
-    it('renders every glob with a ripgrep suffix that survives an absolute search root', async () => {
+    // macOS reads its globs as patterns and searches nothing (`shorten-mac-profile`).
+    const searched = it.skipIf(process.platform === 'darwin');
+    searched('renders every glob with a ripgrep suffix that survives a search root', async () => {
       const config = await codexProtectedConfig(roots.cwd, filePolicy, { permissionMode });
       const profiles = config.permissions as Record<string, { filesystem: Record<string, string> }>;
-      const files = profiles[codexPermissionProfile({ permissionMode })]!.filesystem;
+      const files = spelledOut(profiles[codexPermissionProfile({ permissionMode })]!.filesystem);
       // Mirror Codex's split_glob_pattern (0.180): the directory
       // before the first metacharacter is passed as an absolute search root.
       const offenders = Object.keys(files).flatMap((file) => {
@@ -167,7 +170,7 @@ describe.each(['default', 'acceptEdits', 'bypassPermissions'])(
     it('prefixes every anywhere rule because bubblewrap refuses root /** globs', async () => {
       const config = await codexProtectedConfig(roots.cwd, filePolicy, { permissionMode });
       const profiles = config.permissions as Record<string, { filesystem: Record<string, string> }>;
-      const files = profiles[codexPermissionProfile({ permissionMode })]!.filesystem;
+      const files = spelledOut(profiles[codexPermissionProfile({ permissionMode })]!.filesystem);
       expect(Object.keys(files).some((file) => file.startsWith('/**'))).toBe(false);
       for (const prefix of [
         roots.home,
@@ -198,7 +201,7 @@ describe.each(['default', 'acceptEdits', 'bypassPermissions'])(
     it('overrides only root-level automatic metadata masks, only at Full', async () => {
       const config = await codexProtectedConfig(roots.cwd, filePolicy, { permissionMode });
       const profiles = config.permissions as Record<string, { filesystem: Record<string, string> }>;
-      const files = profiles[codexPermissionProfile({ permissionMode })]!.filesystem;
+      const files = spelledOut(profiles[codexPermissionProfile({ permissionMode })]!.filesystem);
       const names = ['.git', '.agents', '.codex', '.aws'];
       const metadata = names.map((name) => path.join(path.parse(roots.cwd).root, name));
       for (const file of metadata) {
@@ -223,7 +226,7 @@ describe('browser sign-in stores in the Codex profile', () => {
     async (permissionMode) => {
       const config = await codexProtectedConfig(roots.cwd, filePolicy, { permissionMode });
       const profiles = config.permissions as Record<string, { filesystem: Record<string, string> }>;
-      const files = profiles[codexPermissionProfile({ permissionMode })]!.filesystem;
+      const files = spelledOut(profiles[codexPermissionProfile({ permissionMode })]!.filesystem);
       for (const entry of PROTECTED_PATHS.filter((one) => one.belowFull)) {
         const store = `${entry.root === 'home' ? roots.home : roots.data}/${entry.path}`;
         expect(files[store], store).toBe('deny');
@@ -258,9 +261,11 @@ describe('capturing agent homes', () => {
           string,
           { filesystem: Record<string, string> }
         >;
-        const files = profiles[codexPermissionProfile({ permissionMode })]!.filesystem;
-        expect(files[path.join(home, '.claude', 'settings.json')]).toBe('read');
-        expect(files[path.join(home, '.claude', 'skills')]).toBe('read');
+        const files = spelledOut(profiles[codexPermissionProfile({ permissionMode })]!.filesystem);
+        // On macOS a place with nothing there is closed by a pattern, which can only deny.
+        const nothingThere = process.platform === 'darwin' ? 'deny' : 'read';
+        expect(files[path.join(home, '.claude', 'settings.json')]).toBe(nothingThere);
+        expect(files[path.join(home, '.claude', 'skills')]).toBe(nothingThere);
         expect(files[path.join(home, '.agents')]).toBe('read');
         for (const copy of copies) {
           expect(files[copy]).toBe('read');
@@ -282,13 +287,8 @@ describe('capturing agent homes', () => {
         expect(files).not.toHaveProperty(path.join(later, '.claude'));
         fs.mkdirSync(later);
         const next = await codexProtectedConfig(roots.cwd, policy, { permissionMode });
-        const nextProfiles = next.permissions as typeof profiles;
         // Missing descendants collapse at the first absent parent.
-        expect(
-          nextProfiles[codexPermissionProfile({ permissionMode })]!.filesystem[
-            path.join(later, '.claude')
-          ]
-        ).toBe('read');
+        expect(renderedFiles(next)[path.join(later, '.claude')]).toBe(nothingThere);
       } finally {
         fs.rmSync(root, { recursive: true, force: true });
       }
@@ -350,7 +350,7 @@ describe('an obstructing file in another agent home', () => {
           string,
           { filesystem: Record<string, string> }
         >;
-        const files = profiles[codexPermissionProfile({ permissionMode })]!.filesystem;
+        const files = spelledOut(profiles[codexPermissionProfile({ permissionMode })]!.filesystem);
         const blocked = path.join(a, name);
         expect(files[blocked]).toBe('read');
         expect(Object.keys(files).some((file) => file.startsWith(blocked + '/'))).toBe(false);

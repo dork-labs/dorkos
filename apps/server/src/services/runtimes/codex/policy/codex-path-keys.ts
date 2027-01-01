@@ -24,6 +24,7 @@
  * @module services/runtimes/codex/policy/codex-path-keys
  */
 
+import { realPathOf } from '@dorkos/shared/directory-grants';
 import { CodexGitMetadataPolicyError } from './git-metadata.js';
 
 type Access = 'read' | 'deny';
@@ -33,6 +34,72 @@ export type CodexFilesystemValue = Access | { '.': Access };
 
 /** Characters that make Codex read part of a key as glob syntax. */
 const GLOB_CHARS = /[*?[\]{}]/;
+
+/**
+ * The longest pattern one key may become, in bytes. macOS refuses a pattern of
+ * about 1,000 bytes ("Error reading string"), and then no command starts.
+ */
+export const MAX_PATTERN_BYTES = 900;
+
+/**
+ * At most how many bytes of pattern Codex writes for a key: each character as
+ * the longest form it can take.
+ *
+ * @param key - A glob key.
+ */
+export function patternBytes(key: string): number {
+  let bytes = Buffer.byteLength(key) + '^(/.*)?$'.length;
+  for (const char of key) {
+    if (char === '*') bytes += 4;
+    else if (char === '?') bytes += 3;
+    else if (/[.+()|[\]{}^$#&\-~\\"]/.test(char)) bytes += 1;
+  }
+  return bytes;
+}
+
+/**
+ * The folder a key names before its first glob character, without the last `/`.
+ *
+ * @param key - A glob key.
+ */
+export function plainFolderOf(key: string): string {
+  const fixed = key.slice(0, key.search(/[*?[\]{]|$/));
+  return fixed.slice(0, fixed.lastIndexOf('/'));
+}
+
+/**
+ * The bytes of a key's longest pattern: Codex writes its plain folder as given
+ * and by its real path.
+ *
+ * @param key - A glob key.
+ */
+export function longestPatternBytes(key: string): number {
+  const folder = plainFolderOf(key);
+  const growth = folder === '' ? 0 : patternBytes(realPathOf(folder)) - patternBytes(folder);
+  return patternBytes(key) + Math.max(0, growth);
+}
+
+/**
+ * The same glob with each `"` written as `?`, which matches any one character,
+ * so a folder with an unusual name works like any other.
+ *
+ * Codex also writes the plain folder at a key's start by its real path. When
+ * that one holds a `"`, it gets a key of its own, and the key as given starts
+ * with a one-character class, which leaves Codex no folder to look up.
+ *
+ * @param key - A glob key.
+ */
+export function withoutQuotes(key: string): string[] {
+  const safe = key.replaceAll('"', '?');
+  const folder = plainFolderOf(safe);
+  const real = folder === '' ? '' : realPathOf(folder);
+  if (!real.includes('"')) return [safe];
+  const rest = safe.slice(folder.length);
+  return [
+    safe.replace(/[A-Za-z0-9._]/, '[$&]'),
+    codexGlobLiteral(real).replaceAll('"', '?') + rest,
+  ];
+}
 
 function refuseOnLinuxBelowFull(literal: string, linuxBelowFull: boolean): void {
   if (linuxBelowFull && GLOB_CHARS.test(literal))

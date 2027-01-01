@@ -18,7 +18,8 @@
  *   running (a background terminal, `thread/backgroundTerminals/list`). One that
  *   is not live for 10 minutes is closed; one marked stale is closed as soon as
  *   it is not live. A replaced process is kept in a draining set until then,
- *   so the reaper and shutdown always see it.
+ *   so the reaper and shutdown always see it. One whose chat load timed out is
+ *   stale too: Codex keeps working on that load until its process ends.
  * - **Shutdown.** Normal shutdown waits 30 s at EOF and SIGTERM; authority removal waits 3 s — only ever
  *   the PID this pool spawned (Hard Rule 7).
  *
@@ -32,6 +33,7 @@ import type { Readable, Writable } from 'node:stream';
 import { logger } from '../../../../lib/logger.js';
 import { CodexJsonRpcClient, lastLine, type CodexClientClose } from './json-rpc-client.js';
 import { initializeCodexClient } from './handshake.js';
+import { CODEX_POOL_TIMING, type CodexPoolTiming } from './pool-timing.js';
 
 /** Consecutive failed liveness probes after which a process counts as idle. */
 export const PROBE_FAILURE_LIMIT = 3;
@@ -76,41 +78,6 @@ export class CodexCrashLoopError extends Error {
   }
 }
 
-/** Timing knobs; tests shrink them. */
-export interface CodexPoolTiming {
-  /** Close a process with no hold after this long. */
-  readonly idleMs: number;
-  /** How often the reaper looks. */
-  readonly reapIntervalMs: number;
-  /** Crashes within this window count toward the loop guard. */
-  readonly crashWindowMs: number;
-  /** How many crashes in the window trip the guard. */
-  readonly crashLimit: number;
-  /** How long a tripped guard refuses a respawn. */
-  readonly crashCooldownMs: number;
-  /** Each authority-removal step's short wait. */
-  readonly shutdownStepMs: number;
-  /** Normal server shutdown may allow more cleanup time. */
-  readonly normalShutdownStepMs: number;
-  /** Bound on `initialize`. */
-  readonly initializeMs: number;
-  /** Bound on the before-shutdown stops (background commands), so none holds the exit. */
-  readonly commandsStopMs: number;
-}
-
-/** The defaults the spec names. */
-export const CODEX_POOL_TIMING: CodexPoolTiming = {
-  idleMs: 10 * 60_000,
-  reapIntervalMs: 60_000,
-  crashWindowMs: 60_000,
-  crashLimit: 3,
-  crashCooldownMs: 30_000,
-  shutdownStepMs: 3_000,
-  normalShutdownStepMs: 30_000,
-  initializeMs: 15_000,
-  commandsStopMs: 5_000,
-};
-
 /**
  * The fingerprint half of a key: SHA-256 of the sorted `name=value` pairs, so
  * the key never holds a value (some are credentials).
@@ -139,8 +106,12 @@ export function processKeyOf(spec: CodexProcessSpec): string {
     .slice(0, 32);
 }
 
+let processesMade = 0;
+
 /** One live `codex app-server`. */
 export class CodexAppServerProcess {
+  /** Names this one process; a replacement with the same launch key gets its own. */
+  readonly key: string;
   /** The connection. */
   readonly client: CodexJsonRpcClient;
   /** The binary's version from `initialize`, or `null`. */
@@ -155,6 +126,7 @@ export class CodexAppServerProcess {
   private readonly idleListeners = new Set<() => void>();
   private readonly livenessProbes = new Set<() => Promise<boolean>>();
   private probeFailures = 0;
+  private loadAbandoned = false;
   private readonly exitedPromise: Promise<void>;
   private stopping: Promise<void> | undefined;
   private stopStepMs = Infinity;
@@ -163,17 +135,18 @@ export class CodexAppServerProcess {
   /**
    * Wrap a spawned child.
    *
-   * @param key - The pool key.
+   * @param launchKey - The pool key ({@link processKeyOf}).
    * @param spec - What it is for.
    * @param child - The spawned child.
    * @param now - The pool's clock.
    */
   constructor(
-    readonly key: string,
+    readonly launchKey: string,
     readonly spec: CodexProcessSpec,
     private readonly child: AppServerChild,
     private readonly now: () => number
   ) {
+    this.key = `${launchKey}:${++processesMade}`;
     this.idleSince = now();
     this.client = new CodexJsonRpcClient(child, {
       label: `pid ${child.pid ?? '?'}`,
@@ -254,6 +227,21 @@ export class CodexAppServerProcess {
   }
 
   /**
+   * A chat load timed out here and Codex is still working on it. Nothing new
+   * starts in this process, and it is closed once nothing holds it. Other
+   * chats' open turns finish first.
+   */
+  get isAbandoned(): boolean {
+    return this.loadAbandoned;
+  }
+
+  /** See {@link isAbandoned}. */
+  abandonLoad(): void {
+    this.stale = true;
+    this.loadAbandoned = true;
+  }
+
+  /**
    * Be told each time the last hold is released.
    *
    * @param listener - Called with no arguments.
@@ -279,7 +267,8 @@ export class CodexAppServerProcess {
    * Whether any liveness probe reports live work (see {@link addLivenessProbe}).
    * A probe that fails counts as live — but only {@link PROBE_FAILURE_LIMIT}
    * times in a row, so a Codex that stops answering cannot keep itself alive
-   * for ever.
+   * for ever. After an abandoned load ({@link abandonLoad}) one is enough:
+   * that Codex is known to be stuck.
    */
   async hasLiveWork(): Promise<boolean> {
     for (const probe of this.livenessProbes) {
@@ -290,7 +279,7 @@ export class CodexAppServerProcess {
         }
       } catch {
         this.probeFailures += 1;
-        return this.probeFailures < PROBE_FAILURE_LIMIT;
+        return !this.loadAbandoned && this.probeFailures < PROBE_FAILURE_LIMIT;
       }
     }
     this.probeFailures = 0;
@@ -469,9 +458,9 @@ export class CodexAppServerPool {
     if (inFlight) return inFlight;
     // A process for the same home on an older key: drain it.
     for (const other of [...this.processes.values()]) {
-      if (other.spec.codexHome === spec.codexHome && other.key !== key) {
+      if (other.spec.codexHome === spec.codexHome && other.launchKey !== key) {
         other.stale = true;
-        this.processes.delete(other.key);
+        this.processes.delete(other.launchKey);
         this.draining.add(other);
         void this.closeIfIdle(other);
       }
@@ -522,7 +511,7 @@ export class CodexAppServerPool {
   }
 
   private onProcessExit(proc: CodexAppServerProcess, close: CodexClientClose): void {
-    if (this.processes.get(proc.key) === proc) this.processes.delete(proc.key);
+    if (this.processes.get(proc.launchKey) === proc) this.processes.delete(proc.launchKey);
     this.draining.delete(proc);
     if (close.kind === 'requested') return;
     const home = proc.spec.codexHome;
@@ -596,7 +585,7 @@ export class CodexAppServerPool {
       void proc.stop(stepMs); // Authority removal shortens an already-running normal stop.
       return pending;
     }
-    if (this.processes.get(proc.key) === proc) this.processes.delete(proc.key);
+    if (this.processes.get(proc.launchKey) === proc) this.processes.delete(proc.launchKey);
     this.draining.delete(proc);
     const stop = proc.stop(stepMs).finally(() => this.closing.delete(proc));
     this.closing.set(proc, stop);
