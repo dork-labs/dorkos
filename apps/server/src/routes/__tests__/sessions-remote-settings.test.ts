@@ -1,5 +1,6 @@
 /** The settings door distinguishes an unsupported remote write from a hidden chat. */
 import { expect, it } from 'vitest';
+import { sessionMetadata } from '@dorkos/db';
 import { FakeAgentRuntime } from '@dorkos/test-utils';
 import {
   forwardingFixture,
@@ -29,7 +30,11 @@ it.each(['legacy', 'minted'] as const)(
         runtimeType: 'test',
         boundAt: new Date().toISOString(),
       });
-      bindings.bindRuntime(sessionId, forwarding.type);
+      const runtime = forwarding.type;
+      db.insert(sessionMetadata)
+        .values({ sessionId, runtime, createdAt: new Date().toISOString() })
+        .onConflictDoUpdate({ target: sessionMetadata.sessionId, set: { runtime } })
+        .run();
     });
     const before = row(sessionId);
     runtimeRegistry.registerForwarding(forwarding);
