@@ -17,6 +17,7 @@ covers:
   - "feat(server): save a chat's start and agent with its first turn elsewhere"
   - 'refactor(server): one check decides whether a first start keeps its agent'
   - 'fix(server): the cards for stopped work say what to do next'
+  - 'fix(server): the newest run for a message is the last one made'
 ---
 
 ### Changed
