@@ -37,6 +37,7 @@ import { hasLocalClaudeLogin } from '@dorkos/server/services/runtimes/claude-cod
 import { SANDBOX_PREFIX } from '../sandbox.js';
 import { liveDisposerCount } from '../interrupt.js';
 import type { EvalCase, EvalSandbox } from '../../types.js';
+import { PAID_CODEX_OPT_IN_VAR, PAID_PROVIDER_OPT_IN_VAR } from '../../types.js';
 import type { IsolationLauncher } from '../isolation/index.js';
 import { readManifest } from '@dorkos/shared/manifest';
 import { httpGetAssert } from '../../oracles/api.js';
@@ -199,6 +200,36 @@ describe('runEval', () => {
     expect(result.error).toContain('--isolation child-process');
     // It refused BEFORE launching anything — that is what makes it fail closed.
     expect(dockerLauncher.launch).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['opencode', PAID_PROVIDER_OPT_IN_VAR],
+    ['codex', PAID_CODEX_OPT_IN_VAR],
+  ] as const)('checks %s paid access before accepting a cached login', async (runtime, flag) => {
+    const { runDir: dir, tracker } = await fixture();
+    const seed = vi.fn(async () => {
+      throw new Error('Unexpected sandbox setup');
+    });
+    const launch = vi.fn<IsolationLauncher['launch']>(async () => {
+      throw new Error('Unexpected launch');
+    });
+    const result = await runEval(
+      { ...selfTestCase, seed },
+      {
+        tier: 'claude-code-cheap',
+        runtime,
+        runId: 'r',
+        runDir: dir,
+        tracker,
+        credential: { source: 'local-claude-login', portable: false, env: {} },
+        launcher: { id: 'child-process', launch },
+      }
+    );
+    expect(result.status).toBe('error');
+    expect(result.error).toContain(flag);
+    expect(seed).not.toHaveBeenCalled();
+    expect(launch).not.toHaveBeenCalled();
+    expect(await countSandboxes()).toBe(0);
   });
 
   it('passes the eval scope to the Docker launcher before it starts', async () => {
