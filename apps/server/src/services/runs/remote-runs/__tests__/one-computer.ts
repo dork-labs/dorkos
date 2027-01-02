@@ -120,6 +120,7 @@ export class OneComputer {
   }
 
   private remote(): RemoteStartDeps {
+    const bindings = new ChatComputerBindings(this.db);
     const start = async ({ onLeaving }: RemoteStart) => {
       await this.build();
       onLeaving?.();
@@ -128,11 +129,12 @@ export class OneComputer {
     };
     return {
       placementOf: () => ({ computerId: 'c1', hostId: this.agentOn, moving: false }),
-      bindingOf: () => (this.agentOn === HOST ? undefined : { hostId: HOST }),
+      bindingOf: (sessionId: string) =>
+        bindings.get(sessionId) ?? (this.agentOn === HOST ? undefined : { hostId: HOST }),
       boundHere: () => false,
       computerOfHost: () => 'c1',
       agentOfChat: () => undefined,
-      bindings: new ChatComputerBindings(this.db),
+      bindings,
       agentOfStart: (_request: unknown, agentId: string) => ({ agentId, path: '/a', onChat: true }),
       saveFirstStart: () => true,
       refusalOf: () => null,

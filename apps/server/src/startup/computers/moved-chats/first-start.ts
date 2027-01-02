@@ -66,7 +66,8 @@ export function firstStarts(db: Db, sources: FirstStartSources): FirstStarts {
         return false;
       }
       const agentPath = agent.onChat ? agent.path : undefined;
-      db.insert(sessionMetadata)
+      const savedChat = db
+        .insert(sessionMetadata)
         .values({
           sessionId,
           runtime,
@@ -80,6 +81,9 @@ export function firstStarts(db: Db, sources: FirstStartSources): FirstStarts {
           setWhere: isNull(sessionMetadata.runtime),
         })
         .run();
+      // A retry with a binding bypasses this writer. A runtime without its binding
+      // cannot authorize a new destination. Roll back as for any failed save.
+      if (savedChat.changes !== 1) throw new Error('Could not save the first remote chat runtime');
       useReservation(db, sessionId);
       return true;
     },
@@ -91,5 +95,6 @@ function useReservation(db: Db, sessionId: string): void {
   const reserved = eq(sessionBirthAllocations.sessionId, sessionId);
   const row = db.select().from(sessionBirthAllocations).where(reserved).get();
   if (!row || row.internalSource?.kind === 'required-recovery') return;
-  db.delete(sessionBirthAllocations).where(reserved).run();
+  const consumed = db.delete(sessionBirthAllocations).where(reserved).run();
+  if (consumed.changes !== 1) throw new Error('Could not consume the remote chat reservation');
 }

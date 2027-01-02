@@ -50,14 +50,14 @@ export class ChatComputerBindings {
   }
 
   /**
-   * Bind a chat, unless it is bound already: the first write wins.
+   * Bind a new chat once. A lost insert must roll back the first start
+   * before its caller sends a turn to a computer that did not win it.
    *
    * @param binding - The chat, its computer, its agent and the runtime there.
-   * @returns Whether this call bound it.
+   * @throws If the chat was already bound or the insert was ignored.
    */
-  bind(binding: ChatComputerBinding): boolean {
-    return (
-      this.db.insert(chatComputerBindings).values(binding).onConflictDoNothing().run().changes > 0
-    );
+  bind(binding: ChatComputerBinding): void {
+    const saved = this.db.insert(chatComputerBindings).values(binding).onConflictDoNothing().run();
+    if (saved.changes !== 1) throw new Error('Could not bind the chat to its computer');
   }
 }

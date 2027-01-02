@@ -47,7 +47,10 @@ beforeEach(() => {
       .run();
   }
 });
-afterEach(() => db.$client.close());
+afterEach(() => {
+  vi.useRealTimers();
+  db.$client.close();
+});
 
 function metadataFor(sessionId: string) {
   return db.select().from(sessionMetadata).where(eq(sessionMetadata.sessionId, sessionId)).get();
@@ -169,21 +172,71 @@ describe('an agent’s first turn in a room', () => {
     });
   });
 
-  it('keeps the seat queued and unbound when the computer binding fails', async ({
-    onTestFinished,
-  }) => {
+  it('keeps a reserved seat when a forwarding runtime already owns the chat without a binding', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
-    onTestFinished(() => {
-      vi.useRealTimers();
-    });
     const { remote, sent, bindings } = anasComputer();
     const { computer, record, say, runOf } = newRoom(remote);
     record.worker.stop();
-    // Fail only after both the forwarding write and the reservation deletion took place.
-    db.$client.exec(`CREATE TEMP TRIGGER refuse_forwarding AFTER INSERT ON chat_computer_bindings
-      WHEN EXISTS (SELECT 1 FROM session_metadata WHERE session_id = NEW.session_id AND runtime LIKE 'remote:%')
-       AND NOT EXISTS (SELECT 1 FROM session_birth_allocations WHERE session_id = NEW.session_id)
-      BEGIN SELECT RAISE(ABORT, 'fixture refused forwarding'); END`);
+    say('@ana what is left here?');
+    const { id, sessionId } = runOf(ANA)!;
+    const seat = allocationFor(sessionId);
+    expect(seat?.internalSource).toMatchObject({ kind: 'room-seat', boundSessionId: sessionId });
+    // Local runtimes stay here. A forwarding row without a binding reaches the first-start writer.
+    db.insert(sessionMetadata)
+      .values({
+        sessionId,
+        runtime: 'remote:01KJXYKJYW4N8QGQ5W4GB6YH02:claude-code',
+        agentPath: ANA.home,
+        launchOrigin: 'outside-sender',
+        createdAt: new Date().toISOString(),
+      })
+      .run();
+    const original = metadataFor(sessionId);
+    vi.setSystemTime(Date.now() + 2_000);
+    await record.worker.runOnce();
+    expect(sent).toHaveLength(0);
+    expect(computer.requests).toHaveLength(0);
+    expect(runOf(ANA)?.status).toBe('queued');
+    expect(
+      record.effects.listForRun(id).find((effect) => effect.kind === 'start_turn')
+    ).toMatchObject({
+      state: 'pending',
+      outcome: {
+        error: expect.stringContaining('Could not save the first remote chat runtime'),
+        failures: 1,
+      },
+    });
+    expect(bindings.get(sessionId)).toBeUndefined();
+    expect(metadataFor(sessionId)).toEqual(original);
+    expect(allocationFor(sessionId)).toEqual(seat);
+  });
+
+  it.each([
+    {
+      step: 'reservation deletion',
+      trigger: `BEFORE DELETE ON session_birth_allocations BEGIN SELECT RAISE(IGNORE); END`,
+      error: 'Could not consume the remote chat reservation',
+    },
+    {
+      step: 'ignored computer binding',
+      trigger: `BEFORE INSERT ON chat_computer_bindings BEGIN SELECT RAISE(IGNORE); END`,
+      error: 'Could not bind the chat to its computer',
+    },
+    {
+      step: 'computer binding',
+      // Fail only after both the forwarding write and the reservation deletion took place.
+      trigger: `AFTER INSERT ON chat_computer_bindings
+        WHEN EXISTS (SELECT 1 FROM session_metadata WHERE session_id = NEW.session_id AND runtime LIKE 'remote:%')
+         AND NOT EXISTS (SELECT 1 FROM session_birth_allocations WHERE session_id = NEW.session_id)
+        BEGIN SELECT RAISE(ABORT, 'fixture refused forwarding'); END`,
+      error: 'fixture refused forwarding',
+    },
+  ])('keeps the seat queued and unbound when $step fails', async ({ trigger, error }) => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    const { remote, sent, bindings } = anasComputer();
+    const { computer, record, say, runOf } = newRoom(remote);
+    record.worker.stop();
+    db.$client.exec(`CREATE TEMP TRIGGER refuse_forwarding ${trigger}`);
     say('@ana what is left here?');
     const { id, sessionId } = runOf(ANA)!;
     const before = allocationFor(sessionId);
@@ -194,7 +247,7 @@ describe('an agent’s first turn in a room', () => {
     const start = record.effects.listForRun(id).find((e) => e.kind === 'start_turn');
     expect(start).toMatchObject({
       state: 'pending',
-      outcome: { error: expect.stringContaining('fixture refused forwarding'), failures: 1 },
+      outcome: { error: expect.stringContaining(error), failures: 1 },
     });
     expect(sent).toHaveLength(0);
     expect(computer.requests).toHaveLength(0);
