@@ -159,6 +159,7 @@ describe('a room turn shown outside words is marked as if it answered them (DOR-
     expect(turn.outsideWords).toBe(true);
     // The owner's line is what it answers; nothing it answers came from outside.
     expect(turn.externalAuthor).toBe(false);
+    expect(turn.wordsFrom).toBeUndefined();
   });
 
   it('marks it with stranger marking off, as an answered line would', async () => {
@@ -219,6 +220,7 @@ describe('what the note leaves alone (DOR-4144)', () => {
     await settleUntil(() => turns.length === 1, 'Ana turn');
     expect(turns[0]!.outsideWords).toBe(true);
     expect(turns[0]!.externalAuthor).toBe(true);
+    expect(turns[0]!.wordsFrom).toBe('outside');
   });
 
   it('keeps the stranger mark as it was: a second-hand hop is the note, never the mark', async () => {

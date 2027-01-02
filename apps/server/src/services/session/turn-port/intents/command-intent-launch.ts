@@ -9,7 +9,7 @@
  *
  * @module services/session/turn-port/intents/command-intent-launch
  */
-import type { CommandIntentOpts } from '@dorkos/shared/agent-runtime';
+import type { CommandIntentOpts, MessageOpts } from '@dorkos/shared/agent-runtime';
 import { originCarriesOutsideWords, type TurnStartRequest } from '@dorkos/shared/turn-port';
 import { logger } from '../../../../lib/logger.js';
 import { DEFAULT_CWD } from '../../../../lib/resolve-root.js';
@@ -23,7 +23,8 @@ import type { HandOverResult } from '../computer-face.js';
 export type CommandIntentRuntimes = Pick<RuntimeRegistry, 'resolveForSession'>;
 
 /** The ceiling and marks a run's turn is handed, words or a command intent alike. */
-export type TurnTrust = Pick<CommandIntentOpts, 'permissionCeiling' | 'carriedMarks'>;
+export type TurnTrust = Pick<CommandIntentOpts, 'permissionCeiling' | 'carriedMarks'> &
+  Pick<MessageOpts, 'wordsFrom'>;
 
 /**
  * The ceiling and marks the computer face hands a run's turn: the space side's
@@ -44,6 +45,7 @@ export function turnTrustOf(
     ...(request.carriedMarks || originCarriesOutsideWords(request.origin)
       ? { carriedMarks: request.carriedMarks ?? { outsider: true as const } }
       : {}),
+    ...(request.wordsFrom ? { wordsFrom: request.wordsFrom } : {}),
   };
 }
 

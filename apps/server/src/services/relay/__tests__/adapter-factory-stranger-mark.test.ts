@@ -128,10 +128,11 @@ describe('the factory-built adapter and the stranger mark (DOR-3858)', () => {
     expect(opts).not.toHaveProperty('permissionCeiling');
   });
 
-  it('leaves the same turn unmarked when the flag is off', async () => {
+  it('leaves the same turn unmarked when the flag is off, and still says who wrote it', async () => {
     const opts = await sentOptions(false);
 
     expect(opts).not.toHaveProperty('carriedMarks');
+    expect(opts.wordsFrom).toBe('outside');
     expect(opts.permissionMode).toBe('bypassPermissions');
   });
 });

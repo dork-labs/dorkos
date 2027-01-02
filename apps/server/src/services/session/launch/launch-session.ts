@@ -152,6 +152,8 @@ export interface DispatchSessionMessageOpts extends Pick<
   continues?: true;
   /** A mark carried on from the caller's turn. Passed straight through; see `MessageOpts.carriedMarks`. */
   carriedMarks?: MessageOpts['carriedMarks'];
+  /** Someone else wrote the words, as the caller knows; else the origin says. */
+  wordsFrom?: MessageOpts['wordsFrom'];
   /**
    * Who chose where this chat runs, when a caller did (DOR-3644): the person,
    * an agent, or a caller DorkOS cannot name. Anyone but the person is held to
@@ -688,7 +690,7 @@ async function launchSessionMessage(
     dispatchMessage({
       turnStarter: turnStarterForOrigin(origin.kind, { personTyped }),
       // A mini app, a wake, a connected app or an outside agent, or a program's own key.
-      wordsFrom: wordsFromSender(origin, opts.launcher?.kind),
+      wordsFrom: opts.wordsFrom ?? wordsFromSender(origin, opts.launcher?.kind),
       origin,
       sessionId,
       clientId,

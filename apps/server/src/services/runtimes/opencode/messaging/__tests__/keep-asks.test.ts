@@ -7,7 +7,12 @@ import { describe, expect, it, vi } from 'vitest';
 import type { OpencodeClient } from '@opencode-ai/sdk';
 import { keepDorkosAsks } from '../keep-asks.js';
 import { resolveOpenCodeDataDir } from '../../opencode-data-dir.js';
-import { dorkosSessionRules, HELPERS_REFUSED_NOTE } from '../session-rules.js';
+import { withKeyRecord } from '@dorkos/shared/permission-semantics';
+import {
+  dorkosSessionRules,
+  HELPERS_OFF_THIS_TURN_NOTE,
+  HELPERS_REFUSED_NOTE,
+} from '../session-rules.js';
 
 const DORKOS_SESSION_RULES = dorkosSessionRules(resolveOpenCodeDataDir());
 
@@ -105,6 +110,37 @@ describe('keeping DorkOS’s asks on an OpenCode session', () => {
     const opts = { systemPromptAppend: 'Run the nightly report.' };
     const kept = await keepDorkosAsks(client({}).fake, 'oc-1', DIR, opts);
     expect(kept.options).toBe(opts);
+    expect(kept.explainHelpersOff).toBe(false);
+  });
+
+  const marked = { carriedMarks: { outsider: true } } as const;
+  it.each([
+    ['the owner', {}, true],
+    [
+      'a key at Full',
+      {
+        wordsFrom: 'program',
+        permissionCeiling: withKeyRecord({ asks: 'never', reach: 'everything' }),
+      },
+      true,
+    ],
+    ['our own agent, passing on marked work', marked, true],
+    [
+      'a key below Full',
+      {
+        wordsFrom: 'program',
+        permissionCeiling: withKeyRecord({ asks: 'when-risky', reach: 'edit' }),
+      },
+      false,
+    ],
+    ['a held turn', { permissionCeiling: 'runtime-default', ...marked }, false],
+    ['an outside app', { wordsFrom: 'outside', ...marked }, false],
+  ] as const)('sets helpers by who sent the turn: %s', async (_who, opts, allowed) => {
+    const { fake, update } = client({ rules: [...DORKOS_SESSION_RULES] });
+    const kept = await keepDorkosAsks(fake, 'oc-1', DIR, opts);
+    expect(update).toHaveBeenCalledTimes(allowed ? 0 : 1);
+    expect(kept.options?.systemPromptAppend).toBe(allowed ? undefined : HELPERS_OFF_THIS_TURN_NOTE);
+    // The chat's own line is about an agent on this computer, which is not why.
     expect(kept.explainHelpersOff).toBe(false);
   });
 

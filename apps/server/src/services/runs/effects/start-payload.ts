@@ -38,6 +38,7 @@ export const StartPayloadSchema = z
     runtime: fields.runtime,
     unattended: fields.unattended,
     carriedMarks: fields.carriedMarks,
+    wordsFrom: fields.wordsFrom,
     task: fields.task,
     continuationHold: fields.continuationHold,
     continues: fields.continues,

@@ -27,6 +27,7 @@ import { awaitsPersonSend } from './pause-hold.js';
 import { adoptRun } from './run-feed.js';
 import { sentOverADayAgo } from './slot-hold.js';
 import { launchGateHolds } from '../turn-port/launch-gate.js';
+import { wordsFromOrigin } from '../origin/turn-origin.js';
 import type {
   DispatchMessageOpts,
   DispatchPlan,
@@ -216,6 +217,8 @@ export function adoptQueuedMessages(opts: AdoptQueuedMessagesOpts): number {
           : {}),
         ...(row.context !== null ? { context: row.context } : {}),
         ...(row.packageCommand ? { packageCommand: row.packageCommand } : {}),
+        // What started it still says whose words these are, for a row an earlier build queued too.
+        ...(row.originKind !== null ? { wordsFrom: wordsFromOrigin(row.originKind) } : {}),
         // A to-do's turn kept its power only in the process that queued it (DOR-3088, Must 4):
         // recovered, it runs at the stranger's bound and unattended, never at the chat's own mode.
         ...(row.enqueuedBy === 'todos'

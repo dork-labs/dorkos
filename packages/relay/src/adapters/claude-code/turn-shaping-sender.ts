@@ -61,7 +61,7 @@ export const TURN_SHAPING_PAYLOAD_FIELDS = [
 ] as const;
 
 /** The limits a message carries onto its turn ({@link CARRIED_TURN_LIMITS_FIELD}). */
-type CarriedTurnLimits = Pick<MessageOpts, 'permissionCeiling' | 'carriedMarks'>;
+type CarriedTurnLimits = Pick<MessageOpts, 'permissionCeiling' | 'carriedMarks' | 'wordsFrom'>;
 
 const ASKS = new Set(['always', 'when-risky', 'never']);
 const REACH = new Set(['read', 'edit', 'workspace', 'everything']);
@@ -173,5 +173,9 @@ export function turnPowerOptions(
   return {
     ...(bounds.length > 0 ? { permissionCeiling: bounds.length === 1 ? bounds[0]! : bounds } : {}),
     ...(marked ? { carriedMarks: { outsider: true as const } } : {}),
+    // The host's finding about who wrote it, whatever the flag says about marks.
+    ...(trustedShaper && payload?.__untrustedWords === true
+      ? { wordsFrom: 'outside' as const }
+      : {}),
   };
 }

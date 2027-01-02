@@ -4,7 +4,11 @@ import type { AgentRuntime, TurnPermissionLevel } from '@dorkos/shared/agent-run
 import type { RoomEntry } from '@dorkos/shared/room-schemas';
 import type { StreamEvent } from '@dorkos/shared/types';
 import type { AuthorRecord, AuthorRegistry } from '../author-registry.js';
-import { answersOutsideWords, strangerMarkForEntries } from '../limits/turn-ceiling.js';
+import {
+  answersOutsideWords,
+  answersSomeoneElse,
+  strangerMarkForEntries,
+} from '../limits/turn-ceiling.js';
 import { turnBoundsOf } from '../limits/teammate-turn.js';
 import { marksForShown } from '../limits/context-entries.js';
 import type { RoomContextData } from '@dorkos/shared/additional-context';
@@ -44,7 +48,11 @@ const bridgedPhone = record(
   'platform:telegram:bot-example:phone-7',
   'user:owner-account'
 );
-const records = new Map([owner, teammate, agent, bridgedPhone].map((one) => [one.id, one]));
+const slackPerson = record('slack-person', 'human', 'platform:slack:bot-example:person-7');
+const theirAgent = record('their-agent', 'agent', 'platform:community:space-example:agent-7');
+const records = new Map(
+  [owner, teammate, agent, bridgedPhone, slackPerson, theirAgent].map((one) => [one.id, one])
+);
 const authors = {
   getMany: (ids: readonly string[]) =>
     new Map(ids.flatMap((id) => (records.has(id) ? [[id, records.get(id)!]] : []))),
@@ -191,5 +199,45 @@ describe('a relayed post after a restart (DOR-4587)', () => {
     } finally {
       setEntryMarksStore(null);
     }
+  });
+});
+
+describe('whether someone else wrote what a turn answers', () => {
+  const room = 'room-classification-someone-else';
+  const via = {} as NonNullable<RoomEntry['body']['via']>;
+  const post = (id: string, by: AuthorRecord | string) => ({
+    id: `entry-someone-else-${id}`,
+    authorId: typeof by === 'string' ? by : by.id,
+  });
+  const askedBy = (entries: ReturnType<typeof post>[], inSpaceRoom = false) =>
+    answersSomeoneElse(authors, entries, isOwner, inSpaceRoom, room);
+
+  it.each([
+    ['the owner', post('owner', owner), false],
+    ['our own agent', post('agent', agent), false],
+    ['a person on Telegram', post('telegram', bridgedPhone), true],
+    ['a person on Slack', post('slack', slackPerson), true],
+    ['a teammate', post('teammate', teammate), true],
+    ['a teammate’s agent', post('their-agent', theirAgent), true],
+    ['an author nobody can look up', post('nobody', 'author-gone'), true],
+    ['a mini app’s forward', { ...post('forward', owner), body: { via } }, true],
+  ])('reads a post by %s', (_who, entry, expected) => {
+    expect(askedBy([entry])).toBe(expected);
+  });
+
+  it('tells a mini app’s post from our agent’s post that carries the same mark', () => {
+    const fromApp = post('app', owner);
+    const passedOn = post('passed-on', agent);
+    for (const { id } of [fromApp, passedOn]) noteEntryMarks(id, { outsider: true }, room);
+    expect(askedBy([fromApp])).toBe(true);
+    expect(askedBy([passedOn])).toBe(false);
+  });
+
+  it('counts an agent’s post in a shared space when nothing was kept about it', () => {
+    expect(askedBy([post('space-agent', agent)], true)).toBe(true);
+  });
+
+  it('counts one post among several the turn answers', () => {
+    expect(askedBy([post('first', owner), post('second', bridgedPhone)])).toBe(true);
   });
 });

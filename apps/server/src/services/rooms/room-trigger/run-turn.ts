@@ -24,6 +24,7 @@ import {
   marksForShown,
   savedSourcesShown,
   shownWordsAllFromRoom,
+  wordsFromFor,
 } from '../limits/context-entries.js';
 import { env } from '../../../env.js';
 import { teammateOf } from '../limits/space-teammates.js';
@@ -178,6 +179,7 @@ export async function runOneInDispatch(
       ...(answersUntrustedText(self.deps.authors, answered, room.id)
         ? { untrustedText: true as const }
         : {}),
+      ...wordsFromFor(self.deps, room.id, answered, inSpaceRoom),
       // And whether any of them is a teammate's — a space member who is not
       // the owner — which takes away asking and every room but this one
       // (DOR-2955).

@@ -201,6 +201,37 @@ export function answersOutsideWords(
 }
 
 /**
+ * Whether any message a turn answers was written by someone who is neither the owner nor one of our
+ * agents: a person on a linked chat app, an author nobody can resolve, a teammate in a shared
+ * space, or a mini app (its reply, which is signed as the owner and kept with a mark, or a comment
+ * it forwarded). Read from who wrote each message, so an agent of ours passing on marked work does
+ * not count.
+ *
+ * @param authors - The registry holding the stored author records.
+ * @param entries - Every message the turn answers.
+ * @param owner - The room subsystem's authoritative owner predicate.
+ * @param inSpaceRoom - Whether the turn is in a local copy of a space's channel.
+ * @param roomId - The room, to read a post's kept marks.
+ */
+export function answersSomeoneElse(
+  authors: AuthorRegistry,
+  entries: readonly AnsweredEntry[],
+  owner: (authorId: string) => boolean,
+  inSpaceRoom = false,
+  roomId?: string
+): boolean {
+  const records = authors.getMany(entries.map((entry) => entry.authorId));
+  return entries.some(
+    (entry) =>
+      entry.body?.via !== undefined ||
+      isEntryAuthorExternal(authors, entry.authorId) ||
+      isUnknownSpaceAgentPost(authors, entry, inSpaceRoom, roomId) ||
+      (records.get(entry.authorId)?.kind === 'human' &&
+        (!owner(entry.authorId) || entriesHoldOutsideWords([entry], roomId)))
+  );
+}
+
+/**
  * Whether a post's outside words are its writer chats' alone, by its own record: the note kept as
  * it was written, or the outsider mark kept with it, and no hold for who was calling, which no
  * writer chat explains (spec `fewer-asks` §8.2.1).

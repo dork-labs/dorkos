@@ -302,6 +302,8 @@ export interface AgentRuntimeLike {
        * it (DOR-3858). See `MessageOpts.carriedMarks`.
        */
       carriedMarks?: MessageOpts['carriedMarks'];
+      /** Someone who is neither the owner nor one of our agents wrote it. See `MessageOpts.wordsFrom`. */
+      wordsFrom?: MessageOpts['wordsFrom'];
     }
   ): AsyncGenerator<StreamEvent>;
   /**

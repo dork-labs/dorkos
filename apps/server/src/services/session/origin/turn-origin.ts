@@ -227,7 +227,7 @@ const BINDING_SENDER_PREFIXES = ['relay.human.'] as const;
  * @param kind - What started the turn.
  * @returns `'outside'`, or `undefined` when the origin alone does not say.
  */
-function wordsFromOrigin(kind: TurnOrigin['kind']): 'outside' | undefined {
+export function wordsFromOrigin(kind: TurnOrigin['kind']): 'outside' | undefined {
   switch (kind) {
     case 'extension-message':
     case 'extension-start':
