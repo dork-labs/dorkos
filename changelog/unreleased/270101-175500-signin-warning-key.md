@@ -1,6 +1,7 @@
 ---
 covers:
   - 'fix(runtimes): end sign-in warnings when a working API key is saved'
+  - 'fix(server): pass the credits check in from startup'
 ---
 
 ### Fixed

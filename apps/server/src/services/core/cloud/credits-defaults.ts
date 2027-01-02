@@ -40,7 +40,6 @@ import {
 import type { RuntimeCapabilities, RuntimeSignInState } from '@dorkos/shared/agent-runtime';
 import { logger } from '../../../lib/logger.js';
 import { configManager } from '../config-manager.js';
-import { creditsCanBeHad } from './credits-availability.js';
 
 /** The read/write surface of the config manager this module needs. */
 export interface CreditsConfigPort {
@@ -107,13 +106,14 @@ export function creditsIsDefaultFor(
  * credits after they were switched off is not counted; it is refused instead.
  *
  * @param runtime - The runtime type.
+ * @param canBeHad - Whether credits can be chosen on this server now. Passed in, because a
+ *   linked computer loads this module and never reads that itself.
  * @param config - Config reader.
- * @param canBeHad - Whether credits can be chosen on this server now.
  */
 export function creditsTurnedOnFor(
   runtime: string,
-  config: Pick<CreditsConfigPort, 'get'> = configManager,
-  canBeHad: () => boolean = creditsCanBeHad
+  canBeHad: () => boolean,
+  config: Pick<CreditsConfigPort, 'get'> = configManager
 ): boolean {
   return canBeHad() || creditsIsDefaultFor(runtime, config);
 }

@@ -65,7 +65,7 @@ describe('whether some chats can be on credits', () => {
     ['the default, but out of reach', false, asDefault, true],
   ])('credits %s', (_when, canBeHad, credits, expected) => {
     const config = memoryConfig({ credits });
-    expect(creditsTurnedOnFor('claude-code', config, () => canBeHad)).toBe(expected);
+    expect(creditsTurnedOnFor('claude-code', () => canBeHad, config)).toBe(expected);
   });
 });
 
