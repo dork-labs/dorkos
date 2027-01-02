@@ -194,10 +194,7 @@ function renderDialog({
 }
 
 const dialog = () => screen.getByRole('dialog');
-const radios = async () => {
-  await screen.findAllByRole('radio');
-  return screen.getAllByRole('radio');
-};
+const radios = () => screen.findAllByRole('radio');
 const user = () => userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
 
 describe('without an advisor', () => {
@@ -602,24 +599,27 @@ describe('DorkOS credits as one more place to continue (ADR 261001-000811)', () 
     const list = await radios();
     expect(list.map((radio) => radio.closest('label')?.textContent)).toEqual([
       'Acct 228% left · resets Wed',
-      'DorkOS creditspaid from your DorkOS account',
+      'DorkOS creditsNew Claude Code chat',
     ]);
     expect(screen.getByRole('radio', { name: /Acct 2/ })).toBeChecked();
   });
 
   it('posts the credits id when a person picks them', async () => {
     const { transport } = renderDialog({ answer: options([row(2, 72)], { credits: true }) });
-    await radios();
-    await user().click(screen.getByRole('radio', { name: /DorkOS credits/ }));
-    await user().click(screen.getByRole('button', { name: 'Continue on DorkOS credits' }));
+    await user().click(await screen.findByRole('radio', { name: /DorkOS credits/ }));
+    const name = 'Continue Claude Code with DorkOS credits';
+    await user().click(screen.getByRole('button', { name }));
     await waitFor(() =>
       expect(transport.continueSession).toHaveBeenCalledWith(SID, { account: 'dorkos-credits' })
     );
   });
 
-  it('lists no credits when the server does not offer them', async () => {
-    renderDialog({ answer: options([row(2, 72)]) });
-    await radios();
+  it.each([
+    ['claude-code', false],
+    ['doe', true],
+  ] as const)('hides unavailable or stale credits for %s', async (runtime, credits) => {
+    renderDialog({ runtime, answer: options([row(2, 72)], { credits }) });
+    expect(await radios()).toHaveLength(1);
     expect(screen.queryByRole('radio', { name: /DorkOS credits/ })).toBeNull();
   });
 });

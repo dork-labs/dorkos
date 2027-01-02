@@ -17,7 +17,13 @@ import {
   type SystemRequirements,
 } from '@dorkos/shared/agent-runtime';
 import type { CloudCreditsStatus } from '@dorkos/shared/cloud-schemas';
+import { runtimeLabel } from '../config/runtime-descriptors';
 import { selectRuntimeReadiness } from '../model/use-runtime-requirements';
+
+/** Name the runtime that keeps the work when only the paying account changes. */
+export function creditsContinuationLabel(runtime: string): string {
+  return `Continue ${runtimeLabel(runtime)} with DorkOS credits`;
+}
 
 /**
  * What a surface shows for one runtime:
