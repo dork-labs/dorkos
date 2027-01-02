@@ -119,7 +119,7 @@ export function createSpaceDouble(agent: DoubleAgent): SpaceDouble {
         stopAsked: () => false,
         anyStopAsked: () => false,
         stopMark: () => 0,
-        runOfQueueRow: () => ulid(),
+        runOfQueueRow: () => ({ id: ulid(), accountRef: null }),
         waiting: nothing,
         launchBegins: () => ({ kind: 'starting' }),
         backInLine: nothing,

@@ -96,6 +96,8 @@ const BASELINE: Record<string, number> = {
   // + a program's direct send with no key record gets it, which lowers and raises nothing.
   'server/services/runs/effects/handlers/start-turn.ts': 2,
   'server/services/runs/effects/move-waiting-run.ts': 1,
+  // A chat's picked account is kept for a person's own send and for a resume, no one else's (DOR-5849).
+  'server/services/runs/effects/start-payload.ts': 3,
   'server/services/runs/effects/start-turns.ts': 3,
   'server/services/runs/effects/todo-wake.ts': 2,
   'server/services/runs/effects/turn-notices.ts': 2, // a schedule's run, and a refused schedule's turn

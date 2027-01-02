@@ -400,9 +400,9 @@ function dispatcherFeed(
         if (run?.status === 'queued') {
           // A re-arm is what lifts a pause's hold (transition 3).
           if (run.waitReason === 'paused') store.move(run, 'queued', { waitReason: null });
-          return run.id;
+          return run;
         }
-        if (run && run.status === 'starting') return run.id;
+        if (run && run.status === 'starting') return run;
         // A row an earlier build accepted has no run; nobody recorded its caller.
         return store.create({
           chatKey,
@@ -410,7 +410,7 @@ function dispatcherFeed(
           openedBy: 'caller',
           origin: null,
           queueMessageId,
-        }).id;
+        });
       }),
 
     waiting: (runId, reason) =>

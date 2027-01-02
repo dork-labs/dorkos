@@ -50,7 +50,7 @@ import {
   waitForAccount,
   type RunSlots,
 } from './effects/handlers/start-turn.js';
-import { StartPayloadSchema } from './effects/start-payload.js';
+import { startToHandOver } from './effects/start-payload.js';
 import { followMovedChat } from './effects/handlers/follow-moved-chat.js';
 import type { StartTurns } from './effects/start-turns.js';
 import type { RunStore, TurnRun } from './run-store.js';
@@ -121,7 +121,9 @@ async function letGoNow(
   if (followed === 'refused') return { kind: 'refused', runId, reason: 'chat_moved' };
   if (followed !== 'stay') return letGoNow(deps, input, saved, { ...moved, followed: true });
   const run = deps.runs.get(runId)!;
-  const start = StartPayloadSchema.parse(deps.effects.openStartOf(runId)?.payload);
+  const read = startToHandOver(deps.runs, run, deps.effects.openStartOf(runId)?.payload);
+  if (!read.success) throw read.error;
+  const start = read.data;
   const command = start.chatBox?.packageCommand;
   const replacesDraft = command?.kind === 'selected' && command.restoredMessageId !== undefined;
   const waiting = (reason?: WaitReason): HandOverNowAnswer => {

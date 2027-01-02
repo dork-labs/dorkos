@@ -18,6 +18,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { readManifest } from '@dorkos/shared/manifest';
 import { executeSdkQuery, type MessageSenderOpts } from '../message-sender.js';
 import type { AgentSession } from '../../agent-types.js';
+import { onSessionAccountLaunched } from '../../accounts/account-usage-feed.js';
 import { configManager } from '../../../../core/config-manager.js';
 import { query, type Options } from '@anthropic-ai/claude-agent-sdk';
 import {
@@ -250,6 +251,18 @@ describe('the launch ladder at the spawn seam (spec billing-account-ladder)', ()
 
     const options = await runTurn(makeSession({ hasStarted: true, accountRoot: SETTLED }));
     expect(pinnedAccount(options)).toBe(SETTLED);
+  });
+
+  it.each([
+    ['a first turn on a picked account', { accountRoot: undefined }, 'acme-corp', HINT_ROOT],
+    ['a later turn', { hasStarted: true, accountRoot: SETTLED }, undefined, SETTLED],
+  ])('shows the account the process really ran on: %s (DOR-5849)', async (_name, on, hint, ran) => {
+    const shown: string[] = [];
+    const stop = onSessionAccountLaunched((_id, root) => shown.push(root));
+    const options = await runTurn(makeSession(on), hint);
+    stop();
+    expect(pinnedAccount(options)).toBe(ran);
+    expect(new Set(shown)).toEqual(new Set([ran]));
   });
 
   it('writes the resolved account back onto nothing — disk stays the truth', async () => {

@@ -65,7 +65,7 @@ import type { RunStore, TurnRun } from '../../run-store.js';
 import { CALLER_REVOKED } from '../../run-types.js';
 import type { SpaceTurnPort } from '../../turn-port.js';
 import type { TurnEffect } from '../effect-store.js';
-import { StartPayloadSchema, type StartPayload } from '../start-payload.js';
+import { startToHandOver, type StartPayload } from '../start-payload.js';
 import type { RoomHold } from '../../room-hold.js';
 import { handOverBuilt } from './start-built.js';
 import { handTo } from './start-handover.js';
@@ -169,7 +169,7 @@ async function handOver(
   }
   // Its source's reader registers during boot; until then, try again later.
   if (!deps.port.canReadWords(run)) throw new Error(`No reader for ${run.sourceRef} yet`);
-  const start = StartPayloadSchema.safeParse(effect.payload);
+  const start = startToHandOver(deps.runs, run, effect.payload);
   if (start.success && deps.port.builds(run)) {
     return handOverBuilt(deps, run, effect, ctx, start.data);
   }

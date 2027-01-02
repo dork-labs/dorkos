@@ -55,6 +55,7 @@ import {
   prepareInstalledCommandSend,
 } from '../lib/installed-command-send';
 import { sequenceEnqueue } from '../lib/enqueue-sequencer';
+import { settleRetryAccount, takeRetryAccount } from './messaging/retry-account';
 import { usePrepareSessionSend } from './messaging/use-prepare-session-send';
 import type { SessionStoreActions } from './use-session-store-actions';
 import type { NativeCommandResult } from './native-commands';
@@ -424,10 +425,10 @@ export function useSessionSubmit({
               ?.permissionMode ??
             startModeRef.current ??
             'default',
-          // Placeholder until the server's session_upserted event replaces this
-          // row: the launch selection when one exists, otherwise the server
-          // default runtime, so the row's runtime mark is right from first paint.
+          // Placeholders until session_upserted replaces this row: the launch
+          // picks, so its runtime and account (DOR-5849) are right at once.
           runtime: launchRuntimeRef.current ?? defaultRuntimeRef.current ?? 'claude-code',
+          accountId: launchAccountRef.current ?? undefined,
         });
       }
 
@@ -480,21 +481,16 @@ export function useSessionSubmit({
         if (startsSession && agentPath) {
           postOptions.agentPath = agentPath;
         }
-        // First-turn billing hint, gated on the SAME signal for the same reason:
-        // the account is fixed to the one that created the session (ADR
-        // 260801-204127), so only the creating send can name it. No pick → omit
+        // First-turn billing hint, gated on the SAME signal: the account is fixed
+        // to the one that created the session (ADR 260801-204127). No pick → omit
         // entirely, leaving the server's ladder (agent, then default) in charge.
         if (startsSession && launchAccountRef.current) {
           postOptions.account = launchAccountRef.current;
         }
-        // A one-shot account for this send only: "Use your own sign-in" on a
-        // turn refused because DorkOS credits were unreachable. Consumed here,
-        // so it never rides a second message.
-        const retryAccount = useAppStore.getState().retryAccount;
-        if (retryAccount?.sessionId === targetSessionId) {
-          postOptions.account = retryAccount.id;
-          useAppStore.getState().setRetryAccount(null);
-        }
+        // A one-shot account for this send: "Use your own sign-in" on a turn
+        // refused for want of DorkOS credits.
+        const retryAccount = takeRetryAccount(targetSessionId);
+        if (retryAccount) postOptions.account = retryAccount.id;
 
         // Background a surface attached to this turn (Ask DorkBot, BC-48). Asked
         // on every send and answered at most once per conversation — the latch is
@@ -512,6 +508,7 @@ export function useSessionSubmit({
         );
         selected?.accepted(ready.clearInput);
         unacceptedCreates.delete(targetSessionId);
+        settleRetryAccount(queryClient, cwd, retryAccount);
         if (routeContext) {
           const confirmed = { ...routeContext, draft: false };
           setSessionRouteContext(targetSessionId, confirmed);

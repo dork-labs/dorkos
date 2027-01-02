@@ -13,12 +13,14 @@
 import { z } from 'zod';
 import { and, eq, turnEffects, type Db } from '@dorkos/db';
 import {
+  personTyped,
   RoomTurnSchema,
   StartTurnInputSchema,
   type StartTurnInput,
 } from '@dorkos/shared/turn-port';
 import { TurnCommandIntentSchema } from '@dorkos/shared/turn-command-intent';
 import { RoomHoldSchema } from '../room-hold.js';
+import type { RunStore, TurnRun } from '../run-store.js';
 
 const fields = StartTurnInputSchema.shape;
 
@@ -89,6 +91,78 @@ export function startPayloadOf(start: StartTurnInput): StartPayload {
   if (!room) return payload;
   const { context: _context, ...saved } = room;
   return { ...payload, room: saved };
+}
+
+/** What the kept account reads of a run. */
+type PickRun = Pick<TurnRun, 'sessionId' | 'chatSeq' | 'accountRef' | 'origin'>;
+
+/**
+ * A run's saved start as its hand-over reads it. Only a chat's first send names
+ * the account a person picked, so a later send of theirs that names none
+ * carries the chat's last pick until a turn of the chat has finished
+ * (DOR-5849). From then on the chat's own transcript says which account it is on.
+ *
+ * Nobody else's start carries it: an agent may not choose every account a
+ * person may, DorkOS credits above all. "A person" is the owner while sign-up
+ * allows one account; if it ever allows more, credits need an owner check here.
+ *
+ * @param runs - The run record.
+ * @param run - The run being handed over.
+ * @param payload - Its saved `start_turn` payload.
+ */
+export function startToHandOver(
+  runs: Pick<RunStore, 'listForChat'>,
+  run: PickRun,
+  payload: unknown
+): ReturnType<typeof StartPayloadSchema.safeParse> {
+  const start = StartPayloadSchema.safeParse(payload);
+  if (!start.success || start.data.accountHint !== undefined || run.accountRef !== null)
+    return start;
+  const accountHint = pickedAccountOf(runs, run);
+  return accountHint === undefined
+    ? start
+    : { success: true, data: { ...start.data, accountHint } };
+}
+
+/** The account a person last picked for a chat no turn has finished in, when this run may use it. */
+function pickedAccountOf(runs: Pick<RunStore, 'listForChat'>, run: PickRun): string | undefined {
+  if (run.origin === null) return undefined;
+  const resumes = run.origin.kind === 'account-resume';
+  if (!resumes && !personTyped(run.origin)) return undefined;
+  const earlier = runs.listForChat(run.sessionId).filter((other) => other.chatSeq < run.chatSeq);
+  // A resume goes on from the turn just before it, whoever sent that one.
+  return lastPickIn(earlier, resumes ? earlier.slice(-1) : earlier);
+}
+
+/** The last pick in `from`, unless a turn of `turns` has finished. */
+function lastPickIn(turns: readonly TurnRun[], from = turns): string | undefined {
+  if (turns.some((turn) => turn.ending === 'completed')) return undefined;
+  const pick = from.filter(carriesPick).at(-1)?.accountRef;
+  // A `doe:` account is a profile its runtime already keeps for the chat.
+  return pick && !pick.startsWith('doe:') ? pick : undefined;
+}
+
+/**
+ * The account a person's next send in a chat goes on when it names none, so a
+ * sign-in started there is for that same account (DOR-5849). `undefined` once a
+ * turn has finished: the chat's own transcript answers from then on.
+ *
+ * @param runs - The run record.
+ * @param chatId - The chat.
+ */
+export function keptPickOf(
+  runs: Pick<RunStore, 'listForChat'>,
+  chatId: string
+): string | undefined {
+  return lastPickIn(runs.listForChat(chatId));
+}
+
+/** Whether a run's account may stand as the chat's pick: a person sent it, or the chat was moved or resumed there. */
+function carriesPick({ accountRef, origin }: PickRun): boolean {
+  if (accountRef === null || origin === null) return false;
+  return (
+    personTyped(origin) || origin.kind === 'account-handoff' || origin.kind === 'account-resume'
+  );
 }
 
 /**

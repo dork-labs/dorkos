@@ -25,6 +25,7 @@ import { queueKeyOf } from '../resolution/session-key-registry.js';
 import { peekProjector, type TurnBoundaryKind } from '../session-state-projector.js';
 import {
   turnFacts,
+  type AdoptedRun,
   type DispatcherRunFeed,
   type LaunchVerdict,
   type ObservedTurnEnd,
@@ -191,7 +192,7 @@ export function handBackRun(plan: Pick<DispatchPlan, 'runId'>): void {
  * @param sessionId - The chat, by any id it answers to.
  * @param queueMessageId - The row.
  */
-export function adoptRun(sessionId: string, queueMessageId: string): string | undefined {
+export function adoptRun(sessionId: string, queueMessageId: string): AdoptedRun | undefined {
   return toRuns(
     'adopt',
     (feed) => feed.runOfQueueRow({ chatKey: queueKeyOf(sessionId), queueMessageId }),

@@ -71,6 +71,8 @@ import { getGitStatus } from '../services/core/git-status.js';
 import { keepAwakeService } from '../services/core/keep-awake/index.js';
 import { runtimeRegistry } from '../services/core/runtime-registry.js';
 import { memoryProviderStatus } from '../services/memory/registry.js';
+import { keptPickOf } from '../services/runs/effects/start-payload.js';
+import { getRunRecord } from '../services/runs/index.js';
 import { autoModeStopStats } from '../services/telemetry/auto-mode-stops.js';
 import {
   continueWithoutCheck,
@@ -161,7 +163,9 @@ async function claudeLoginRoot(pin: {
   const rows = signinAccounts();
   let root: string | undefined;
   if (pin.sessionId) {
-    const bound = await resolveAccountRootForSession(pin.sessionId);
+    const runs = getRunRecord()?.store;
+    const picked = runs && keptPickOf(runs, pin.sessionId);
+    const bound = await resolveAccountRootForSession(pin.sessionId, picked);
     root = bound && rows.find((row) => row.path === bound)?.path;
   } else {
     root = rows.find((row) => row.accountId === pin.accountId)?.path;

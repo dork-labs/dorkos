@@ -11,6 +11,7 @@
  *
  * @module services/runtimes/connect/resolve-session-account
  */
+import { CREDITS_ACCOUNT_ID } from '@dorkos/shared/account-usage';
 import { logger } from '../../../lib/logger.js';
 import { DEFAULT_CWD } from '../../../lib/resolve-root.js';
 import { runtimeRegistry } from '../../core/runtime-registry.js';
@@ -26,6 +27,12 @@ import { runtimeFacts } from '../agent-facts.js';
 interface AccountAwareRuntime {
   /** The absolute config directory this session runs and bills on. */
   accountRootForSession(sessionId: string, projectDir: string): Promise<string | null>;
+  /** The same answer for a session a person picked an account for. */
+  checkLaunchAccount?(
+    sessionId: string,
+    projectDir: string,
+    hintId: string
+  ): Promise<{ ok: true; root: string } | { ok: false }>;
 }
 
 /** Whether this runtime can name a session's account. */
@@ -45,8 +52,14 @@ function isAccountAware(runtime: unknown): runtime is AccountAwareRuntime {
  * An unresolved target is refused by the login route; it never picks another account.
  *
  * @param sessionId - The session whose account is wanted.
+ * @param pickedId - The account a person picked for it, while no turn has
+ *   finished there: its next send goes on that one (DOR-5849). DorkOS credits
+ *   have no sign-in of their own, so they are passed over.
  */
-export async function resolveAccountRootForSession(sessionId: string): Promise<string | undefined> {
+export async function resolveAccountRootForSession(
+  sessionId: string,
+  pickedId?: string
+): Promise<string | undefined> {
   try {
     const runtime = await runtimeRegistry.resolveForSession(sessionId);
     if (!isAccountAware(runtime)) return undefined;
@@ -55,6 +68,10 @@ export async function resolveAccountRootForSession(sessionId: string): Promise<s
       (await runtimeRegistry.getSessionAgentPath(sessionId)) ??
       runtimeFacts().folderOfChat(sessionId) ??
       DEFAULT_CWD;
+    if (pickedId && pickedId !== CREDITS_ACCOUNT_ID && runtime.checkLaunchAccount) {
+      const launch = await runtime.checkLaunchAccount(sessionId, projectDir, pickedId);
+      return launch.ok ? launch.root : undefined;
+    }
     // `null`: no account may work in the session's project, so there is no
     // account of its own to sign into.
     return (await runtime.accountRootForSession(sessionId, projectDir)) ?? undefined;

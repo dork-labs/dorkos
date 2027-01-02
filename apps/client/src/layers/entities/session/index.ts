@@ -3,7 +3,7 @@
  *
  * @module entities/session
  */
-export { useSessions, insertOptimisticSession } from './model/query/use-sessions';
+export { useSessions, insertOptimisticSession, showRetryAccount } from './model/query/use-sessions';
 export { useAgentSessions } from './model/query/use-agent-sessions';
 export { switchAgentCwd } from './lib/switch-agent-cwd';
 export {

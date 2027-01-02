@@ -126,6 +126,8 @@ import { wireRuntimeSettingsDoors } from '../runtime-settings-reader.js';
 import { runtimeReadsDomain } from '../../services/core/runtime-doors/runtime-read-capabilities.js';
 import { composeRegistry } from '../../services/core/capabilities/index.js';
 import { noopLogger } from '@dorkos/shared/logger';
+import { createTestDb } from '@dorkos/test-utils/db';
+import { installRunRecord, uninstallRunRecord } from '../../services/runs/index.js';
 import { logger } from '../../lib/logger.js';
 import {
   storeRuntimeCredential,
@@ -537,6 +539,12 @@ describe('runtime connect endpoints', () => {
   });
 
   describe('POST /api/runtimes/:type/login', () => {
+    /** The owner at this computer starts a Claude sign-in for `target`. */
+    const signIn = (target: object) =>
+      request(server)
+        .post('/api/runtimes/claude-code/login')
+        .set('Cookie', PERSON_SESSION)
+        .send(target);
     it('keeps Codex login unchanged', async () => {
       vi.mocked(delegateRuntimeLogin).mockResolvedValue({ ok: true });
       expect((await request(server).post('/api/runtimes/codex/login')).status).toBe(200);
@@ -544,10 +552,7 @@ describe('runtime connect endpoints', () => {
     });
     it('resolves an account ID to its own registered folder', async () => {
       vi.mocked(delegateRuntimeLogin).mockResolvedValue({ ok: true });
-      const res = await request(server)
-        .post('/api/runtimes/claude-code/login')
-        .set('Cookie', PERSON_SESSION)
-        .send({ accountId: 'two' });
+      const res = await signIn({ accountId: 'two' });
       expect(res.status).toBe(200);
       expect(delegateRuntimeLogin).toHaveBeenCalledWith('claude-code', {
         accountRoot: '/Users/x/.claude2',
@@ -556,34 +561,35 @@ describe('runtime connect endpoints', () => {
     it.each([{}, { accountId: 'unknown' }, { accountRoot: '/etc/passwd' }, { accountId: 42 }])(
       'refuses an absent, unknown or path target: %j',
       async (body) => {
-        const res = await request(server)
-          .post('/api/runtimes/claude-code/login')
-          .set('Cookie', PERSON_SESSION)
-          .send(body);
+        const res = await signIn(body);
         expect(res.status).toBe(400);
         expect(delegateRuntimeLogin).not.toHaveBeenCalled();
       }
     );
     it('does not fall back when a session is unresolved', async () => {
       vi.mocked(resolveAccountRootForSession).mockResolvedValue(undefined);
-      const res = await request(server)
-        .post('/api/runtimes/claude-code/login')
-        .set('Cookie', PERSON_SESSION)
-        .send({ sessionId: 'unknown', accountId: 'two' });
+      const res = await signIn({ sessionId: 'unknown', accountId: 'two' });
       expect(res.status).toBe(400);
       expect(delegateRuntimeLogin).not.toHaveBeenCalled();
     });
     it('resolves a session from server records', async () => {
       vi.mocked(delegateRuntimeLogin).mockResolvedValue({ ok: true });
       vi.mocked(resolveAccountRootForSession).mockResolvedValue('/Users/x/.claude2');
-      const res = await request(server)
-        .post('/api/runtimes/claude-code/login')
-        .set('Cookie', PERSON_SESSION)
-        .send({ sessionId: 'known' });
+      const res = await signIn({ sessionId: 'known' });
       expect(res.status).toBe(200);
       expect(delegateRuntimeLogin).toHaveBeenCalledWith('claude-code', {
         accountRoot: '/Users/x/.claude2',
       });
+    });
+    it('is for the account picked for a chat whose first turn failed (DOR-5849)', async () => {
+      const runs = installRunRecord(createTestDb(), { epoch: '01BOOTEPOCHSIGNIN000000000' });
+      const origin = { kind: 'interactive' } as const;
+      const run = runs.create({ chatKey: 'new', status: 'running', openedBy: 'caller', origin });
+      runs.annotate(run.id, { accountRef: 'two' });
+      runs.move(run, 'ended', { ending: 'failed', endedAt: runs.stamp() });
+      await signIn({ sessionId: 'new' });
+      uninstallRunRecord();
+      expect(resolveAccountRootForSession).toHaveBeenCalledWith('new', 'two');
     });
     it('refuses an agent even with an owner cookie', async () => {
       const res = await request(server)
@@ -640,10 +646,7 @@ describe('runtime connect endpoints', () => {
         identity: { state: 'blocked' },
         error: 'This sign-in is in an organization you ruled out.',
       });
-      const res = await request(server)
-        .post('/api/runtimes/claude-code/login')
-        .set('Cookie', PERSON_SESSION)
-        .send({ accountId: 'two' });
+      const res = await signIn({ accountId: 'two' });
       expect(res.body).toMatchObject({ ok: false, identity: { state: 'blocked' } });
     });
   });

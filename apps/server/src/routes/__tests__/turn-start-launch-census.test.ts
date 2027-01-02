@@ -52,6 +52,8 @@ const EXCEPTIONS: Record<string, string> = {
   'session-command-intent-handler.ts#commandIntentControl':
     'hands the port to `commandIntent`, with the launch its capability read',
   'session-command-intent-handover.ts#beganWithin': 'watches a run already started; starts nothing',
+  'runtime-settings-reader.ts#claudeLoginRoot':
+    'reads which account a chat’s sign-in is for; starts nothing',
   'session-interrupt.ts#interruptSessionChat': 'a stop; starts nothing',
   'session-read-control.ts#openingOrMissing': 'reads a run; starts nothing',
   'services/extensions/http-capabilities/extension-start-work-capability.ts#startWorkCapability.invoke':
