@@ -5,6 +5,46 @@ description: All notable changes to DorkOS, following Keep a Changelog format an
 
 All notable changes to DorkOS are documented here. This project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.170.0] - 2027-01-02
+
+### Added
+
+- Settings → Permissions now lists your connected apps. Set Read, Add and change, Send or share, and Delete to Block, Ask or Allow, all at once or one by one, for every app or one account, and for everyone or one agent
+- You can turn off the 60-second wait before high-risk app actions you set to Allow
+
+### Changed
+
+- When several tools wait for your answer, the chat shows one card. The conversation keeps more room, and Stop stays in view. Choose One by one to go through them.
+- When a restart stops a chat's background work and DorkOS can't start the chat again, you get a card that says so.
+- Read saved notes as plain words when an agent's memory is tidied, and keep each `@` as it was written
+
+### Fixed
+
+- Find a repo's git folders the way git does
+- You can press Undo on a note while Settings or another dialog is open
+- If you open another chat while switching accounts or runtimes, you stay there (DOR-1692)
+- Cancel stays unavailable while a new chat is starting on another runtime (DOR-1692)
+- Warn when Doe shows a saved model list because DorkOS credits couldn’t refresh it (DOR-1692)
+- Report failed OpenCode turns in smoke checks, even when the listing is unknown (DOR-4500)
+- Stop an eval when its server exits or misses the startup deadline, even if a health check hangs (DOR-4500)
+- Check the selected account and spending approval before preparing each paid eval (DOR-4500)
+- Clear Codex helpers from the running list when you stop them (DOR-2519)
+- Pick a Linear check back up on the next call when the agent's turn ends before it runs
+- Say plainly when an installed OpenCode command can't run from the device that sent it
+- Stop an agent without Read access from holding up DorkOS's check of your Linear account when it only reads an issue
+- Say on the Linear account's page when the check needs an agent with Read access, or is waiting for an agent to use Linear
+- Treat a code lookup like any other file read when deciding whether to ask you
+- Clear "sign-in stopped working" warnings as soon as you save an API key that works, and say what your Claude chats use now
+- Stop agents from putting text in the wrong place in a Google Docs table that already has text
+- Keep a chat's own settings when it moves to a new chat
+- Keep a file that failed to upload inside the message box on a phone, with the reason readable
+- Make Send, Stop, Clear, queued messages and attachments easier to tap on a phone
+- Treat the words after a command as plain text when they come from someone with limited access
+- When you run out of usage, you can see that continuing with DorkOS credits keeps you in Claude Code (DOR-1692)
+- Let you choose a model when DorkOS credits cover models but suggest none. Previously, the chat incorrectly said none were covered. (DOR-1692)
+- Show readable Claude names in the chat and Settings model menus when DorkOS credits list a model by its ID. The menus keep dates and variants visible. (DOR-1692)
+- Docker evals now report a cleanup failure if the connection drops before Docker confirms that the container stopped or was removed.
+
 ## [0.169.2] - 2027-01-01
 
 ### Changed
@@ -555,17 +595,4 @@ All notable changes to DorkOS are documented here. This project follows [Semanti
 - `dorkos harness sync --fix --write-gitignore` no longer adds lines to your `.gitignore` for files git already ignores through `.git/info/exclude` or your personal ignore file.
 - The buttons on a card that asks for your OK no longer move when a name or other detail loads late.
 
-## [0.162.1] - 2026-12-25
-
-### Changed
-
-- Turning a chat connection back on, and "Don't use credits in this project" on a refused credits turn, now go through the same door as DorkOS's other actions. Turning a connection on still waits for "Confirm it's you", and both still refuse agents.
-
-### Fixed
-
-- Some older rooms list DorkOS itself as a member. Agents posting there after reading outside words no longer ask you each time, when everyone else in the room is you or an agent you made.
-- A request card no longer offers Always allow for something that can't be set to Allowed, like a room post after outside words. Before, the button failed with "DorkOS couldn't save that".
-- More hardening for Codex at Full access on Linux.
-- On Linux, when Codex can't start at Full access, the chat now says why and what to pick instead, and the audit log names the access level the start was refused at.
-
-Older releases (v0.1.0 – v0.162.0) live in the [Changelog archive](/docs/changelog-archive).
+Older releases (v0.1.0 – v0.162.1) live in the [Changelog archive](/docs/changelog-archive).
