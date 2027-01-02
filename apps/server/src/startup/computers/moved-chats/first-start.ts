@@ -11,7 +11,15 @@ import type { TaskRun } from '@dorkos/shared/types';
 import type { TurnStartRequest } from '@dorkos/shared/turn-port';
 import { chatBirthSources } from '@dorkos/shared/turn-start-hooks';
 import { logger } from '../../../lib/logger.js';
-import { assertBindingSource } from '../../../services/core/runtime-seam/bind-session-write.js';
+import {
+  isPersonChatWriteRefusal,
+  readDraftSource,
+  type PersonChatBinding,
+} from '../../../services/core/runtime-seam/person-draft-settings.js';
+import {
+  assertBindingSource,
+  bindForwardedPersonChat,
+} from '../../../services/core/runtime-seam/bind-session-write.js';
 import {
   withSessionBirthWrite,
   type RoomSeatBirthWriteContext,
@@ -65,11 +73,12 @@ export function firstStarts(db: Db, sources: FirstStartSources): FirstStarts {
     saveFirstStart({ request, runtime, agent }) {
       const { sessionId, origin } = request;
       const chat = eq(sessionMetadata.sessionId, sessionId);
-      const saved = db
+      const existing = db
         .select({ agentPath: sessionMetadata.agentPath })
         .from(sessionMetadata)
         .where(chat)
-        .get()?.agentPath;
+        .get();
+      const saved = existing?.agentPath;
       // The same agent may be saved under a worktree of its folder.
       if (saved && saved !== agent.path && resolveAgentIdForPath(saved) !== agent.agentId) {
         logger.warn('[SpaceComputers] a first turn did not start: its chat has another agent', {
@@ -119,7 +128,26 @@ export function firstStarts(db: Db, sources: FirstStartSources): FirstStarts {
       };
       const reserved = eq(sessionBirthAllocations.sessionId, sessionId);
       const row = db.select().from(sessionBirthAllocations).where(reserved).get();
-      const claimed = roomSeatOf(request.chatBox?.personSource);
+      const person = request.chatBox?.personSource;
+      const claimed = roomSeatOf(person);
+      if (
+        (person && !claimed) ||
+        row?.sourceKind === 'person-agent' ||
+        row?.sourceKind === 'person-location' ||
+        (existing && readDraftSource(db, sessionId))
+      ) {
+        // A missing claim must not turn a reserved chat into a legacy start.
+        if (!agentPath || sources.agents()?.getProjectPath(agent.agentId) !== agentPath)
+          return false;
+        const source = firstPersonSource(request, agent.agentId);
+        if (!source) return false;
+        try {
+          return bindForwardedPersonChat(db, sessionId, runtime, agentPath, source);
+        } catch (error) {
+          if (isPersonChatWriteRefusal(error)) return false;
+          throw error;
+        }
+      }
       if (row?.internalSource?.kind === 'room-seat' || claimed) {
         // The admitted request, the live seat and its reservation must still agree.
         // Only a fresh insert gets a marker. A settings-first claim keeps its own.
@@ -140,6 +168,33 @@ export function firstStarts(db: Db, sources: FirstStartSources): FirstStarts {
       return true;
     },
   };
+}
+
+/** Match the home’s admitted source before the start takes the destination’s working folder. */
+function firstPersonSource(
+  request: TurnStartRequest,
+  agentId: string
+): PersonChatBinding | undefined {
+  if (
+    request.room ||
+    request.agentId !== agentId ||
+    request.origin.kind !== 'interactive' ||
+    request.launcher?.kind !== 'person'
+  )
+    return;
+  const source = chatBoxLaunchOf(request)?.launch.chatBirthSource;
+  if (!source) return;
+  if ('birth' in source) {
+    const { birth } = source;
+    if (birth.kind === 'person-agent')
+      return birth.registeredAgentId === agentId ? source : undefined;
+    if (birth.cwd === request.cwd && birth.sourceCreatedAt !== undefined) return source;
+  } else if ('draft' in source) {
+    const { draft } = source;
+    if (draft.sourceKind === 'person-agent')
+      return draft.registeredAgentId === agentId ? source : undefined;
+    if (draft.sourcePath === request.cwd) return source;
+  }
 }
 
 /** Use the same source as local dispatch. A chat id alone cannot identify a fresh room turn. */

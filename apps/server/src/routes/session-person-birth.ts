@@ -4,12 +4,8 @@ import type { Problem } from '@dorkos/shared/problem';
 import type { RequestFacts } from '../http/request-facts.js';
 import { BoundaryError, validateBoundaryOrDorkHome } from '../lib/boundary.js';
 import { readOwnerAccount } from '../services/core/auth/index.js';
-import { PreparedSettingsWriteError } from '../services/core/runtime-seam/prepared-settings-write.js';
 import type { PersonChatBinding } from '../services/core/runtime-seam/person-draft-settings.js';
-import {
-  SessionBirthWriteError,
-  type RoomSeatBirthWriteContext,
-} from '../services/core/runtime-seam/session-birth-write.js';
+import type { RoomSeatBirthWriteContext } from '../services/core/runtime-seam/session-birth-write.js';
 import {
   personChatOwnerKey,
   type SessionLocationStore,
@@ -56,14 +52,7 @@ export const personChatMissing = {
   body: problemBody('session_not_found', { detail: 'No chat with that id.' }),
 };
 
-/** A source or draft rejected before its settings or runtime could be stored. */
-export function isPersonChatWriteRefusal(error: unknown): boolean {
-  return (
-    error instanceof PreparedSettingsWriteError ||
-    (error instanceof SessionBirthWriteError &&
-      ['context', 'source', 'metadata'].includes(error.reason))
-  );
-}
+export { isPersonChatWriteRefusal } from '../services/core/runtime-seam/person-draft-settings.js';
 
 type PersonChatRefusal = { status: number; body: Problem };
 

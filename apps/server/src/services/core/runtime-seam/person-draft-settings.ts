@@ -17,7 +17,7 @@ import {
   type DraftSourceRow,
 } from '@dorkos/shared/turn-start-hooks';
 import { PreparedSettingsWriteError } from './prepared-settings-write.js';
-import type { SessionBirthWriteContext } from './session-birth-write.js';
+import { SessionBirthWriteError, type SessionBirthWriteContext } from './session-birth-write.js';
 import { isPrimaryMetadataId, type pickSettings } from './session-metadata-columns.js';
 
 /** Exact stored source approved by the person before the write. */
@@ -30,6 +30,15 @@ export type PersonDraftWitness = DraftSourceRow &
 export type PersonChatBinding =
   | { birth: Extract<SessionBirthWriteContext, { kind: 'person-location' | 'person-agent' }> }
   | { draft: PersonDraftWitness };
+
+/** A source or draft rejected before its settings or runtime could be stored. */
+export function isPersonChatWriteRefusal(error: unknown): boolean {
+  return (
+    error instanceof PreparedSettingsWriteError ||
+    (error instanceof SessionBirthWriteError &&
+      ['context', 'source', 'metadata'].includes(error.reason))
+  );
+}
 
 /** Read a protected draft by the exact id before accepting a write. */
 export function readDraftSource(db: Db | DbTransaction, id: string) {
