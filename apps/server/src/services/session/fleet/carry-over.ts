@@ -53,7 +53,7 @@ import {
   writePlan,
 } from './limit-plans.js';
 import type { StoredSessionLimit } from './session-limit-store.js';
-import { carriedSettings } from './carry-over-power.js';
+import { capsFullAutonomy, carriedSettings } from './carry-over-power.js';
 import { episodeKey } from './continue-in-flight.js';
 
 /** The first message of a carried-over session when the advisor gives none (spec D9, quoted). */
@@ -367,13 +367,17 @@ async function launchCarriedSession(
 ): Promise<string> {
   const { source, targetAccountId, by, launch } = request;
   const { cwd } = launched;
-  const settings = (await runtimeRegistry.getSessionSettings(source.sessionId)) ?? {};
+  // Before the row: the old chat's records are read after the words they are for, and its settings
+  // after the summary's wait, so a level picked meanwhile goes along.
+  const { seedContext, prompt } = await seedFor(source, cwd, targetAccountId);
   const sourceRuntime = await runtimeRegistry
     .getSessionRuntimeType(source.sessionId)
     .catch(() => SOURCE_RUNTIME);
+  const settings = (await runtimeRegistry.getSessionSettings(source.sessionId)) ?? {};
   const targetRuntime = request.targetRuntime ?? sourceRuntime;
   const capabilities = runtimeRegistry.getAllCapabilities();
   const crossRuntime = targetRuntime !== sourceRuntime;
+  const sourceModes = capabilities[sourceRuntime]?.permissionModes;
   // Before the send: the row is the new session's power, and the
   // `account-handoff` origin claims it without adding the operator's stop.
   // Across runtimes the target picks its own model and effort defaults (the
@@ -383,7 +387,7 @@ async function launchCarriedSession(
     ...(crossRuntime
       ? {
           crossRuntime: {
-            source: capabilities[sourceRuntime]?.permissionModes,
+            source: sourceModes,
             target: capabilities[targetRuntime]?.permissionModes,
           },
         }
@@ -398,8 +402,6 @@ async function launchCarriedSession(
       'That runtime has no permission level as safe as this chat’s.'
     );
   }
-  // Before the row: the old chat's records are read after the words they are for.
-  const { seedContext, prompt } = await seedFor(source, cwd, targetAccountId);
   // An extension chain keeps its starter, reason and folded prompt across the move
   // (flow-multiproject §7.7). The successor counts as running, never as extra work
   // against the extension's hourly limit. Save its starter with the fresh row.
@@ -415,6 +417,7 @@ async function launchCarriedSession(
         plan: source.planJson,
         claimedBy: source.claimedBy,
       },
+      fullCapped: crossRuntime && capsFullAutonomy(settings.permissionMode, sourceModes),
       records() {
         try {
           return spaceTurns().movedChatRecord(source.sessionId);

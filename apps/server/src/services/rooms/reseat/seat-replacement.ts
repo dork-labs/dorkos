@@ -81,12 +81,17 @@ export async function replaceRoomSeat(
       ),
     };
   }
-  const settings = old === null ? null : await deps.settingsOf(old);
+  // The summary's wait comes before the old chat's settings are read, so a level picked meanwhile
+  // goes along.
+  const summary = recovery ? undefined : await hooks.seedFor();
+  let settings = old === null ? null : await deps.settingsOf(old);
   // A stored mode is the person-set level and wins; with none, the seat ran
   // at its agent's effective level, so that is what it keeps.
-  const ranAt = settings?.permissionMode
-    ? undefined
-    : await deps.effectiveModeOf(seat, plan.runtime);
+  let ranAt: string | undefined;
+  if (!settings?.permissionMode) {
+    ranAt = await deps.effectiveModeOf(seat, plan.runtime);
+    if (old !== null) settings = await deps.settingsOf(old);
+  }
   if (recovery && !recovery.currentAllowed()) throw new Error('Recovery admission changed.');
   const replacementSettings = deps.reseatSettings(
     settings,
@@ -109,10 +114,10 @@ export async function replaceRoomSeat(
     seedContext =
       'Your earlier room chat stopped on a server error. This is new work, not a retry.';
   } else {
-    // Power and marks come before publication; the marks once the summary they are for is written,
-    // with nothing awaited between them and the move.
-    await deps.saveSettings(newSessionId, replacementSettings);
-    seedContext = await hooks.seedFor();
+    // Power and marks come before publication, with nothing slow between the settings' read and the
+    // move; the marks once the summary they are for is written, with nothing awaited in between.
+    await deps.saveSettings(newSessionId, replacementSettings, old);
+    seedContext = summary;
     const summarised = plan.trigger === 'person' && seedContext !== undefined;
     if (old !== null) (summarised ? carrySummaryMarks : carrySessionMarks)(old, newSessionId);
     const within = old !== null && summarised ? recordsOf(seat, old, newSessionId) : undefined;
