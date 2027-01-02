@@ -48,11 +48,15 @@ function typed(accountHint?: string): StartTurnInput {
   } as StartTurnInput;
 }
 
-/** An earlier turn of the chat, on `meadow`, that ended this way. */
-function earlier(ending: RunEnding, origin: StartTurnInput['origin'] = { kind: 'interactive' }) {
+/** An earlier turn of the chat, on `accountRef`, that ended this way. */
+function earlier(
+  ending: RunEnding,
+  origin: StartTurnInput['origin'] = { kind: 'interactive' },
+  accountRef = 'meadow'
+) {
   const { store } = getRunRecord()!;
   const run = store.create({ chatKey: CHAT, status: 'running', openedBy: 'caller', origin });
-  store.annotate(run.id, { accountRef: 'meadow' });
+  store.annotate(run.id, { accountRef });
   store.move(run, 'ended', { ending, endedAt: store.stamp() });
 }
 
@@ -117,9 +121,57 @@ describe('a send that names no account', () => {
     expect(wentOn()).toBeUndefined();
   });
 
-  it('does not keep an account the account rule chose: nobody picked it', async () => {
-    earlier('failed', { kind: 'heartbeat' } as StartTurnInput['origin']);
+  it.each([{ kind: 'heartbeat' }, { kind: 'agent-launch' }] as StartTurnInput['origin'][])(
+    'does not keep the account of a turn no person started ($kind)',
+    async (origin) => {
+      earlier('failed', origin);
+      await getRunRecord()!.handOver(typed());
+      expect(handed).toHaveLength(1);
+      expect(wentOn()).toBeUndefined();
+    }
+  );
+
+  it.each(['meadow', 'dorkos-credits'])(
+    'does not put an agent’s send on the person’s pick (%s)',
+    async (picked) => {
+      earlier('failed', { kind: 'interactive' }, picked);
+      await getRunRecord()!.handOver({ ...typed(), origin: { kind: 'agent-launch' } });
+      expect(handed).toHaveLength(1);
+      expect(wentOn()).toBeUndefined();
+    }
+  );
+
+  it('names no DorkOS profile again: that runtime keeps its own', async () => {
+    earlier('stopped', { kind: 'interactive' }, 'doe:work');
     await getRunRecord()!.handOver(typed());
+    expect(handed).toHaveLength(1);
+    expect(wentOn()).toBeUndefined();
+  });
+
+  it('does not take the account of a message sent after it', async () => {
+    const first = turnPort()!.start(typed());
+    turnPort()!.start(typed('orchard'));
+    const { store } = getRunRecord()!;
+    store.annotate(store.listForChat(CHAT).at(-1)!.id, { accountRef: 'orchard' });
+    await getRunRecord()!.worker.runOnce();
+    expect(handed.find((request) => request.runId === first.runId)).toBeDefined();
+    expect(handed.find((request) => request.runId === first.runId)!.accountRef).toBeUndefined();
+  });
+});
+
+describe('a resume after a usage limit', () => {
+  const resume = () => ({ ...typed(), origin: { kind: 'account-resume' } }) as StartTurnInput;
+
+  it('goes on the account of the person’s turn it resumes', async () => {
+    earlier('limited');
+    await getRunRecord()!.handOver(resume());
+    expect(wentOn()).toBe('meadow');
+  });
+
+  it('does not reach back past another sender’s turn for the person’s pick', async () => {
+    earlier('failed');
+    earlier('limited', { kind: 'agent-launch' }, 'orchard');
+    await getRunRecord()!.handOver(resume());
     expect(handed).toHaveLength(1);
     expect(wentOn()).toBeUndefined();
   });

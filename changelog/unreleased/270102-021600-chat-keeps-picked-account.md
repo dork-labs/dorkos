@@ -1,6 +1,7 @@
 ---
 covers:
   - 'fix(runs): a chat keeps its picked account until a turn finishes (DOR-5849)'
+  - "fix(runs): only a person's own send carries their picked account (DOR-5849)"
 ---
 
 ### Fixed
