@@ -6,7 +6,7 @@
  */
 import { harness, resetHarness, hideStatusItems } from './chat-status-harness';
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
-import { render, screen, cleanup, act } from '@testing-library/react';
+import { render, screen, cleanup, act, fireEvent } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 import type { SessionSnapshot } from '@dorkos/shared/session-stream';
 import type { ContextUsage } from '@dorkos/shared/types';
@@ -74,6 +74,21 @@ afterEach(() => {
 
 describe('ChatStatusSection — snapshot-backed cold mount', () => {
   beforeEach(() => hideStatusItems('SubagentsItem'));
+
+  it('opens the picker for Choose model with no status pins', async () => {
+    harness.pins = [];
+    harness.sessionStatus = { model: '' };
+    harness.models = {
+      data: [{ value: 'garden', displayName: 'Garden', description: '', paidFromCredits: true }],
+    };
+    render(<ChatStatusSection {...props} />);
+    const trigger = screen.getByTestId('model-config-trigger');
+    expect(trigger).toHaveAttribute('aria-hidden', 'true');
+    fireEvent.click(trigger);
+    expect(await screen.findByRole('radio', { name: /Garden/ })).not.toBeChecked();
+    fireEvent.click(await screen.findByText('Garden'));
+    expect(harness.updateSession).toHaveBeenCalledWith({ model: 'garden' });
+  });
 
   it('renders cost and context % from the hydrated snapshot when no live event has arrived', () => {
     // `useSessionStatus` reports the COLD state (cost and context null), so these

@@ -9,7 +9,13 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import modelsFixture from '@dork-labs/cloud-api/fixtures/v1/inference/models.json' with { type: 'json' };
-import { InferenceModelsResponseSchema, type InferenceModel } from '@dork-labs/cloud-api';
+import tokenFixture from '@dork-labs/cloud-api/fixtures/v1/inference/token-every-format.json' with { type: 'json' };
+import {
+  InferenceModelsResponseSchema,
+  InferenceTokenSchema,
+  type InferenceModel,
+} from '@dork-labs/cloud-api';
+import type { AgentRuntime } from '@dorkos/shared/agent-runtime';
 import { createCloudApiClient } from '@dork-labs/cloud-api/client';
 import type { CloudV1Context } from '../v1-client.js';
 
@@ -300,6 +306,31 @@ describe('a runtime on credits, end to end against the fake service', () => {
     cloud.context = null;
     expect(peekCreditsModelsFor('openai-chat-completions')).toEqual([]);
     expect(service.fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('accepts the model the Doe menu offered on a responses-only token without a suggestion', async () => {
+    const { listDoeCreditsModels, peekDoeMenuProtocol } =
+      await import('../../../runtimes/doe/auto-model.js');
+    const { DOE_CREDITS_SUPPORT } = await import('../../../runtimes/doe/credentials.js');
+    const { rejectUnknownModel } = await import('../../../../routes/session-model-gate.js');
+    const token = () =>
+      InferenceTokenSchema.parse({ ...tokenFixture, served: ['openaiResponses'] });
+    const models = [
+      model('md_other', { protocols: ['anthropicMessages'] }),
+      model('md_offered', { protocols: ['openaiResponses'] }),
+    ];
+    cloud.context = fakeCloud(() => answer({ catalogVersion: 'cv', models })).context;
+    const menu = await listDoeCreditsModels({ token });
+    expect(menu.map((row) => row.value)).toEqual(['md_offered']);
+    const runtime = {
+      getCapabilities: () => ({ type: 'doe', credits: DOE_CREDITS_SUPPORT }),
+      getCreditsProtocol: () => peekDoeMenuProtocol({ linked: () => true, token }),
+      getSupportedModels: async () => menu,
+    } as unknown as AgentRuntime;
+    const check = (id: string) =>
+      rejectUnknownModel(runtime, id, { onCredits: true, sessionId: 'chat' });
+    expect(await check(menu[0]!.value)).toBeNull();
+    expect(await check('md_other')).toMatch(/don’t cover/);
   });
   it('lists, suggests and accepts only what credits serve on its protocol, once the service says', async () => {
     cloud.context = fakeCloud(() => answer(LIST)).context;

@@ -203,11 +203,12 @@ describe('reconstructHistoryFromEvents', () => {
   it.each([
     ['codex_git_metadata_unavailable', true],
     ['codex_held_turn_stopped', true],
+    ['credits_model_choice_required', true],
     ['codex_git_metadata_unavailable_extra', false],
     ['codex_held_turn_stopped_extra', false],
     [undefined, false],
   ] as const)(
-    'keeps only codes with a specific Codex heading in completed error parts (%s)',
+    'keeps only codes with a specific heading in completed error parts (%s)',
     (code, retain) => {
       const messages = reconstructHistoryFromEvents(
         events(

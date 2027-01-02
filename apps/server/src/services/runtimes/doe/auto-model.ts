@@ -105,6 +105,22 @@ export function peekDoeCreditsPick(deps: DoeCreditsPeekDeps = {}): DoeCreditsPic
   return null;
 }
 
+/** The menu prefers a recommendation, then the first served format offering a choice. */
+export function peekDoeMenuProtocol(
+  deps: DoeCreditsPeekDeps = {}
+): RuntimeCreditsProtocol | undefined {
+  if (!(deps.linked ?? isCloudLinked)()) return;
+  const token = (deps.token ?? heldCreditsToken)();
+  const modelsFor = deps.models ?? peekCreditsModelsFor;
+  let first: RuntimeCreditsProtocol | undefined;
+  for (const protocol of servedProtocols(token)) {
+    const models = modelsFor(protocol);
+    if (recommendedIn(models, protocol)) return protocol;
+    if (models.length) first ??= protocol;
+  }
+  return first;
+}
+
 /**
  * Whether new DorkOS chats run on credits by default. Config only, no request.
  * Agents allowed onto credits do not count: that list spans every runtime, so
@@ -196,7 +212,7 @@ function frozenFor(
  * @param candidates - The models the chat names, best first; may be empty.
  * @param deps - Injectable token, catalog and launch-rule ports.
  * @throws {CreditsUnavailableError} When credits cannot pay (`off`, `not-linked`,
- *   `unreachable`) or no served format has a model (`no-models`).
+ *   `unreachable`), a model needs choosing, or no served format has a model.
  */
 export async function chooseDoeCreditsInference(
   candidates: readonly string[],
@@ -233,15 +249,22 @@ export async function chooseDoeCreditsInference(
       replaced: { from, fromName: await nameOf(from, modelsFor), toName: pick.model.displayName },
     };
   }
+  let canChoose = false;
   for (const protocol of protocols) {
-    const model = recommendedIn(await modelsFor(protocol), protocol);
-    if (!model) continue;
+    const available = await modelsFor(protocol);
+    const model = recommendedIn(available, protocol);
+    if (!model) {
+      // A legacy list may have no formats. Only point to a choice the menu can offer.
+      if (from === undefined) canChoose ||= creditsModelOptions(available, protocol).length > 0;
+      continue;
+    }
     if (from === undefined) return { inference: frozenFor(token, protocol, model) };
     return {
       inference: frozenFor(token, protocol, model),
       replaced: { from, fromName: await nameOf(from, modelsFor), toName: model.displayName },
     };
   }
+  if (canChoose) throw new CreditsUnavailableError('no-recommendation', RUNTIME_LABEL);
   throw new CreditsUnavailableError(needsChoice ? 'choose-model' : 'no-models', RUNTIME_LABEL);
 }
 
