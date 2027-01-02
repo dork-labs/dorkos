@@ -24,10 +24,11 @@ const DECIDE_LIMIT_DENIAL = 'DorkOS couldn’t check this call in time, so it di
 /** The matcher's own limit: a card ends itself first, with an hour to spare. */
 const CARD_WAIT_S = Math.ceil(PENDING_APPROVAL_TIMING.attended.expiresAfterMs / 1_000) + 3_600;
 
-/** Whether a hook's answer puts the call to a person. */
-function putsToPerson(answer: Awaited<ReturnType<HookCallback>>): boolean {
+/** A hook's answer when it puts the call to a person, with its reason. */
+function putToPerson(answer: Awaited<ReturnType<HookCallback>>): { reason?: string } | undefined {
   const said = 'hookSpecificOutput' in answer ? answer.hookSpecificOutput : undefined;
-  return said?.hookEventName === 'PreToolUse' && said.permissionDecision === 'ask';
+  if (said?.hookEventName !== 'PreToolUse' || said.permissionDecision !== 'ask') return undefined;
+  return { reason: said.permissionDecisionReason };
 }
 
 /** The answer that refuses a call. */
@@ -69,7 +70,8 @@ export function withOwnCard(
         if (!(error instanceof ControlRequestTimeoutError)) throw error;
         return refuse(DECIDE_LIMIT_DENIAL);
       }
-      if (hookInput.hook_event_name !== 'PreToolUse' || !putsToPerson(answer)) return answer;
+      const ask = putToPerson(answer);
+      if (hookInput.hook_event_name !== 'PreToolUse' || ask === undefined) return answer;
       const { tool_name: toolName, agent_id: agentID, mcp_server: mcpServer } = hookInput;
       const byHelper = agentID !== undefined;
       if (!keyLimitsTurn(session)) return answer;
@@ -79,6 +81,7 @@ export function withOwnCard(
         signal: options.signal,
         toolUseID: hookInput.tool_use_id,
         requestId: hookInput.tool_use_id,
+        ...(ask.reason !== undefined ? { decisionReason: ask.reason } : {}),
         ...(agentID !== undefined ? { agentID } : {}),
         ...(mcpServer !== undefined ? { mcpServer } : {}),
       });
