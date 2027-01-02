@@ -292,7 +292,7 @@ export class RoomRepoStore {
   }
 
   /**
-   * Delete leftover `.{uuid}.tmp` sidecar drafts in one room's home, older than
+   * Delete leftover `.tmp` sidecar drafts in one room's home, older than
    * `maxAgeMs`.
    *
    * {@link RoomRepoStore.write} writes to a temp file and renames it, so a

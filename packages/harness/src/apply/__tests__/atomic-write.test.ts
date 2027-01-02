@@ -325,7 +325,7 @@ describe('writeFileAtomic — what a concurrent reader can see', () => {
  * it, and the rename lands a moment later. On macOS and Linux the gap does not
  * exist and the reader does not wait, so only the Windows job can run this.
  */
-describe.runIf(process.platform === 'win32')('reading during a swap on Windows', () => {
+describe.runIf(process.platform === 'win32')('a swap on Windows', () => {
   it('AP-10: finds the new file where a plain read finds none', async () => {
     const dir = makeTempDir('atomic-gap-');
     const target = join(dir, 'hooks.json');
@@ -337,6 +337,30 @@ describe.runIf(process.platform === 'win32')('reading during a swap on Windows',
     setTimeout(() => renameSync(temp, target), 100);
 
     await expect(read).resolves.toBe('new');
+  });
+
+  it('AP-10: lands the write once a reader that holds the file lets go', async () => {
+    const dir = makeTempDir('atomic-held-');
+    const target = join(dir, 'hooks.json');
+    writeFileSync(target, 'old');
+    // Another process holds it: this thread is the one that waits.
+    const holder = spawn(process.execPath, [
+      '-e',
+      `const fs = require('node:fs'); const fd = fs.openSync(process.argv[1], 'r');` +
+        `fs.writeFileSync(process.argv[2], ''); setTimeout(() => fs.closeSync(fd), 300);`,
+      target,
+      join(dir, 'held'),
+    ]);
+    const exited = new Promise((resolve) => holder.on('close', resolve));
+    await waitForReady(join(dir, 'held'));
+    // The premise: while it is held, a bare rename is refused.
+    writeFileSync(join(dir, 'bare'), 'bare');
+    expect(() => renameSync(join(dir, 'bare'), target)).toThrow(/EPERM/);
+
+    writeFileAtomic(target, 'new');
+
+    expect(readFileSync(target, 'utf8')).toBe('new');
+    await exited;
   });
 });
 

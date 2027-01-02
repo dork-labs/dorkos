@@ -15,7 +15,7 @@
  * @module services/marketplace/dev-links/registry
  */
 import { randomUUID } from 'node:crypto';
-import { lstat, mkdir, open, readlink, realpath, rename } from 'node:fs/promises';
+import { lstat, mkdir, open, readlink, realpath, rename, rm } from 'node:fs/promises';
 import path from 'node:path';
 import { readFileThroughSwap, renameOver } from '@dorkos/shared/file-swap';
 import {
@@ -101,16 +101,21 @@ export function updateDevLinks(
       path.dirname(file),
       `.${path.basename(file)}.${process.pid}.${randomUUID()}.tmp`
     );
-    const handle = await open(temp, 'w');
     try {
-      await handle.writeFile(`${JSON.stringify(body, null, 2)}\n`, 'utf-8');
-      // Durable before it replaces the old file, so a crash cannot leave a
-      // renamed but empty registry.
-      await handle.sync();
-    } finally {
-      await handle.close();
+      const handle = await open(temp, 'w');
+      try {
+        await handle.writeFile(`${JSON.stringify(body, null, 2)}\n`, 'utf-8');
+        // Durable before it replaces the old file, so a crash cannot leave a
+        // renamed but empty registry.
+        await handle.sync();
+      } finally {
+        await handle.close();
+      }
+      await renameOver(temp, file);
+    } catch (err) {
+      await rm(temp, { force: true });
+      throw err;
     }
-    await renameOver(temp, file);
   });
   writeChains.set(
     file,
