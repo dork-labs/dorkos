@@ -107,6 +107,14 @@ describe('a chat after its agent moved', () => {
     expect(chatStaysOnNow(CHAT)).toEqual({});
   });
 
+  it('stays here when only the message says which agent it is for', () => {
+    ranHere();
+    db.update(sessionMetadata).set({ agentPath: null }).run();
+    place(garage);
+    expect(chatStaysOnNow(CHAT)).toBeUndefined();
+    expect(chatStaysOnNow(CHAT, AGENT)).toEqual({});
+  });
+
   it('is not closed while the move is only waiting for the old computer', () => {
     ranOn(garage);
     place(garage);

@@ -143,7 +143,7 @@ export const MarkRaisedRecordSchema = z.strictObject({
  * The gates that run on the computer and refuse because a turn is marked, or, for `unmarked-read`,
  * because its turn could not be marked for what the call would read.
  */
-const ComputerMarkGateSchema = z.enum(['never-ask', 'held-folders', 'unmarked-read']);
+export const ComputerMarkGateSchema = z.enum(['never-ask', 'held-folders', 'unmarked-read']);
 
 /**
  * One tool call a computer-side gate refused because of a mark, for a

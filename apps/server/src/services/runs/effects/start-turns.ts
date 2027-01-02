@@ -42,6 +42,7 @@ import { workNotStartedNotice } from './work-not-started.js';
 import { lostStartCase, restartNotice } from './restart-notices.js';
 import { cutAtRunEnd, cutWordsAtRow, keepWordsAgain } from './composer-words.js';
 import { noteAgentChatCapWait, RUN_ENDS } from '../run-turn-stream.js';
+import { endLeftBehind, type StaysWhere, type UntoldAnswers } from '../remote-runs/left-behind.js';
 import { continueRunInChat, followRunToChat, type ContinuedRun } from './move-waiting-run.js';
 import { RUNS } from '../../../config/constants.js';
 
@@ -351,6 +352,26 @@ export class StartTurns implements HandedStarts {
       });
       return true;
     });
+  }
+
+  /**
+   * End a waiting run whose chat stays on the computer its agent left, with
+   * the person's card when its kind of start owes one (`left-behind.ts`).
+   *
+   * @param runId - The run.
+   * @param staysWhere - Where its chat stays, asked in the write; `null` when it does not.
+   * @param answers - What becomes of an approval's answer its chat is never told.
+   * @returns Whether it was ended here.
+   */
+  endLeftBehind(
+    runId: string,
+    staysWhere: () => StaysWhere | null,
+    answers: UntoldAnswers
+  ): boolean {
+    const { runs, effects, now } = this;
+    const cancel = (id: string, why: string) => this.cancel(id, why);
+    const wordsOf = (run: TurnRun) => this.port()?.wordsOf(run);
+    return endLeftBehind({ runs, effects, wordsOf, cancel, answers, now }, runId, staysWhere);
   }
 
   /**

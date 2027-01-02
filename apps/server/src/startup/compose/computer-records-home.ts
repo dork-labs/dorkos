@@ -20,14 +20,23 @@ import {
   type NoticeWarn,
 } from '../../services/core/record-producer/record-producer.js';
 import {
+  codexFolderHome,
+  fullLoadsHome,
   heldTriggersHome,
   ownFolderChangesHome,
   packageHooksHome,
+  pluginReloadsHome,
 } from '../../services/core/record-producer/setup-records.js';
+import { runlessRefusalsHome } from '../../services/core/record-producer/runless-records.js';
 import { computerToolCalls } from '../../services/core/record-producer/tool-call-records.js';
 import type { HomeTurnAnswers } from '../../services/core/runtime-seam/computer-space-turns.js';
 import type { ComputerLink } from '../../services/core/session-relay/computer-link/computer-dialer.js';
+import { accountSigninsHome } from '../../services/core/record-producer/signin-records.js';
 import { flushPackageHookReports } from '../../services/harness/package-hook-reports.js';
+import { setAccountLoginNoticeSink } from '../../services/runtimes/claude-code/accounts/account-login-metadata.js';
+import { accountIdForRoot } from '../../services/runtimes/claude-code/claude-config-dir.js';
+import type { PluginReloadActivityPort } from '../../services/runtimes/claude-code/claude-code-runtime.js';
+import { setFullLoadWriter } from '../../services/runtimes/claude-code/folder-settings/full-load-line.js';
 import {
   computerFolderRulesNotices,
   setFolderRulesNoticeReporter,
@@ -37,12 +46,15 @@ import {
   createProjectConfigHomeWriter,
   setProjectConfigActivity,
 } from '../../services/runtimes/codex/app-server/project-config-activity.js';
+import { setCodexAccountFolderActivity } from '../../services/runtimes/codex/transport/account-folder-notice.js';
 import {
   createPluginRestartHomeWriter,
   setPluginRestartActivity,
 } from '../../services/runtimes/opencode/messaging/project-plugin-recheck.js';
+import { setRunlessRefusalWriter } from '../../services/runtimes/shared/policy/mark-refusal-report.js';
 import {
   computerLaunchChanges,
+  setLaunchAuditWriter,
   setLaunchChangeReporter,
 } from '../../services/session/launch/launch-audit.js';
 import { setTurnHeldSink } from '../../services/session/turn-port/pause/turn-held.js';
@@ -54,6 +66,11 @@ type NamedFrom = {
   agents: Pick<ComputerLink['agents'], 'placementOf'>;
 };
 
+/** A runtime that holds the port for a paid plugin reload itself, as Claude Code does. */
+interface ReloadsPlugins {
+  setPluginReloadActivity(port: PluginReloadActivityPort | undefined): void;
+}
+
 /** What fills the turn port, and how to take the slots back. */
 export interface RecordsHome {
   /** The turn port's answers, its records sent home and every other still closed. */
@@ -63,7 +80,7 @@ export interface RecordsHome {
 }
 
 /** A chat's live run, or its last one, and who acts in it, from the runs held for the home. */
-function liveRunReadHere({ turns }: NamedFrom): LiveRunRead {
+function liveRunReadHere({ turns }: Pick<NamedFrom, 'turns'>): LiveRunRead {
   return (chatId) => {
     const entry = chatTurnRunOf(chatId);
     if (entry === undefined) return undefined;
@@ -78,7 +95,9 @@ function liveRunReadHere({ turns }: NamedFrom): LiveRunRead {
 }
 
 /** The agent whose home a folder is, by the folder this computer chose for it. */
-function agentAtHere({ agents }: NamedFrom): (home: string) => Promise<string | undefined> {
+function agentAtHere({
+  agents,
+}: Pick<NamedFrom, 'agents'>): (home: string) => Promise<string | undefined> {
   const real = (folder: string) => realpath(folder).catch(() => path.resolve(folder));
   return async (home) => {
     const at = await real(home);
@@ -92,16 +111,36 @@ function agentAtHere({ agents }: NamedFrom): (home: string) => Promise<string | 
  * Fill the slots with producers that send each record home.
  *
  * @param link - The runs held for the home, and the agents it placed here.
+ * @param runtimes - The runtimes this computer runs.
  */
-export function composeRecordsHome(link: NamedFrom): RecordsHome {
+export function composeRecordsHome(link: NamedFrom, runtimes: readonly object[] = []): RecordsHome {
   const warn: NoticeWarn = (line, data) => logger.warn(line, data);
   setLiveRunRead(liveRunReadHere(link));
-  setOwnFolderWriter(ownFolderChangesHome(agentAtHere(link), warn));
+  const agentAt = agentAtHere(link);
+  setOwnFolderWriter(ownFolderChangesHome(agentAt, warn));
+  setFullLoadWriter(fullLoadsHome(agentAt, warn));
+  setCodexAccountFolderActivity(codexFolderHome());
   setLaunchChangeReporter(computerLaunchChanges(warn));
+  // Only a row that could not be sent comes here. Its folders and names stay out of the log.
+  setLaunchAuditWriter(({ action, outcome, error }) =>
+    warn('[launch-audit] a launch could not be sent home', {
+      action,
+      outcome,
+      ...(error ? { refusal: error } : {}),
+    })
+  );
   setProjectConfigActivity(createProjectConfigHomeWriter(warn));
   setPluginRestartActivity(createPluginRestartHomeWriter(warn));
   setFolderRulesNoticeReporter(computerFolderRulesNotices(warn));
   setTurnHeldSink(heldTriggersHome());
+  setAccountLoginNoticeSink(accountSigninsHome(accountIdForRoot));
+  const reloading = runtimes.filter(
+    (runtime): runtime is ReloadsPlugins => 'setPluginReloadActivity' in runtime
+  );
+  const reloaded = pluginReloadsHome(warn);
+  for (const runtime of reloading) runtime.setPluginReloadActivity(reloaded);
+  const refusals = runlessRefusalsHome();
+  setRunlessRefusalWriter(refusals.write);
   return {
     spaceTurns: {
       ...UNWIRED_SPACE_TURNS,
@@ -110,13 +149,20 @@ export function composeRecordsHome(link: NamedFrom): RecordsHome {
     },
     close: () => {
       flushPackageHookReports();
+      refusals.flush();
       setLiveRunRead(undefined);
       setOwnFolderWriter(undefined);
+      setFullLoadWriter(undefined);
+      setCodexAccountFolderActivity(undefined);
       setLaunchChangeReporter(undefined);
+      setLaunchAuditWriter(undefined);
       setProjectConfigActivity(undefined);
       setPluginRestartActivity(undefined);
       setFolderRulesNoticeReporter(undefined);
       setTurnHeldSink(undefined);
+      setAccountLoginNoticeSink(null);
+      for (const runtime of reloading) runtime.setPluginReloadActivity(undefined);
+      setRunlessRefusalWriter(undefined);
     },
   };
 }

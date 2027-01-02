@@ -6,6 +6,7 @@
  *
  * @module services/runtimes/claude-code/folder-settings/full-load-line
  */
+import type { FullLoadPart } from '@dorkos/shared/computer-records';
 import { logger } from '../../../../lib/logger.js';
 
 /** What a Full launch loaded and what would have held it, by the agent at its home, when known. */
@@ -13,6 +14,10 @@ export interface FullLoadLine {
   actionId: 'folder-config.load' | 'repo-config.load';
   did: string;
   limit: string;
+  /** What was loaded, as another computer's record names it. */
+  parts: readonly FullLoadPart[];
+  /** The repository folder's own name, for a repository's settings. */
+  folder?: string;
   agentPath?: string;
   agentName?: string;
 }

@@ -26,9 +26,9 @@ import {
   type ConnectorAccessibleConnectionsResponse,
   type ConnectorAccessibleOperationsResponse,
   type ConnectorUsagePage,
+  type ConnectionReadinessReason,
 } from '@dorkos/shared/connector-schemas';
 import type { ConnectorProviderInstanceId } from '@dorkos/shared/connector-provider';
-import type { ConnectionReadinessReason } from '@dorkos/shared/connector-schemas';
 import {
   deriveConnectionReadiness,
   registryWayHealth,
@@ -47,8 +47,10 @@ import {
   turnedOffHere,
   type SessionGrantOverride,
 } from './agent-grant-scope.js';
+import { ownerColumns } from './live-checks/execution-row.js';
 import { managedAgentAccess } from './managed-agent-access.js';
 import { attemptsMadeFor } from './usage-store.js';
+import { withoutWithheldActions } from './withheld-actions.js';
 
 /** Bounded cursor input shared by agent and operator usage views. */
 export interface ConnectorUsageQuery {
@@ -87,15 +89,6 @@ export interface ConnectorRuntimeDiscoveryPrincipalPort {
 const UsageCursorSchema = z
   .object({ startedAt: z.string().datetime(), attemptId: z.string().min(1) })
   .strict();
-
-function ownerColumns(owner: ConnectorOwnerAuthority): {
-  ownerKind: 'user' | 'local_install';
-  ownerId: string;
-} {
-  return owner.kind === 'user'
-    ? { ownerKind: owner.kind, ownerId: owner.userId }
-    : { ownerKind: owner.kind, ownerId: owner.installationId };
-}
 
 /** Keep the first row for each exact connection and revision. */
 function uniqueRevisions<T extends { connectionId: string; operationRevisionId: string }>(
@@ -308,7 +301,9 @@ export class ConnectorAccessQueryService {
     }
     return ConnectorAccessibleOperationsResponseSchema.parse({
       connectionId,
-      operations: uniqueRevisions(rows.map((row) => ({ ...row, connectionId })))
+      operations: uniqueRevisions(
+        withoutWithheldActions(rows).map((row) => ({ ...row, connectionId }))
+      )
         .map((row) => ({
           operationRevisionId: row.operationRevisionId,
           toolkit: row.toolkit,
@@ -377,7 +372,7 @@ export class ConnectorAccessQueryService {
     }
     return ConnectorAccessibleOperationsResponseSchema.parse({
       connectionId,
-      operations: rows
+      operations: withoutWithheldActions(rows)
         .map((row) => ({
           operationRevisionId: row.operationRevisionId,
           toolkit: row.operationToolkit,

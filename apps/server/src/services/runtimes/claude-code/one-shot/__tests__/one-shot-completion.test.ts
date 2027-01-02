@@ -118,6 +118,17 @@ describe('createClaudeOneShot', () => {
     expect(await fs.readdir(tmpRoot)).toEqual([]);
   });
 
+  it('sends the whole message as words', async () => {
+    const fake = fakeQuery([successResult]);
+    await oneShotWith(fake)({
+      system: 's',
+      prompt: '/notes: see @docs/plan.md\nask ana@example.com',
+    });
+    expect(fake.calls[0]!.prompt).toBe(
+      '\u200b/notes: see \u200b@docs/plan.md\nask ana\u200b@example.com'
+    );
+  });
+
   it('stops at the timeout: aborts, closes the query and removes the folder', async () => {
     const fake = fakeQuery('hang');
     const call = oneShotWith(fake)({ system: 's', prompt: 'p', timeoutMs: 20 });

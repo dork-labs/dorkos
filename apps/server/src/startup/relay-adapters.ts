@@ -155,7 +155,7 @@ export async function startRelayAdapters(
         void notify('dead-letter.created', {
           deadLetterId: `agent-elsewhere:${connectionId}`,
           agentId,
-          reason: 'Its agent runs on another computer, so chat app messages aren’t passed on.',
+          reason: `${meshCore?.get(agentId)?.name ?? 'Its agent'} runs on another computer, so chat app messages aren’t passed on.`,
         }),
     });
     // A chat platform's answer to a card goes through the port's answer too (W9).

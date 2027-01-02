@@ -38,6 +38,7 @@ import { realpathSync } from 'node:fs';
 import { realpath } from 'node:fs/promises';
 import path from 'node:path';
 import type { Options } from '@anthropic-ai/claude-agent-sdk';
+import { FULL_LOAD_LIMIT, fullLoadDid, type FullLoadPart } from '@dorkos/shared/computer-records';
 import { logger } from '../../../../lib/logger.js';
 import { writeDenyRules } from '../messaging/directory-grants.js';
 import { runtimeAsks } from '../../computer-asks.js';
@@ -84,11 +85,11 @@ export interface FolderConfigLaunch {
 /** Nothing held back. */
 const NOTHING_HELD: FolderConfigLaunch = { held: [], inHome: false };
 
-/** Each part of an agent's folder settings, in a person's words. */
-const PART_NAMES: Record<FolderConfigPart, string> = {
-  hooks: 'its hooks and settings',
-  mcpJson: 'its MCP servers file',
-  manifest: 'its agent file',
+/** Each part of an agent's folder settings, as a Full launch's line names it. */
+const LOAD_PARTS: Record<FolderConfigPart, FullLoadPart> = {
+  hooks: 'folder-hooks',
+  mcpJson: 'folder-mcp',
+  manifest: 'folder-manifest',
 };
 
 /**
@@ -107,10 +108,12 @@ function noteLoadAtFull(
   digests: unknown
 ): void {
   const key = JSON.stringify([home, held, digests]);
+  const parts = held.map((part) => LOAD_PARTS[part]);
   noteFullLoad(key, {
     actionId: 'folder-config.load',
-    did: `loaded ${held.map((part) => PART_NAMES[part]).join(', ')}, which nobody approved`,
-    limit: 'they wait for a person',
+    did: fullLoadDid(parts),
+    limit: FULL_LOAD_LIMIT,
+    parts,
     agentPath: home,
     agentName: agent.name,
   });

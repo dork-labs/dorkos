@@ -56,9 +56,13 @@ import { ChatCarriedOverRecordSchema } from './computer-records/carry-over.js';
 import { LaunchChangeRecordSchema } from './computer-records/launch-change.js';
 import { HeldTurnRecordSchema } from './computer-records/held-turn.js';
 import {
+  CodexFolderNestedRecordSchema,
+  FullLoadRecordSchema,
   OwnFolderChangedRecordSchema,
   PackageHooksRecordSchema,
+  PluginReloadedRecordSchema,
   RecordsLostRecordSchema,
+  RunlessRefusalRecordSchema,
 } from './computer-records/setup-lines.js';
 
 export { ComputerRecordActorSchema, type ComputerRecordActor } from './computer-records/base.js';
@@ -74,9 +78,13 @@ export {
 } from './computer-records/held-turn.js';
 export {
   changedAgainLine,
+  FULL_LOAD_LIMIT,
+  fullLoadDid,
+  pluginReloadLine,
   recordCount,
   SETUP_FILES_MAX,
   shownSetupFile,
+  type FullLoadPart,
 } from './computer-records/setup-lines.js';
 export type {
   CarriedHoldRead,
@@ -96,6 +104,7 @@ export {
 } from './computer-records/relay-action.js';
 export {
   LAUNCH_CHANGE_ACTIONS,
+  type LaunchChangeAction,
   LAUNCH_CHANGE_FIELDS,
   LAUNCH_REFUSAL_CODES,
 } from './computer-records/launch-change.js';
@@ -169,6 +178,10 @@ export const ComputerRecordSchema = z.discriminatedUnion('kind', [
   OwnFolderChangedRecordSchema,
   PackageHooksRecordSchema,
   RecordsLostRecordSchema,
+  FullLoadRecordSchema,
+  CodexFolderNestedRecordSchema,
+  RunlessRefusalRecordSchema,
+  PluginReloadedRecordSchema,
 ]);
 
 /** One record. See {@link ComputerRecordSchema}. */

@@ -26,7 +26,11 @@
  *
  * @module services/notifications/notification-registry
  */
-import { runtimeSigninTitle, runtimeSigninBody } from './runtime-signin-copy.js';
+import {
+  runtimeSigninTitle,
+  runtimeSigninBody,
+  type SigninRequiredPayload,
+} from './runtime-signin-copy.js';
 import type { ScheduleSubject } from './emitters/schedule-subject.js';
 import type { ApprovalPendingPayload } from './emitters/approval-pending-payload.js';
 import {
@@ -199,52 +203,7 @@ export interface NotificationPayloads extends DeclaredPayloads {
    * just the one that happened to notice — so the payload carries the runtime
    * and the episode, and nothing about the session that tripped over it.
    */
-  'signin.required': {
-    /** The account whose sign-in stopped working. */
-    accountRoot?: string;
-    /** Its display name, never a credential. */
-    accountName?: string;
-    /** The runtime type, e.g. `claude-code`. */
-    runtime: string;
-    /**
-     * When THIS sign-in episode started. ISO 8601 UTC.
-     *
-     * **Not decoration — it is the episode's identity**, for exactly the reason
-     * `session.error` carries one. A credential can expire, be renewed, and
-     * expire again, and those are two different things to be told about. Keyed
-     * on the runtime alone, the escalation ledger's "already escalated?" check
-     * would read the first episode's row forever and silently suppress every
-     * later phone ping (DOR-1387's shape, avoided here by construction).
-     *
-     * Stamped once by the watch that noticed (`runtime-signin-watch.ts`) and
-     * carried verbatim to the resolution, so both edges build the same key.
-     */
-    since: string;
-    /**
-     * When a turn got through again and ended the episode. ISO 8601 UTC, and
-     * present ONLY on the resolution edge.
-     *
-     * Its absence is what tells the two edges apart, which they have to be: this
-     * kind writes a row at both, and one `title` builder serves both. Without
-     * it the "it is working again" row would repeat the failure row's sentence
-     * word for word, and the inbox would show the same line twice for one
-     * episode. Deliberately NOT part of {@link dedupeKey} — an episode is
-     * identified by when it began, so both rows and the escalation timer file
-     * under one string.
-     */
-    clearedAt?: string;
-    /**
-     * True when boot closed this episode rather than a working turn ending it.
-     *
-     * **The one resolution DorkOS cannot vouch for.** The episode store is in
-     * memory, so a server killed mid-episode leaves a raise row no recovery edge
-     * will ever answer, and boot closes it so history stops reading as the
-     * present tense (`emitters/runtime-signin.ts`). What boot knows is that
-     * nobody can find out any more — not that the sign-in works. So the row says
-     * that instead of claiming an all-clear it has not seen.
-     */
-    closedAtBoot?: boolean;
-  };
+  'signin.required': SigninRequiredPayload;
   /**
    * A turn chose DorkOS credits and could not have them, so nothing was sent
    * (ADR 261001-000811). The session is the one that noticed, and where "Open"
@@ -885,7 +844,7 @@ const ENTRIES: NotificationRegistryMap = {
     // owned for a credential. `runtime-signin-watch.ts` is now that store: a
     // runtime stands in it while a turn died on one of its sign-ins and no turn
     // since has gone through on that same account, and that account's next clean
-    // turn is the resolution edge. With an owner, the reservation is satisfied
+    // turn, or a saved API key, is the resolution edge. With an owner, the reservation is satisfied
     // and the storage discipline the ADR prescribes applies.
     //
     // **`standing-recorded`, not plain `standing`, and the restart is why.**
@@ -900,7 +859,7 @@ const ENTRIES: NotificationRegistryMap = {
     // The staleness objection that argues for plain `standing` does not apply,
     // because the wording below never goes stale: "stopped working" is as true
     // next month as it was that night, and the resolution row that follows says
-    // plainly that it came back.
+    // plainly that it came back, or that a saved key is used now.
     //
     // Each account owns its subject and escalation episode.
     kind: 'signin.required',

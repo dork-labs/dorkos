@@ -282,9 +282,17 @@ export type ManagedConnectorTurnMark = z.infer<typeof ManagedConnectorTurnMarkSc
 /**
  * Where a managed execution came from. `extension` is an installed
  * extension's server code reading through DorkOS (DOR-3547); it rides only
- * the extension request shape.
+ * the extension request shape. `dorkos-check` is a read DorkOS makes for itself
+ * under an agent's access; it rides only the checked-query request shape.
  */
-export const ManagedConnectorSurfaceSchema = z.enum(['mcp', 'rest', 'cli', 'event', 'extension']);
+export const ManagedConnectorSurfaceSchema = z.enum([
+  'mcp',
+  'rest',
+  'cli',
+  'event',
+  'extension',
+  'dorkos-check',
+]);
 /** Where a managed execution came from. */
 export type ManagedConnectorSurface = z.infer<typeof ManagedConnectorSurfaceSchema>;
 
@@ -303,8 +311,8 @@ export type ManagedConnectorActorKind = z.infer<typeof ManagedConnectorActorKind
 /** Trusted execution provenance derived by the linked instance broker. */
 export const ManagedConnectorExecutionAttributionSchema = z
   .object({
-    // Never `extension`: an extension's read rides its own request shape.
-    surface: ManagedConnectorSurfaceSchema.exclude(['extension']),
+    // Never `extension` or `dorkos-check`: each rides only its own request shape.
+    surface: ManagedConnectorSurfaceSchema.exclude(['extension', 'dorkos-check']),
     actorKind: ManagedConnectorActorKindSchema.exclude(['extension']),
     actorId: z.string().min(1).max(200),
     sessionId: z.string().min(1).max(200).optional(),

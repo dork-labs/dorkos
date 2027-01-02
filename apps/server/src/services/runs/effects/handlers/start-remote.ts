@@ -7,8 +7,9 @@
  *    for turns or busy, the run waits `queued` with that reason (§6.4). It
  *    was never sent, so nothing is cancelled. So does a run whose agent is
  *    being moved, or whose computer's status does not name the agent's runner
- *    lease yet (`moving`, W18). A chat its agent has left waits
- *    `bound_elsewhere`, parked: only a move of an agent wakes it.
+ *    lease yet (`moving`, W18). A run whose chat its agent has left ends
+ *    there, saying why (`left-behind.ts`, W20); words a person can see wait
+ *    `bound_elsewhere` instead, parked: only a move of an agent wakes them.
  * 2. **`starting` first.** In one transaction the run moves `queued` →
  *    `starting` (transition 4), owned by the computer's boot
  *    (`host:<hostId>:<bootId>`), and the home leases it on its steady clock.
@@ -16,6 +17,8 @@
  *    holds the agent's runner lease, so a move that began meanwhile sends nothing;
  *    and whether a person changed the message since it was read, so the words
  *    that go are the ones its queue row holds. From then on the row is refused changes.
+ *    A chat's first start also binds it there and saves what started it and its
+ *    agent (`FirstStarts`); one that cannot be saved is not sent.
  *    A run its home refuses (`refusalOf`) ends there, and nothing is sent.
  * 3. **The remote face** sends the copy, then the whole start.
  * 4. **Its answer** (`remote-outcome.ts`): wait for `started`; back in line
@@ -41,12 +44,14 @@ import {
   type RemoteComputerState,
 } from '../../remote-runs/remote-admission.js';
 import type { sendLateStop } from '../../remote-runs/late-stops.js';
+import type { UntoldAnswers } from '../../remote-runs/left-behind.js';
 import type { RemoteLeases } from '../../remote-runs/remote-lease.js';
 import { remoteHandOverStep, type RemoteHandOverStep } from '../../remote-runs/remote-outcome.js';
 import { START_GIVEN_UP, nextStartAt, startsSpent } from '../../remote-runs/unsaved-starts.js';
 import { remoteRunOwner } from '../../wire-receipts/remote-owner.js';
 import type { ChatComputerBindings } from '../../remote-runs/chat-bindings.js';
-import { remoteTargetOf } from '../../remote-runs/remote-target.js';
+import { remoteTargetOf, staysForGood } from '../../remote-runs/remote-target.js';
+import { endStaying } from '../../remote-runs/remote-elsewhere.js';
 import { refuseAtHome } from '../../remote-runs/refused-at-home.js';
 import { changedSinceRead, type RemoteQueueSources } from '../../remote-runs/remote-queue-rows.js';
 import { FORWARDING_RUNTIME_PREFIX } from '@dorkos/shared/wire/reads';
@@ -56,15 +61,41 @@ import { failuresOf, retryDelayMs, type EffectAnswer, type EffectContext } from 
 import type { WaitReason } from '@dorkos/shared/turn-port';
 import type { StartTurnDeps } from './start-turn.js';
 
+/** The agent of a chat's first start. */
+interface FirstStartAgent {
+  readonly agentId: string;
+  /** The agent's home on this home. */
+  readonly path: string;
+  /** Whether the chat keeps it; a scheduled run whose file changed, or cannot be read, leaves none. */
+  readonly onChat: boolean;
+}
+
+/** What a chat's first start on another computer saves on the home. */
+export interface FirstStarts {
+  /**
+   * The agent the chat's first start is for: `not_loaded` until the agent list
+   * is read after a restart, `gone` when no such agent is registered.
+   */
+  agentOfStart(request: TurnStartRequest, agentId: string): FirstStartAgent | 'not_loaded' | 'gone';
+  /**
+   * Save the chat's runtime there (`remote:<hostId>:<runtimeType>`), what
+   * started it and its agent, and use up its reservation, in the binding's
+   * transaction. The first write wins.
+   *
+   * @returns `false`, with nothing written, when the chat has a different agent.
+   */
+  saveFirstStart(start: {
+    readonly sessionId: string;
+    readonly runtime: string;
+    readonly origin: TurnStartRequest['origin'];
+    readonly agent: FirstStartAgent;
+  }): boolean;
+}
+
 /** What the handler needs to send a run to another computer. */
-export interface RemoteStartDeps extends RemoteQueueSources {
+export interface RemoteStartDeps extends RemoteQueueSources, FirstStarts {
   /** The chats' bindings to other computers, written at `starting`. */
   readonly bindings: Pick<ChatComputerBindings, 'bind'>;
-  /**
-   * Record the chat's runtime as the computer's forwarding runtime
-   * (`session_metadata.runtime`), in the binding's transaction; first write wins.
-   */
-  bindRuntime(sessionId: string, forwardingRuntime: string): void;
   /** The runtime that would run the agent on that computer (its `agents.sync` answer), or `null`. */
   runtimeTypeOf(computerId: string, agentId: string): string | null;
   /**
@@ -89,6 +120,8 @@ export interface RemoteStartDeps extends RemoteQueueSources {
    * agent's runner lease, and this home granted it to that boot (W18).
    */
   leaseNamed(hostId: string, agentId: string, bootId: string): boolean;
+  /** What becomes of an approval's answer whose chat stays behind (W20). */
+  readonly untoldAnswers: UntoldAnswers;
   /** A computer refused a start for want of a lease, with no move under way (W18). */
   noteNoLease(hostId: string): void;
 }
@@ -114,28 +147,44 @@ export async function remoteHandTo(
 ): Promise<EffectAnswer | null> {
   const remote = deps.remote;
   if (!remote) return null;
+  // A protected source's run names no agent: its chat's agent is the one (§6.1).
+  const agentId = request.agentId ?? remote.agentOfChat(request.sessionId);
   // A wait names its reason on the effect, so its release wakes it at once (§6.4).
   const retry = (waiting: WaitReason) => ({
     kind: 'wait' as const,
     // A chat never follows its agent: nothing but a move changes this wait (§9).
+    // While that move is still under way, it is asked again.
     retryAt:
-      waiting === 'bound_elsewhere' ? PARKED_UNTIL : ctx.now() + retryDelayMs(effect.attempts),
+      waiting === 'bound_elsewhere' && staysForGood(remote, request.sessionId, agentId) !== null
+        ? PARKED_UNTIL
+        : ctx.now() + retryDelayMs(effect.attempts),
     outcome: { waiting, failures: failuresOf(effect) },
   });
   const waitFor = (reason: WaitReason) => {
     deps.starts.waiting(request.runId, reason);
     return retry(reason);
   };
-  // A protected source's run names no agent: its chat's agent is the one (§6.1).
-  const agentId = request.agentId ?? remote.agentOfChat(request.sessionId);
+  // Its chat stays for good where its agent left it: it ends, or its words wait there (W20).
+  const endOrWait = (reason: WaitReason): EffectAnswer => {
+    const run = { id: request.runId, sessionId: request.sessionId, agentId: agentId ?? null };
+    if (reason === 'bound_elsewhere' && endStaying(remote, deps.starts, run))
+      return { kind: 'done' };
+    return waitFor(reason);
+  };
   const target = remoteTargetOf(remote, request.sessionId, agentId);
   if (target.kind === 'here') return null;
-  if (target.kind === 'wait') return waitFor(target.wait);
+  if (target.kind === 'wait') return endOrWait(target.wait);
   const { placement, binding } = target;
 
   const state = remote.stateOf(placement.computerId);
   const wait = remoteComputerWait(state);
   if (wait !== null || state.bootId === null) return waitFor(wait ?? 'computer_away');
+  const agent = binding ? null : remote.agentOfStart(request, agentId!);
+  if (agent === 'not_loaded') return waitFor('computer_not_ready');
+  if (agent === 'gone') {
+    deps.starts.cancel(request.runId, START_GIVEN_UP);
+    return { kind: 'done' };
+  }
   const runtimeType =
     binding?.runtimeType ??
     request.runtime ??
@@ -166,49 +215,51 @@ export async function remoteHandTo(
   };
   const { additionalDirectories: _homeFolders, ...rest } = request;
   const sent: TurnStartRequest = { ...rest, cwd, ...(agentId ? { agentId } : {}) };
-  const written = deps.runs.transaction(
-    (): TurnRun | { waits: WaitReason } | 'changed' | 'refused' | null => {
-      const now = deps.runs.get(request.runId);
-      if (now?.status !== 'queued') return null;
-      const waits = goesNow();
-      if (waits !== null) return { waits };
-      if (now.queueMessageId !== null && changedSinceRead(remote, deps.starts, request)) {
-        return 'changed';
-      }
-      const refusal = remote.refusalOf(request);
-      if (refusal !== null) {
-        refuseAtHome(deps.runs, now, refusal);
-        return 'refused';
-      }
-      const moved = deps.runs.move(now, 'starting', {
-        ownerEpoch: remoteRunOwner(placement.hostId, bootId),
-        leaseUntil: null,
-        waitReason: null,
-      });
-      // The chat's binding, written once, in the transaction that writes `starting` (§6.3).
-      if (!binding) {
-        remote.bindings.bind({
-          sessionId: request.sessionId,
-          hostId: placement.hostId,
-          agentId: agentId!,
-          runtimeType,
-          boundAt: deps.runs.stamp(),
-        });
-        remote.bindRuntime(
-          request.sessionId,
-          `${FORWARDING_RUNTIME_PREFIX}${hostIdOfRef(placement.hostId) ?? placement.hostId}:${runtimeType}`
-        );
-      }
-      return moved;
+  type Unsent = { waits: WaitReason } | 'changed' | 'refused' | 'other_agent' | null;
+  const written = deps.runs.transaction((): TurnRun | Unsent => {
+    const now = deps.runs.get(request.runId);
+    if (now?.status !== 'queued') return null;
+    const waits = goesNow();
+    if (waits !== null) return { waits };
+    if (now.queueMessageId !== null && changedSinceRead(remote, deps.starts, request)) {
+      return 'changed';
     }
-  );
+    // Before the chat's first records, so a refused run leaves none.
+    const refusal = remote.refusalOf(request);
+    if (refusal !== null) {
+      refuseAtHome(deps.runs, now, refusal);
+      return 'refused';
+    }
+    // The chat's binding and records, written once, in the transaction that writes `starting` (§6.3).
+    if (agent) {
+      const { sessionId, origin } = request;
+      const runtime = `${FORWARDING_RUNTIME_PREFIX}${hostIdOfRef(placement.hostId) ?? placement.hostId}:${runtimeType}`;
+      if (!remote.saveFirstStart({ sessionId, runtime, origin, agent })) return 'other_agent';
+      remote.bindings.bind({
+        sessionId,
+        hostId: placement.hostId,
+        agentId: agent.agentId,
+        runtimeType,
+        boundAt: deps.runs.stamp(),
+      });
+    }
+    return deps.runs.move(now, 'starting', {
+      ownerEpoch: remoteRunOwner(placement.hostId, bootId),
+      leaseUntil: null,
+      waitReason: null,
+    });
+  });
   if (written === null) return { kind: 'await' };
+  if (written === 'other_agent') {
+    deps.starts.cancel(request.runId, START_GIVEN_UP);
+    return { kind: 'done' };
+  }
   // Read again from the start, with what the person changed.
   if (written === 'changed') {
     return { kind: 'wait', retryAt: ctx.now(), outcome: { failures: failuresOf(effect) } };
   }
   if (written === 'refused') return { kind: 'done' };
-  if ('waits' in written) return waitFor(written.waits);
+  if ('waits' in written) return endOrWait(written.waits);
   const run = written;
   const send = remote.leases.lease(run.id);
   remote.leases.building(run.id, send);

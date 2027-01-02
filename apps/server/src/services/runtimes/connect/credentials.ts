@@ -57,7 +57,12 @@ import {
   type PersistProviderDeps,
   type ProviderCredentialInput,
 } from './persist-provider-credential.js';
-import { noteLoginLanded, pipeSecretToChild, type SpawnFn } from './delegated-login.js';
+import {
+  noteClaudeKeySaved,
+  noteLoginLanded,
+  pipeSecretToChild,
+  type SpawnFn,
+} from './delegated-login.js';
 
 /** Injectable dependencies for {@link storeRuntimeCredential} (production defaults resolve the singletons). */
 export interface StoreCredentialDeps {
@@ -137,6 +142,7 @@ export async function storeRuntimeCredential(
   if (type === 'claude-code') {
     const ref = await store.put('anthropic', secret);
     config.set('providers', { ...config.get('providers'), anthropic: ref });
+    noteClaudeKeySaved();
     return { ref };
   }
 

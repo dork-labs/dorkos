@@ -48,6 +48,26 @@ describe('ErrorMessageBlock auth_error without a session', () => {
     expect(openSettings).toHaveBeenCalledWith('runtimes');
   });
 
+  it('offers a model choice without account actions when credits suggest no model', () => {
+    const choose = vi.fn();
+    render(
+      <ErrorMessageBlock
+        category="model_unavailable"
+        code="credits_model_choice_required"
+        message="Choose a model to use with DorkOS credits."
+        runtimeLabel="DorkOS"
+        onRetry={vi.fn()}
+        onChooseModel={choose}
+      />
+    );
+
+    expect(screen.getByText('No suggested model')).toBeInTheDocument();
+    expect(screen.getByText('Choose a model to use with DorkOS credits.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /retry|sign.in/i })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Choose model' }));
+    expect(choose).toHaveBeenCalledOnce();
+  });
+
   it('renders a non-auth error block with no providers either', () => {
     // The plain path has never needed providers; pinned so the auth work above
     // cannot quietly drag a data dependency into the shared chrome.

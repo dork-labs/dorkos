@@ -34,6 +34,8 @@ export interface SyncBar {
   readonly teams: number;
   /** Issues and teams with no usable answer yet. */
   readonly unanswered: number;
+  /** Whether any of them was ever really asked about. */
+  readonly started: boolean;
   /** Issues and teams that are synced elsewhere. */
   readonly synced: number;
   /** The services those are synced with, each once. */
@@ -80,6 +82,7 @@ export function syncBarOf(rows: readonly SyncBarRow[]): SyncBar {
     cleanTeams,
     teams,
     unanswered,
+    started: rows.some((row) => row.detail !== 'PENDING'),
     synced: synced.length,
     syncedWith: [...new Set(synced.map((row) => row.detail))],
   };

@@ -9,6 +9,7 @@ import { pulseSchedules, type Db } from '@dorkos/db';
 import { createAwakeClock } from '@dorkos/shared/awake-clock';
 import { createTestDb } from '@dorkos/test-utils/db';
 import { runtimeRegistry } from '../../core/runtime-registry.js';
+import { resolveRunSession } from '../session/sticky-session.js';
 import { TaskStore } from '../task-store.js';
 import { RunAccounting } from '../run-accounting.js';
 import { dispatchRunViaRelay } from '../relay-dispatch.js';
@@ -74,7 +75,8 @@ describe('a relayed run’s approved connector reads', () => {
       },
       task,
       run,
-      { runtimeType: 'claude-code', capabilities: undefined, settings: {} }
+      { runtimeType: 'claude-code', capabilities: undefined, settings: {} },
+      resolveRunSession(store, task, { runtimeType: 'claude-code' })
     );
     clock.dispose();
     expect(JSON.stringify(published)).toContain(RULE);

@@ -47,7 +47,7 @@ export {
   type IdleDetectorOptions,
   type IdleDetectorState,
 } from './use-idle-detector';
-export { useInteractiveShortcuts } from './use-interactive-shortcuts';
+export { QUIET_MS, useInteractiveShortcuts } from './use-interactive-shortcuts';
 export { STILL_FOR_MS, useStillAnswers } from './interaction/use-still-answers';
 export { useLongPress } from './interaction/use-long-press';
 export type { LongPressState } from './interaction/use-long-press';

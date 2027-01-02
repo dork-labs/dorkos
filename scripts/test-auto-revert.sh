@@ -38,16 +38,32 @@ check() {
 # base facts, then jq edits
 d() {
   jq -n --arg s "$S" '{attempt: 2, conclusion: "failure", event: "push", branch: "main", sha: $s,
-    subject: "fix(x): a thing (#12)", pr: 12, parentConclusion: "success", mainHead: $s, revertOpen: false}' |
+    subject: "fix(x): a thing (#12)", pr: 12, parentSha: "'"$P"'", parentRun: 66, parentStatus: "completed",
+    parentConclusion: "success", parentFresh: true, mainHead: $s, revertOpen: false}' |
     jq "${1:-.}" >"$tmp/f.json"
   out=$("$SCRIPT" decide "$tmp/f.json" 2>&1)
   rc=$?
 }
 
 d
-check 'second failure, green parent, main still here: revert' "revert $S 12" "$out"
-d '.attempt = 1'
-check 'first failure: re-run once' rerun "$out"
+check 'second failure, parent green again, main still here: revert' "revert $S 12" "$out"
+d '.attempt = 1 | .parentFresh = false'
+check 'first failure: re-run it once, and the parent with it' 'rerun 66' "$out"
+d '.attempt = 1 | .parentFresh = false | .mainHead = "cccccccccccccccccccccccccccccccccccccccc"'
+check 'first failure, main moved on: the parent is left alone' rerun "$out"
+# THE CONTROL: the parent's old pass is no proof (Jan 1).
+d '.parentFresh = false'
+check 'the parent passed before the failure only: test it again' 'retest 66' "$out"
+d '.parentStatus = "in_progress" | .parentConclusion = "none"'
+check 'the parent re-run is still going: wait' 'wait 66' "$out"
+d '.parentConclusion = "failure"'
+check 'the parent fails now too: nobody is blamed' "outside $P" "$out"
+d '.parentConclusion = "timed_out"'
+check 'a parent that times out now fails now' "outside $P" "$out"
+d '.parentConclusion = "cancelled"'
+check 'a cancelled re-test proves nothing: no revert' 'skip parent-not-retested' "$out"
+d '.parentFresh = false | .mainHead = "cccccccccccccccccccccccccccccccccccccccc"'
+check 'main moved on: no re-test is asked for' 'skip main-moved-on' "$out"
 d '.conclusion = "timed_out"'
 check 'a timeout counts as a failure' "revert $S 12" "$out"
 d '.conclusion = "success"'
@@ -60,9 +76,9 @@ d '.subject = "chore(release): v0.142.0 (#4200)" | .attempt = 1'
 check 'not even a re-run for the release commit' 'skip release-commit' "$out"
 d '.subject = "Revert \"fix(x): a thing (#12)\""'
 check 'never a revert of a revert' 'skip revert-commit' "$out"
-d '.parentConclusion = "failure"'
+d '.parentFresh = false | .parentConclusion = "failure"'
 check 'red before this merge: not its fault' 'skip red-before-this-merge' "$out"
-d '.parentConclusion = "none"'
+d '.parentFresh = false | .parentRun = null | .parentConclusion = "none"'
 check 'parent never ran: no proof' 'skip red-before-this-merge' "$out"
 d '.pr = 0'
 check 'no merged PR: skip' 'skip no-merged-pr' "$out"
@@ -93,11 +109,11 @@ d '.rolling = true | .conclusion = "cancelled"'
 check 'rolling, a cancel does nothing' 'skip not-a-failure' "$out"
 d '.rolling = true | .event = "workflow_dispatch"'
 check 'rolling, a bisect (dispatch) run is not a push' 'skip not-a-push-to-main' "$out"
-d '.rolling = false | .attempt = 1'
-check 'not rolling, attempt 1, green parent: re-run once (as before)' rerun "$out"
-d '.rolling = false | .attempt = 1 | .parentConclusion = "none"'
+d '.rolling = false | .attempt = 1 | .parentFresh = false'
+check 'not rolling, attempt 1, green parent: re-run once' 'rerun 66' "$out"
+d '.rolling = false | .attempt = 1 | .parentFresh = false | .parentConclusion = "none"'
 check 'not rolling, attempt 1, parent never ran: skip, no re-run (as before)' 'skip red-before-this-merge' "$out"
-d '.rolling = false | .attempt = 1 | .parentConclusion = "failure"'
+d '.rolling = false | .attempt = 1 | .parentFresh = false | .parentConclusion = "failure"'
 check 'not rolling, attempt 1, parent red: skip, no re-run (as before)' 'skip red-before-this-merge' "$out"
 echo 'not json' >"$tmp/f.json"
 out=$("$SCRIPT" decide "$tmp/f.json" 2>&1)
@@ -118,11 +134,18 @@ filter=.
 args=("$@")
 for ((i = 0; i < ${#args[@]}; i++)); do [ "${args[$i]}" = --jq ] && filter=${args[$((i + 1))]}; done
 case "$*" in
+  *"--method POST"*"/rerun"*) [ ! -f "$FX/refuse" ] || exit 1; exit 0 ;;
+  *"/actions/runs/77/attempts/1"*) f=first ;;
   *"/actions/runs/77"*) f=run ;;
   *"/commits/main"*) f=main ;;
   *"/commits/"*"/pulls"*) f=pulls ;;
   *"/commits/"*) f=commit ;;
-  *"/actions/workflows/"*) f=wfruns ;;
+  *"/actions/workflows/"*)
+    # A file wfruns-<n> answers the n-th read and every one after it.
+    f=wfruns
+    n=$(grep -c "/actions/workflows/" "$GH_LOG")
+    for ((i = 1; i <= n; i++)); do [ ! -f "$FX/wfruns-$i" ] || f=wfruns-$i; done
+    ;;
   *"/pulls?"*) f=open ;;
   *) exit 1 ;;
 esac
@@ -134,7 +157,14 @@ export GH="$tmp/gh" GH_LOG="$tmp/gh.log" REPO=made-up/repo FX=$tmp/fx
 echo "{\"run_attempt\":2,\"conclusion\":\"failure\",\"event\":\"push\",\"head_branch\":\"main\",\"head_sha\":\"$S\",\"workflow_id\":5,\"name\":\"db-check\"}" >"$tmp/fx/run"
 printf "%s\n" "{\"parents\":[{\"sha\":\"$P\"}],\"commit\":{\"message\":\"fix(x): a thing (#12)\\n\\nbody\"}}" >"$tmp/fx/commit"
 echo '[{"number":12,"merged_at":"2026-11-23T10:00:00Z"}]' >"$tmp/fx/pulls"
-echo '{"workflow_runs":[{"status":"completed","conclusion":"failure","updated_at":"2026-11-23T09:00:00Z"},{"status":"completed","conclusion":"success","updated_at":"2026-11-23T09:30:00Z"}]}' >"$tmp/fx/wfruns"
+echo '{"updated_at":"2026-11-23T10:00:00Z"}' >"$tmp/fx/first"
+# The parent's run: <attempt> <status> <conclusion> <started>, after an older run of the same commit.
+prun() {
+  jq -n --argjson a "$1" --arg s "$2" --arg c "$3" --arg t "$4" '{workflow_runs: [
+    {id: 65, run_attempt: 1, status: "completed", conclusion: "failure", run_started_at: "2026-11-23T08:00:00Z"},
+    {id: 66, run_attempt: $a, status: $s, conclusion: (if $c == "" then null else $c end), run_started_at: $t}]}'
+}
+prun 2 completed success 2026-11-23T10:05:00Z >"$tmp/fx/wfruns"
 echo "{\"sha\":\"$S\"}" >"$tmp/fx/main"
 echo '[]' >"$tmp/fx/open"
 : >"$GH_LOG"
@@ -142,12 +172,64 @@ echo '[]' >"$tmp/fx/open"
 check 'facts exits 0' 0 "$?"
 out=$("$SCRIPT" decide "$tmp/facts.json")
 check 'facts feed decide end to end' "revert $S 12" "$out"
-check 'the parent newest attempt wins' success "$(jq -r .parentConclusion "$tmp/facts.json")"
+check 'the parent newest run wins' '66 success true' "$(jq -r '"\(.parentRun) \(.parentConclusion) \(.parentFresh)"' "$tmp/facts.json")"
 check 'the subject is the first line only' 'fix(x): a thing (#12)' "$(jq -r .subject "$tmp/facts.json")"
 check 'it reads the parent runs of the same workflow' yes "$(grep -qF "workflows/5/runs?head_sha=$P&event=push" "$GH_LOG" && echo yes || echo no)"
 check 'facts makes no write call' no "$(grep -qE -- '--method|-X ' "$GH_LOG" && echo yes || echo no)"
+for c in '1 completed success 2026-11-23T10:05:00Z' '2 completed success 2026-11-23T09:59:00Z'; do
+  # shellcheck disable=SC2086
+  prun $c >"$tmp/fx/wfruns"
+  "$SCRIPT" facts 77 >"$tmp/old.json" 2>"$tmp/err"
+  check "a parent pass that is no re-test after the failure is not fresh ($c)" 'retest 66' "$("$SCRIPT" decide "$tmp/old.json")"
+done
 check 'facts names the workflow' db-check "$(jq -r .workflow "$tmp/facts.json")"
 check 'a non-rolling workflow is not rolling' false "$(jq -r .rolling "$tmp/facts.json")"
+# --- settle: the re-runs, and the wait for the parent's ---
+st() {
+  : >"$GH_LOG"
+  out=$(WAIT_SLEEP=0 WAIT_READS=${READS:-6} "$SCRIPT" settle 77 2>"$tmp/err")
+  rc=$?
+}
+posts() { grep -- '--method POST' "$GH_LOG" | sed 's#.*/actions/runs/##' | paste -sd' ' -; }
+OLD='1 completed success 2026-11-23T09:00:00Z'
+# shellcheck disable=SC2086
+prun $OLD >"$tmp/fx/wfruns"
+cp "$tmp/fx/run" "$tmp/fx/run.a2"
+jq '.run_attempt = 1' "$tmp/fx/run.a2" >"$tmp/fx/run"
+st
+check 'settle, first failure: answers at once' 'rerun 66' "$out"
+check 'settle, first failure: re-runs the failed jobs, then the parent' '77/rerun-failed-jobs 66/rerun' "$(posts)"
+cp "$tmp/fx/run.a2" "$tmp/fx/run"
+prun 2 completed success 2026-11-23T10:05:00Z >"$tmp/fx/wfruns"
+st
+check 'settle, the parent is already green again: revert' "revert $S 12" "$out"
+check 'settle: and asks for nothing' '' "$(posts)"
+# The parent was not re-run with it: asked once (the list trails), waited for, then decided.
+# shellcheck disable=SC2086
+prun $OLD >"$tmp/fx/wfruns"
+prun 2 in_progress '' 2026-11-23T10:30:00Z >"$tmp/fx/wfruns-3"
+prun 2 completed success 2026-11-23T10:30:00Z >"$tmp/fx/wfruns-5"
+st
+check 'settle waits for the parent: revert' "revert $S 12" "$out"
+check 'settle asks for the re-test once' 66/rerun "$(posts)"
+check 'settle prints the decision alone' 1 "$(wc -l <<<"$out" | tr -d ' ')"
+# New Year: it passed before, and fails now.
+prun 2 completed failure 2026-11-23T10:30:00Z >"$tmp/fx/wfruns-5"
+st
+check 'settle, New Year: the parent fails now too, no revert' "outside $P" "$out"
+READS=4 st
+check 'settle, no answer in time: no revert' 'skip parent-retest-timed-out' "$out"
+rm "$tmp/fx/wfruns-3" "$tmp/fx/wfruns-5"
+touch "$tmp/fx/refuse"
+st
+check 'settle, GitHub refuses the re-test: no revert' 'skip parent-not-retested' "$out"
+rm "$tmp/fx/refuse"
+mv "$tmp/fx/first" "$tmp/fx/first.off"
+st
+check 'settle, unreadable five times in a row: exit 2, no decision' '2 ' "$rc $out"
+mv "$tmp/fx/first.off" "$tmp/fx/first"
+"$SCRIPT" settle x >/dev/null 2>&1
+check 'settle: a bad run id is a usage error' 2 "$?"
 # The Nov 25 shape end to end: browser-test, attempt 1, the parent never ran.
 jq '.run_attempt = 1 | .name = "browser-test"' "$tmp/fx/run" >"$tmp/fx/run.new" && mv "$tmp/fx/run.new" "$tmp/fx/run"
 echo '{"workflow_runs":[]}' >"$tmp/fx/wfruns"
@@ -160,6 +242,12 @@ jq '.run_attempt = 1 | .name = "test"' "$tmp/fx/run" >"$tmp/fx/run.new" && mv "$
 "$SCRIPT" facts 77 >"$tmp/facts.json" 2>"$tmp/err"
 check 'test is rolling' true "$(jq -r .rolling "$tmp/facts.json")"
 check 'a test failure is never re-run here: the bisect has it' 'skip rolling' "$("$SCRIPT" decide "$tmp/facts.json")"
+
+# --- the workflow: one waiting decision must not drop another workflow's ---
+wf=$repo_root/.github/workflows/ci-auto-revert.yml
+check 'a run has its own concurrency group' yes "$(grep -qF 'group: auto-revert-run-${{ github.event.workflow_run.id }}' "$wf" && echo yes || echo no)"
+check 'decide settles' yes "$(grep -qF 'auto-revert.sh settle "$RUN_ID"' "$wf" && echo yes || echo no)"
+check 'the job outlasts 90 reads' yes "$([ "$(awk '/^  decide:/{d=1} d && /timeout-minutes:/{print $2; exit}' "$wf")" -ge 100 ] && echo yes || echo no)"
 
 # --- the rolling list cannot drift from the workflows that act on it ---
 rolling_list=$(sed -n "s/^ROLLING_WORKFLOWS='\(.*\)'$/\1/p" "$SCRIPT" | jq -c 'sort')
@@ -250,7 +338,8 @@ gitrepo
 LATER=$(sha_of later)
 rv "$LATER"
 check 'at main head: the old path still reverts' 0 "$rc"
-check 'with the old wording' yes "$(grep -q 'failed twice on main after #12' "$GH_LOG" && echo yes || echo no)"
+check 'and says the parent was tested again' yes "$(grep -q 'passed when tested again after the failure' "$GH_LOG" && echo yes || echo no)"
+check 'with its own wording' yes "$(grep -q 'failed twice on main after #12' "$GH_LOG" && echo yes || echo no)"
 gitrepo
 rv cccccccccccccccccccccccccccccccccccccccc 1
 check 'a sha not in the checkout: exit 1' 1 "$rc"

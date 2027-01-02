@@ -155,6 +155,19 @@ export interface RecordPorts {
     turn: { runtime: string; sessionId: string; agentPath?: string },
     hostId: string
   ) => boolean;
+  /** Whether a chat is bound to that computer. */
+  chatOn?: (chatId: string, hostId: string) => boolean;
+  /**
+   * A row about a mark in a chat of another computer's with no run, as an audit row: by the agent
+   * at `agentPath`, else DorkOS's own; its source names the computer, and the chat when it is one of its.
+   *
+   * @returns Whether a row was written.
+   */
+  computerMarkRow?: (
+    row: ComputerRelayRow,
+    hostId: string,
+    who: { agentPath?: string; sessionId?: string }
+  ) => boolean;
   /** Whether this home placed the agent on that computer. */
   placedOn?: (agentId: string, hostId: string) => boolean;
   /** What this home calls a linked computer, or `undefined` when it has no name for it. */
@@ -228,9 +241,14 @@ export interface RecordPorts {
   mcpEvidence?: McpAuthEvidencePort;
   /**
    * Renders and raises a notice from the space side's own notification
-   * registry, with the record's agent from {@link agentOf} for a notice about one.
+   * registry, with the record's agent from {@link agentOf} for a notice about one, and for a
+   * sign-in the computer that holds it.
    */
-  notice?: (record: ComputerRecordOf<'notice'>, agent: RecordAgent | undefined) => void;
+  notice?: (
+    record: ComputerRecordOf<'notice'>,
+    agent: RecordAgent | undefined,
+    computer?: { hostId: string; name: string }
+  ) => void;
   /** Counts what a teammate turn cost against the rooms in the run's own marks. */
   teammateCost?: (run: TurnRun, costUsd: number | undefined) => void;
   /**

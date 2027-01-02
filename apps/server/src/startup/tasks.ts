@@ -44,6 +44,7 @@ import { ensureDefaultTemplates } from '../services/tasks/task-templates.js';
 import { readOperatorTimeZone } from '../services/core/config/operator-time-zone.js';
 import { portTaskTurns } from '../services/tasks/execution/task-turns.js';
 import { setScheduleCap, turnPort } from '../services/runs/index.js';
+import { runChatsElsewhere } from './computers/moved-chats/run-chats-elsewhere.js';
 
 /** What starting Tasks needs from the startup that came before it. */
 export interface TasksStartupDeps {
@@ -169,6 +170,7 @@ export async function startTasks(deps: TasksStartupDeps): Promise<StartedTasks> 
     // them from the run record too (DOR-5508).
     const taskTurns = portTaskTurns(turnPort, taskStore);
     setRelayTaskRunWords(taskTurns);
+    taskStore.runSessions.elsewhere = runChatsElsewhere;
     schedulerService = new TaskSchedulerService({
       store: taskStore,
       runtimes: runtimeRegistry,

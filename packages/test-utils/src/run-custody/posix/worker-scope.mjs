@@ -108,9 +108,9 @@ export async function connectPosixScope({ directory, connection, signal, graceMs
       const started = latch();
       let prepared = false;
       let ready = false;
-      endpoint.own((_reason, at) => {
+      endpoint.own((reason, at) => {
         try {
-          send('stop', { deadline: at });
+          send('stop', { deadline: at, immediate: reason === 'immediate-recycle' });
         } catch {
           lost();
         }

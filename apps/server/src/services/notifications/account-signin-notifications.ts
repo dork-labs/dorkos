@@ -19,9 +19,11 @@ import type { NotificationRegistryEntry } from './notification-registry.js';
 export interface AccountSigninPayloads {
   /** A Claude folder's sign-in is new to DorkOS, or changed. */
   'account.signin_review': {
-    /** The account folder. The subject. */
-    accountRoot: string;
-    /** What the person calls the account. */
+    /** The account folder, on this computer. */
+    accountRoot?: string;
+    /** The linked computer that holds it, as a `dork:host:` reference; none for this one. */
+    onComputer?: string;
+    /** What the person calls the account, or the linked computer that holds it. */
     accountName: string;
     /** `new` for a folder DorkOS has not confirmed, `changed` for a different sign-in. */
     change: 'new' | 'changed';
@@ -42,6 +44,10 @@ export interface AccountSigninPayloads {
  */
 export const SIGNIN_REVIEW_DEDUPE_MS = 30 * 24 * 60 * 60 * 1000;
 
+/** One sign-in on one computer: two computers may report the same fingerprint. */
+const signinKey = (p: AccountSigninPayloads['account.signin_review']) =>
+  `signin-review:${p.onComputer === undefined ? '' : `${p.onComputer}:`}${p.fingerprint}`;
+
 /** The one entry, spread into the registry's `ENTRIES`. */
 export const ACCOUNT_SIGNIN_ENTRIES: {
   [K in keyof AccountSigninPayloads]: NotificationRegistryEntry<K>;
@@ -53,18 +59,20 @@ export const ACCOUNT_SIGNIN_ENTRIES: {
     storage: 'event',
     // Opens Settings → Runtimes, where the person confirms or keeps it.
     subjectType: 'system',
-    locate: (p) => ({ subjectId: `signin-review:${p.fingerprint}` }),
+    locate: (p) => ({ subjectId: signinKey(p) }),
     title: (p) =>
       p.change === 'new'
         ? `New Claude sign-in${p.email ? ` ${p.email}` : ''} on ${p.accountName}`
         : `${p.accountName}'s Claude sign-in changed`,
     body: (p) =>
-      p.change === 'new'
-        ? 'Confirm it so DorkOS can pick it on its own.'
-        : `${p.previousEmail ?? 'Before'} → ${p.email ?? 'another sign-in'}${
-            p.orgChanged ? ', in another organization' : ''
-          }. Keep it?`,
-    dedupeKey: (p) => `signin-review:${p.fingerprint}`,
+      p.onComputer !== undefined
+        ? 'Check it on that computer. DorkOS won’t pick it on its own until then.'
+        : p.change === 'new'
+          ? 'Confirm it so DorkOS can pick it on its own.'
+          : `${p.previousEmail ?? 'Before'} → ${p.email ?? 'another sign-in'}${
+              p.orgChanged ? ', in another organization' : ''
+            }. Keep it?`,
+    dedupeKey: signinKey,
     dedupeWindowMs: SIGNIN_REVIEW_DEDUPE_MS,
     relay: 'never',
   },

@@ -6,7 +6,7 @@
  */
 import { describe, it, expect } from 'vitest';
 import type { DeadLetterNotice } from '@dorkos/relay';
-import { deadLetterAgentId, deadLetterPayload } from '../emitters/dead-letter.js';
+import { deadLetterPayload } from '../emitters/dead-letter.js';
 
 /** A dead-letter arrival notice, exactly as `DeadLetterQueue.reject` raises one. */
 function notice(overrides: Partial<DeadLetterNotice> = {}): DeadLetterNotice {
@@ -45,13 +45,5 @@ describe('the payload a dead letter sends', () => {
     const payload = deadLetterPayload(notice({ fromSubject: 'relay.agent.sess-legacy' }));
 
     expect(payload.agentId).toBeUndefined();
-  });
-});
-
-describe('deadLetterAgentId', () => {
-  it('extracts the trailing id only from an agent-scoped subject, never a session id or a non-agent sender', () => {
-    expect(deadLetterAgentId('relay.agent.ns.agent-1')).toBe('agent-1');
-    expect(deadLetterAgentId('relay.agent.claude-code.sess-1')).toBeUndefined();
-    expect(deadLetterAgentId('relay.human.telegram.12345')).toBeUndefined();
   });
 });

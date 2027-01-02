@@ -13,6 +13,7 @@
 import type { TurnPermissionLevel } from '@dorkos/shared/agent-runtime';
 import { logger } from '../../../lib/logger.js';
 import type { RunStore, TurnRun } from '../run-store.js';
+import { LEFT_BEHIND } from '../run-types.js';
 import { TurnStartRefusedError, type SpaceTurnPort, type WordSource } from '../turn-port.js';
 import type { EffectAnswer, EffectContext } from '../effects/effect-handler.js';
 import type { TurnEffect } from '../effects/effect-types.js';
@@ -38,7 +39,7 @@ const WATCHER_ORDER_RETRY_MS = 1_000;
 const BEAT_LOOKUP_RETRY_MS = 30_000;
 
 /** The computer's refusals that mean the chat cannot be woken (§5.3). */
-const UNREACHABLE_CHAT = new Set(['chat_not_found', 'chat_not_reachable']);
+const UNREACHABLE_CHAT = new Set(['chat_not_found', 'chat_not_reachable', LEFT_BEHIND]);
 
 /** What a watcher's delivery needs. */
 export interface WatcherDeliveryDeps {

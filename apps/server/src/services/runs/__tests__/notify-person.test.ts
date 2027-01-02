@@ -262,6 +262,7 @@ describe('why a mini app’s start never ran, in the owner’s notice (DOR-5232)
     ['removed', 'Its message was taken off the chat’s queue.'],
     ['session_gone', 'Its chat was gone before it could start.'],
     ['agent_paused', 'Its agent is paused.'],
+    ['chat_left_behind', 'Its agent moved, but its chat stays where it was.'],
     ['transient', 'This computer couldn’t start it.'],
   ])('says %s plainly', (reason, words) => {
     expect(body(reason)).toBe(words);

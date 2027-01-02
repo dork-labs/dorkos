@@ -156,17 +156,21 @@ describe.each([
   });
 
   it.each([
-    ['another model', continueModel],
-    ['the end of a wait', waitEnds],
-  ] as const)('starts no turn for %s when its agent moves after the check', async (_what, act) => {
-    const two = await home.twoComputers();
-    const chat = await leave(two);
-    const before = [two.a.starts().length, two.b.starts().length];
-    await act(chat, readTooEarly);
-    await home.pass(65_000);
-    expect(waiting(chat)).toEqual([expect.objectContaining({ waitReason: 'bound_elsewhere' })]);
-    expect([two.a.starts().length, two.b.starts().length]).toEqual(before);
-  });
+    // A person pressed it: its message waits in the chat, to remove.
+    ['another model', continueModel, ['bound_elsewhere']],
+    ['the end of a wait', waitEnds, []],
+  ] as const)(
+    'starts no turn for %s when its agent moves after the check',
+    async (_what, act, left) => {
+      const two = await home.twoComputers();
+      const chat = await leave(two);
+      const before = [two.a.starts().length, two.b.starts().length];
+      await act(chat, readTooEarly);
+      await home.pass(65_000);
+      expect(waiting(chat).map((run) => run.waitReason)).toEqual(left);
+      expect([two.a.starts().length, two.b.starts().length]).toEqual(before);
+    }
+  );
 });
 
 it('starts nothing once its wait ended, even when its agent moves back', async () => {

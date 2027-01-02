@@ -11,6 +11,7 @@
  */
 import type { MeshCore } from '@dorkos/mesh';
 import type { TurnPermissionCeiling } from '@dorkos/shared/agent-runtime';
+import type { LaunchChangeAction } from '@dorkos/shared/computer-records';
 import type { Problem } from '@dorkos/shared/problem';
 
 import type { FirstSendBarWord, PersonRefusal } from '../../../../lib/http/person-bar.js';
@@ -98,7 +99,7 @@ interface TurnLaunchFact {
   readonly placeRefusal: (
     meshCore: Pick<MeshCore, 'listWithPaths'> | undefined,
     sessionId: string,
-    action?: string,
+    action?: LaunchChangeAction,
     named?: string
   ) => Promise<LaunchPlaceRefusal | null>;
   /**

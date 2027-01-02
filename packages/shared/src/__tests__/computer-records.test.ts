@@ -263,6 +263,50 @@ const samples: { [K in ComputerRecordKind]: [Extract<ComputerRecord, { kind: K }
     },
     ['folder'],
   ],
+  full_load: [
+    {
+      kind: 'full_load',
+      actor: { kind: 'runtime', runtime: 'dorkos' },
+      at: AT,
+      agentId: AGENT,
+      actionId: 'repo-config.load',
+      parts: ['repo-hooks', 'repo-allow'],
+      folder: 'cedar',
+    },
+    ['folder'],
+  ],
+  codex_folder_nested: [
+    { kind: 'codex_folder_nested', actor: { kind: 'runtime', runtime: 'dorkos' }, at: AT },
+    [],
+  ],
+  runless_refusal: [
+    {
+      kind: 'runless_refusal',
+      actor: { kind: 'runtime', runtime: 'dorkos' },
+      at: AT,
+      chatId: 'chat-1',
+      gate: 'never-ask',
+      toolRef: 'Bash',
+      moreTimes: 2,
+    },
+    ['toolRef'],
+  ],
+  plugin_reloaded: [
+    {
+      kind: 'plugin_reloaded',
+      actor: { kind: 'runtime', runtime: 'dorkos' },
+      at: AT,
+      chatId: 'chat-1',
+      deferred: true,
+      heldMs: 60_000,
+      release: 'ceiling',
+      contextTokens: 42_000,
+      mcpServersAdded: 1,
+      mcpServersRemoved: 0,
+      lspToolChange: null,
+    },
+    ['chatId'],
+  ],
   records_lost: [
     {
       kind: 'records_lost',

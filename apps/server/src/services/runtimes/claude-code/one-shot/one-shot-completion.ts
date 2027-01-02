@@ -20,6 +20,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { query, type Options, type Query, type SDKMessage } from '@anthropic-ai/claude-agent-sdk';
+import { defuseUntrustedPrompt } from '@dorkos/shared/untrusted-text';
 
 import { childEnvironment } from '../../shared/runtime-environment-config.js';
 import { claudeConfigDirEnv, resolveLaunchAccountRoot } from '../claude-config-dir.js';
@@ -36,7 +37,11 @@ const ONE_SHOT_TIMEOUT_MS = 120_000;
 export interface OneShotRequest {
   /** The whole system prompt, sent as-is (never the Claude Code preset). */
   system: string;
-  /** The single user message. Data in it is only ever read as text. */
+  /**
+   * The single user message. Data in it is only ever read as text, so it is sent through
+   * `defuseUntrustedPrompt`: a caller that keeps words from the answer undoes that with
+   * `restoreFileReferences`.
+   */
   prompt: string;
   /** The agent manifest's `account` id (e.g. `claude3`); unset means the machine default. */
   account?: string;
@@ -212,7 +217,7 @@ export function createClaudeOneShot(
         CLAUDE_CODE_DISABLE_AUTO_MEMORY: '1',
       };
       q = queryFactory({
-        prompt: req.prompt,
+        prompt: defuseUntrustedPrompt(req.prompt),
         options: {
           cwd,
           systemPrompt: req.system,

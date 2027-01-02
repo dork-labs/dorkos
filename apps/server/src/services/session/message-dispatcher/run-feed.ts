@@ -100,6 +100,8 @@ export function startNotSaved(runId: string): void {
  * @param plan - What the message carries: its chat and its origin.
  * @param queueMessageId - Its queue row, when it has one.
  * @param startKey - The key its source made it under, when it has one.
+ * @throws When a keyed turn's run can't be recorded: its key may be another
+ *   try's, whose turn ran or is running, so this one must not run beside it.
  */
 export function acceptRun(
   plan: Pick<DispatchPlan, 'sessionId'> & { turn: Pick<DispatchPlan['turn'], 'origin'> },
@@ -117,6 +119,8 @@ export function acceptRun(
       }),
     undefined
   );
+  if (runId === undefined && startKey !== undefined && turnFacts()?.dispatcher)
+    throw new Error('A turn with a key needs its own run, and none could be saved.');
   // A turn with no run tells nobody it finished (C13): only the run record owes that notice.
   // DOR-5623 carries keeping it for a turn whose run the record refused.
   if (runId === undefined && turnFacts()?.dispatcher) {

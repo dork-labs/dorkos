@@ -2,34 +2,13 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { AppWindow, ArrowUp, CornerDownLeft, X } from 'lucide-react';
 import { cn, COLLAPSE_TRANSITION, COLLAPSE_VARIANTS, SPRING } from '@/layers/shared/lib';
+import { TOUCH_HIT_AREA } from '@/layers/shared/ui';
 import { ChangeLimitButton } from '@/layers/entities/config';
 import { queuedWakeLine } from '@/layers/entities/session';
 import type { QueueItem } from '../../model/use-message-queue';
 import type { AgentQueueActions } from '../../model/messaging/use-agent-queue-actions';
 import { queueHeaderCount } from '../../lib/queue-sender';
 import { QueueAgentRow } from './QueueAgentRow';
-
-/**
- * Invisible reach that grows each 24px row action into a 32px touch target
- * below `md`, without moving its neighbors.
- *
- * **Bounded by the row it sits in, both ways.** Move-up, send-next and
- * remove sit shoulder to shoulder with an 8px gap between them below `md`
- * (the row switches to `gap-2`, `md:gap-1` restores today's 4px) — half of
- * that, 4px, is as far as one button can reach before it meets its
- * neighbor's own reach coming the other way, so `-inset-1` is the most any
- * side can safely claim horizontally.
- *
- * Vertically the ceiling is the row itself: the edit button beside these
- * sets the row's height at a 32px floor (`py-1.5` plus one line of
- * `text-sm`, present on every row since `item.content` is never empty), and
- * a 24px button centered in a 32px row already has 4px of slack above and
- * below before it would spill into the 2px `space-y-0.5` gap the next
- * queued row sits behind. `-inset-1` spends exactly that slack and no more,
- * so a mistap can never land on the wrong queued message's own controls —
- * the exact failure this reach exists to prevent.
- */
-const TOUCH_REACH = 'after:absolute after:-inset-1 md:after:hidden';
 
 interface QueuePanelProps {
   queue: QueueItem[];
@@ -245,10 +224,10 @@ export function QueuePanel({
                     // it only while editing shifted the whole row 2px sideways the
                     // moment you clicked into it.
                     //
-                    // `gap-2` below `md` (not the desktop `gap-1`) is what the three
-                    // action buttons' invisible reach spends: half of it, 4px, on
-                    // each side of each button — see the buttons below.
-                    'group flex w-full items-center gap-2 rounded-md border-l-2 border-l-transparent pr-2 transition-colors md:gap-1',
+                    // On a phone the row is 44px tall with 8px between its 36px
+                    // buttons, so each one's 44px tap area fits without touching
+                    // its neighbour's or the next row's.
+                    'group flex min-h-11 w-full items-center gap-2 rounded-md border-l-2 border-l-transparent pr-2 transition-colors md:min-h-0 md:gap-1',
                     editingId === item.id ? 'border-l-primary bg-muted' : 'hover:bg-muted/50'
                   )}
                 >
@@ -266,7 +245,7 @@ export function QueuePanel({
                       {i + 1}.
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="text-muted-foreground line-clamp-1 text-sm">
+                      <span className="text-muted-foreground line-clamp-2 text-sm md:line-clamp-1">
                         {item.wakeFrom !== undefined ? queuedWakeLine(item.wakeFrom) : item.content}
                       </span>
                       {item.notice !== null && (
@@ -302,7 +281,10 @@ export function QueuePanel({
                         onClick={onSwitchNow}
                         title={item.waiting.switchHint}
                         aria-describedby={`switch-now-${item.id}`}
-                        className="focus-ring text-muted-foreground hover:text-foreground shrink-0 rounded-sm px-1.5 py-1 text-xs font-medium transition-colors"
+                        className={cn(
+                          TOUCH_HIT_AREA,
+                          'focus-ring text-muted-foreground hover:text-foreground shrink-0 rounded-sm px-1.5 py-1 text-xs font-medium transition-colors'
+                        )}
                       >
                         Switch now
                       </button>
@@ -319,12 +301,12 @@ export function QueuePanel({
                       type="button"
                       onClick={() => onMoveUp(item.id)}
                       className={cn(
-                        'focus-ring text-muted-foreground hover:text-foreground relative flex size-6 shrink-0 items-center justify-center rounded-sm opacity-100 transition-opacity md:opacity-0 md:group-hover:opacity-100 md:focus-visible:opacity-100',
-                        TOUCH_REACH
+                        'focus-ring text-muted-foreground hover:text-foreground flex size-9 shrink-0 items-center justify-center rounded-sm opacity-100 transition-opacity md:size-6 md:opacity-0 md:group-hover:opacity-100 md:focus-visible:opacity-100',
+                        TOUCH_HIT_AREA
                       )}
                       aria-label={`Move queued message ${i + 1} earlier`}
                     >
-                      <ArrowUp className="size-3" />
+                      <ArrowUp className="size-5 md:size-3" />
                     </button>
                   )}
                   {i > 0 && (
@@ -336,23 +318,23 @@ export function QueuePanel({
                       // this is the primary action on a queued row, so it must not
                       // need a hover to be found.
                       className={cn(
-                        'focus-ring text-muted-foreground hover:text-foreground relative flex size-6 shrink-0 items-center justify-center rounded-sm transition-colors',
-                        TOUCH_REACH
+                        'focus-ring text-muted-foreground hover:text-foreground flex size-9 shrink-0 items-center justify-center rounded-sm transition-colors md:size-6',
+                        TOUCH_HIT_AREA
                       )}
                     >
-                      <CornerDownLeft className="size-3" />
+                      <CornerDownLeft className="size-5 md:size-3" />
                     </button>
                   )}
                   <button
                     type="button"
                     onClick={() => onRemove(item.id)}
                     className={cn(
-                      'focus-ring text-muted-foreground hover:text-foreground relative flex size-6 shrink-0 items-center justify-center rounded-sm opacity-100 transition-opacity md:opacity-0 md:group-hover:opacity-100 md:focus-visible:opacity-100',
-                      TOUCH_REACH
+                      'focus-ring text-muted-foreground hover:text-foreground flex size-9 shrink-0 items-center justify-center rounded-sm opacity-100 transition-opacity md:size-6 md:opacity-0 md:group-hover:opacity-100 md:focus-visible:opacity-100',
+                      TOUCH_HIT_AREA
                     )}
                     aria-label={`Remove queued message ${i + 1}`}
                   >
-                    <X className="size-3" />
+                    <X className="size-5 md:size-3" />
                   </button>
                 </div>
               )}

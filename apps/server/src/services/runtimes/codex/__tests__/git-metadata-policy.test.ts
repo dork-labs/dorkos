@@ -330,6 +330,57 @@ describe('Codex git metadata below Full (DOR-4485)', () => {
     );
   });
 
+  it('protects the folder a pointer leads to through a link, and refuses a name it can’t read', async () => {
+    const cwd = path.join(root, 'tree');
+    const metadata = path.join(root, 'far', 'metadata');
+    for (const dir of [cwd, metadata, path.join(root, 'far', 'away')]) {
+      fs.mkdirSync(dir, { recursive: true });
+    }
+    fs.symlinkSync(path.join(root, 'far', 'away'), path.join(cwd, 'link'));
+    fs.writeFileSync(path.join(cwd, '.git'), 'gitdir: link/../metadata\n');
+    expect((await render(cwd))[key(metadata)]).toBe('read');
+    for (const name of [Buffer.from('../far/metadata\0x'), Buffer.from([0x61, 0xff])]) {
+      fs.writeFileSync(path.join(cwd, '.git'), Buffer.concat([Buffer.from('gitdir: '), name]));
+      await expect(render(cwd)).rejects.toThrow(
+        'Codex can’t read this folder’s Git files. Choose another folder.'
+      );
+    }
+  });
+
+  it('protects the shared folder behind a .git that is a link', async () => {
+    const cwd = path.join(root, 'tree');
+    const linked = path.join(root, 'main', '.git', 'worktrees', 'tree');
+    for (const dir of [cwd, linked]) fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(linked, 'commondir'), '../..\n');
+    fs.symlinkSync(
+      linked,
+      path.join(cwd, '.git'),
+      process.platform === 'win32' ? 'junction' : 'dir'
+    );
+    const files = await render(cwd);
+    expect(files[key(linked)]).toBe('read');
+    expect(files[key(path.join(root, 'main', '.git'))]).toBe('read');
+    // One this chat could create refuses, as it does behind a `.git` file.
+    fs.writeFileSync(path.join(linked, 'commondir'), `${path.join(cwd, 'gone')}\n`);
+    await expect(render(cwd)).rejects.toThrow('This worktree’s Git folder is missing.');
+  });
+
+  it.skipIf(process.platform === 'win32')(
+    'answers when a shared folder’s common-directory marker is a pipe',
+    async () => {
+      const cwd = path.join(root, 'tree');
+      const shared = path.join(root, 'main', '.git');
+      const linked = path.join(shared, 'worktrees', 'tree');
+      for (const dir of [cwd, linked]) fs.mkdirSync(dir, { recursive: true });
+      fs.writeFileSync(path.join(linked, 'commondir'), '../..\n');
+      fs.writeFileSync(path.join(cwd, '.git'), `gitdir: ${linked}\n`);
+      execFileSync('mkfifo', [path.join(shared, 'commondir')]);
+      await expect(render(cwd)).rejects.toThrow(
+        'Codex can’t read this folder’s Git files. Choose another folder.'
+      );
+    }
+  );
+
   it('leaves Full git writes and a non-repository folder alone', async () => {
     const cwd = path.join(root, 'project');
     fs.mkdirSync(cwd);

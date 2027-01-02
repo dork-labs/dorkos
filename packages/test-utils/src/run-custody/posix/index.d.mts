@@ -31,7 +31,11 @@ export function createAnchorPolicy(options: {
   leave(result: 'never-started' | 'drained'): void;
 }): {
   authorize(): boolean;
-  stop(settings: { graceMs: number; deadline: number }): boolean;
+  stop(settings: {
+    graceMs: number;
+    deadline: number;
+    stopImmediately?: () => Promise<void>;
+  }): boolean;
 };
 export function observeLinuxIdentity(
   pid: number,
@@ -67,7 +71,10 @@ export function openGuardianAnchor(options: {
   ready(deadline?: number): Promise<void>;
   authorize(request: RunRequest, graceMs: number): Promise<void>;
   observeTarget(pid: number): Promise<PosixIdentity | undefined>;
-  stopAndJoin(deadline: number): Promise<{
+  stopAndJoin(
+    deadline: number,
+    immediate?: boolean
+  ): Promise<{
     kind: 'never-acquired' | 'cleaned-owned' | 'cleanup-uncertain';
     anchorClose?: AnchorClose;
   }>;

@@ -69,6 +69,29 @@ describe('a new device’s label, as a computer reports it (S-D)', () => {
   });
 });
 
+describe('a Claude sign-in on a linked computer', () => {
+  const signin = record({
+    notificationKind: 'account.signin_review',
+    accountId: 'work',
+    change: 'new',
+    fingerprint: '0123456789abcdef',
+  });
+
+  it('is said once for each computer that holds it, in the space’s own words', async () => {
+    for (const name of ['Tide box', 'Tide box', 'Cedar box']) {
+      writeComputerNotice(signin, undefined, { hostId: `dork:host:${name[0]}`, name });
+      await flush();
+    }
+    expect(rows().map(({ title }) => title)).toEqual([
+      'New Claude sign-in on Cedar box',
+      'New Claude sign-in on Tide box',
+    ]);
+    expect(rows()[0]!.body).toBe(
+      'Check it on that computer. DorkOS won’t pick it on its own until then.'
+    );
+  });
+});
+
 describe('a notice names an agent from the space’s directory (M4)', () => {
   it('raises the folder-rules notice with the directory’s name for the agent', async () => {
     writeComputerNotice(

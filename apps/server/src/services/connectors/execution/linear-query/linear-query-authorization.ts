@@ -82,6 +82,8 @@ declare const CHECKED_QUERY: unique symbol;
 export type CheckedQueryPreparer = ConnectorExecutionPreparer & { readonly [CHECKED_QUERY]: true };
 
 const mintedPreparers = new WeakSet<object>();
+/** The minted ones that re-check a query DorkOS asks for itself ({@link LinearQueryCall.ownCheck}). */
+const ownCheckPreparers = new WeakSet<object>();
 
 /**
  * Whether a value is a preparer this module minted, in this process.
@@ -92,6 +94,16 @@ export function isCheckedQueryPreparer(value: unknown): value is CheckedQueryPre
   return typeof value === 'object' && value !== null && mintedPreparers.has(value);
 }
 
+/**
+ * Whether a preparer was minted for a query DorkOS asks for itself, so the broker can hold the
+ * `dorkos-check` surface to exactly those calls.
+ *
+ * @param preparer - Any preparer the broker was handed.
+ */
+export function isOwnCheckPreparer(preparer: object): boolean {
+  return ownCheckPreparers.has(preparer);
+}
+
 /** What an agent is told when it holds no Read level on the account. */
 const READ_REQUIRED =
   'A Linear query needs Read on this account, given to this agent. Ask the person for Read on it.';
@@ -99,6 +111,12 @@ const READ_REQUIRED =
 /** What an agent is told when this chat's own setting for the account shuts it out. */
 const CHAT_SETTING_DENIES =
   'This chat’s access to this account isn’t available to this agent right now. Tell the person; they can check it on the Connections page in the DorkOS app.';
+
+/** The codes that say the caller itself can't read here, whatever state the account is in. */
+export const LACKS_READ_CODES: ReadonlySet<string> = new Set([
+  'CONNECTOR_GRANT_REQUIRED',
+  'CONNECTOR_PRINCIPAL_REQUIRED',
+]);
 
 /** A runtime principal: a chat's own agent, in its own turn. */
 type RuntimePrincipal = ServerPrincipalProof & {
@@ -149,12 +167,27 @@ export class LinearQueryAuthorization {
   prepare(principal: ServerPrincipalProof, call: LinearQueryCall): AuthorizedConnectorExecution {
     this.registry.assertAvailable();
     const runtime = runtimePrincipal(principal);
-    return this.prepareFor(runtime, call, {
-      actorKind: 'runtime',
-      actorId: runtime.claims.bindingId,
-      agentId: runtime.claims.agentId,
-      sessionId: runtime.claims.canonicalSessionId,
-    });
+    return this.prepareFor(runtime, call, actorOf(runtime));
+  }
+
+  /**
+   * Whether {@link prepare} would refuse this caller because it holds no Read level here. Only ever
+   * a reason not to ask: an account that is paused, signed out or can't be reached answers `false`,
+   * as does any other failure, and {@link prepare} still decides.
+   *
+   * @param principal - The calling chat's own runtime principal.
+   * @param connectionId - The account.
+   */
+  lacksRead(principal: ServerPrincipalProof, connectionId: string): boolean {
+    try {
+      this.registry.assertAvailable();
+      const runtime = runtimePrincipal(principal);
+      this.readable(runtime, connectionId, actorOf(runtime));
+      return false;
+    } catch (error) {
+      const code = (error as { payload?: { code?: unknown } } | null)?.payload?.code;
+      return typeof code === 'string' && LACKS_READ_CODES.has(code);
+    }
   }
 
   /**
@@ -186,6 +219,7 @@ export class LinearQueryAuthorization {
       },
     };
     mintedPreparers.add(preparer);
+    if (call.ownCheck) ownCheckPreparers.add(preparer);
     return preparer as CheckedQueryPreparer;
   }
 
@@ -195,10 +229,7 @@ export class LinearQueryAuthorization {
     actor: ResolvedExecutionActor
   ): AuthorizedConnectorExecution {
     const owner = principal.claims.owner;
-    const facts = readConnectionFacts(this.db, call.connectionId);
-    assertRowExecutable(facts, owner, this.wayHealth);
-    if (facts.toolkit !== LINEAR_TOOLKIT) throw linearQueryUnavailable();
-    const readIds = this.heldReads(facts, actor);
+    const { facts, readIds } = this.readable(principal, call.connectionId, actor);
     const row =
       facts.providerMode === 'managed'
         ? this.readRevisionRow(facts, readIds)
@@ -276,6 +307,18 @@ export class LinearQueryAuthorization {
     });
     this.prepared.set(authorized, actor);
     return authorized;
+  }
+
+  /** The account, once it can run actions, and what the agent may read there. */
+  private readable(
+    principal: RuntimePrincipal,
+    connectionId: string,
+    actor: ResolvedExecutionActor
+  ): { facts: ConnectionFacts; readIds: readonly string[] } {
+    const facts = readConnectionFacts(this.db, connectionId);
+    assertRowExecutable(facts, principal.claims.owner, this.wayHealth);
+    if (facts.toolkit !== LINEAR_TOOLKIT) throw linearQueryUnavailable();
+    return { facts, readIds: this.heldReads(facts, actor) };
   }
 
   /**
@@ -389,4 +432,14 @@ function runtimePrincipal(principal: ServerPrincipalProof): RuntimePrincipal {
     return refuse('CONNECTOR_PRINCIPAL_REQUIRED', PRINCIPAL_REQUIRED);
   }
   return principal as RuntimePrincipal;
+}
+
+/** The chat's own agent, as the actor a query is checked and recorded for. */
+function actorOf({ claims }: RuntimePrincipal): ResolvedExecutionActor {
+  return {
+    actorKind: 'runtime',
+    actorId: claims.bindingId,
+    agentId: claims.agentId,
+    sessionId: claims.canonicalSessionId,
+  };
 }

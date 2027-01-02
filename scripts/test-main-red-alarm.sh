@@ -521,7 +521,7 @@ check 'every other workflow names no event, so it is read by its push runs' 1 \
 check 'a schedule every 30 minutes' "- cron: '7,37 * * * *'" "$(grep -o "\- cron: .*" "$WORKFLOW")"
 check 'no secret is read' no "$(grep -q 'secrets\.' "$WORKFLOW" && echo yes || echo no)"
 step=$(sed -n 's/^        run: //p' "$WORKFLOW")
-check 'the step runs act' 'bash scripts/main-red-alarm.sh act' "$step"
+check 'the steps run act, then the sweep watch' $'bash scripts/main-red-alarm.sh act\nbash scripts/pr-sweep-watch.sh check' "$step"
 
 echo "main-red-alarm fixtures: $pass passed, $fail failed"
 [ "$fail" -eq 0 ]

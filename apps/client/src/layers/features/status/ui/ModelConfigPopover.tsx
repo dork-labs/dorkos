@@ -149,6 +149,8 @@ function TogglePill({
 }
 
 export interface ModelConfigPopoverProps {
+  /** Anchor the error card's Choose model action when the status line omits the chip. */
+  anchorOnly?: boolean;
   model: string;
   onChangeModel: (model: string) => void;
   effort: EffortLevel | null;
@@ -181,6 +183,7 @@ export interface ModelConfigPopoverProps {
  * toggles; stays open until the user clicks outside or hits Escape.
  */
 export function ModelConfigPopover({
+  anchorOnly,
   model,
   onChangeModel,
   effort,
@@ -227,7 +230,13 @@ export function ModelConfigPopover({
   const showFastBadge = !compact && fastMode;
 
   // Build status bar trigger content
-  const trigger = (
+  const trigger = anchorOnly ? (
+    <span
+      aria-hidden="true"
+      className="pointer-events-none absolute bottom-0 left-0 size-0"
+      data-testid="model-config-trigger"
+    />
+  ) : (
     <button
       disabled={disabled}
       className={cn(
@@ -237,7 +246,7 @@ export function ModelConfigPopover({
       data-testid="model-config-trigger"
     >
       <Bot className="size-(--size-icon-xs) shrink-0" />
-      <span className="truncate">{statusModelLabel(model, modelList)}</span>
+      <span className="truncate">{statusModelLabel(model, modelList) || 'Choose model'}</span>
       {effortLabel && (
         <>
           <span className="text-muted-foreground text-2xs">·</span>

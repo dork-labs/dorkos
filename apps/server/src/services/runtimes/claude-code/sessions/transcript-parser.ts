@@ -74,7 +74,9 @@ function extractCommandMeta(text: string): { commandName: string; commandArgs: s
   // so the regex's "advance one character and retry" could never find one.
   const start = text.indexOf(open);
   const end = start === -1 ? -1 : text.indexOf('</command-args>', start + open.length);
-  const commandArgs = end === -1 ? '' : text.slice(start + open.length, end).trim();
+  const sent = end === -1 ? '' : text.slice(start + open.length, end);
+  // Shown as typed: without the marks `defuseCommandWords` sent them with.
+  const commandArgs = sent.replaceAll('\u200B', '').trim();
   return { commandName, commandArgs };
 }
 

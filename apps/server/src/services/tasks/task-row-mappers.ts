@@ -224,13 +224,14 @@ export function mapTaskRow(row: typeof pulseSchedules.$inferSelect): Task {
 /** The run's refused tools and, on a capped run, its cap and the file that set it. */
 function runCapFields(
   raw: string | null
-): Pick<TaskRun, 'refusedTools' | 'cappedAt' | 'cappedFile'> {
+): Pick<TaskRun, 'refusedTools' | 'cappedAt' | 'cappedFile' | 'startedOver'> {
   const column = readRefusedToolsColumn(raw);
   // Ran capped at Don't ask for a changed SKILL file (DOR-3703, M4; DOR-5060).
   return {
     refusedTools: column.tools,
     ...(column.cappedAt ? { cappedAt: 'dontAsk' as const } : {}),
     ...(column.cappedAt && column.file ? { cappedFile: column.file } : {}),
+    ...(column.startedOver ? { startedOver: true as const } : {}),
   };
 }
 

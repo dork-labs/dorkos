@@ -37,6 +37,7 @@ import { setHeartbeatMarkClearer } from './marked-file/file-mark-capability.js';
 import { createReportsToChain, OWNER_FALLBACK_ACCOUNT_ID } from './reports-to.js';
 import { HeartbeatStore } from './heartbeat-store.js';
 import type { CheckFreshBeatChat } from './beat-birth.js';
+import type { BeatChatPlaces } from './moved-chat/moved-beat-chat.js';
 import { RaiseStore } from './raises/raise-store.js';
 import { queueManagerChange } from './raises/report-beat.js';
 import { BeatOutbox } from './outbox.js';
@@ -83,6 +84,8 @@ export interface HeartbeatsWiringDeps extends DeliveryDeps {
   origins: SessionOriginResolvers;
   /** Mesh, once it runs. */
   meshCore: () => MeshCore | undefined;
+  /** Where beat chats stay once their agent moved. */
+  chatPlaces?: BeatChatPlaces;
   /** To-dos, for the gatherer, the prompt and due wakes. */
   todoPromises: TodoPromiseService;
   /** The turn port's space face a beat starts its turn through; `undefined` before startup wired it. */
@@ -262,6 +265,7 @@ export function startHeartbeats(deps: HeartbeatsWiringDeps): HeartbeatsHandle {
     stillKept: (fireIds) => watchItems()?.stillKept(fireIds) ?? new Set(),
     todoPromises: deps.todoPromises,
     ...(deps.fileVersions ? { fileVersions: deps.fileVersions } : {}),
+    ...(deps.chatPlaces ? { chatPlaces: deps.chatPlaces } : {}),
     launcher: createBeatTurnLauncher(
       deps.turnPort,
       deps.turnMarks.beatStartSources,

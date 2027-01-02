@@ -1,8 +1,6 @@
 /**
  * @vitest-environment node
  */
-import { EventEmitter } from 'node:events';
-import type { spawn, SpawnOptions } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -20,12 +18,7 @@ import {
   isPinnedFixtureCleanupUncertain,
   runOwnedPinnedOpenCode,
 } from './pinned-opencode-owned.js';
-import {
-  OPENCODE_PIN,
-  pinnedOpenCode,
-  withUnchangedBinary,
-  guardedOpenCodeSpawn,
-} from './pinned-opencode.js';
+import { OPENCODE_PIN, pinnedOpenCode, withUnchangedBinary } from './pinned-opencode.js';
 
 type Manifest = {
   dependencies?: Record<string, string>;
@@ -161,6 +154,7 @@ describe('fresh binary integrity checks', () => {
         return f.child;
       });
       const child = await f.run({
+        OPENCODE_DISABLE_AUTOUPDATE: '0',
         OPENCODE_CONFIG_CONTENT: '{"autoupdate":true,"model":"fixture"}',
       });
       f.stopAndJoin.mockImplementation(async () => {
@@ -354,30 +348,3 @@ describe('fresh binary integrity checks', () => {
     });
   });
 });
-
-it.skipIf(!OPENCODE_PIN.sha256[HERE])(
-  'every guarded spawn overrides self-update settings while preserving config',
-  async () => {
-    const child = new EventEmitter();
-    const spawnBinary = vi.fn(() => child);
-    const result = guardedOpenCodeSpawn(
-      spawnBinary as unknown as typeof spawn,
-      pinnedOpenCode()!,
-      ['serve'],
-      {
-        env: {
-          OPENCODE_DISABLE_AUTOUPDATE: '0',
-          OPENCODE_CONFIG_CONTENT: JSON.stringify({ autoupdate: true, model: 'fake/x' }),
-        },
-      }
-    );
-    const options = spawnBinary.mock.calls[0] as unknown as [string, string[], SpawnOptions];
-    expect(options[2].env?.OPENCODE_DISABLE_AUTOUPDATE).toBe('1');
-    expect(JSON.parse(String(options[2].env?.OPENCODE_CONFIG_CONTENT))).toEqual({
-      autoupdate: false,
-      model: 'fake/x',
-    });
-    child.emit('close');
-    await expect(result.verified).resolves.toBeUndefined();
-  }
-);

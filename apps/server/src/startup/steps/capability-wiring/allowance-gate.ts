@@ -74,7 +74,7 @@ export function wireAllowanceGate(
   authorization: AllowancePreflightDeps['authorization'],
   broker: AllowancePreflightDeps['broker'] & SyncCheckDeps['broker'],
   db: Db,
-  linearQuery: SyncCheckDeps['authorization'],
+  linearQuery: QuietCheckDeps['authorization'],
   activity: QuietCheckDeps['activity'] & EveryAgentActivitySink
 ): AllowanceGateDeps {
   setAppRowServerFacts({

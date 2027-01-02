@@ -68,9 +68,11 @@ export { CommandTransparencyNote } from './ui/CommandTransparencyNote';
 export { RemoteSigninNotice } from './ui/RemoteSigninNotice';
 export { KeepItLocalNote } from './ui/KeepItLocalNote';
 export {
+  creditsContinuationLabel,
   creditsOfferFor,
   creditsWiredFor,
   runsOnCredits,
+  creditsTurnedOnFor,
   selectRuntimeSignIn,
   type RuntimeCreditsOffer,
 } from './lib/credits-offer';

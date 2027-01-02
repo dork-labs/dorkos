@@ -88,6 +88,7 @@ import { turnHeldSinkReady } from './services/session/turn-port/pause/turn-held.
 import { projectConfigActivityReady } from './services/runtimes/codex/app-server/project-config-activity.js';
 import { codexAccountFolderActivityReady } from './services/runtimes/codex/transport/account-folder-notice.js';
 import { pluginRestartActivityReady } from './services/runtimes/opencode/messaging/project-plugin-recheck.js';
+import { accountLoginNoticeSinkReady } from './services/runtimes/claude-code/accounts/account-login-metadata.js';
 import { ownFolderWriterReady } from './services/runtimes/claude-code/folder-settings/own-folder-watch.js';
 import type { PauseEntry } from './services/session/turn-port/pause/pause-set.js';
 import {
@@ -321,6 +322,7 @@ const HOME_WRITERS: readonly (readonly [ready: () => boolean, line: string])[] =
   [codexAccountFolderActivityReady, 'a Codex folder warning (setCodexAccountFolderActivity)'],
   [pluginRestartActivityReady, 'an OpenCode restart (setPluginRestartActivity)'],
   [turnHeldSinkReady, 'a turn a pause held back (setTurnHeldSink)'],
+  [accountLoginNoticeSinkReady, 'a new Claude sign-in (setAccountLoginNoticeSink)'],
   [turnContextStoreReady, 'what a turn was sent (setTurnContextStore)'],
 ];
 
@@ -418,7 +420,14 @@ export async function startComputer(options: StartComputerOptions): Promise<Comp
     await initBoundary(env.DORKOS_BOUNDARY);
     let ports: ComputerSpacePorts;
     if (options.home === 'wire') {
-      wire = composeComputerWire({ dorkHome, db, registry: runtimeRegistry, ...options.wire });
+      wire = composeComputerWire({
+        dorkHome,
+        db,
+        registry: runtimeRegistry,
+        // Not registered yet: each takes the ports it holds itself first.
+        runtimes: options.runtimes,
+        ...options.wire,
+      });
       ports = wire.ports;
     } else {
       ports = options.ports;
@@ -445,6 +454,7 @@ export async function startComputer(options: StartComputerOptions): Promise<Comp
     const turns = createComputerTurnPort({
       meshCore: () => ports.agents,
       roomSessionPlace: () => undefined,
+      homeSavesTodos: wire !== undefined,
       registry: runtimeRegistry,
       // Over the wire the home answers asks and stops single items through this face (W20 S2).
       ...(wire

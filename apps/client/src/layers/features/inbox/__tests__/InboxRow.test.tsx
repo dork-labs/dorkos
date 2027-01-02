@@ -65,6 +65,28 @@ afterEach(() => {
   cleanup();
 });
 
+it('reads what a saved key costs in full, and calmly', () => {
+  const title = 'Claude chats now use your API key, billed per use.';
+  render(
+    <InboxRow
+      notification={build({
+        kind: 'signin.required',
+        tier: 'blocking',
+        subject: { type: 'system', id: 'claude-code' },
+        outcome: 'cleared',
+        clearedBy: 'key',
+        title,
+      })}
+      onOpen={() => {}}
+    />
+  );
+  expect(screen.getByText(title)).toHaveClass('break-words');
+  expect(screen.getByText(title)).not.toHaveClass('truncate');
+  expect(document.querySelector('[data-slot="inbox-row-glyph"] svg')).toHaveClass(
+    'text-muted-foreground'
+  );
+});
+
 describe('InboxRow meta line', () => {
   it('names the files a secret-files notice lists, in full on hover', () => {
     const meta = '.env · apps/web/.env.local · +2 more';

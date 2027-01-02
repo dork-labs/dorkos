@@ -1,7 +1,8 @@
 /**
  * What a computer reports about its own disk, with no run: an agent's own
- * folder changed, the Full preset let an installed package's commands run or
- * held them back, or records it could not save were lost. Each names its facts from closed
+ * folder changed, a launch at Full loaded settings nobody approved, the Full
+ * preset let an installed package's commands run or held them back, a Codex
+ * home holds a Claude account, or records it could not save were lost. Each names its facts from closed
  * lists, file names and counts; its home finds the agent and writes every word.
  *
  * None needs a live run, because none happens in one: a change can be found at
@@ -15,9 +16,11 @@ import { RelayAgentIdSchema } from '../session-relay.js';
 import {
   ComputerTimeSchema,
   RecordChatIdSchema,
+  RecordIdSchema,
   RecordPathSchema,
   ShortTextSchema,
 } from './base.js';
+import { ComputerMarkGateSchema } from './marks.js';
 
 /** The parts of an agent's folder whose changes are reported, and no others. */
 const SETUP_PARTS: ReadonlySet<string> = new Set(['.claude', '.agents', '.mcp.json']);
@@ -111,6 +114,64 @@ export const OwnFolderChangedRecordSchema = z.strictObject({
   count: z.number().int().min(0).max(COUNT_MAX),
 });
 
+/**
+ * What a launch at Full loads that a launch below Full holds, each in a person's words. The
+ * computer names the parts and its home writes the words, so both read them here.
+ */
+const FULL_LOAD_PARTS = {
+  'folder-hooks': 'its hooks and settings',
+  'folder-mcp': 'its MCP servers file',
+  'folder-manifest': 'its agent file',
+  'repo-local': 'its settings.local.json',
+  'repo-hooks': "the repo's hooks and settings",
+  'repo-mcp': 'its MCP servers',
+  'repo-allow': 'new allow rules',
+} as const;
+
+/** One part a launch at Full loaded. */
+export type FullLoadPart = keyof typeof FULL_LOAD_PARTS;
+
+/** The limit a launch below Full meets for any of the parts. */
+export const FULL_LOAD_LIMIT = 'they wait for a person';
+
+/**
+ * What a launch at Full did, as its line says it.
+ *
+ * @param parts - What it loaded.
+ * @param place - The repository folder it was loaded in; none for an agent's own folder.
+ */
+export function fullLoadDid(parts: readonly FullLoadPart[], place?: string): string {
+  const named = parts.map((part) => FULL_LOAD_PARTS[part]).join(', ');
+  return place === undefined
+    ? `loaded ${named}, which nobody approved`
+    : `loaded ${named} nobody approved in ${place}`;
+}
+
+/** What a launch at Full loaded on another computer that a launch below Full holds. */
+export const FullLoadRecordSchema = z.strictObject({
+  kind: z.literal('full_load'),
+  ...byTheComputer,
+  /** Never set: a line about a launch at Full names no chat, on any computer. */
+  chatId: z.undefined().optional(),
+  /** Whose launch the computer says it was: named only when its home placed that agent there. */
+  agentId: RelayAgentIdSchema.optional(),
+  actionId: z.enum(['folder-config.load', 'repo-config.load']),
+  parts: z
+    .array(z.enum(Object.keys(FULL_LOAD_PARTS) as [FullLoadPart, ...FullLoadPart[]]))
+    .min(1)
+    .max(Object.keys(FULL_LOAD_PARTS).length),
+  /** The repository folder's own name on that computer; never the path to it. */
+  folder: RecordPathSchema.optional(),
+});
+
+/** A Codex home on another computer holds a Claude account's folder: its home owns the sentence. */
+export const CodexFolderNestedRecordSchema = z.strictObject({
+  kind: z.literal('codex_folder_nested'),
+  ...byTheComputer,
+  /** Never set: it belongs to no chat. */
+  chatId: z.undefined().optional(),
+});
+
 /** An installed package's commands the Full preset let run, or held back, on another computer. */
 export const PackageHooksRecordSchema = z.strictObject({
   kind: z.literal('package_hooks'),
@@ -126,6 +187,71 @@ export const PackageHooksRecordSchema = z.strictObject({
   outcome: z.enum(['allowed', 'held_back', 'held_back_unpinnable']),
   /** How many changes in the last hour got no line of their own, on the line that counts them. */
   moreChanges: z.number().int().min(1).max(COUNT_MAX).optional(),
+});
+
+/**
+ * A tool call a gate on another computer refused because of a mark, in a chat with no run it knows:
+ * `mark_refused` with no run. Its home names the chat only when it is bound to that computer.
+ */
+export const RunlessRefusalRecordSchema = z.strictObject({
+  kind: z.literal('runless_refusal'),
+  ...byTheComputer,
+  chatId: RecordChatIdSchema,
+  gate: ComputerMarkGateSchema,
+  /** The tool by its id, or a digest when its name is not one. */
+  toolRef: RecordIdSchema.max(160),
+  /** How many more times it was refused in the last hour, on the line that counts them. */
+  moreTimes: z.number().int().min(1).max(COUNT_MAX).optional(),
+});
+
+/** What ended a held plugin reload's wait. */
+const RELOAD_RELEASES = ['cache-cold', 'ceiling', 'hand-triggered'] as const;
+
+/** What a plugin reload's line is written from. */
+export interface PluginReloadFacts {
+  /** Whether it waited first. */
+  readonly deferred: boolean;
+  /** How long it waited, in ms. */
+  readonly heldMs: number;
+  /** What ended the wait; none when it never waited. */
+  readonly release?: (typeof RELOAD_RELEASES)[number];
+}
+
+/**
+ * What Activity says a plugin reload did, in words that need no knowledge of caches.
+ *
+ * @param reload - What happened.
+ * @param computer - What to call the linked computer it happened on; none for this one.
+ */
+export function pluginReloadLine(reload: PluginReloadFacts, computer?: string): string {
+  const did = `Switched on new plugins in a chat${computer === undefined ? '' : ` on ${computer}`}`;
+  const minutes = Math.max(1, Math.round(reload.heldMs / 60_000));
+  if (reload.release === 'hand-triggered') return `${did} because you asked for them now`;
+  if (!reload.deferred) return did;
+  return reload.release === 'cache-cold'
+    ? `${did} once it was free, ${minutes} min later`
+    : `${did} after waiting ${minutes} min for a quiet moment`;
+}
+
+/** The most tokens, and the longest wait in ms, a reload's line carries. */
+const RELOAD_NUMBER_MAX = 1_000_000_000;
+
+/**
+ * A plugin reload that cost a chat its cached conversation, on another computer. A held one is
+ * applied from a timer, so it names no run; its servers are counted, never named.
+ */
+export const PluginReloadedRecordSchema = z.strictObject({
+  kind: z.literal('plugin_reloaded'),
+  ...byTheComputer,
+  /** The chat that paid for it: named only when it is bound to that computer. */
+  chatId: RecordChatIdSchema,
+  deferred: z.boolean(),
+  heldMs: z.number().int().min(0).max(RELOAD_NUMBER_MAX),
+  release: z.enum(RELOAD_RELEASES).optional(),
+  contextTokens: z.number().int().min(0).max(RELOAD_NUMBER_MAX).optional(),
+  mcpServersAdded: z.number().int().min(0).max(COUNT_MAX),
+  mcpServersRemoved: z.number().int().min(0).max(COUNT_MAX),
+  lspToolChange: z.enum(['adds', 'may-add', 'removes', 'may-remove']).nullable(),
 });
 
 /** The latest time a date can hold, so a line can always be written from it. */

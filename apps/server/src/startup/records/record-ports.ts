@@ -86,6 +86,7 @@ import { setLiveRunRead } from '../../services/core/record-producer/record-produ
 import { getRunRecord } from '../../services/runs/index.js';
 import { liveRunReadOf } from './live-run-read.js';
 import { wireRunlessMarks } from './runless-marks.js';
+import { remoteRunlessPorts } from '../computers/runless-remote.js';
 // declares the tool-call producer at boot so requireRecordSink covers it; W20 replaces this with the real install
 import '../../services/core/record-producer/tool-call-records.js';
 import {
@@ -452,6 +453,7 @@ export function wireRecordPorts(db: Db, meshCore: () => MeshCore | undefined): v
       noteWordsWithoutSource(chatId);
     },
     computerHeldTurn: writeComputerHeldTurn,
+    ...remoteRunlessPorts(db),
     placedOn: (agentId, hostId) => computers.placementHostOf(agentId) === hostId,
     computerName: computerNameOfRef,
     chatKnown: chatRecordKnown,

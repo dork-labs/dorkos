@@ -82,11 +82,11 @@ Steps are ordered by what each one needs and what it unblocks. **Each step gets 
 | #   | Step                                | Needs first                                               | Unblocks                      |
 | --- | ----------------------------------- | --------------------------------------------------------- | ----------------------------- |
 | 1   | Words                               | Nothing                                                   | Every later screen            |
-| 2   | Approve devices in the Mac app      | The Touch ID test; DOR-5540 part 2                        | Step 4                        |
+| 2   | Approve devices in the Mac app      | DOR-5540 part 2. Touch ID only: its test and DOR-3358     | Step 4                        |
 | 3   | Account service groundwork          | Nothing to build it; the opening to go live               | Steps 4, 5, 6 and 8           |
 |     | **The Community Space opens**       | Its own checks (item 11), and nothing from this programme | Steps 4 to 7 in full          |
 | 4   | Your account at the Mac             | Steps 2 and 3 live; a passkey test on real phones         | An optional computer password |
-| 5   | Spaces take only the DorkOS account | Step 3 live                                               | Step 8                        |
+| 5   | Spaces take only the DorkOS account | Step 3 live. The first small step: §7                     | Step 8                        |
 | 6   | Team spaces belong to organizations | The opening; step 3 live                                  | Step 8                        |
 | 7   | One app                             | By sub-step, below                                        | Deleting the second app       |
 | 8   | Company sign-in                     | Steps 3, 5 and 6; a first customer who asks               | Nothing here                  |
@@ -95,39 +95,48 @@ The numbers are names, not a queue. Steps 1, 2 and 3 can run side by side, and s
 
 ### Step 1. Words
 
+- **Tickets:** DOR-5804 is the parent. DOR-5811 is the work.
 - **What:** every Mac app screen, guide and command uses the names in §3. Spaces screens follow after the opening.
+- **Shipped so far:** the new command names, in 0.169.0. The old ones still work.
 - **Builds on:** DOR-3333.
 
 ### Step 2. Approve devices in the Mac app
 
+- **Ticket:** DOR-5805 is the parent.
 - **What:** a phone gets in with one typed code and Touch ID. One "Your devices" screen lists what can reach the Mac. It works with no DorkOS account. Reaching the Mac from away still uses the computer password at this step.
-- **If the Touch ID test fails:** a passkey used in the browser at that computer, or the computer password, says yes instead.
+- **Touch ID waits** for its test and for DOR-3358. The rest of the step doesn't. Until then, and if the test fails, a passkey used in the browser at that computer, or the computer password, says yes instead.
 - **Builds on:** DOR-2970, DOR-5355, DOR-5356, DOR-2931, DOR-3234.
 
 ### Step 3. Account service groundwork
 
+- **Ticket:** DOR-5806 is the parent.
 - **What:** the signed note; a sign-out that reaches every site; one call that ends everything a person holds; changing an account's email; connecting two emails to one account; the recovery rule; one list of devices; a status page for sign-in.
 - **Contracts first:** anything the app needs from the account service lands in `packages/cloud-api` before either side builds on it.
 - **Builds on:** DOR-5359, DOR-5357, DOR-5354, DOR-2442.
 
 ### Step 4. Your account at the Mac
 
+- **Ticket:** DOR-5807 is the parent.
 - **What:** another device signs in with the DorkOS account, then the Mac approves it once, behind a switch at the Mac. The device keeps a passkey for that Mac. Reaching the Mac through the account (DOR-2086) turns on with it. Signing the Mac in to the account once also sets up your DorkOS on the web. Chat from the web keeps its own switch, off until the owner turns it on.
 - **Tested before it is promised:** whether a passkey for a Mac follows a person to their next phone.
 - **Builds on:** DOR-2971 (the part about the account at the Mac), DOR-2637, DOR-2949.
 
 ### Step 5. Spaces take only the DorkOS account
 
+- **Tickets:** DOR-5808 is the parent. DOR-5817 is the first small step.
 - **What, in order:** the page leads with Continue with DorkOS (§7); then big actions use Confirm it's you; then our site stops making new Spaces passwords; then the people who run our site get an emergency way in; then people with only a Spaces password move over; then the password goes from our site.
 - **In place before the password goes:** changing an email, the recovery rule, a way to leave and take your spaces with you, a status page, and connecting two emails.
 - **Builds on:** DOR-5456 (step F1 of the team spaces spec, widened to all of our site), DOR-3194 (widened to the other big actions). DOR-2711 stays as it is, for servers other people run.
 
 ### Step 6. Team spaces belong to organizations
 
+- **Tickets:** DOR-5809 is the parent. DOR-5823 is the work.
 - **What, in order:** an organization's owner can start the owner replacement that exists today, with its notice and its wait; then membership follows the organization.
-- **Builds on:** the team spaces spec. It has no ticket of its own yet.
+- **Builds on:** the team spaces spec.
 
 ### Step 7. One app
+
+**Ticket:** DOR-5810 is the parent.
 
 | Sub-step | What                                                                                                                                    | Can start                                      |
 | -------- | --------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------- |
@@ -144,14 +153,14 @@ The numbers are names, not a queue. Steps 1, 2 and 3 can run side by side, and s
 ### Step 8. Company sign-in
 
 - **What:** a company's own sign-in, through a company sign-in service that sits behind the DorkOS account service. The other sites keep trusting only the DorkOS account. A team space will also check that a person came in through the company, and end their keys when the company removes them.
-- **Builds on:** archived ADR `0321`, whose shape this keeps. It has no ticket of its own yet.
+- **Builds on:** archived ADR `0321`, whose shape this keeps. Its ticket is tracked privately.
 
 ## 5. Rules for every step
 
 1. **Security reads each step's spec before its code starts.** The spec settles every row below that names the step.
 2. **The Community Space opening is not delayed.** Its first invites wait for none of this.
-3. **The freeze holds until the opening is done.** No step touches the space server's code or the Spaces pages before then, and Spaces screens keep their words.
-4. **Account service work may be built early. It goes live only after the opening.** No change to sign-up or to Continue with DorkOS goes live before then. The one exception is a change the opening itself needs, agreed with the PM and Security.
+3. **The freeze holds until the opening is done.** No step touches the space server's code or the Spaces pages before then, and Spaces screens keep their words. The one exception is the first small step of decision 1, on the terms in §7.
+4. **Account service work may be built early. It goes live only after the opening.** No change to sign-up or to Continue with DorkOS goes live before then. There are two exceptions: a change the opening itself needs, agreed with the PM and Security, and the first small step of decision 1, on the terms in §7.
 5. **No step is planned or ranked by a date** (ADR `261124-150515`).
 6. **Planned reads as planned.** Public copy claims a step only once `meta/ROADMAP.md` lists it as built.
 
@@ -198,11 +207,16 @@ The architecture lead set these. They hold for every step.
 - **Anything that touches caller-identity code** is agreed with the architecture lead first. That is the code that decides who a request comes from.
 - **At most one chat builds this programme's app code at a time.**
 
-## 7. Open question
+## 7. When the two small steps land
 
-**Open: when does the first small step of decision 1 land?** That step is one main Continue with DorkOS button, with the password under "Other ways". It may land after the first invites and before the opening to everyone, but only if Security and the lead for the opening both agree to an exception to rules 3 and 4 in §5. Otherwise it lands after the opening. Either way it never holds up the opening. Until both have answered, the answer is after the opening.
+**The first small step of decision 1** is one main Continue with DorkOS button, with the password under "Other ways" (DOR-5817). Security and the lead for the opening both agreed to an exception to rules 3 and 4 in §5:
 
-**Settled:** our site stops making new Spaces passwords only once a person without one can do every protected action. So that step follows Confirm it's you in step 5, and it never holds up the opening either.
+- It ships after the first invites and before the opening to everyone.
+- It gets its own update of the Space server, and the owner says yes to that update on the day.
+- If that yes doesn't come in time, it waits until after the opening.
+- It never holds up the opening.
+
+**The second small step:** our site stops making new Spaces passwords only once a person without one can do every protected action. So that step follows Confirm it's you in step 5, and it never holds up the opening either.
 
 ## 8. Not in this programme
 

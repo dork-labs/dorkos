@@ -133,8 +133,9 @@ export class OneComputer {
       computerOfHost: () => 'c1',
       agentOfChat: () => undefined,
       bindings: new ChatComputerBindings(this.db),
+      agentOfStart: (_request: unknown, agentId: string) => ({ agentId, path: '/a', onChat: true }),
+      saveFirstStart: () => true,
       refusalOf: () => null,
-      bindRuntime: () => {},
       runtimeTypeOf: () => 'claude-code',
       homeOnComputer: () => '/computer/agents/tide',
       stateOf: () => ({

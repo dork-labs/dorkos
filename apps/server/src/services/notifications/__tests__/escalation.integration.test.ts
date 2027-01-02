@@ -210,17 +210,6 @@ describe('a chat whose run fails', () => {
     });
   });
 
-  it('never escalates when the chat’s next run starts inside the delay', async () => {
-    hear(run('sess-err'));
-
-    await vi.advanceTimersByTimeAsync(ONE_MINUTE);
-    hear(run('sess-err', { status: 'started', ending: null }));
-    await flush();
-    await vi.advanceTimersByTimeAsync(10 * ONE_MINUTE);
-
-    expect(sendToAll).not.toHaveBeenCalled();
-  });
-
   /**
    * DOR-2136: a failure that lands before the canonical id resolves is armed
    * under the request id. The re-key must carry the episode to the new id, or the

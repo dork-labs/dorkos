@@ -10,8 +10,8 @@
  * runner audits instead:
  *
  * 1. **Audit first.** Every settings file git could read for the folder — each
- *    `.git` folder's `config` and `config.worktree` from the folder up, and for
- *    a `.git` file the git folder and shared `commondir` it names — is listed
+ *    `.git` folder's `config` and `config.worktree` from the folder up, the git
+ *    folder a `.git` file names, and the shared `commondir` of each — is listed
  *    key by key. Any key outside {@link SAFE_REPO_CONFIG_KEY} refuses the call
  *    with {@link GitRepoConfigUnsafeError}, before git runs. Includes are
  *    refused, never followed. The list is DorkOS Security's `dork-ro` list.
@@ -41,7 +41,13 @@ import { execFile } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { gitConfigArgs, internalGitConfig } from './git-hardening.js';
-import { findGitPlaces, nativeRealPath, readGitFile } from './git-places.js';
+import {
+  findGitPlaces,
+  followGitPath,
+  nativeRealPath,
+  readGitFile,
+  type GitPlaces,
+} from './git-places.js';
 
 export {
   findGitPlaces,
@@ -312,11 +318,15 @@ function workTreeIn(file: string): Promise<string | null> {
  * `.git` file leads back to `gitDir`, as `git submodule add` lays one out.
  */
 function workTreeLeadsBack(gitDir: string, workTree: string): boolean {
-  const top = path.resolve(gitDir, workTree);
-  const text = readGitFile(path.join(top, '.git'));
-  if (text === null || !text.startsWith('gitdir: ')) return false;
-  const back = path.resolve(top, text.slice('gitdir: '.length));
-  return nativeRealPath(back) === nativeRealPath(gitDir);
+  try {
+    const top = followGitPath(gitDir, workTree);
+    if (typeof top !== 'string') return false;
+    const text = readGitFile(path.join(top, '.git'));
+    if (text === null || !text.startsWith('gitdir: ')) return false;
+    return followGitPath(top, text.slice('gitdir: '.length)) === nativeRealPath(gitDir);
+  } catch {
+    return false;
+  }
 }
 
 /** How {@link assertRepoConfigSafe} judges one repository. */
@@ -358,7 +368,12 @@ export async function assertRepoConfigSafe(
   cwd: string,
   options: RepoConfigAuditOptions = {}
 ): Promise<void> {
-  const places = findGitPlaces(cwd);
+  let places: GitPlaces | null = null;
+  try {
+    places = findGitPlaces(cwd);
+  } catch {
+    // Refused below, like a pointer that leads nowhere.
+  }
   if (places === null) throw new GitRepoConfigUnsafeError(path.join(cwd, '.git'), []);
   let worktreeConfigOn = false;
   for (const gitDir of places.gitDirs) {

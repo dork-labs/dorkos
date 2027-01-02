@@ -135,8 +135,11 @@ export interface FinishedBeat {
   chatSends: number;
 }
 
+/** What a beat may do without; the cycle says what each is. */
+type OptionalCycleParts = 'triage' | 'accounts' | 'chatPlaces' | 'readKeptFire' | 'stillKept';
+
 /** What the runner is built from. */
-export interface BeatRunnerDeps {
+export interface BeatRunnerDeps extends Pick<BeatCycleDeps, OptionalCycleParts> {
   /** The heartbeat tables. */
   store: HeartbeatStore;
   /** Which version of `HEARTBEAT.md` a beat runs from; absent, none is looked up. */
@@ -187,14 +190,6 @@ export interface BeatRunnerDeps {
   mintId?(): string;
   /** The report queue and who reads reports; absent, no agent reports. */
   reports?: Omit<ReportBeatDeps, keyof BeatCycleDeps>;
-  /** Triage on a decision model (spec §6.2); absent, the rules decide alone. */
-  triage?: BeatCycleDeps['triage'];
-  /** Which account a beat turn runs on; absent, it runs where its chat is. */
-  accounts?: BeatCycleDeps['accounts'];
-  /** Marks a kept watch fire read by a beat's run; absent, none is read. */
-  readKeptFire?: BeatCycleDeps['readKeptFire'];
-  /** Which watch fires are still kept as a beat's turn starts; absent, none is looked at again. */
-  stillKept?: BeatCycleDeps['stillKept'];
 }
 
 /** The beat runner. */
@@ -248,6 +243,7 @@ export class BeatRunner {
       onFinished: (beat) => this.notify(beat),
       ...(deps.triage ? { triage: deps.triage } : {}),
       ...(deps.accounts ? { accounts: deps.accounts } : {}),
+      ...(deps.chatPlaces ? { chatPlaces: deps.chatPlaces } : {}),
       ...(deps.readKeptFire ? { readKeptFire: deps.readKeptFire } : {}),
       ...(deps.stillKept ? { stillKept: deps.stillKept } : {}),
     };

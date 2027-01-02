@@ -361,7 +361,7 @@ export function AssistantMessageContent({
     if (part.type !== 'tool_call') return null;
     const toolPart = part;
     if (toolPart.interactiveType === 'approval' && toolPart.status === 'pending') {
-      if (toolPart.toolCallId === inputZoneToolCallId) {
+      if (inputZoneToolCallId !== null) {
         return (
           <CompactPendingRow
             key={toolPart.toolCallId}

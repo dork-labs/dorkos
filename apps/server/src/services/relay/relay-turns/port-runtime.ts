@@ -50,7 +50,7 @@ import type { AgentRuntime } from '@dorkos/shared/agent-runtime';
 import type { TurnAnswer } from '@dorkos/shared/turn-answer';
 import type { SpaceTurnPort, TurnRun } from '../../runs/index.js';
 import { logger } from '../../../lib/logger.js';
-import { keptChatTakesTurns } from './chat-takes-turns.js';
+import { keptChatTakesTurns, noteChatRefusal } from './chat-takes-turns.js';
 
 /** What `ensureSession` was told for the turn about to start on a session. */
 type EnsuredSession = Parameters<AgentRuntimeLike['ensureSession']>[1];
@@ -178,6 +178,8 @@ export function relayTurnPort(): SpaceTurnPort | undefined {
 export interface RelayTurnNote {
   /** Who sent the message, as the server stamped it on the envelope. */
   from: string;
+  /** The message the turn answers. */
+  messageId?: string;
   /** The task's run, when the task handler started the turn. */
   taskRunId?: string;
 }
@@ -187,8 +189,8 @@ export class RelayTurnNotes {
   private readonly senders = new Map<string, RelayTurnNote>();
 
   /** The adapter's note, handed to it as `noteTurnStart`. */
-  readonly note: TurnStartNote = ({ sessionId, from, taskRunId }) => {
-    this.senders.set(sessionId, { from, ...(taskRunId !== undefined ? { taskRunId } : {}) });
+  readonly note: TurnStartNote = ({ sessionId, ...note }) => {
+    this.senders.set(sessionId, note);
   };
 
   /**
@@ -393,7 +395,10 @@ export function portBackedRuntime(
     try {
       const input = await startInputOf(turn, session, opts, deps, face, held);
       // A chat its agent has left takes no turn (W18). Asked on every try, a held message's too.
-      if (from !== TASK_SCHEDULER_PRINCIPAL && !keptChatTakesTurns(sessionId)) {
+      if (from !== TASK_SCHEDULER_PRINCIPAL && !keptChatTakesTurns(sessionId, input.agentId)) {
+        const { agentId } = input;
+        if (note.messageId !== undefined)
+          noteChatRefusal(note.messageId, { sessionId, ...(agentId ? { agentId } : {}) });
         throw new Error(COULD_NOT_START);
       }
       const wasBound = await deps.chats.isBound(sessionId);

@@ -11,8 +11,10 @@ import { createMockConnectionReadiness } from '@dorkos/test-utils';
 import request from '@dorkos/test-utils/supertest';
 import { swappableServer } from '@dorkos/test-utils/listening-server';
 import {
+  connectionAccessLevels,
   connections,
   connectorProviderInstances,
+  connectorSyncResults,
   createDb,
   eq,
   runMigrations,
@@ -370,7 +372,16 @@ describe('writes-back routes', () => {
           synced: 1,
           syncedWith: ['jira'],
         };
-        expect(await state()).toMatchObject({ ...held, check, checkUnreadable: false });
+        const waiting = { ...check, waitingFor: 'agent-with-read' };
+        expect(await state()).toMatchObject({ ...held, check: waiting, checkUnreadable: false });
+        const agent = { subjectType: 'agent', subjectId: 'agent-a', agentId: 'agent-a' } as const;
+        const level = { level: 'read', createdBy: 'operator', updatedAt: NOW } as const;
+        db.insert(connectionAccessLevels)
+          .values({ ...agent, ...level, connectionId: 'tracker' })
+          .run();
+        expect(await state()).toMatchObject({ check: { ...check, waitingFor: 'answers' } });
+        db.delete(connectorSyncResults).run();
+        expect(await state()).toMatchObject({ check: { waitingFor: 'agent-use' } });
         db.$client.exec('DROP TABLE connector_sync_results');
         expect(await state()).toMatchObject({ ...held, check: null, checkUnreadable: true });
       });

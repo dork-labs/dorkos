@@ -4,24 +4,14 @@
  * A project plugin that appears during an OpenCode turn, on the pinned real
  * binary (DOR-4412, DOR-5258).
  *
- * The plugin writes a marker (its process id) from its module's top level and
- * keeps a heartbeat file fresh every 100 ms, so the marker says OpenCode
- * imported it and the heartbeat says that process is still running its code.
- * DorkOS's real runtime and real sidecar, a fake model on 127.0.0.1:
+ * 1. Hold the in-turn folder check until the plugin writes its PID. Its
+ *    heartbeat and child must stop before the next chat (DOR-5507).
+ * 2. Drop a plugin during a reply and require refusal on the next turn.
+ * 3. A first-event restart must precede the slow reply. It may prevent
+ *    import entirely. Only a written marker establishes a loaded plugin.
  *
- * 1. The plugin lands as the turn's prompt is sent, and the fake model waits
- *    until it has loaded, so its code is running during the turn. DorkOS's
- *    in-turn checks are kept from seeing it until then: they look within
- *    about a second and a half of the send, OpenCode imports it about half a
- *    second in, and a slow machine can swap the two (DOR-5507). Once the turn
- *    ends, the process running it must be gone before the next chat's prompt
- *    reaches the model, and its heartbeat must stop.
- * 2. The plugin lands while the model is answering, as a `git clone` in the
- *    turn would. The sidecar is restarted, the folder's next turn is refused,
- *    and the marker stays unwritten.
- * 3. The plugin is in place by the turn's first event, and the model is slow.
- *    The sidecar is restarted at that event: the plugin's process and its
- *    child are gone about a second later, long before the model would reply.
+ * Check immediate-recycle at the manager boundary. posix-sidecar-owner.test.ts
+ * separately measures production timing with a live, observed group member.
  *
  * Native calls cannot spend or reach the internet: a fake model on 127.0.0.1,
  * every other address sent to a proxy that does not answer, HOME and every
@@ -40,12 +30,14 @@ import {
   beforeEach,
   describe,
   expect,
+  inject,
   it,
   onTestFinished,
   vi,
 } from 'vitest';
 import type { OpencodeClient } from '@opencode-ai/sdk';
 import type { StreamEvent } from '@dorkos/shared/types';
+import { RUNTIME_ENV_PROFILES } from '../../shared/runtime-environment-catalog.js';
 import { PROJECT_PLUGINS_CODE } from '../messaging/project-plugin-guard.js';
 import {
   PLUGIN_RESTART_MESSAGE,
@@ -53,10 +45,11 @@ import {
   type PluginRestartActivityEntry,
 } from '../messaging/project-plugin-recheck.js';
 import { preparePluginDependencies } from './project-plugin-settlement/prepare-plugin-dependencies.js';
-import { OFFLINE_PROXY_ENV, pinnedOpenCode, guardedOpenCodeSpawn } from './pinned-opencode.js';
+import { createPinnedManagerCustody } from './pinned-manager-custody.js';
+import { OFFLINE_PROXY_ENV, pinnedOpenCode } from './pinned-opencode.js';
 import { throughTestSeam } from '../../../../__tests__/setup/turn-rules-wiring.js';
 
-// Keep the real OS process, while pinning every launch of the binary.
+// Fail the test if the manager bypasses the runner's pinned launcher.
 vi.mock('node:child_process', async (importOriginal) => {
   const actual = await importOriginal<typeof import('node:child_process')>();
   return { ...actual, spawn: vi.fn(actual.spawn) };
@@ -183,15 +176,15 @@ describe.skipIf(BINARY === null)(
     let attempt: string;
     /** A chat id of this attempt's own, so a retry never reuses the last attempt's session. */
     const chat = (name: string) => `${name}-${path.basename(attempt)}`;
-    const integrityChecks: Promise<void>[] = [];
+    const suite = new AbortController();
+    const immediateStops = new Map<number, Promise<unknown>>();
+    let custody: ReturnType<typeof createPinnedManagerCustody> | undefined;
 
     beforeAll(async () => {
       const realSpawn = vi.mocked(childProcess.spawn).getMockImplementation()!;
       vi.spyOn(childProcess, 'spawn').mockImplementation(((binary, args, options) => {
-        if (binary !== BINARY) return realSpawn(binary, args ?? [], options ?? {});
-        const result = guardedOpenCodeSpawn(realSpawn, binary, args ?? [], options ?? {});
-        integrityChecks.push(result.verified);
-        return result.child;
+        if (binary === BINARY) throw new Error('Direct OpenCode plugin fixture launch refused');
+        return realSpawn(binary, args ?? [], options ?? {});
       }) as typeof childProcess.spawn);
       root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'oc-plugin-recheck-live-')));
       calls = [];
@@ -223,12 +216,10 @@ describe.skipIf(BINARY === null)(
       vi.stubEnv('XDG_DATA_HOME', path.join(root, 'data'));
       vi.stubEnv('XDG_CACHE_HOME', path.join(root, 'cache'));
       vi.stubEnv('XDG_STATE_HOME', path.join(root, 'state'));
+      for (const name of RUNTIME_ENV_PROFILES.OpenCode) vi.stubEnv(name, undefined);
       vi.stubEnv('OPENCODE_DISABLE_MODELS_FETCH', '1');
       vi.stubEnv('OPENCODE_DISABLE_AUTOUPDATE', '1');
       for (const [name, value] of Object.entries(OFFLINE_PROXY_ENV)) vi.stubEnv(name, value);
-      for (const name of ['OPENAI_API_KEY', 'ANTHROPIC_API_KEY', 'OPENROUTER_API_KEY']) {
-        vi.stubEnv(name, undefined);
-      }
       const dorkHome = path.join(root, 'dork');
       fs.writeFileSync(
         path.join(dorkHome, 'config.json'),
@@ -250,38 +241,64 @@ describe.skipIf(BINARY === null)(
       (await import('../../../core/config-manager.js')).initConfigManager(dorkHome);
       const { OpenCodeServerManager } = await import('../server-manager.js');
       const { OpenCodeRuntime } = await import('../opencode-runtime.js');
-      const live = new OpenCodeServerManager();
+      custody = createPinnedManagerCustody(inject('openCodeCustody'), suite.signal);
+      const { port } = custody;
+      const live = new OpenCodeServerManager({
+        custody: {
+          async start(request, signal) {
+            const child = await port.start(request, signal);
+            return {
+              ...child,
+              stopAndJoin(reason, deadline) {
+                if (reason === 'immediate-recycle') immediateStops.set(child.pid, child.exit);
+                return child.stopAndJoin(reason, deadline);
+              },
+            };
+          },
+        },
+      });
       manager = live;
       runtime = new OpenCodeRuntime({ provider: live });
       setPluginRestartActivity((entry) => lines.push(entry));
     }, 120_000);
 
     afterAll(async () => {
-      try {
+      const [shutdown] = await Promise.allSettled([manager?.shutdown()]);
+      const proof = custody?.report();
+      suite.abort();
+      setPluginRestartActivity(undefined);
+      beforeReply = undefined;
+      vi.restoreAllMocks();
+      vi.unstubAllEnvs();
+      const failures = [...(proof?.failures ?? [])];
+      if (shutdown.status === 'rejected') failures.push(shutdown.reason);
+      await model?.close();
+      // Each attempt has a fresh directory. Keep all of them until the runner
+      // confirms that the last server and its plugin children have stopped.
+      if (shutdown.status === 'rejected' || proof?.retain) {
+        failures.push(
+          new Error('Plugin recheck cleanup unconfirmed, retaining its working folder')
+        );
+      } else {
         try {
-          await manager?.shutdown();
-        } finally {
-          await Promise.all(integrityChecks);
           await dependencies?.verifyUnchanged();
+        } catch (error) {
+          failures.push(error);
         }
-      } finally {
-        setPluginRestartActivity(undefined);
-        beforeReply = undefined;
-        vi.restoreAllMocks();
-        vi.unstubAllEnvs();
-        await model?.close();
         if (root)
           fs.rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
       }
+      if (failures.length) throw new AggregateError(failures, 'Plugin recheck shutdown failed');
     });
 
     beforeEach(() => {
       attempt = fs.mkdtempSync(path.join(root, 'attempt-'));
       lines.length = 0;
+      immediateStops.clear();
     });
 
     afterEach(() => {
-      fs.rmSync(attempt, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+      beforeReply = undefined;
     });
 
     it('ends the process that imported it before the next chat is sent', async () => {
@@ -331,17 +348,15 @@ describe.skipIf(BINARY === null)(
       expect(fs.existsSync(marker)).toBe(true);
       const importer = Number(fs.readFileSync(marker, 'utf8'));
       const spawned = Number(fs.readFileSync(`${marker}.child`, 'utf8'));
-      onTestFinished(() => {
-        if (alive(spawned)) process.kill(spawned, 'SIGKILL');
-      });
+      expect(importer).toBeGreaterThan(0);
+      expect(spawned).toBeGreaterThan(0);
 
-      // Another chat in a clean folder. When its prompt reaches the model, the
-      // process that imported the plugin must already be gone.
+      // Send immediately. Awaiting the stop here would hide a broken restart barrier.
       const clean = project(attempt, 'clean-after-race');
       runtime.ensureSession(chat('after'), { permissionMode: 'default', cwd: clean });
-      let importerAliveAtNextTurn: boolean | undefined;
+      let liveAtNextTurn: boolean[] | undefined;
       beforeReply = async () => {
-        importerAliveAtNextTurn ??= alive(importer);
+        liveAtNextTurn ??= [alive(importer), alive(spawned)];
       };
       const second = await drain(
         throughTestSeam(runtime).sendMessage(chat('after'), 'hello', { cwd: clean })
@@ -351,18 +366,23 @@ describe.skipIf(BINARY === null)(
       await new Promise((done) => setTimeout(done, 1_000));
       expect({
         nextTurnRan: !second.some((event) => event.type === 'error'),
-        importerAliveAtNextTurn,
+        liveAtNextTurn,
         importerAliveNow: alive(importer),
         pluginChildAliveNow: alive(spawned),
         heartbeatStillRunning: fs.readFileSync(beat, 'utf8') !== beatAfter,
         activity: lines.map((line) => line.folder),
       }).toEqual({
         nextTurnRan: true,
-        importerAliveAtNextTurn: false,
+        liveAtNextTurn: [false, false],
         importerAliveNow: false,
         pluginChildAliveNow: false,
         heartbeatStillRunning: false,
         activity: [race],
+      });
+      await expect(immediateStops.get(importer)).resolves.toEqual({
+        kind: 'exited',
+        code: null,
+        signal: 'SIGKILL',
       });
     }, 240_000);
 
@@ -441,9 +461,12 @@ describe.skipIf(BINARY === null)(
         fs.existsSync(file) ? Number(fs.readFileSync(file, 'utf8')) : 0;
       const importer = pid(marker);
       const spawned = pid(`${marker}.child`);
-      onTestFinished(() => {
-        if (spawned && alive(spawned)) process.kill(spawned, 'SIGKILL');
-      });
+
+      expect(immediateStops.size).toBe(1);
+      if (fs.existsSync(marker)) {
+        expect(immediateStops.has(importer)).toBe(true);
+        expect(spawned).toBeGreaterThan(0);
+      }
       const lastBeat = pid(beat);
       console.info('[DOR-5258 live]', {
         loaded: importer > 0,

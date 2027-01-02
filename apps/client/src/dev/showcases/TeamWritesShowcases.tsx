@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { Transport } from '@dorkos/shared/transport';
 import type {
+  ConnectorTeamWritesCheck,
   ConnectorTeamWritesState,
   ConnectorWritesBackRead,
 } from '@dorkos/shared/connector-exclusion-schemas';
@@ -44,12 +45,13 @@ const TRUSTED_LINEAR = {
   addedAt: '2026-12-01T00:00:00.000Z',
 };
 
-const CHECK = {
+const CHECK: ConnectorTeamWritesCheck = {
   linkedIssues: 8,
   linkedIssuesNeeded: 20,
   cleanTeams: 1,
   teams: 2,
   unanswered: 3,
+  waitingFor: 'answers',
   synced: 0,
   syncedWith: [],
 };
@@ -160,13 +162,19 @@ function LinearAccount({
 
 const ON = { teamWritesUnasked: true };
 const SYNCED = { ...CHECK, synced: 1, syncedWith: ['jira'] };
+const NO_READER: ConnectorTeamWritesCheck = { ...CHECK, waitingFor: 'agent-with-read' };
+const NOT_USED: ConnectorTeamWritesCheck = { ...CHECK, waitingFor: 'agent-use' };
 
 const SWITCHES: { label: string; start: Partial<ConnectorTeamWritesState> }[] = [
   { label: 'On, synced to another app', start: { ...ON, ready: false, check: SYNCED } },
   { label: 'On, still checking', start: { ...ON, ready: false, check: CHECK } },
+  { label: 'On, no agent with Read', start: { ...ON, ready: false, check: NO_READER } },
+  { label: 'On, not used yet', start: { ...ON, ready: false, check: NOT_USED } },
   { label: 'On, couldn’t check', start: { ...ON, ready: false, checkUnreadable: true } },
   { label: 'More than one account', start: { severalAccounts: true } },
   { label: 'Still checking', start: { ready: false, check: CHECK } },
+  { label: 'No agent with Read', start: { ready: false, check: NO_READER } },
+  { label: 'Not used yet', start: { ready: false, check: NOT_USED } },
   { label: 'Couldn’t check', start: { ready: false, checkUnreadable: true } },
   { label: 'Synced to another app', start: { ready: false, check: SYNCED } },
 ];

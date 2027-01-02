@@ -252,6 +252,10 @@ FILTERED_SPECS=(
 #     concurrent worker would be disposed mid-click. Its scenarios exist only
 #     behind DORKOS_TEST_RUNTIME, and tests/chat/ is a cockpit-leg directory, so
 #     the extension is doing the same job it does for session-read-state.ts.
+#   chat/interactive-prompts-one-card.ts — one approval card at a time: several
+#     tools wait behind one card, and a reader keeps their place while it comes
+#     and goes. Registered into chat-mock-prompts.spec.ts for the reasons above:
+#     its turns park too, and its scenarios exist only behind DORKOS_TEST_RUNTIME.
 #   chat/live-turn-visibility.ts — what a live turn shows while it runs and how
 #     Stop settles it (C-10, R-05, R-06, R-07, DOR-1214). Registered into
 #     chat-mock-turns.spec.ts, with the same extension rule: it holds a turn open across several assertions
@@ -295,6 +299,7 @@ REGISTERED_MODULES=(
   'chat/composer-escape-and-ime.ts'
   'chat/git-refusal-heading.ts'
   'chat/held-process.ts'
+  'chat/interactive-prompts-one-card.ts'
   'chat/interactive-prompts.ts'
   'chat/live-turn-visibility.ts'
   'chat/project-addons-notice.ts'

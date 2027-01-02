@@ -20,7 +20,6 @@
  *
  * @module services/runtimes/opencode/__tests__/pinned-opencode
  */
-import type { spawn, SpawnOptions } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -144,31 +143,4 @@ export function pinnedOpenCodeEnvironment(env?: NodeJS.ProcessEnv): NodeJS.Proce
     OPENCODE_DISABLE_AUTOUPDATE: '1',
     OPENCODE_CONFIG_CONTENT: JSON.stringify({ ...config, autoupdate: false }),
   };
-}
-
-/** Pin one real spawn, including sidecars launched through the production manager. */
-export function guardedOpenCodeSpawn(
-  spawnBinary: (
-    binary: string,
-    args: readonly string[],
-    options: SpawnOptions
-  ) => ReturnType<typeof spawn>,
-  binary: string,
-  args: readonly string[],
-  options: SpawnOptions
-) {
-  if (pinnedOpenCode() !== binary) throw new Error('Unexpected OpenCode binary');
-  const expected = OPENCODE_PIN.sha256[`${process.platform}-${process.arch}`]!;
-  const child = spawnBinary(binary, args, {
-    ...options,
-    env: pinnedOpenCodeEnvironment(options.env),
-  });
-  const verified = withUnchangedBinary(
-    binary,
-    expected,
-    () => new Promise<void>((resolve) => child.once('close', () => resolve()))
-  );
-  // Consumers await this after reaping; retain rejection without an unhandled event meanwhile.
-  void verified.catch(() => undefined);
-  return { child, verified };
 }
