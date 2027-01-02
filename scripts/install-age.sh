@@ -36,7 +36,8 @@ tarball=age-$VERSION-$arch.tar.gz
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
-curl -fsSL --retry 3 -o "$work/$tarball" \
+# --retry alone gives up on a dropped connection; the checksum below still decides.
+curl -fsSL --retry 3 --retry-all-errors -o "$work/$tarball" \
   "https://github.com/FiloSottile/age/releases/download/$VERSION/$tarball" || {
   echo "install-age: could not download $tarball" >&2
   exit 1
