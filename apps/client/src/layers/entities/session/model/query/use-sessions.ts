@@ -23,6 +23,27 @@ export function insertOptimisticSession(
   ]);
 }
 
+/**
+ * Show the account a retry names on a session that has not launched yet
+ * (DOR-5849). A row that already names its account's folder is left alone: the
+ * session runs there, and the server ignores what a later send asks for.
+ *
+ * @param queryClient - The cache the session list lives in.
+ * @param selectedCwd - The list's working directory.
+ * @param pick - The session, and the account this send names.
+ */
+export function showRetryAccount(
+  queryClient: ReturnType<typeof useQueryClient>,
+  selectedCwd: string | null,
+  pick: { id: string; sessionId: string }
+) {
+  queryClient.setQueryData<Session[]>(sessionKeys.list(selectedCwd), (old) =>
+    old?.map((row) =>
+      row.id === pick.sessionId && !row.account ? { ...row, accountId: pick.id } : row
+    )
+  );
+}
+
 /** Fetch and manage the session list for the current working directory. */
 export function useSessions() {
   const [activeSessionId, setActiveSession] = useSessionId();

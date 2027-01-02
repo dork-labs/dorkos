@@ -194,7 +194,8 @@ export function useSessionAccount(
       picked?.id ?? (path ? (accounts.find((account) => account.path === path)?.id ?? null) : null);
   } else {
     accountId = row?.accountId ?? (supportsAccounts ? null : IMPLICIT_ACCOUNT_ID);
-    path = row?.account ?? null;
+    // A credits chat's first turn knows its account by id only; its readings name the folder.
+    path = row?.account ?? (accountId === CREDITS_ACCOUNT_ID ? (credits?.path ?? null) : null);
   }
 
   // Asked about the account only while the gate is open, so a one-account chat

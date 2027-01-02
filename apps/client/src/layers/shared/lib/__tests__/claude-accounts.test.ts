@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 /** Naming and validating Claude account paths (spec `claude-code-accounts`). */
 import { afterAll, beforeAll, describe, it, expect } from 'vitest';
+import { CREDITS_ACCOUNT_ID } from '@dorkos/shared/account-usage';
 import { createMockAccountUsage, createMockSessionLimit } from '@dorkos/test-utils/mock-factories';
 import {
   accountIdentity,
@@ -271,6 +272,19 @@ describe('accountIdentity', () => {
     expect(
       accountIdentity({ accountId: 'acct-1', path: null, accounts, usage: null, nameFor, colorFor })
     ).toEqual({ path: '/u/.claude-1', name: 'Acct 1', color: '#2f7be0' });
+  });
+
+  it('names DorkOS credits in words when only their id is known', () => {
+    expect(
+      accountIdentity({
+        accountId: CREDITS_ACCOUNT_ID,
+        path: null,
+        accounts,
+        usage: null,
+        nameFor,
+        colorFor,
+      }).name
+    ).toBe('DorkOS credits');
   });
 
   it('falls back to the folder name and the folder’s color', () => {

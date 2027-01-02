@@ -38,6 +38,7 @@ import { TIMING, buildUiStateSnapshot, prepareUiStateForSend } from '@/layers/sh
 import { streamManager } from '@/layers/shared/lib/transport';
 import {
   insertOptimisticSession,
+  showRetryAccount,
   useSessionListStore,
   useSessionStreamStore,
   useSessionStartMode,
@@ -480,19 +481,18 @@ export function useSessionSubmit({
         if (startsSession && agentPath) {
           postOptions.agentPath = agentPath;
         }
-        // First-turn billing hint, gated on the SAME signal for the same reason:
-        // the account is fixed to the one that created the session (ADR
-        // 260801-204127), so only the creating send can name it. No pick → omit
+        // First-turn billing hint, gated on the SAME signal: the account is fixed
+        // to the one that created the session (ADR 260801-204127). No pick → omit
         // entirely, leaving the server's ladder (agent, then default) in charge.
         if (startsSession && launchAccountRef.current) {
           postOptions.account = launchAccountRef.current;
         }
-        // A one-shot account for this send only: "Use your own sign-in" on a
-        // turn refused because DorkOS credits were unreachable. Consumed here,
-        // so it never rides a second message.
+        // A one-shot account for this send: "Use your own sign-in" on a turn
+        // refused for want of DorkOS credits. Consumed here, never sent twice.
         const retryAccount = useAppStore.getState().retryAccount;
         if (retryAccount?.sessionId === targetSessionId) {
           postOptions.account = retryAccount.id;
+          showRetryAccount(queryClient, cwd, retryAccount);
           useAppStore.getState().setRetryAccount(null);
         }
 

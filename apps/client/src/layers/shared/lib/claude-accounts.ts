@@ -14,7 +14,11 @@
  *
  * @module shared/lib/claude-accounts
  */
-import { IMPLICIT_ACCOUNT_ID, type AccountUsage } from '@dorkos/shared/account-usage';
+import {
+  CREDITS_ACCOUNT_ID,
+  IMPLICIT_ACCOUNT_ID,
+  type AccountUsage,
+} from '@dorkos/shared/account-usage';
 import { runtimeDisplayName } from '@dorkos/shared/agent-runtime';
 import type { SessionLimit } from '@dorkos/shared/session-stream';
 
@@ -167,7 +171,11 @@ export function accountIdentity(input: {
   const standaloneDefault =
     !registered && (accountId === IMPLICIT_ACCOUNT_ID || usage?.accountId === IMPLICIT_ACCOUNT_ID);
   const hostLabel = standaloneDefault ? (usage?.label ?? null) : null;
-  const name = hostLabel ?? (knownPath ? nameFor(knownPath) : (usage?.label ?? accountId));
+  // Credits are never a registered row, so a session that names them only by id
+  // (its first turn, before its folder is known) is named here.
+  const creditsLabel = accountId === CREDITS_ACCOUNT_ID ? CREDITS_ACCOUNT_LABEL : null;
+  const name =
+    creditsLabel ?? hostLabel ?? (knownPath ? nameFor(knownPath) : (usage?.label ?? accountId));
   const color =
     (accountId !== null ? colorFor(accountId) : null) ??
     (knownPath ? colorFor(knownPath) : null) ??

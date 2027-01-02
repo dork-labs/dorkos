@@ -18,7 +18,7 @@ import {
   createRouter,
   RouterProvider,
 } from '@tanstack/react-router';
-import type { AccountUsage } from '@dorkos/shared/account-usage';
+import { CREDITS_ACCOUNT_ID, type AccountUsage } from '@dorkos/shared/account-usage';
 import type { SessionStatus } from '@dorkos/shared/session-stream';
 import type { ServerConfig, Session } from '@dorkos/shared/types';
 import {
@@ -83,6 +83,7 @@ const config = {
       colorIsDefault: true,
       isAccountRoot: true,
     })),
+    credits: { path: '/Users/test/.dork/credits', available: true, isDefault: false },
   },
 } as unknown as ServerConfig;
 
@@ -225,7 +226,7 @@ afterEach(() => {
   cleanup();
   vi.useRealTimers();
   for (const id of [DRAFT, CANONICAL]) useSessionStreamStore.getState().removeSession(id);
-  useAppStore.setState({ selectedCwd: null, pendingAccount: null });
+  useAppStore.setState({ selectedCwd: null, pendingAccount: null, retryAccount: null });
 });
 
 describe('a chat started on a picked account that is not the default', () => {
@@ -264,6 +265,39 @@ describe('a chat started on a picked account that is not the default', () => {
     expect(await screen.findByRole('group', { name: 'Acct 2' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /^Acct 2/ })).not.toHaveAccessibleName(/out/);
     expect(screen.getByTestId('usage')).toBeEmptyDOMElement();
+  });
+
+  it('shows the account a one-time retry names instead', async () => {
+    await sendOnPicked([DEFAULT, PICKED]);
+    act(() => useAppStore.getState().setRetryAccount({ id: 'acct-1', sessionId: DRAFT }));
+    await userEvent.click(screen.getByRole('button', { name: 'Send' }));
+    await waitFor(() => expect(postMessage).toHaveBeenCalledTimes(2));
+    expect(postMessage.mock.calls[1]![3]).toMatchObject({ account: 'acct-1' });
+    expect(await screen.findByRole('group', { name: 'Acct 1' })).toBeInTheDocument();
+    expect(screen.queryByText(/Acct 2/)).not.toBeInTheDocument();
+  });
+
+  it('keeps the account a started chat is on, whatever a retry asked for', async () => {
+    openWindow(
+      DRAFT,
+      [createMockSession({ id: DRAFT, cwd: CWD, runtime: 'claude-code', account: PICKED.path! })],
+      [DEFAULT, PICKED]
+    );
+    await screen.findByRole('group', { name: 'Acct 2' });
+    act(() => useAppStore.getState().setRetryAccount({ id: 'acct-1', sessionId: DRAFT }));
+    await userEvent.click(screen.getByRole('button', { name: 'Send' }));
+    await waitFor(() => expect(postMessage).toHaveBeenCalled());
+    expect(screen.getByRole('group', { name: 'Acct 2' })).toBeInTheDocument();
+  });
+
+  it('names DorkOS credits in words when those were picked', async () => {
+    useAppStore.setState({ pendingAccount: { id: CREDITS_ACCOUNT_ID, sessionId: DRAFT } });
+    openWindow(DRAFT, [], [DEFAULT, PICKED]);
+    await screen.findByRole('group', { name: 'DorkOS credits' });
+    await userEvent.click(screen.getByRole('button', { name: 'Send' }));
+    await waitFor(() => expect(postMessage).toHaveBeenCalled());
+    expect(await screen.findByRole('group', { name: 'DorkOS credits' })).toBeInTheDocument();
+    expect(screen.queryByText(CREDITS_ACCOUNT_ID)).not.toBeInTheDocument();
   });
 
   it('shows it after a reload, and while a later turn runs', async () => {
