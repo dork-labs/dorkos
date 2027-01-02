@@ -775,7 +775,7 @@ export function rendererPaintFailure(contents: string, launchedAt: number): stri
  * @param launchedAt - Epoch milliseconds the app was spawned at.
  * @throws If no window reported a first paint within {@link RENDER_BUDGET_MS}.
  */
-async function assertRendererPainted(
+export async function assertRendererPainted(
   home: string,
   app: LaunchedApp,
   launchedAt: number
@@ -1003,7 +1003,7 @@ async function main(): Promise<void> {
   // Node's permission model on, and so does the shell guard's child (DOR-3300), which stops the
   // shell if it can't start. Imported here, not at the top, so the unit tests of this file never
   // load server source.
-  const { assertForkedChildren } = await import('./smoke-isolation');
+  const { assertForkedChildren } = await import('./smoke-isolation/index');
   console.log(await assertForkedChildren(appPath));
   // DOR-3053: the fuses electron-builder.yml sets, read back and tried.
   const { assertFuses } = await import('./smoke-fuses');

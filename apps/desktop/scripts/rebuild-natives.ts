@@ -32,13 +32,11 @@ const NATIVE_MODULES = ['better-sqlite3', 'node-pty'];
  * `@electron/rebuild` CLI, invoked directly (this script, via `execFileSync`
  * — its JS API throws `paths[0] must be of type string` in this monorepo's
  * npm-config environment, a known issue with calling it as a library rather
- * than a subprocess), reliably produces a working binary: it fetches the
- * correct prebuilt from npm's `_prebuilds` cache
- * (`<module>-v<pkgVersion>-electron-v<abi>-<platform>-<arch>.tar.gz`) via
- * `prebuild-install`, unlike whatever path electron-builder's internal
- * wrapper was taking. Verified by extracting that exact cached tarball and
- * `require()`-ing it directly under `ELECTRON_RUN_AS_NODE=1` — it loads
- * fine. electron-builder.yml sets `npmRebuild: false` so electron-builder
+ * than a subprocess), reliably produces a working binary. It fetches a
+ * module's prebuilt when one is published for this Electron, and compiles from
+ * source otherwise. better-sqlite3 12.11.1 publishes none for Electron 45, so
+ * it is always compiled here, and that compile needs
+ * `patches/better-sqlite3@12.11.1.patch`. electron-builder.yml sets `npmRebuild: false` so electron-builder
  * packages this already-correct binary as-is instead of redoing (and
  * re-breaking) the work.
  */

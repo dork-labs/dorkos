@@ -99,6 +99,12 @@ describe('when the window appears', () => {
       resizable: false,
       webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false },
     });
+    // A big backup must not hold up the page: it loads at normal priority.
+    const { webContents, loadFile } = e.BrowserWindow.instances[0]!;
+    expect(webContents.setBackgroundThrottling).toHaveBeenCalledExactlyOnceWith(false);
+    expect(loadFile.mock.invocationCallOrder[0]).toBeLessThan(
+      webContents.setBackgroundThrottling.mock.invocationCallOrder[0]!
+    );
     expect(onWindowOpened).toHaveBeenCalledTimes(1);
     expect(await viewShown()).toMatchObject({
       state: 'running',

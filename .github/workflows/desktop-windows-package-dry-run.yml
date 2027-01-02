@@ -28,6 +28,13 @@ name: desktop-windows-package-dry-run
 # `windows-2022`, build-windows's label, so a new image reaches this run first.
 # When build-windows changes, change this file with it.
 #
+# WHAT IT ADDS, after the mirrored steps and never on a push: "Update a released
+# app to this build". No other scheduled run starts the packaged Windows app.
+# The newest older release updates itself to this build from a local
+# feed, and the data it had must still be there. The script's header
+# (apps/desktop/scripts/update-proof/windows.ts) says what it proves and what it
+# can't. It moves about 1 GB, so it runs on the daily and manual runs only.
+#
 # WHAT IT SKIPS, on purpose:
 #
 #   - tag-is-on-main and "Confirm the checkout is the checked commit": there is
@@ -52,10 +59,11 @@ name: desktop-windows-package-dry-run
 # repository is public, so the minutes cost nothing, and a newer run cancels
 # an older one still running. A manual run on any branch tests that branch.
 #
-# HOW IT ALERTS. Only for a run on main: when packaging fails, `alert` opens
+# HOW IT ALERTS. Only for a run on main: when `package` fails, `alert` opens
 # one issue titled "Windows packaging dry run is red" (label ci-alert), or
 # comments on the one already open, so a red stretch is one issue. When a
-# later run on main is green, it comments and closes that issue. A cancelled
+# later run on main is green, it comments and closes that issue, but not on a
+# push, which skips the update step and so can't say that one is fixed. A cancelled
 # run says nothing. main-red-alarm.sh leaves this workflow out of its
 # scheduled-workflow sweep (SELF_ALERTING), so it never gets a second issue.
 # The issue text holds only run links, a commit SHA and the event name, never
@@ -203,6 +211,15 @@ jobs:
           }
           Write-Host "Windows installer verification passed: $appExe exists."
 
+      # Not in build-windows. Last, because it replaces the DorkOS the step above
+      # installed.
+      - name: Update a released app to this build
+        if: ${{ github.event_name != 'push' }}
+        timeout-minutes: 20
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: pnpm --filter @dorkos/desktop exec tsx scripts/update-proof/windows.ts
+
   # One issue per red stretch on main. The only job with a write token, and it
   # checks out nothing and runs no repository code.
   alert:
@@ -233,6 +250,7 @@ jobs:
               | sort_by(.number) | first | .number // empty')
           if [ "$RESULT" = success ]; then
             [ -n "$open" ] || { echo "Green, and no open issue."; exit 0; }
+            [ "$EVENT" != push ] || { echo "Green, but a push skips the update step: #$open stays open."; exit 0; }
             gh api --method POST "repos/$REPO/issues/$open/comments" \
               -f body="Windows packaging is green again on main: $RUN_URL" >/dev/null
             gh api --method PATCH "repos/$REPO/issues/$open" -f state=closed -f state_reason=completed >/dev/null
@@ -248,13 +266,13 @@ jobs:
           gh api "repos/$REPO/labels/$label" >/dev/null 2>&1 ||
             gh api --method POST "repos/$REPO/labels" -f name="$label" -f color=b60205 \
               -f description="A scheduled CI check outside the merge path is red (ci-steward)" >/dev/null 2>&1 || true
-          body="The Windows packaging dry run failed on main, so the next Desktop Release's \`build-windows\` will most likely fail the same way.
+          body="The Windows packaging dry run failed on main. Unless the red step is \"Update a released app to this build\", the next Desktop Release's \`build-windows\` will most likely fail the same way. A red update step means the release still packages, but the app may not start, update or keep people's data on Windows.
 
           - Run: $RUN_URL
           - Commit: [\`${SHA:0:7}\`](https://github.com/$REPO/commit/$SHA)
           - Event: $EVENT
 
-          desktop-windows-package-dry-run.yml mirrors build-windows in desktop-release.yml on the same \`windows-2022\` runner. Read the failing step, fix it in desktop-release.yml (and mirror the fix here), and dispatch this workflow on the fix's branch to prove it. Owner: ci-steward. This issue gets a comment on each red run on main and closes itself on the next green one."
+          desktop-windows-package-dry-run.yml mirrors build-windows in desktop-release.yml on the same \`windows-2022\` runner. Read the failing step, fix it in desktop-release.yml (and mirror the fix here), and dispatch this workflow on the fix's branch to prove it. Owner: ci-steward. This issue gets a comment on each red run on main and closes itself on the next green daily or manual one."
           n=$(gh api --method POST "repos/$REPO/issues" -f title="$title" -f body="$body" \
             -f "labels[]=$label" --jq .number)
           echo "Red: opened #$n."

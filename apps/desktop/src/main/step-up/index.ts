@@ -45,6 +45,7 @@ import {
 } from '../../shared/step-up-page';
 import { isHeldActionId, StepUpConfirmation } from './step-up-confirmation';
 import { serverOrigin } from '../../shared/server-address';
+import { loadAtNormalPriority } from '../loading-priority';
 
 /** What the window needs from the rest of the shell. */
 export interface StepUpWindowDeps {
@@ -136,6 +137,7 @@ function confirmInWindow(
   });
   window.once('ready-to-show', () => window.show());
   void window.loadFile(join(__dirname, STEP_UP_PAGE_FILE));
+  loadAtNormalPriority(window);
   return new Promise((resolve) => {
     window.once('closed', () => {
       open.delete(webContents.id);

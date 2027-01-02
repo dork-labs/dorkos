@@ -186,6 +186,7 @@ class MockBrowserWindowImpl {
     setWindowOpenHandler:
       vi.fn<(handler: (details: HandlerDetails) => WindowOpenHandlerResponse) => void>(),
     reload: vi.fn<() => void>(),
+    setBackgroundThrottling: vi.fn<(allowed: boolean) => void>(),
     /** Swaps a misspelled word for the correction a spelling menu item was clicked on. */
     replaceMisspelling: vi.fn<(text: string) => void>(),
     /**
@@ -637,10 +638,10 @@ export const shell = {
  * (see `context-menu.ts`) rather than merely that it was called.
  */
 export const clipboard = {
-  writeText: vi.fn((text: string): void => {
+  writeText: vi.fn(async (text: string): Promise<void> => {
     clipboardText = text;
   }),
-  readText: vi.fn((): string => clipboardText),
+  readText: vi.fn(async (): Promise<string> => clipboardText),
 };
 
 /** Backing store for the {@link clipboard} double. */

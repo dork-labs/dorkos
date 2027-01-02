@@ -317,3 +317,15 @@ jobs:
           path: apps/desktop/browser-proof-artifacts/
           if-no-files-found: warn
           retention-days: 14
+
+      # A real update: the newest older release installs this build from a local
+      # feed and keeps the data it had (scripts/smoke-update.ts says what it
+      # proves and what it can't).
+      # Daily and by hand, not on every push: it moves about 1.2 GB. Last of the
+      # app steps, because it re-signs the packaged app and uses the runner's home.
+      - name: Update a released app to this build
+        if: ${{ github.event_name != 'push' }}
+        timeout-minutes: 15
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: pnpm --filter @dorkos/desktop exec tsx scripts/smoke-update.ts

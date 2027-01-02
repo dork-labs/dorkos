@@ -1,0 +1,24 @@
+diff --git a/src/util/macros.cpp b/src/util/macros.cpp
+--- a/src/util/macros.cpp
++++ b/src/util/macros.cpp
+@@ -4,7 +4,7 @@
+ #define NODE_GETTER(name) void name(v8::Local<v8::Name> _, const v8::PropertyCallbackInfo<v8::Value>& info)
+ #define INIT(name) v8::Local<v8::Function> name(v8::Isolate* isolate, v8::Local<v8::External> data)
+ 
+-#if defined(V8_MAJOR_VERSION) && V8_MAJOR_VERSION >= 13
++#if defined(V8_MAJOR_VERSION) && V8_MAJOR_VERSION >= 13 && NODE_MODULE_VERSION < 150
+ // v8::Object::GetPrototype has been deprecated. See http://crbug.com/333672197
+ #define GET_PROTOTYPE(obj) ((obj)->GetPrototypeV2())
+ #else
+@@ -19,7 +19,11 @@
+ //   V8_DEPRECATE_SOON("Use Holder().")
+ //   V8_INLINE Local<Object> HolderV2() const;
+ #if defined(V8_MAJOR_VERSION) && V8_MAJOR_VERSION >= 13
++#if NODE_MODULE_VERSION >= 150
++#define PROPERTY_HOLDER(info) (info).Holder()
++#else
+ #define PROPERTY_HOLDER(info) (info).HolderV2()
++#endif
+ #else
+ #define PROPERTY_HOLDER(info) (info).This()
+ #endif

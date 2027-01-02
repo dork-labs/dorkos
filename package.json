@@ -185,6 +185,7 @@
       "ffmpeg-static"
     ],
     "patchedDependencies": {
+      "better-sqlite3@12.11.1": "patches/better-sqlite3@12.11.1.patch",
       "when-exit@2.1.5": "patches/when-exit@2.1.5.patch"
     }
   }

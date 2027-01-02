@@ -402,7 +402,7 @@
       "affects": [
         "apps/server/src/services/extensions/isolation/grants.ts",
         "apps/server/src/services/extensions/isolation/child/bootstrap.ts",
-        "apps/desktop/scripts/smoke-isolation.ts"
+        "apps/desktop/scripts/smoke-isolation/index.ts"
       ]
     },
     {

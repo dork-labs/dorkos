@@ -1,36 +1,13 @@
-import { existsSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'fs';
+import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'fs';
 import net from 'net';
 import os from 'os';
 import path from 'path';
-import { IsolatedExtensionHost } from '../../server/src/services/extensions/isolation/isolated-host';
-import { helperBinary } from './helper-binary';
-import { assertOpenCodeSidecarOwner } from './smoke-opencode-owner';
-import { assertShellGuard } from './smoke-shell-guard';
+import { IsolatedExtensionHost } from '../../../server/src/services/extensions/isolation/isolated-host';
 
 /**
- * The packaged-desktop proof for isolated extensions (DOR-2686 task 3.6).
- *
- * In the packaged app the server runs in an Electron `utilityProcess`, whose
- * `process.execPath` is the app's own helper binary, so every isolated
- * extension is forked on THAT binary with `ELECTRON_RUN_AS_NODE=1`, from the
- * `extension-child.cjs` the build unpacked beside `app.asar`. Whether that
- * Node honours `--permission` is the open question this step answers for the
- * build that was just packaged: it forks the packaged child on the packaged
- * helper, through the real `IsolatedExtensionHost`, and requires
- *
- * - the self-check to pass (the permission model on, the positive control
- *   true, and child processes, workers, addons, WASI and writing `/` off);
- * - a read of DorkOS's data directory, and a listing of `/`, to be denied;
- * - a connection to a listening but undeclared port to be refused by the
- *   network guard, with the server seeing no connection.
- *
- * If Electron ignored the flags, the self-check fails and so does this step;
- * the runtime refuses to run isolated extensions in that case anyway (fail
- * closed), and that is a finding to report, never a check to weaken.
- *
- * What it does not reproduce: the `utilityProcess` parent itself. The host
- * here is plain Node; the child's binary, flags, environment and bootstrap
- * are the ones the packaged server uses.
+ * The half of the isolated-extension smoke that runs ON the packaged helper binary.
+ * `index.ts` bundles this file and starts it with `ELECTRON_RUN_AS_NODE=1`,
+ * passing the packaged `extension-child.cjs`. It prints one summary line, or exits 1.
  */
 
 /** A probe bundle: CommonJS, exactly what the compiler emits for a server entry. */
@@ -58,28 +35,17 @@ interface Report {
 }
 
 /**
- * Prove the packaged app runs isolated extensions with their limits on.
+ * Fork the packaged extension child through the real host and try its limits.
  *
- * @param appPath - The packaged `.app` bundle.
+ * @param child - The packaged `extension-child.cjs`.
  * @returns A one-line summary for the smoke log.
  */
-async function assertExtensionIsolation(appPath: string): Promise<string> {
-  const child = path.join(
-    appPath,
-    'Contents',
-    'Resources',
-    'app.asar.unpacked',
-    'dist',
-    'server',
-    'extension-child.cjs'
-  );
-  if (!existsSync(child)) {
-    throw new Error(
-      `The packaged app has no unpacked extension child at ${child}. electron-builder.yml must ` +
-        `asarUnpack dist/server/extension-child.cjs, and build-server.ts must emit it.`
-    );
+async function proveIsolation(child: string): Promise<string> {
+  // The point of running here: the same Electron on both ends of the channel.
+  if (!process.versions.electron) {
+    throw new Error('The isolation witness must run on the packaged Electron helper, not Node.');
   }
-  const helper = helperBinary(appPath);
+  const helper = process.execPath;
   const tmp = realpathSync(mkdtempSync(path.join(os.tmpdir(), 'dorkos-smoke-isolation-')));
   const dorkHome = path.join(tmp, '.dork');
   const bundle = path.join(tmp, 'probe.js');
@@ -156,16 +122,10 @@ async function assertExtensionIsolation(appPath: string): Promise<string> {
   }
 }
 
-/**
- * Prove every child the packaged server forks on its helper binary.
- *
- * @param appPath - The packaged `.app` bundle.
- * @returns Lines for the smoke log.
- */
-export async function assertForkedChildren(appPath: string): Promise<string> {
-  return [
-    `      Isolated extensions: ${await assertExtensionIsolation(appPath)}`,
-    `      Shell guard: ${await assertShellGuard(appPath)}`,
-    `      OpenCode sidecar owner: ${await assertOpenCodeSidecarOwner(appPath)}`,
-  ].join('\n');
-}
+proveIsolation(process.argv[2] ?? '').then(
+  (summary) => console.log(summary),
+  (error: unknown) => {
+    console.error(error);
+    process.exitCode = 1;
+  }
+);
