@@ -180,7 +180,7 @@ export function CommunityContextSwitcher({
         : null,
   });
   const contextNodes = anySpace ? spaceNodes : [];
-  useJoinSpaceRequestHandler((url) => setConnectRequest({ ref: null, url }));
+  useJoinSpaceRequestHandler(setConnectRequest);
   const menu = useHeaderBlockMenu(contextNodes);
   // One guard over both runs of rows, so a row above the destinations and a
   // row below them spend the same one-shot hold.

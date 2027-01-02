@@ -275,6 +275,7 @@ export const CALLER_BAR_CAPABILITIES: Readonly<Record<string, HttpCallerBar>> = 
   'space-connections.connect': 'space-owner',
   'space-connections.get': 'space-owner',
   'space-connections.poll': 'space-owner',
+  'space-connections.submit_code': 'space-owner',
   'space-connections.cancel_pairing': 'space-owner',
   'space-connections.get_disconnect_impact': 'space-owner',
   'space-connections.disconnect': 'space-owner',

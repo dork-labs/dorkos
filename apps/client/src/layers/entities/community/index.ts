@@ -5,7 +5,6 @@ export {
   communityAccessState,
   isCommunityContentAuthorityCurrent,
   useCommunityContentAuthority,
-  withinCommunityAuthority,
   withinCommunityContentAuthority,
   type CommunityContentAuthority,
 } from './model/use-community-connections';
@@ -30,15 +29,25 @@ export {
   type OwnerNoticeDateFormat,
 } from './lib/owner-notice';
 export {
+  approvalCheckInterval,
+  communityApprovalQuery,
   communityOwnerAddress,
+  TOO_MANY_CODES,
   useCommunityApprovalCheck,
   useCommunityApprovalStore,
   useCommunityApprovalWatcher,
   useShowCommunityApproval,
+  type CommunityApprovalAnswer,
   type CommunityApprovalCheck,
   type CommunityApprovalEnding,
   type CommunityApprovalOutcome,
 } from './model/community-approvals';
+export { useCommunityCodeEntry, type CommunityCodeEntry } from './model/community-code';
+export {
+  CommunityCodeActions,
+  CommunityCodeForm,
+  communityCodeHeading,
+} from './ui/CommunityCodeStep';
 export {
   communityNavigationKeys,
   useCommunityNavigation,

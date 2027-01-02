@@ -27,6 +27,11 @@ export const CommunityWireSpaceFeaturesResponseSchema = z.object({
      * asks for the scope only when this is `true`; an older space would refuse the whole request.
      */
     administer: z.boolean().optional(),
+    /**
+     * Connecting finishes with a short code: the approval page shows it, and the person types it
+     * into the DorkOS that asked. An app then starts a pairing with `codeEntry: true`.
+     */
+    pairingCode: z.boolean().optional(),
   }),
 });
 /** What a space's server understands beyond the version 1 contract. */

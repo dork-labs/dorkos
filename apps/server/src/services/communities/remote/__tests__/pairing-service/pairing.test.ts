@@ -166,6 +166,7 @@ describe('private remote pairing with real HTTP and encrypted local storage', ()
         expect(requests.map((request) => request.path)).toEqual([
           '/api/v1/community-names/acme',
           `${qualified}/community`,
+          `${qualified}/features`,
           `${qualified}/pairings/start`,
         ]);
         expect(started.connection).toMatchObject({ remoteCommunityId, pinnedOrigin: origin });

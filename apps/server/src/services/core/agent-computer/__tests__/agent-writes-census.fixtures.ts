@@ -47,6 +47,7 @@ export const CONNECTIONS_REFUSED: RefusedGroup = [
     'POST /api/community-connections',
     'DELETE /api/community-connections/:ref/pairing',
     'POST /api/community-connections/:ref/poll',
+    'POST /api/community-connections/:ref/code',
     'PATCH /api/community-connections/navigation/order',
     'POST /api/connectors/agent-requests/:requestId/authentication-flows',
     'POST /api/connectors/agent-requests/:requestId/decision',

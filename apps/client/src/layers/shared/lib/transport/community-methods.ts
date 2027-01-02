@@ -7,6 +7,7 @@ import {
   CommunityConnectionStartResponseSchema,
   CommunityConnectionStatusResponseSchema,
   CommunityConnectionPollResponseSchema,
+  CommunityConnectionCodeResponseSchema,
   CommunityDisconnectImpactSchema,
   CommunityDisconnectResponseSchema,
   CommunityWakeAgentsFromSchema,
@@ -61,6 +62,11 @@ export function createCommunityMethods(baseUrl: string): CommunityConnectionTran
     async pollCommunityConnection(ref) {
       return CommunityConnectionPollResponseSchema.parse(
         await api.call('space-connections.poll', { path: { ref } })
+      );
+    },
+    async submitCommunityConnectionCode(ref, code) {
+      return CommunityConnectionCodeResponseSchema.parse(
+        await api.call('space-connections.submit_code', { path: { ref }, body: { code } })
       );
     },
     async cancelCommunityConnection(ref) {

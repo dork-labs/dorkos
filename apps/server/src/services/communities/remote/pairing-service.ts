@@ -27,14 +27,13 @@ import {
   type CommunityConnectionAccess,
 } from '@dorkos/shared/community-wire';
 import {
-  CommunityPairingPollPrivateResponseSchema,
-  CommunityPairingExchangeSecretResponseSchema,
-} from '@dorkos/shared/community-private-wire';
-import {
-  RemoteConnectionAuthorizationError,
-  RemoteConnectionStore,
-  type RemoteConnectionDescriptor,
-} from './connection-store.js';
+  checkPairing,
+  codeEntryFields,
+  finishWithCode,
+  type RemotePairingCodeResult,
+  type RemotePairingPoll,
+} from './pairing/pairing-code.js';
+import { RemoteConnectionStore, type RemoteConnectionDescriptor } from './connection-store.js';
 import {
   communityApiPath,
   isCommunityId,
@@ -98,14 +97,6 @@ export interface RemotePairingStart {
   connection: RemoteConnectionDescriptor;
   /** Page opened in the community's own browser origin for a human decision. */
   approvalUrl: string;
-}
-
-/** Status returned to the browser without a one-time code or token. */
-export interface RemotePairingPoll {
-  /** The current non-secret descriptor when connected or pending. */
-  connection: RemoteConnectionDescriptor | null;
-  /** Exact stage of the local pairing. */
-  status: 'pending' | 'connected' | 'expired' | 'cancelled';
 }
 
 /** A pairing state change already in progress for this local ref. */
@@ -632,6 +623,7 @@ export class RemoteCommunityPairingService {
           installName,
           challenge,
           scopes: (await this.administer?.scopes(target.origin, community.id)) ?? [...SCOPES],
+          ...(await codeEntryFields(target.origin, community.id)),
         }
       );
     } catch (error) {
@@ -705,71 +697,21 @@ export class RemoteCommunityPairingService {
   async poll(ref: CommunityRef, ownerKey: string): Promise<RemotePairingPoll> {
     this.enter(ref);
     try {
-      const connection = await this.store.get(ref, ownerKey);
-      if (connection.status === 'connected')
-        return { status: 'connected', connection: this.store.project(connection) };
-      if (connection.status === 'reconnect-required')
-        throw new RemoteConnectionAuthorizationError();
-      if (!connection.pairingId || !connection.expiresAt)
-        throw new PinnedOriginError('REMOTE_RESPONSE');
-      if (Date.parse(connection.expiresAt) <= Date.now()) {
-        await this.store.disconnect(ref, ownerKey);
-        return { status: 'expired', connection: null };
-      }
-      const verifier = await this.store.verifier(ref, ownerKey);
-      const origin = parseCommunityOrigin(connection.pinnedOrigin);
-      const result = CommunityPairingPollPrivateResponseSchema.parse(
-        await pinnedJson(
-          origin,
-          communityApiPath(connection.remoteCommunityId, COMMUNITY_API_V1_ROUTES.pairingPoll),
-          {
-            pairingId: connection.pairingId,
-            verifier,
-          }
-        )
-      );
-      if (result.status === 'pending')
-        return { status: 'pending', connection: this.store.project(connection) };
-      if (result.status !== 'approved') {
-        await this.store.disconnect(ref, ownerKey);
-        return {
-          status: result.status === 'cancelled' ? 'cancelled' : 'expired',
-          connection: null,
-        };
-      }
-      if (!result.code) {
-        await this.store.disconnect(ref, ownerKey);
-        throw new PinnedOriginError('REMOTE_RESPONSE');
-      }
-      const exchangePayload = await pinnedJson(
-        origin,
-        communityApiPath(connection.remoteCommunityId, COMMUNITY_API_V1_ROUTES.pairingExchange),
-        { pairingId: connection.pairingId, code: result.code, verifier }
-      );
-      const parsedExchange =
-        CommunityPairingExchangeSecretResponseSchema.safeParse(exchangePayload);
-      if (!parsedExchange.success) throw new PinnedOriginError('REMOTE_RESPONSE');
-      const exchanged = parsedExchange.data;
-      if (!SCOPES.every((scope) => exchanged.grant.scopes.includes(scope)))
-        throw new PinnedOriginError('REMOTE_RESPONSE');
-      const completed = await this.store.complete(
-        ref,
-        ownerKey,
-        exchanged.grant.memberId,
-        exchanged.token,
-        {
-          state: 'verified',
-          effective: exchanged.grant.capabilities,
-          lastKnown: {
-            lifecycle: exchanged.grant.lifecycle,
-            capabilities: exchanged.grant.capabilities,
-            verifiedAt: new Date().toISOString(),
-          },
-        }
-      );
-      if (exchanged.administerToken)
-        await this.administer?.keep(ref, ownerKey, exchanged.administerToken);
-      return { status: 'connected', connection: completed };
+      return await checkPairing(this.store, ref, ownerKey, this.administer);
+    } finally {
+      this.busy.delete(ref);
+    }
+  }
+
+  /** Finish an approved pairing with the code the space's page shows. */
+  async submitCode(
+    ref: CommunityRef,
+    ownerKey: string,
+    code: string
+  ): Promise<RemotePairingCodeResult> {
+    this.enter(ref);
+    try {
+      return await finishWithCode(this.store, ref, ownerKey, code, this.administer);
     } finally {
       this.busy.delete(ref);
     }

@@ -40,6 +40,12 @@ export const fake = {
   requireExplicitCommunity: false,
   legacySingletonServer: false,
   pollCount: 0,
+  /** The code the approval page shows; set, the host offers `pairingCode`. */
+  typedCode: undefined as string | undefined,
+  /** How many more wrong codes the host takes before it cancels the request. */
+  codeTriesLeft: 5,
+  /** A status the host gives the features read instead of answering it. */
+  featuresRefusal: undefined as number | undefined,
   waitForPoll: undefined as (() => Promise<void>) | undefined,
   waitForExchange: undefined as (() => Promise<void>) | undefined,
   /** A bearer the fake refuses, optionally only on `rejectedPath`. */
@@ -199,6 +205,10 @@ const server = createServer(async (req, res) => {
       description: null,
       createdAt: new Date().toISOString(),
     });
+  } else if (req.url === `${qualified}/features` && fake.featuresRefusal) {
+    send({ code: 'UNAVAILABLE', message: 'Try again.' }, fake.featuresRefusal);
+  } else if (req.url === `${qualified}/features` && fake.typedCode) {
+    send({ features: { pairingCode: true } });
   } else if (req.url === `${qualified}/pairings/start` && fake.pairingStartRefusal) {
     if (fake.pairingStartRefusal.retryAfter)
       res.setHeader('retry-after', fake.pairingStartRefusal.retryAfter);
@@ -216,9 +226,22 @@ const server = createServer(async (req, res) => {
   } else if (req.url === `${qualified}/pairings/poll`) {
     fake.pollCount++;
     await fake.waitForPoll?.();
+    if (fake.typedCode && fake.codeTriesLeft === 0) {
+      send({ status: 'cancelled' });
+      return;
+    }
+    if (fake.typedCode && fake.approved) {
+      send({ status: 'approved', codeRequired: true, codeTriesLeft: fake.codeTriesLeft });
+      return;
+    }
     send(fake.approved ? { status: 'approved', code: 'one-time-code' } : { status: 'pending' });
   } else if (req.url === `${qualified}/pairings/exchange`) {
     await fake.waitForExchange?.();
+    if (fake.typedCode && body.code !== fake.typedCode) {
+      fake.codeTriesLeft -= 1;
+      send({ code: 'PAIRING_CODE_INVALID', message: 'untrusted remote text' }, 403);
+      return;
+    }
     send({
       token,
       grant: {

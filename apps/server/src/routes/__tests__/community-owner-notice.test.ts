@@ -144,6 +144,8 @@ beforeAll(async () => {
         description: null,
         createdAt: '2026-01-01T00:00:00.000Z',
       });
+    // Anyone may read what a space offers; one from before that read has no such route.
+    if (path === '/features') return send(res, { code: 'NOT_FOUND' }, 404);
     if (path === '/pairings/start') {
       const pairingId = randomUUID();
       return send(

@@ -23,9 +23,10 @@ import {
   useCommunityApprovalStore,
   useCommunityApprovalWatcher,
 } from '../model/community-approvals';
+import { useJoinSpaceRequest } from '../model/join-space-request';
 
 vi.mock('sonner', () => ({
-  toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn() },
+  toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
 }));
 
 function waiting(ref: string, label: string): CommunityConnectionDescriptor {
@@ -143,6 +144,32 @@ describe('useCommunityApprovalWatcher', () => {
       .mocked(toast.warning)
       .mock.calls.filter(([message]) => message === 'Approval for Community A was cancelled.');
     expect(aReports).toHaveLength(1);
+  });
+
+  it('asks for a code no dialog is showing, and brings its dialog back', async () => {
+    useCommunityApprovalStore.getState().show(a.ref);
+    const poll = vi.fn().mockResolvedValue({ status: 'code-required', connection: a });
+    mount(
+      createMockTransport({
+        listCommunityConnections: vi.fn().mockResolvedValue([a]),
+        pollCommunityConnection: poll,
+      })
+    );
+    await waitFor(() => expect(poll).toHaveBeenCalled());
+    expect(toast.info).not.toHaveBeenCalled();
+    act(() => useCommunityApprovalStore.getState().hide(a.ref));
+    await waitFor(() =>
+      expect(toast.info).toHaveBeenCalledWith(
+        'Enter the code to finish connecting Community A.',
+        expect.objectContaining({ action: expect.objectContaining({ label: 'Enter code' }) })
+      )
+    );
+    const { action } = vi.mocked(toast.info).mock.calls[0]![1] as unknown as {
+      action: { onClick: () => void };
+    };
+    action.onClick();
+    expect(useJoinSpaceRequest.getState().takeResumed()).toBe(a.ref);
+    expect(useJoinSpaceRequest.getState().takeResumed()).toBeNull();
   });
 
   it('stops checking a wait once it has ended', async () => {

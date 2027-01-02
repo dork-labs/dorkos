@@ -312,8 +312,9 @@ describe('the network reach baseline', () => {
   // change, behind the connector-requester bar (DOR-4978). The next nine are the owner's agents,
   // direct messages and conduct in a space, and the last ten its rooms and what its owner decides
   // about it, all behind the space-owner bar but the spend limit, which the network never reaches
-  // (DOR-4978). The last seven are the owner's space connections (DOR-4978).
-  it('holds its rows: 217, by reach (Security signed the first 122, and the DOR-4977 three)', () => {
+  // (DOR-4978). The last eight are the owner's space connections (DOR-4978), one of them sending a
+  // space's code, with the values of the check beside it.
+  it('holds its rows: 218, by reach (Security signed the first 122, and the DOR-4977 three)', () => {
     const count = (reach: Reach) => rows.filter(([, row]) => row.reach === reach).length;
     expect({
       all: rows.length,
@@ -324,12 +325,12 @@ describe('the network reach baseline', () => {
       barred: rows.filter(([, row]) => row.bar).length,
       movesWith: rows.filter(([, row]) => row.movesWith).length,
     }).toEqual({
-      all: 217,
+      all: 218,
       list: 10,
       refused: 46,
       observe: 20,
-      handlerRules: 141,
-      barred: 89,
+      handlerRules: 142,
+      barred: 90,
       movesWith: 0,
     });
   });
@@ -343,6 +344,7 @@ describe('the network reach baseline', () => {
     // Then the mini app doors (DOR-4978): three answers, three writes behind the mini-app
     // bar, and a mini app's forward, thread reply, read cursor and start-work.
     // Then reporting a person in a space (DOR-3636), with the values of reporting a message.
+    // Then finishing a space connection with its code, with the values of checking one.
     const signedPath: Readonly<Record<string, string>> = {
       'DELETE /api/cloud/seats/:seatId/assignment': 'POST /api/cloud/seats/:seatId/release',
       'POST /api/sign-in-landings/:id/retries': 'POST /api/sign-in-landings/:id/retry',
@@ -360,7 +362,7 @@ describe('the network reach baseline', () => {
         },
       ]);
     expect(createHash('sha256').update(JSON.stringify(signed)).digest('hex')).toBe(
-      '0466091a4a7cf1fe24a310d697d065386d55064be17333cb79755a00a16054c2'
+      '38db54218277e25a62f5b939ec64be4dfad790c11a64d9451d62812b5814d241'
     );
   });
 

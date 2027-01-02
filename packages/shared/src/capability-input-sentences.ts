@@ -118,6 +118,7 @@ export const INPUT_REFUSAL_SENTENCES = [
   'Use valid space, room and delivery identifiers.',
   // Connecting a space, and where the app was in each (`space-connections.*`), with `issues`.
   'Enter a valid space address and install name.',
+  'Enter the code from the space’s page.',
   'Choose a connected space and move direction.',
   'Choose a valid local installation destination.',
   'Choose a valid space to open.',

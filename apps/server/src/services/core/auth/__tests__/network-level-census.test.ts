@@ -97,6 +97,7 @@ const ALLOWED_ON_NETWORK: Readonly<Record<string, readonly string[]>> = {
     'DELETE /api/community-connections/:ref',
     'DELETE /api/community-connections/:ref/pairing',
     'POST /api/community-connections/:ref/poll',
+    'POST /api/community-connections/:ref/code',
     'PUT /api/community-connections/:ref/answer-in',
     'PUT /api/community-connections/:ref/wake-agents-from',
     'PATCH /api/community-connections/navigation/order',

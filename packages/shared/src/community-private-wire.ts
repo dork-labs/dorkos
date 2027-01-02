@@ -12,6 +12,10 @@ import { CommunityWireAgentSchema, CommunityWireGrantSchema } from './community-
 export const CommunityPairingPollPrivateResponseSchema = z.strictObject({
   status: z.enum(['pending', 'approved', 'expired', 'cancelled', 'redeemed']),
   code: z.string().min(1).optional(),
+  /** Approved, and waiting for the code the approval page shows. Comes without `code`. */
+  codeRequired: z.literal(true).optional(),
+  /** How many more times a code may be tried. */
+  codeTriesLeft: z.number().int().nonnegative().optional(),
 });
 /**
  * One-time personal bearer delivered directly to the local credential store. `administerToken`

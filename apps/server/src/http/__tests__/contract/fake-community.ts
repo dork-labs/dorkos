@@ -136,6 +136,8 @@ export async function startFakeCommunity(): Promise<FakeCommunity> {
         },
       });
 
+    // Anyone may read what a space offers; one from before that read has no such route.
+    if (route === 'GET /api/v1/features') return notFound();
     if (req.headers.authorization !== `Bearer grant-${communityId}`)
       return send({ code: 'UNAUTHENTICATED', message: 'Sign in.' }, 401);
 

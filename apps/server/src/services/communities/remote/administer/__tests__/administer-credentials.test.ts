@@ -165,13 +165,16 @@ describe('what a pairing asks for', () => {
     await app().service.start('owner-a', `${origin}/c/${communityId}`, 'One');
     features = 'absent';
     await app().service.start('owner-a', `${origin}/c/${communityId}`, 'Two');
+    expect(asked).toEqual([['read', 'post', 'enroll-agent', 'administer'], [...CONNECTION_SCOPES]]);
+    // An answer nobody can read offers nothing, and no connection starts on it.
     features = 'junk';
-    await app().service.start('owner-a', `${origin}/c/${communityId}`, 'Three');
-    expect(asked).toEqual([
-      ['read', 'post', 'enroll-agent', 'administer'],
-      [...CONNECTION_SCOPES],
-      [...CONNECTION_SCOPES],
-    ]);
+    expect(await pairingScopes(parseCommunityOrigin(origin), communityId, undefined, true)).toEqual(
+      [...CONNECTION_SCOPES]
+    );
+    await expect(
+      app().service.start('owner-a', `${origin}/c/${communityId}`, 'Three')
+    ).rejects.toThrow('REMOTE_RESPONSE');
+    expect(asked).toHaveLength(2);
   });
 
   it('asks for the connection’s own scopes when the space cannot be reached', async () => {

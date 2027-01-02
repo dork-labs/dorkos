@@ -1,6 +1,5 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { ExternalLink } from 'lucide-react';
 import { toast } from 'sonner';
 import {
   type CommunityConnectionDescriptor,
@@ -24,7 +23,6 @@ import {
   ResponsiveDialogFooter,
   ResponsiveDialogHeader,
   ResponsiveDialogTitle,
-  Spinner,
 } from '@/layers/shared/ui';
 import {
   communityKeys,
@@ -42,7 +40,9 @@ import {
   useShowCommunityApproval,
   type CommunityApprovalCheck,
 } from '@/layers/entities/community';
+import { JoinSpacePending } from './JoinSpacePending';
 import {
+  approvalEndedMessage,
   blamesAddress,
   INCOMPLETE_INVITATION,
   isBrokenInvitation,
@@ -156,10 +156,7 @@ export function ConnectCommunityDialog({
       setShownRef(null);
       setNotice({
         address,
-        value:
-          ending.outcome === 'expired'
-            ? `Approval for ${ending.label} expired. Connect again to continue.`
-            : `Approval for ${ending.label} was cancelled.`,
+        value: approvalEndedMessage(ending.outcome, ending.label),
       });
     }
   }
@@ -232,9 +229,9 @@ export function ConnectCommunityDialog({
             setShownRef(null);
             setNotice({ address, value: message });
           }}
-          onCancelled={(label) => {
+          onCancelled={(message) => {
             onOpenChange(false);
-            toast.success(`Approval for ${label} was cancelled.`);
+            toast.success(message);
           }}
           onClose={() => onOpenChange(false)}
         />
@@ -257,8 +254,8 @@ interface ConnectCommunityBodyProps {
   onStartSettled: (ref: string) => void;
   /** A connection needing reconnection was removed; back to the form, saying so. */
   onEnded: (message: string) => void;
-  /** A wait was cancelled; the dialog closes. */
-  onCancelled: (label: string) => void;
+  /** A wait was cancelled; the dialog closes, saying so. */
+  onCancelled: (message: string) => void;
   onClose: () => void;
 }
 
@@ -377,7 +374,12 @@ function ConnectCommunityBody({
   function endConnection(ending: CommunityConnectionDescriptor) {
     end.mutate(ending, {
       onSuccess: (result) => {
-        if (ending.status === 'pending') onCancelled(ending.label);
+        if (ending.status === 'pending')
+          onCancelled(
+            check.needsCode
+              ? `${ending.label} wasn’t connected.`
+              : `Approval for ${ending.label} was cancelled.`
+          );
         else {
           const outcome = disconnectOutcome(ending.label, result);
           onEnded(
@@ -544,68 +546,16 @@ function ConnectCommunityBody({
   }
 
   // Pending. (A connected one closes the dialog before it is drawn for long.)
-  const retry = check.retry;
-  const cancel = () => endConnection(connection);
   return (
-    <>
-      <ResponsiveDialogHeader>
-        <ResponsiveDialogTitle>Approve on {connection.label}</ResponsiveDialogTitle>
-        <ResponsiveDialogDescription asChild>
-          <div className="space-y-1">
-            <p>Approve this DorkOS on {connection.label}’s site.</p>
-            {approvalUrl && accountSignIn.signsInWithAccount(approvalUrl) && (
-              <p>Sign in there with your DorkOS account.</p>
-            )}
-            <p>This screen moves on once you do.</p>
-          </div>
-        </ResponsiveDialogDescription>
-      </ResponsiveDialogHeader>
-      <ResponsiveDialogBody className="space-y-3 py-4">
-        {origin}
-        {status}
-        <p className="flex items-center gap-2 text-sm">
-          <Spinner /> Waiting for your approval
-        </p>
-        {approvalUrl ? (
-          <Button asChild>
-            <a
-              ref={approvalLink}
-              href={accountSignIn.linkFor(approvalUrl)}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Open {connection.label} to approve
-              <ExternalLink className="size-(--size-icon-xs)" aria-hidden />
-            </a>
-          </Button>
-        ) : (
-          <p className="text-muted-foreground text-sm">
-            Approve in the tab that opened. Closed it? Cancel and connect again.
-          </p>
-        )}
-        {(end.isError || Boolean(check.error)) && (
-          <div role="alert" className="space-y-2 text-sm">
-            <p>
-              {end.isError
-                ? 'Couldn’t confirm it was cancelled. Refresh to check.'
-                : 'Couldn’t check approval. Try again.'}
-            </p>
-            {!end.isError && (
-              <Button size="sm" variant="secondary" onClick={retry} disabled={check.isFetching}>
-                Check approval
-              </Button>
-            )}
-          </div>
-        )}
-      </ResponsiveDialogBody>
-      <ResponsiveDialogFooter>
-        <Button type="button" variant="secondary" onClick={onClose}>
-          Close
-        </Button>
-        <Button variant="secondary" disabled={end.isPending} onClick={cancel}>
-          {end.isPending ? 'Cancelling…' : 'Cancel approval'}
-        </Button>
-      </ResponsiveDialogFooter>
-    </>
+    <JoinSpacePending
+      connection={connection}
+      check={check}
+      approvalUrl={approvalUrl}
+      approvalLink={approvalLink}
+      status={status}
+      end={end}
+      onEnd={() => endConnection(connection)}
+      onClose={onClose}
+    />
   );
 }

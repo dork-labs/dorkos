@@ -11,6 +11,7 @@ export const SPACE_CONNECTION_IDS = [
   'space-connections.connect',
   'space-connections.get',
   'space-connections.poll',
+  'space-connections.submit_code',
   'space-connections.cancel_pairing',
   'space-connections.get_disconnect_impact',
   'space-connections.disconnect',

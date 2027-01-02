@@ -107,6 +107,7 @@ export function conformanceMountMoveSamples(
     // The owner's space connections: refused below the mount, with no owner's pass.
     'space-connections.get': { ref: 'conformance-space' },
     'space-connections.poll': { ref: 'conformance-space' },
+    'space-connections.submit_code': { ref: 'conformance-space', code: 'ABCD-2345' },
     'space-connections.cancel_pairing': { ref: 'conformance-space' },
     'space-connections.get_disconnect_impact': { ref: 'conformance-space' },
     'space-connections.disconnect': { ref: 'conformance-space' },

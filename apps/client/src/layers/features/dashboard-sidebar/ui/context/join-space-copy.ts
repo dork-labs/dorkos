@@ -6,6 +6,23 @@
  */
 import { describeCommunityRetryWait } from '@dorkos/shared/community-connections';
 import { isCommunityInvitationUrl } from '@dorkos/shared/community-wire';
+import { TOO_MANY_CODES, type CommunityApprovalOutcome } from '@/layers/entities/community';
+
+/**
+ * What the form says once a wait ended without connecting.
+ *
+ * @param outcome - How it ended.
+ * @param label - The space's name.
+ */
+export function approvalEndedMessage(
+  outcome: Exclude<CommunityApprovalOutcome, 'connected'>,
+  label: string
+): string {
+  if (outcome === 'too-many-tries') return TOO_MANY_CODES;
+  return outcome === 'expired'
+    ? `Approval for ${label} expired. Connect again to continue.`
+    : `Approval for ${label} was cancelled.`;
+}
 
 /**
  * What to say when a connection could not start.
