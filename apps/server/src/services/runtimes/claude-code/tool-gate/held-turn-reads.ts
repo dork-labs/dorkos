@@ -34,6 +34,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import { followGitPath, readGitFile } from '@dorkos/shared/safe-git';
 import { expandTilde } from '../../../../lib/boundary.js';
 
 /** File tools, and the input field each names its path in. */
@@ -264,19 +265,23 @@ function holdsRepo(gitFolder: string): boolean {
 
 /**
  * Whether the `.git` in `folder` makes that folder the top of its own repo: a real folder holding
- * one, or a file naming one inside `roots` or a linked worktree that names this folder back. May
- * throw when it can't be read.
+ * one, or a file naming one inside `roots` or a linked worktree that names this folder back. Each
+ * path is followed as the disk follows it, links before a `..` after them. May throw when one can't
+ * be read.
  */
 function isOwnRepo(folder: string, dotGit: fs.Stats, roots: readonly string[]): boolean {
   const at = path.join(folder, '.git');
   if (dotGit.isDirectory()) return holdsRepo(at);
   if (!dotGit.isFile()) return false;
-  const named = /^gitdir: ([^\r\n]+)[\r\n]*$/.exec(fs.readFileSync(at, 'utf8'))?.[1];
+  const named = /^gitdir: ([^\r\n]+)$/.exec(readGitFile(at) ?? '')?.[1];
   if (named === undefined) return false;
-  const target = path.resolve(folder, named);
+  const target = followGitPath(folder, named);
+  if (typeof target !== 'string') return false;
   if (inside(target, roots)) return true;
-  const back = fs.readFileSync(path.join(target, 'gitdir'), 'utf8').replace(/[\r\n]+$/, '');
-  return realLocation(path.resolve(target, back)) === realLocation(at);
+  const back = readGitFile(path.join(target, 'gitdir'));
+  if (back === null || path.basename(back) !== '.git') return false;
+  // `dirname` only cuts the last name off the text, so a `..` in it is left for the disk.
+  return followGitPath(target, path.dirname(back)) === realLocation(folder);
 }
 
 /**

@@ -3,10 +3,11 @@
  * symlinks followed, and only through a plain read-only command that hides no path and writes
  * nothing.
  */
+import { execFileSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { fileReadStaysInside, isPlainReadCommand } from '../held-turn-reads.js';
 
 let folder: string;
@@ -233,6 +234,91 @@ describe('a plain read-only command', () => {
     expect(from(store)).toBe(false);
     expect(from(path.join(store, 'refs'))).toBe(false);
     expect(from(agent)).toBe(true);
+  });
+
+  describe('a repo named by a `.git` file', () => {
+    let top: string;
+    let far: string;
+    const status = (roots: string[]) =>
+      isPlainReadCommand('git status', { cwd: top, shellCwd: top, roots });
+    /** A folder git takes for a repo's own. */
+    const gitFolder = (at: string) => {
+      fs.mkdirSync(path.join(at, 'objects'), { recursive: true });
+      fs.mkdirSync(path.join(at, 'refs'));
+      fs.writeFileSync(path.join(at, 'HEAD'), 'ref: refs/heads/main\n');
+      return at;
+    };
+
+    beforeEach(() => {
+      const made = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'held-pointer-')));
+      top = path.join(made, 'agent');
+      far = path.join(made, 'far');
+      fs.mkdirSync(top);
+      fs.mkdirSync(path.join(far, 'deep'), { recursive: true });
+    });
+    afterEach(() => fs.rmSync(path.dirname(top), { recursive: true, force: true }));
+
+    it('is found as the disk finds it, a link before the `..` after it', () => {
+      // Read as text this is `agent/repo`, a clean repo. The disk, and git, go to `far/repo`.
+      gitFolder(path.join(top, 'repo'));
+      gitFolder(path.join(far, 'repo'));
+      fs.symlinkSync(path.join(far, 'deep'), path.join(top, 'link'));
+      fs.writeFileSync(path.join(top, '.git'), 'gitdir: link/../repo\n');
+      expect(status([top])).toBe(false);
+      expect(status([top, far])).toBe(true);
+    });
+
+    it('names this folder back as the disk reads it', () => {
+      const linked = gitFolder(path.join(far, 'repo', 'worktrees', 'ana'));
+      fs.writeFileSync(path.join(top, '.git'), `gitdir: ${linked}\n`);
+      fs.writeFileSync(path.join(linked, 'gitdir'), `${path.join(top, '.git')}\n`);
+      expect(status([top])).toBe(true);
+      // Read as text this is the agent's own folder. The disk goes beside `far/deep`.
+      fs.symlinkSync(path.join(far, 'deep'), path.join(path.dirname(top), 'link'));
+      fs.writeFileSync(path.join(linked, 'gitdir'), `${path.dirname(top)}/link/../agent/.git\n`);
+      expect(status([top])).toBe(false);
+    });
+
+    it.skipIf(process.platform === 'win32')('is not read from a pipe', () => {
+      const linked = gitFolder(path.join(far, 'repo', 'worktrees', 'ana'));
+      fs.writeFileSync(path.join(top, '.git'), `gitdir: ${linked}\n`);
+      const pipe = path.join(linked, 'gitdir');
+      execFileSync('mkfifo', [pipe]);
+      // Something answers every read of the pipe, so a check that did read it would clear, not
+      // wait for ever.
+      const again = 'while echo "$1" > "$2"; do sleep 0.1; done';
+      const answer = spawn('sh', ['-c', again, 'sh', path.join(top, '.git'), pipe]);
+      try {
+        expect(status([top])).toBe(false);
+      } finally {
+        answer.kill();
+      }
+    });
+
+    it('clears in a worktree git itself made', () => {
+      const repo = path.join(far, 'repo');
+      const git = (...args: string[]) =>
+        execFileSync('git', ['-c', 'user.name=Ana', '-c', 'user.email=ana@example.com', ...args]);
+      git('init', '-q', repo);
+      git('-C', repo, 'commit', '-q', '--allow-empty', '--no-gpg-sign', '-m', 'first');
+      fs.rmdirSync(top);
+      git('-C', repo, 'worktree', 'add', '-q', top);
+      expect(status([top])).toBe(true);
+    });
+
+    // Only Linux lets a name hold bytes that are not UTF-8.
+    it.skipIf(process.platform !== 'linux')('is read only by names it can read exactly', () => {
+      const odd = Buffer.concat([Buffer.from(`${top}/repo-`), Buffer.from([0xff])]);
+      fs.mkdirSync(odd);
+      // A decoy under the name those bytes read as.
+      gitFolder(path.join(top, 'repo-\uFFFD'));
+      const pointer = path.join(top, '.git');
+      fs.writeFileSync(pointer, Buffer.concat([Buffer.from('gitdir: '), odd]));
+      expect(status([top])).toBe(false);
+      fs.symlinkSync(odd, path.join(top, 'plain'));
+      fs.writeFileSync(pointer, 'gitdir: plain\n');
+      expect(status([top])).toBe(false);
+    });
   });
 
   it('reads a git format by its own list', () => {
