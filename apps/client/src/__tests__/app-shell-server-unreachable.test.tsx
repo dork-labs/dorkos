@@ -227,6 +227,7 @@ vi.mock('@/layers/entities/tunnel', async (importOriginal) => ({
 vi.mock('@/layers/entities/notifications', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/layers/entities/notifications')>()),
   useDeadSignins: () => [],
+  useSigninsEndedByKey: () => [],
 }));
 
 vi.mock('@/layers/widgets/pulse', async (importOriginal) => ({

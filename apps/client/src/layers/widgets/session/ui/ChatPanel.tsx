@@ -63,6 +63,7 @@ import {
 import { SESSION_CAPABILITIES } from '../model/session-capabilities';
 import { useChooseModel } from '../model/model-trigger';
 import { useDirectChatLog } from '../model/use-direct-chat-notes';
+import { useShownAsk } from '../model/use-shown-ask';
 import { useSessionLaneState } from '../model/use-session-lane-state';
 import { selectSessionPackageCommand, useSessionRetry } from '../model/use-session-retry';
 import { useSessionUploads } from '../model/use-session-uploads';
@@ -255,7 +256,6 @@ export function ChatPanel({
     isTextStreaming,
     isWaitingForUser,
     waitingType,
-    activeInteraction,
     pendingInteractions,
     markToolCallResponded,
     systemStatus,
@@ -329,7 +329,8 @@ export function ChatPanel({
     setPermissionPickerOpen(false);
   }, [sessionId, setPermissionPickerOpen]);
 
-  const { handleToolRef, focusedOptionIndex, keysReady } = useToolShortcuts(activeInteraction);
+  const ask = useShownAsk(sessionId, pendingInteractions);
+  const { handleToolRef, focusedOptionIndex, keysReady } = useToolShortcuts(ask.forKeys);
 
   useChatStatusSync(status, isWaitingForUser, isTextStreaming);
 
@@ -635,14 +636,14 @@ export function ChatPanel({
           isLoadingHistory={isLoadingHistory}
           hydrated={hydrated}
           isTextStreaming={isTextStreaming}
-          activeToolCallId={activeInteraction?.toolCallId ?? null}
+          activeToolCallId={ask.active?.toolCallId ?? null}
           onToolRef={handleToolRef}
           focusedOptionIndex={focusedOptionIndex}
           onToolDecided={markToolCallResponded}
           onRetry={handleRetry}
           onSigninComplete={handleSigninComplete}
           onChooseModel={handleChooseModel}
-          inputZoneToolCallId={activeInteraction?.toolCallId ?? null}
+          inputZoneToolCallId={ask.active?.toolCallId ?? null}
           runtimeLabel={runtimeAuthLabel}
           allowsDenyReason={allowsDenyReason}
           {...(landOnRow === undefined ? {} : { landOnRow })}
@@ -737,8 +738,7 @@ export function ChatPanel({
           waiting={waiting}
           agentPaused={agentPaused}
           interaction={{
-            active: activeInteraction,
-            pendingApprovals: pendingInteractions.filter((tc) => tc.interactiveType === 'approval'),
+            ...ask,
             focusedOptionIndex,
             keysReady,
             onToolRef: handleToolRef,

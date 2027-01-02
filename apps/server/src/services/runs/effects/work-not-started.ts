@@ -16,8 +16,9 @@
 import { z } from 'zod';
 import type { NotificationRegistryEntry } from '../../notifications/notification-registry.js';
 import type { TurnRun } from '../run-store.js';
+import { LEFT_BEHIND } from '../run-types.js';
 import type { NewEffect } from './effect-store.js';
-import { NOTIFY_PERSON_NOT_AFTER_MS } from './handlers/notify-person.js';
+import { NOTIFY_PERSON_NOT_AFTER_MS } from './effect-types.js';
 
 /** The notice kind's payload. */
 export interface WorkNotStartedPayloads {
@@ -80,6 +81,8 @@ function why(reason: string): string {
       return 'Its chat was gone before it could start.';
     case 'account_out':
       return 'Its chat’s account was out of usage.';
+    case LEFT_BEHIND:
+      return 'Its agent moved, but its chat stays where it was.';
     case 'refused_busy':
     case 'wait_spent':
       return 'Its chat stayed busy too long.';

@@ -471,6 +471,30 @@ describe('two tabs, one code', () => {
 describe('before choosing, the account is read again', () => {
   afterEach(cleanup);
 
+  it('names the runtime before continuing on credits without changing the default', async () => {
+    const onChoose = vi.fn();
+    const { transport } = setup({
+      linked: true,
+      credits: creditsReport({ enabled: true, linked: true }),
+      planRead: plan('5000000', '5000000', '0'),
+      content: renderCreditsOffer({
+        runtime: 'claude-code',
+        origin: 'harness',
+        intent: 'keep-going',
+        onChoose,
+      }),
+    });
+    const name = 'Continue Claude Code with DorkOS credits';
+    const button = await screen.findByRole('button', { name });
+    await vi.waitFor(() => expect(button).toBeEnabled());
+    expect(button).toHaveAccessibleName(name);
+    expect(onChoose).not.toHaveBeenCalled();
+    fireEvent.click(button);
+    await vi.waitFor(() => expect(onChoose).toHaveBeenCalledTimes(1));
+    expect(transport.startCloudLink).not.toHaveBeenCalled();
+    expect(transport.setCloudCreditsDefault).not.toHaveBeenCalled();
+  });
+
   it('never moves onto credits the account no longer has: it offers to add some instead', async () => {
     const { transport } = setup({
       linked: true,

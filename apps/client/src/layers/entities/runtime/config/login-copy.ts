@@ -26,6 +26,13 @@ export interface LoginCopy {
   signInPending: string;
   /** Label above the paste-key input. */
   keyLabel: string;
+  /**
+   * What saving a key changes, said under its label. Only where a key takes over
+   * from every sign-in at once.
+   */
+  keyUse?: string;
+  /** The same, while some of its chats can be on DorkOS credits, which keep paying. */
+  keyUseOnCredits?: string;
   /** Placeholder for the key input (a format hint, never a real key). */
   keyPlaceholder: string;
   /** Optional "get a key" link. */
@@ -39,6 +46,8 @@ const LOGIN_COPY: Record<string, LoginCopy> = {
     signInHint: 'Use your Claude subscription or Anthropic account.',
     signInPending: 'Waiting for sign-in to complete…',
     keyLabel: 'Anthropic API key',
+    keyUse: 'Claude chats on every account will use this key, billed per use.',
+    keyUseOnCredits: 'Claude chats will use this key, billed per use, except chats on credits.',
     keyPlaceholder: 'sk-ant-…',
     getKeyUrl: 'https://console.anthropic.com/settings/keys',
   },

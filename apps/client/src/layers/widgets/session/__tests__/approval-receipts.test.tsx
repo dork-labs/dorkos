@@ -20,6 +20,7 @@ import {
 import { AssistantMessageContent } from '@/layers/features/chat/ui/message/AssistantMessageContent';
 import { MessageProvider } from '@/layers/features/chat/ui/message/MessageContext';
 import { SessionAsks } from '../ui/SessionAsks';
+import { useShownAsk } from '../model/use-shown-ask';
 
 // Streamdown and the argument formatter are irrelevant to receipts and pull in
 // heavy trees; everything else in the path is the real component.
@@ -89,7 +90,7 @@ function Lifecycle({ initialEvents }: { initialEvents: SessionEvent[] }) {
   const pending = (assistant?.toolCalls ?? []).filter(
     (tc) => tc.interactiveType && tc.status === 'pending'
   );
-  const active = pending[0] ?? null;
+  const { active, pendingApprovals, oneByOne } = useShownAsk('session-1', pending);
 
   const transport = {
     approveTool: async (_sessionId: string, toolCallId: string) => {
@@ -134,7 +135,8 @@ function Lifecycle({ initialEvents }: { initialEvents: SessionEvent[] }) {
           <SessionAsks
             sessionId="session-1"
             activeInteraction={active}
-            pendingApprovals={pending}
+            pendingApprovals={pendingApprovals}
+            oneByOne={oneByOne}
             focusedOptionIndex={-1}
             onToolRef={() => {}}
             onToolDecided={() => {}}
@@ -168,6 +170,10 @@ function renderTranscript(events: SessionEvent[]) {
   );
 }
 
+/** A yes counts once the card has been drawn for a moment. */
+const cardSettles = () =>
+  act(() => new Promise((resolve) => setTimeout(resolve, 2 * STILL_FOR_MS + 200)));
+
 beforeEach(() => {
   useAppStore.getState().setAutoHideToolCalls(false);
 });
@@ -180,6 +186,7 @@ describe('approval receipts', () => {
     render(<Lifecycle initialEvents={turnWithAsk('tc-1')} />);
 
     expect(screen.queryByTestId('approval-receipt')).toBeNull();
+    await cardSettles();
     fireEvent.click(screen.getByRole('button', { name: /^Allow/ }));
 
     const receipt = await screen.findByTestId('approval-receipt');
@@ -259,22 +266,21 @@ describe('approval receipts', () => {
     ];
     render(<Lifecycle initialEvents={twoAsks} />);
 
-    // The first ask owns the input zone; the second waits in the transcript.
+    // The group card answers both, so the transcript only says they wait.
     expect(screen.getByText(/2 tools are waiting on you/)).toBeInTheDocument();
+    expect(screen.queryByTestId('tool-approval')).toBeNull();
 
-    // Only the input-zone card is the keyboard target, so only its Approve
-    // carries the Enter hint — that is the ask the person is being shown.
-    const inputZoneApprove = screen
-      .getAllByRole('button', { name: /^Allow/ })
-      .find((button) => /Allow\s*Enter/.test(button.textContent ?? ''));
-    fireEvent.click(inputZoneApprove!);
+    fireEvent.click(screen.getByRole('button', { name: 'One by one' }));
+    await screen.findByTestId('tool-approval');
+    await cardSettles();
+    fireEvent.click(screen.getByRole('button', { name: /^Allow/ }));
 
     await waitFor(() => {
       expect(screen.getByTestId('approval-receipt')).toBeInTheDocument();
     });
     // The receipt names the answered ask; the survivor is still a live card.
     expect(screen.getByTestId('approval-receipt').textContent).toContain('Run "npm test"');
-    expect(screen.getByRole('button', { name: /^Don’t allow/ })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: /^Don’t allow/ })).toBeInTheDocument();
   });
 
   it('I-02: one batch answer reads as one line, with the individual asks behind an expander', async () => {
@@ -286,8 +292,7 @@ describe('approval receipts', () => {
     ];
     render(<Lifecycle initialEvents={threeAsks} />);
 
-    // The yes waits until the list has been the same for a moment.
-    await act(() => new Promise((resolve) => setTimeout(resolve, STILL_FOR_MS + 50)));
+    await cardSettles();
     fireEvent.click(screen.getByRole('button', { name: /allow all/i }));
 
     const receipt = await screen.findByTestId('approval-receipt');

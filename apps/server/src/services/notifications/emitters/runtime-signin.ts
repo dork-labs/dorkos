@@ -11,13 +11,19 @@ import { logger } from '../../../lib/logger.js';
 import { notify, resolveStanding, unresolvedStanding } from '../notification-service.js';
 import { armEscalation } from '../escalation-service.js';
 
-/** What else happens when a sign-in works again. */
+/** What else happens when a sign-in warning ends. */
 export interface RuntimeSigninWatchOptions {
   /**
-   * Called once the signed-out row is cleared: startup passes the run record's
+   * Called once the signed-out row is cleared, by a working sign-in or a saved
+   * key: startup passes the run record's
    * wake, so the runs waiting for an account look again now (DOR-3115).
    */
   onSignedInAgain?: () => void;
+  /**
+   * Whether some of a runtime's chats can be on DorkOS credits, which never use
+   * a saved key. Asked once, as the row is written, so history keeps its words.
+   */
+  creditsTurnedOnFor?: (runtime: string) => boolean;
 }
 
 /**
@@ -41,7 +47,7 @@ export function watchRuntimeSigninFailures(opts: RuntimeSigninWatchOptions = {})
   // it is not worth the feature it is repairing.
   const orphaned = readOrphanedEpisodes();
 
-  setRuntimeSigninSink(({ runtime, accountRoot, edge, since }) => {
+  setRuntimeSigninSink(({ runtime, accountRoot, edge, since, cause }) => {
     const account = accountRoot ? { accountRoot, accountName: signinAccountName(accountRoot) } : {};
 
     if (edge === 'failing') {
@@ -54,7 +60,14 @@ export function watchRuntimeSigninFailures(opts: RuntimeSigninWatchOptions = {})
     }
     void resolveStanding(
       'signin.required',
-      { runtime, since, ...account, clearedAt: new Date().toISOString() },
+      {
+        runtime,
+        since,
+        ...account,
+        clearedAt: new Date().toISOString(),
+        ...(cause === 'key' ? { clearedBy: 'key' as const } : {}),
+        ...(cause === 'key' && opts.creditsTurnedOnFor?.(runtime) ? { exceptCredits: true } : {}),
+      },
       { outcome: 'cleared' }
     );
     // After the row is cleared, and on its own: a wake that throws must not

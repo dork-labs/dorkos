@@ -128,9 +128,13 @@ export function useSessionStatus(
   // never displace the rows above, in either direction.
   const startMode = useSessionStartMode(sessionId, runtime);
 
-  // Derive default model from useModels() data — no hardcoded fallback
+  // Doe needs an explicit pick when credits offer no suggestion. Checking the
+  // first radio would stop a click on that row from saving the choice.
+  const needsPick =
+    (runtime ?? session?.runtime ?? listRow?.runtime) === 'doe' && models?.[0]?.paidFromCredits;
   const defaultModel =
-    models?.find((m: ModelOption) => m.isDefault)?.value ?? models?.[0]?.value ?? '';
+    models?.find((m: ModelOption) => m.isDefault)?.value ??
+    (needsPick ? '' : (models?.[0]?.value ?? ''));
 
   // Priority: local optimistic > streaming live data (only while streaming) > persisted session data > defaults
   // streamingStatus is never cleared after streaming ends, so streamingStatus?.model retains its

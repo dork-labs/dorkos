@@ -11,7 +11,11 @@
  */
 import type { AdditionalContext } from '@dorkos/shared/additional-context';
 import type { DeliverIntoTurnOpts } from '@dorkos/shared/agent-runtime';
-import { defuseFileReferences, defuseUntrustedPrompt } from '@dorkos/shared/untrusted-text';
+import {
+  defuseCommandWords,
+  defuseFileReferences,
+  defuseUntrustedPrompt,
+} from '@dorkos/shared/untrusted-text';
 import { renderContextEntry } from './messaging/context-builder.js';
 
 /**
@@ -55,6 +59,6 @@ export function enrichDeliveredContent(
 ): string {
   // Context defused as a turn's is; the words as typed when the server says so, which it does for
   // a person's steer (DOR-2955), and otherwise as words only.
-  const words = opts.asTyped === true ? content : defuseFileReferences(content);
+  const words = opts.asTyped === true ? content : defuseCommandWords(content);
   return enrichContent(words, opts.additionalContext, false);
 }

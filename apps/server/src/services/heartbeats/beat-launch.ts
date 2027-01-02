@@ -120,6 +120,7 @@ const NOT_STARTED: Readonly<Record<string, string>> = {
   invalid_agent_path: 'Its agent is not registered.',
   unknown_runtime: 'Its runtime is not available here.',
   runtime_mismatch: 'Its runtime is not available here.',
+  chat_left_behind: 'Its agent moved, but its chat stays where it was.',
   desk_not_own: 'Its folder belongs to another agent.',
   account_not_allowed: 'Its account may not work in this project.',
 };

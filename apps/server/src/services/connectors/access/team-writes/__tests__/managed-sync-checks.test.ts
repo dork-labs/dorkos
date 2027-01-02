@@ -5,7 +5,7 @@
  *
  * @vitest-environment node
  */
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   connectionAccessLevels,
   connectorManagedAuthorityOutbox,
@@ -113,10 +113,12 @@ describe('DorkOS’s own checks on a DorkOS account', () => {
     );
     deps = { authorization: h.linearQuery, broker };
     quiet = quietSyncChecks(
-      { ...deps, db: h.db, activity: new ActivityService(h.db) },
+      { authorization: h.linearQuery, broker, db: h.db, activity: new ActivityService(h.db) },
       { gapMs: 0, retryWaitsMs: [] }
     );
   });
+  // One still waiting would call the next test’s `live`, and change that test’s access too early.
+  afterEach(() => quiet.stop());
 
   const store = () => syncResultStore(h.db);
   const rows = () => store().read(LINEAR_A);
@@ -258,8 +260,21 @@ describe('DorkOS’s own checks on a DorkOS account', () => {
   it('sends nothing once the agent’s access is taken away', async () => {
     comment(ISSUE_ID);
     h.db.delete(connectionAccessLevels).run();
-    await vi.waitFor(() => expect(rows()).toMatchObject([{ detail: 'CONNECTOR_GRANT_REQUIRED' }]));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    // The write's row waits for an agent that can read, and doesn't rest.
+    expect(rows()).toMatchObject([{ detail: 'PENDING', attempts: 0, checkedAt: null }]);
     expect(sent).toEqual([]);
     expect(usageRows(h.db)).toEqual([]);
+  });
+
+  it('saves a read’s failed check while the hosted access is still syncing', async () => {
+    h.db.update(connectorManagedAuthorityOutbox).set({ state: 'pending' }).run();
+    read(ISSUE_ID);
+    await vi.waitFor(() =>
+      expect(rows()).toMatchObject([
+        { subjectId: ISSUE_ID, detail: 'CONNECTOR_MANAGED_AUTHORITY_PENDING', attempts: 1 },
+      ])
+    );
+    expect(sent).toEqual([]);
   });
 });

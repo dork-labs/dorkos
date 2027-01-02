@@ -690,8 +690,8 @@ export function turnHoldOf(sessionId: string): TurnHold {
 
 /**
  * The key limit a chat's rows keep, under every id it answers to; a turn's own that is still to be
- * saved comes first. `undefined` when none is kept or with no database; the runtime's default when
- * a row cannot be read.
+ * saved comes first. `undefined` when none is kept, when what is kept is text that cannot be parsed
+ * ({@link keyLimitOf}), or with no database; the runtime's default only when the read itself fails.
  *
  * @param sessionId - The chat, by any id it answers to.
  */

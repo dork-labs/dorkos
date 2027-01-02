@@ -26,14 +26,17 @@
  * ## Through the run record
  *
  * Recovery decides which records wake (`services/runs/recovery`, spec
- * `turns-survive-restarts` §7.3): a record over a day old
- * (`RUNS.RESTART_AGE_BOUND_MS`), a room's or a task's chat, or a runtime that
- * does not declare `wakesForLostBackgroundWork` wakes nobody. Each record that
+ * `turns-survive-restarts` §7.3): a room's or a task's chat, or a runtime that
+ * does not declare `wakesForLostBackgroundWork`, wakes nobody. A record over a
+ * day old (`RUNS.RESTART_AGE_BOUND_MS`) wakes nobody either, and its person
+ * gets one card. Each record that
  * wakes is a `lost_work_wake` effect, saved before the worker starts, whose
  * handler calls {@link wakeCutShortChat}. The wake's run carries the effect's
  * `start_key`, so a boot that dies mid-wake never wakes the chat twice, and a
- * record is removed only once its chat has been settled: woken, refused as busy
- * or found gone. A dispatch that throws is tried again.
+ * record is removed only once its chat has been settled: its turn began, it was
+ * busy or gone, or the person has a card: the chat stays on the computer its
+ * agent left, or the tries ran out. A dispatch that throws is tried again
+ * until then.
  *
  * ## What it deliberately does NOT do
  *
@@ -72,7 +75,7 @@ interface CutShortWork {
   cwd: string;
 }
 
-/** How one wake ended. Every outcome but `failed` settles the record. */
+/** How one wake ended. `busy` and `gone` settle the record, `woken` once its turn began; `failed` keeps it. */
 export type WakeOutcome = 'woken' | 'busy' | 'gone' | 'failed';
 
 /**
@@ -133,7 +136,7 @@ export async function wakeCutShortChat(
     });
     return 'woken';
   } catch (err) {
-    logger.warn('[background-work-wake] could not wake the chat; trying again next boot', {
+    logger.warn('[background-work-wake] could not wake the chat', {
       sessionId,
       ...logError(err),
     });

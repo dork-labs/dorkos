@@ -12,8 +12,10 @@ import userEvent from '@testing-library/user-event';
 import '@testing-library/jest-dom/vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { AccountUsage } from '@dorkos/shared/account-usage';
+import type { NotificationDTO } from '@dorkos/shared/notification-schemas';
+import type { Transport } from '@dorkos/shared/transport';
 import { createMockAccountUsage, createMockTransport } from '@dorkos/test-utils/mock-factories';
-import { TransportProvider } from '@/layers/shared/model';
+import { EventStreamProvider, TransportProvider } from '@/layers/shared/model';
 import { TooltipProvider } from '@/layers/shared/ui';
 import { ClaudeAccountRow } from '../sections/ClaudeAccountRow';
 
@@ -53,7 +55,10 @@ afterEach(cleanup);
 
 const FOUR = '/Users/dev/.claude4';
 
-function renderRow(signInState: AccountUsage['signInState'], { isAccountRoot = true } = {}) {
+function renderRow(
+  signInState: AccountUsage['signInState'],
+  { isAccountRoot = true, ...answers }: { isAccountRoot?: boolean } & Partial<Transport> = {}
+) {
   const transport = createMockTransport({
     getAccountWaits: vi.fn().mockResolvedValue({
       accounts: [{ accountId: 'four', agentIds: ['a-scribe', 'a-ledger'] }],
@@ -64,6 +69,7 @@ function renderRow(signInState: AccountUsage['signInState'], { isAccountRoot = t
         { id: 'a-ledger', name: 'ledger', displayName: 'Ledger' },
       ],
     }),
+    ...answers,
   });
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
@@ -81,7 +87,9 @@ function renderRow(signInState: AccountUsage['signInState'], { isAccountRoot = t
       wrapper: ({ children }) => (
         <QueryClientProvider client={queryClient}>
           <TransportProvider transport={transport}>
-            <TooltipProvider>{children}</TooltipProvider>
+            <EventStreamProvider>
+              <TooltipProvider>{children}</TooltipProvider>
+            </EventStreamProvider>
           </TransportProvider>
         </QueryClientProvider>
       ),
@@ -114,6 +122,66 @@ describe('a signed-out account row', () => {
     expect(screen.getByText('5h')).toBeInTheDocument();
     expect(screen.queryByText('Signed out')).not.toBeInTheDocument();
     expect(transport.getAccountWaits).not.toHaveBeenCalled();
+  });
+});
+
+describe('a signed-out account row with an API key saved', () => {
+  const saved = vi.fn().mockResolvedValue({ key: { saved: true, last4: '1234' } });
+  const nobody = vi.fn().mockResolvedValue({ accounts: [] });
+
+  it('calmly says what its chats use when nobody waits', async () => {
+    renderRow('signed-out', { getRuntimeKeyStatus: saved, getAccountWaits: nobody });
+    expect(
+      await screen.findByText('Chats here use your API key, billed per use.')
+    ).toBeInTheDocument();
+    expect(screen.getByTestId('claude-account-signed-out')).not.toHaveClass('text-destructive');
+    expect(screen.getByRole('button', { name: 'Sign in to Claude4' })).toBeInTheDocument();
+  });
+
+  it('keeps the warning colour while agents wait, and speaks only of new messages', async () => {
+    renderRow('signed-out', { getRuntimeKeyStatus: saved });
+    await screen.findByRole('button', { name: '2 agents waiting' });
+    expect(
+      await screen.findByText('New messages use your API key, billed per use.')
+    ).toBeInTheDocument();
+    expect(screen.getByTestId('claude-account-signed-out')).toHaveClass('text-destructive');
+  });
+
+  it.each<[string, Partial<Transport>]>([
+    [
+      'no key is saved',
+      { getRuntimeKeyStatus: vi.fn().mockResolvedValue({ key: { saved: false } }) },
+    ],
+    [
+      'the saved key cannot be read',
+      { getRuntimeKeyStatus: vi.fn().mockRejectedValue(new Error('no')) },
+    ],
+    [
+      'its warning still stands',
+      {
+        getRuntimeKeyStatus: saved,
+        listNotifications: vi.fn().mockResolvedValue({
+          notifications: [
+            {
+              id: 'n-1',
+              kind: 'signin.required',
+              tier: 'blocking',
+              subject: { type: 'system', id: `claude-code:${FOUR}` },
+              title: 'Your Claude4 sign-in stopped working',
+              createdAt: '2026-09-01T10:00:00.000Z',
+            } satisfies NotificationDTO,
+          ],
+          nextCursor: null,
+        }),
+      },
+    ],
+  ])('says nothing of the key when %s', async (_case, answers) => {
+    const transport = renderRow('signed-out', { ...answers, getAccountWaits: nobody });
+    await waitFor(() => expect(transport.getRuntimeKeyStatus).toHaveBeenCalled());
+    await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+    await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+    expect(screen.queryByTestId('claude-account-uses-key')).not.toBeInTheDocument();
+    expect(screen.getByTestId('claude-account-signed-out')).toHaveClass('text-destructive');
   });
 });
 

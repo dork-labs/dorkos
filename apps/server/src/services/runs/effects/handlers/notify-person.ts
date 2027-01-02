@@ -35,17 +35,18 @@ import type { NotificationStoredWitness } from '../../../notifications/notificat
 import { sessionLabelFor } from '../../../notifications/notification-copy.js';
 import type { TurnRun } from '../../run-store.js';
 import type { NewEffect } from '../effect-store.js';
+import { NOTIFY_PERSON_NOT_AFTER_MS } from '../effect-types.js';
 import type { EffectAnswer, EffectContext, EffectHandler } from '../worker.js';
 import { WorkNotStartedPayloadSchema } from '../work-not-started.js';
 import { RestartNoticePayloadSchema } from '../restart-notices.js';
 import {
+  ApprovalLeftBehindPayloadSchema,
+  ChatLeftBehindPayloadSchema,
+  LostWorkGivenUpPayloadSchema,
   WakeNotDeliveredPayloadSchema,
   WatchLeftBehindPayloadSchema,
 } from '../wake-not-delivered.js';
 import { RefusedScheduleNoticeSchema, type RefusedSchedules } from '../refused-schedule.js';
-
-/** How long a "finished" notice may still be told (§6.2). */
-export const NOTIFY_PERSON_NOT_AFTER_MS = 24 * 60 * 60 * 1000;
 
 /** The notice's payload: references and times only (§6.1). */
 const TurnFinishedPayloadSchema = z.strictObject({
@@ -171,6 +172,30 @@ export function notifyPersonHandler(deps: NotifyPersonDeps = {}): EffectHandler 
           name: deps.appNameOf?.(watch.extensionId) ?? watch.extensionId,
           staysOn: deps.staysOn?.(watch.sessionId) ?? {},
         };
+        return tell(ctx, (onStored) => notify('wake.expired', payload, { onStored }));
+      }
+      const chatStays = ChatLeftBehindPayloadSchema.safeParse(effect.payload);
+      if (chatStays.success) {
+        const { notice: _notice, ...chat } = chatStays.data;
+        const payload = {
+          ...chat,
+          sessionLabel: sessionLabelFor(deps.placeOf?.(chat.sessionId).cwd),
+          staysOn: deps.staysOn?.(chat.sessionId) ?? {},
+        };
+        return tell(ctx, (onStored) => notify('wake.expired', payload, { onStored }));
+      }
+      const givenUp = LostWorkGivenUpPayloadSchema.safeParse(effect.payload);
+      if (givenUp.success) {
+        const { notice: _notice, ...lost } = givenUp.data;
+        const sessionLabel = sessionLabelFor(deps.placeOf?.(lost.sessionId).cwd);
+        const payload = { ...lost, sessionLabel };
+        return tell(ctx, (onStored) => notify('wake.expired', payload, { onStored }));
+      }
+      const untold = ApprovalLeftBehindPayloadSchema.safeParse(effect.payload);
+      if (untold.success) {
+        const { notice: _notice, ...answer } = untold.data;
+        const sessionLabel = sessionLabelFor(deps.placeOf?.(answer.sessionId).cwd);
+        const payload = { ...answer, sessionLabel };
         return tell(ctx, (onStored) => notify('wake.expired', payload, { onStored }));
       }
       const refused = RefusedScheduleNoticeSchema.safeParse(effect.payload);

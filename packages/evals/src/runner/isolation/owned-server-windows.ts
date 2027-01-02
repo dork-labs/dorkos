@@ -5,7 +5,6 @@ import {
   openWindowsOwnerChannel,
   stopWindowsGuardianFromPort,
 } from '@dorkos/shared/windows-owner';
-import { windowsHostOwnerResolver } from '@dorkos/server/windows-owner';
 import { EVAL_SHUTDOWN_CONFIRMED } from '@dorkos/server/eval-shutdown';
 import { ServerBootCleanupError } from '../eval-server.js';
 import { KILL_GRACE_MS, STDERR_TAIL_BYTES } from './owned-server.js';
@@ -32,7 +31,7 @@ async function bounded<T>(work: Promise<T>, signal: AbortSignal): Promise<T> {
 
 /**
  * Private Windows eval adapter. The owning composition must validate its helper before launch.
- * Not selected by the ordinary launcher until workspace and emitted artifact ownership is proved.
+ * The default launcher supplies a prepared guardian. The checkout build witness has its own resolver.
  *
  * @internal Exported for testing.
  */
@@ -239,7 +238,7 @@ export async function launchOwnedWindowsServer(
   }
 }
 
-/** Use only the server-owned lazy artifact selector; ordinary launcher selection remains unchanged. */
+/** Exercise the server's separate checkout builder only in the opt-in Windows witness. */
 export async function launchVerifiedWindowsEvalServer(
   request: Omit<Request, 'deadline'>,
   baseUrl: string,
@@ -247,6 +246,7 @@ export async function launchVerifiedWindowsEvalServer(
   signal?: AbortSignal
 ): Promise<LaunchedServer> {
   if (process.platform !== 'win32') throw new Error('Windows eval ownership requires Windows');
+  const { windowsHostOwnerResolver } = await import('@dorkos/server/windows-owner');
   const resolveHelper = windowsHostOwnerResolver(artifactHome);
   if (!resolveHelper) throw new Error('Windows eval ownership is unavailable on this architecture');
   return launchOwnedWindowsServer(request, baseUrl, resolveHelper, signal);

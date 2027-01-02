@@ -175,7 +175,6 @@ export function SessionComposer({
     active: activeInteraction,
     pendingApprovals,
     focusedOptionIndex,
-    keysReady,
     onToolRef,
     onToolDecided,
   } = interaction;
@@ -630,7 +629,8 @@ export function SessionComposer({
             activeInteraction={activeInteraction}
             pendingApprovals={pendingApprovals}
             focusedOptionIndex={focusedOptionIndex}
-            keysReady={keysReady}
+            keysReady={interaction.keysReady}
+            oneByOne={interaction.oneByOne}
             onToolRef={onToolRef}
             onToolDecided={onToolDecided}
             // The card replaces the whole composer, so it carries the queue count and a Stop.

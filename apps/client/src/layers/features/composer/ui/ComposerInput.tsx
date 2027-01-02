@@ -12,7 +12,7 @@ import { motion } from 'motion/react';
 import { X } from 'lucide-react';
 import { cn } from '@/layers/shared/lib';
 import { useIsTouchOnly } from '@/layers/shared/model';
-import { pageHeadingHasFocus } from '@/layers/shared/ui';
+import { pageHeadingHasFocus, TOUCH_HIT_AREA } from '@/layers/shared/ui';
 import { useInputKeyboard } from './use-input-keyboard';
 import { INERT_SURFACE } from './editing-surface';
 import type { EditingSurface } from './editing-surface';
@@ -474,7 +474,8 @@ export function ComposerInput({
       <div
         onKeyUp={(e) => e.key === 'Tab' && setTabbedIn(true)}
         className={cn(
-          'border-input bg-background flex items-end gap-1.5 rounded-md border p-1.5 shadow-xs transition-[color,box-shadow]',
+          // 8px on a phone: what two 36px buttons need to have 44px tap areas each.
+          'border-input bg-background flex items-end gap-1.5 rounded-md border p-1.5 shadow-xs transition-[color,box-shadow] max-md:gap-2',
           isFocused && (tabbedIn ? 'border-ring ring-ring ring-[1px]' : 'border-foreground/20'),
           editingQueueItem && 'border-primary/40',
           !onAttach && 'pl-3'
@@ -504,7 +505,8 @@ export function ComposerInput({
             disabled={!hasText}
             type="button"
             className={cn(
-              'focus-ring text-muted-foreground hover:text-foreground shrink-0 rounded-lg p-1 transition-colors',
+              TOUCH_HIT_AREA,
+              'focus-ring text-muted-foreground hover:text-foreground shrink-0 rounded-lg p-1 transition-colors max-md:p-2',
               !hasText && 'pointer-events-none'
             )}
             aria-label="Clear message"

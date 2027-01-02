@@ -53,7 +53,7 @@ const DEFAULT_RUNTIME = 'claude-code';
 const MOVABLE: ReadonlySet<LimitState> = new Set(['limited', 'handing-off', 'model-limited']);
 
 /**
- * The states that lead with "Keep going on DorkOS credits": the account is out
+ * The states that lead with the credits offer: the account is out
  * and the person has not chosen yet. A move already counting down, a chosen
  * wait and a reset are left as they are.
  */
@@ -89,7 +89,7 @@ export interface LimitBanner {
   /** Whether the picker may open (`canOpenPicker`) and the plan allows a carry-over. */
   canPick: boolean;
   /**
-   * Whether the banner leads with "Keep going on DorkOS credits": the server
+   * Whether the banner leads with the credits offer: the server
    * reports credits wired for this runtime, the work may carry over, it is
    * not credits that ran out, and the person has not turned credits off for
    * this runtime. Never acted on by itself.
@@ -129,7 +129,10 @@ function saidNo(choice: { runsOn: string; chosenBy: string } | undefined): boole
   return choice?.runsOn === 'own-sign-in' && choice.chosenBy === 'user';
 }
 
-const staysOnOf = (session: Session) => session.staysOn !== undefined;
+const continuationOf = (session: Session) => ({
+  staysOn: session.staysOn !== undefined,
+  runtime: session.runtime,
+});
 
 /** The message a refused write carries, for the inline alert. */
 function messageOf(error: unknown): string {
@@ -189,8 +192,8 @@ export function useLimitBanner(sessionId: string, injected?: LimitBannerAccount)
       : canOpenPicker(identityGate, options.data?.ranking, runtime));
 
   const readsRow = limit !== null && injected === undefined;
-  const { data: staysOn = false, refetch } = useSessionRow(sessionId || null, {
-    select: staysOnOf,
+  const { data: chat, refetch } = useSessionRow(sessionId || null, {
+    select: continuationOf,
     enabled: readsRow,
   });
   // The agent may move while the person waits, and nothing is sent that would say
@@ -204,7 +207,12 @@ export function useLimitBanner(sessionId: string, injected?: LimitBannerAccount)
   const { continuedHere, continueHere } = useContinuedHere(sessionId, limit?.since ?? null);
 
   const { data: credits } = useCloudCredits();
+  // A default or URL hint cannot identify a paid destination. The continuation
+  // service only accepts a bound Claude Code chat and checks it again on submit.
+  const chatRuntime = injected ? injected.runtime : chat?.runtime;
   const creditsOffered =
+    chatRuntime === 'claude-code' &&
+    account.runtime === chatRuntime &&
     state !== null &&
     CREDITS_LEAD.has(state) &&
     !refused &&
@@ -272,7 +280,7 @@ export function useLimitBanner(sessionId: string, injected?: LimitBannerAccount)
     creditsOffered,
     nameOf,
     models,
-    staysOn,
+    staysOn: chat?.staysOn ?? false,
     continuedHere,
     continueHere,
     wait: (autoResume) => {

@@ -13,11 +13,11 @@
  *
  * @module features/ask/ui/AskStack
  */
-import { useCallback, useLayoutEffect, useMemo, useRef } from 'react';
+import { useMemo } from 'react';
 import { approvalRequestParts, canAllowRequest } from '@dorkos/shared/approval-request';
 import { useConfig } from '@/layers/entities/config';
 import type { AskReceipt } from '@/layers/entities/attention';
-import { STILL_FOR_MS, useStillAnswers } from '@/layers/shared/model';
+import { useStillAnswers } from '@/layers/shared/model';
 import {
   ApprovalAnswerNote,
   ApprovalRequest,
@@ -29,8 +29,12 @@ import {
   RequestCode,
 } from '@/layers/shared/ui';
 import { approvalToolName } from '../lib/ask-headline';
+import { useAskCountdown, type AskClock } from '../model/use-ask-countdown';
+import { useSettledYes } from '../model/use-settled-yes';
 import { AskCard, type AskerRef } from './AskCard';
 import { AskReceiptLine } from './AskReceiptLine';
+import { AskTimeAnnouncer, AskTimeLeft } from './AskTimeLeft';
+import { StartedByProgramLine } from './StartedByProgramLine';
 
 /** One request inside a burst. */
 export interface AskStackItem {
@@ -50,6 +54,10 @@ export interface AskStackItem {
   blockedPath?: string;
   /** Display-only code from the server, matching the confirmation sheet. */
   requestCode?: string;
+  /** Whether a program's key started this work: the card says so. */
+  startedByProgram?: boolean;
+  /** When it runs out. The card counts down to the first one that does. */
+  clock?: Omit<AskClock, 'id'>;
 }
 
 /** What {@link AskStack} takes. */
@@ -66,34 +74,13 @@ export interface AskStackProps {
   onDenyAll: (ids: readonly string[]) => void;
   /** Where "Open chat" goes, for a burst that has to be answered one by one. */
   onOpenChat?: () => void;
+  /** Height cap of the box the requests scroll in. */
+  boxClassName?: string;
   /** True while an answer is in flight. */
   isAnswering?: boolean;
   /** Whatever went wrong with the last answer. */
   error?: string | null;
   className?: string;
-}
-
-/**
- * Hold a yes until the list of requests has been the same for a moment. A press
- * already on its way when the list changed was meant for the list before it, so
- * it does nothing, by pointer or by key.
- *
- * @param ids - The ids on the card.
- * @param allow - The yes.
- */
-function useSettledYes(
-  ids: readonly string[],
-  allow: (ids: readonly string[]) => void
-): () => void {
-  const drawn = ids.join('\n');
-  const changedAt = useRef(0);
-  useLayoutEffect(() => {
-    changedAt.current = performance.now();
-  }, [drawn]);
-  return useCallback(() => {
-    if (performance.now() - changedAt.current < STILL_FOR_MS) return;
-    allow(drawn.split('\n'));
-  }, [allow, drawn]);
 }
 
 /**
@@ -110,6 +97,7 @@ export function AskStack({
   onAllowAll,
   onDenyAll,
   onOpenChat,
+  boxClassName = 'max-h-80',
   isAnswering = false,
   error,
   className,
@@ -123,13 +111,22 @@ export function AskStack({
   const allShown = requests.every(({ request }) => canAllowRequest(request));
   const allowable = allShown && answerContext?.onNetwork !== true;
   const ids = items.map((item) => item.id);
-  const allowAll = useSettledYes(ids, onAllowAll);
+  // A press already on its way when the list changed was meant for the list before it.
+  const { cardRef, mayAllow, settled } = useSettledYes(ids.join('\n'));
+  const countdown = useAskCountdown(
+    items.flatMap(({ id, clock }) => (clock ? [{ id, ...clock }] : [])),
+    items.length === 0
+  );
   const answersRef = useStillAnswers(true);
   if (items.length === 0) return null;
+  const allowAll = () => {
+    if (mayAllow()) onAllowAll(ids);
+  };
   const denyAll = () => onDenyAll(ids);
 
   return (
     <AskCard.Root
+      ref={cardRef}
       {...(isAnswering ? {} : { ...(allowable ? { onAllow: allowAll } : {}), onDeny: denyAll })}
       className={className}
       data-testid="ask-stack"
@@ -141,7 +138,11 @@ export function AskStack({
       </div>
 
       <div className="mt-2">
-        <ApprovalRequestBox label={`${items.length} requests`} className="max-h-80">
+        <ApprovalRequestBox
+          label={`${items.length} requests`}
+          count={items.length}
+          className={boxClassName}
+        >
           <ol className="space-y-4">
             {requests.map(({ item, request, notes }, index) => (
               <li key={item.id} data-slot="ask-stack-request" className="min-w-0 space-y-1">
@@ -158,6 +159,16 @@ export function AskStack({
         </ApprovalRequestBox>
       </div>
 
+      {items.some((item) => item.startedByProgram) && (
+        <div className="mt-2">
+          <StartedByProgramLine many />
+        </div>
+      )}
+      <div className="mt-2 empty:hidden">
+        <AskTimeLeft countdown={countdown} />
+      </div>
+      <AskTimeAnnouncer countdown={countdown} />
+
       {!allShown && (
         <p className="mt-2">Some requests can’t be shown here. Answer them one by one.</p>
       )}
@@ -173,7 +184,14 @@ export function AskStack({
             </Button>
           )}
           {allowable && (
-            <Button size="sm" data-slot="ask-allow-all" disabled={isAnswering} onClick={allowAll}>
+            <Button
+              size="sm"
+              data-slot="ask-allow-all"
+              disabled={isAnswering}
+              aria-disabled={!settled || undefined}
+              className="transition-opacity duration-150"
+              onClick={allowAll}
+            >
               Allow all {items.length}
             </Button>
           )}

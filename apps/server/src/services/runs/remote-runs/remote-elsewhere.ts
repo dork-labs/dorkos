@@ -12,7 +12,7 @@ import type { WaitReason } from '@dorkos/shared/turn-port';
 import type { RemoteStartDeps } from '../effects/handlers/start-remote.js';
 import type { StartTurns } from '../effects/start-turns.js';
 import type { TurnRun } from '../run-store.js';
-import { remoteTargetOf } from './remote-target.js';
+import { remoteTargetOf, staysForGood } from './remote-target.js';
 
 /** Where a run that must not be handed over here went. */
 export type ElsewhereAnswer =
@@ -20,6 +20,8 @@ export type ElsewhereAnswer =
   | { readonly kind: 'here' }
   /** It belongs to another computer and waits for this. */
   | { readonly kind: 'waits'; readonly wait: WaitReason }
+  /** Its chat stays on the computer its agent left, so it ended (`left-behind.ts`). */
+  | { readonly kind: 'ended' }
   /** It belongs to another computer; the `start_turn` handler sends it now. */
   | { readonly kind: 'sent_on' };
 
@@ -33,18 +35,37 @@ export type ElsewhereAnswer =
  */
 export function leaveToRemote(
   remote: RemoteStartDeps | undefined,
-  starts: Pick<StartTurns, 'waiting' | 'reopen'>,
+  starts: Pick<StartTurns, 'waiting' | 'reopen' | 'endLeftBehind'>,
   run: TurnRun
 ): ElsewhereAnswer {
   if (!remote) return { kind: 'here' };
   const target = remoteTargetOf(remote, run.sessionId, run.agentId ?? undefined);
   if (target.kind === 'here') return { kind: 'here' };
   if (target.kind === 'wait') {
+    if (target.stays && endStaying(remote, starts, run)) return { kind: 'ended' };
     starts.waiting(run.id, target.wait);
     return { kind: 'waits', wait: target.wait };
   }
   starts.reopen(run, 0);
   return { kind: 'sent_on' };
+}
+
+/**
+ * End a run whose chat stays for good on the computer its agent left, for
+ * every hand-over path. The place is asked again in the write that ends it.
+ *
+ * @param remote - The remote hand-over.
+ * @param starts - The `start_turn` effects.
+ * @param run - The run, `queued`.
+ * @returns Whether it ended; `false` when it waits as before.
+ */
+export function endStaying(
+  remote: RemoteStartDeps,
+  starts: Pick<StartTurns, 'endLeftBehind'>,
+  run: Pick<TurnRun, 'id' | 'sessionId' | 'agentId'>
+): boolean {
+  const staysWhere = () => staysForGood(remote, run.sessionId, run.agentId ?? undefined);
+  return starts.endLeftBehind(run.id, staysWhere, remote.untoldAnswers);
 }
 
 /**

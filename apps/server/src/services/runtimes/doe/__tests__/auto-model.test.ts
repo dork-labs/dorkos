@@ -9,8 +9,9 @@ import {
   doeCreditsReady,
   listDoeCreditsModels,
   peekDoeCreditsPick,
+  peekDoeMenuProtocol,
 } from '../auto-model.js';
-import { creditsFormatOf } from '../../../core/cloud/credits-protocols.js';
+import { creditsFormatOf, creditsRefusalEvent } from '../../../core/cloud/credits-protocols.js';
 import { resolveDoeInference } from '../credentials.js';
 
 /** The stored credits settings `doeCreditsInUse` reads. */
@@ -232,12 +233,39 @@ describe('DorkOS picks the model', () => {
     });
   });
 
-  it('refuses with no-models when no served format has a recommended model, never another payer', async () => {
+  it('asks for a model when credits offer a choice without a recommendation', async () => {
     const unrecommended = CATALOG.map((m) => ({ ...m, recommendedOn: [] }));
+    const deps = {
+      token: async () => everyFormat,
+      models: asyncInFormat(unrecommended),
+      launchModel,
+    };
+    const refusal = await chooseDoeCreditsInference([], deps).catch(creditsRefusalEvent);
+    expect(refusal).toMatchObject({
+      type: 'error',
+      data: {
+        category: 'model_unavailable',
+        code: 'credits_model_choice_required',
+        reason: 'no-recommendation',
+        message: expect.stringContaining('Choose a model'),
+      },
+    });
+    const options = await listDoeCreditsModels({
+      token: () => everyFormat,
+      catalog: async () => ({ models: unrecommended, fresh: true }),
+    });
+    expect(options.map((option) => option.value)).toEqual(['a-other', 'a-best']);
+    expect(options.some((option) => option.isDefault)).toBe(false);
+    await expect(chooseDoeCreditsInference([options[1]!.value], deps)).resolves.toMatchObject({
+      inference: { source: 'dorkos-credits', model: 'a-best' },
+    });
+  });
+
+  it('does not offer a pick for models outside the served formats', async () => {
     await expect(
       chooseDoeCreditsInference([], {
         token: async () => everyFormat,
-        models: asyncInFormat(unrecommended),
+        models: async () => [{ ...CATALOG[0]!, protocols: undefined }],
         launchModel,
       })
     ).rejects.toMatchObject({ code: 'credits_unavailable', reason: 'no-models' });
@@ -249,6 +277,25 @@ describe('DorkOS picks the model', () => {
         launchModel,
       })
     ).rejects.toMatchObject({ reason: 'no-models' });
+  });
+
+  it('uses the menu format for validation even when the token serves only OpenAI formats', async () => {
+    const models = [model('r-only', ['openaiResponses']), model('chat', ['openaiChat'])];
+    const cached = { linked: () => true, token: () => openaiOnly, models: inFormat(models) };
+    const menu = await listDoeCreditsModels({
+      token: cached.token,
+      catalog: async () => ({ models, fresh: true }),
+    });
+    expect(menu.map((option) => option.value)).toEqual(['r-only']);
+    expect(peekDoeMenuProtocol(cached)).toBe('openai-responses');
+    expect(peekDoeCreditsPick(cached)).toBeNull();
+    expect(peekDoeMenuProtocol({ ...cached, linked: () => false })).toBeUndefined();
+    expect(
+      peekDoeMenuProtocol({
+        ...cached,
+        models: inFormat([models[0]!, model('best', ['openaiChat'], ['openaiChat'])]),
+      })
+    ).toBe('openai-chat-completions');
   });
 
   it.each(['unverified', 'as-named'] as const)(

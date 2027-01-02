@@ -13,6 +13,7 @@ import {
   type ContinueOptionAccount,
   type ContinueOptionsResponse,
 } from '@dorkos/shared/account-usage';
+import { runtimeLabel } from '@/layers/entities/runtime';
 import {
   accountWindow,
   CREDITS_ACCOUNT_COLOR,
@@ -237,7 +238,7 @@ export function creditsContinueRow(sessionRuntime: string): ContinueOptionAccoun
     label: CREDITS_ACCOUNT_LABEL,
     color: CREDITS_ACCOUNT_COLOR,
     eligible: true,
-    reason: 'paid from your DorkOS account',
+    reason: `New ${runtimeLabel(sessionRuntime)} chat`,
     usage: {
       runtime: 'claude-code',
       accountId: CREDITS_ACCOUNT_ID,

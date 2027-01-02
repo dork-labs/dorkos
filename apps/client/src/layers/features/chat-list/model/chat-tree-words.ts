@@ -13,6 +13,7 @@ const NEVER_STARTED_REASONS: Record<string, string> = {
   account_out: 'its account was out of usage',
   caller_revoked: 'its sender no longer has access',
   cancelled: 'cancelled',
+  chat_left_behind: 'its agent moved away from the chat',
   chat_moved: 'its chat went on in another chat',
   expired: 'waited too long',
   invalid_agent_path: 'its agent’s folder is gone',

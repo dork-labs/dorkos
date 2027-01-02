@@ -112,11 +112,16 @@ describe('the switch on the account’s page', () => {
     cleanTeams: 1,
     teams: 2,
     unanswered: 1,
+    waitingFor: 'answers' as const,
     synced: 0,
     syncedWith: [],
   };
+  const noReader = { ...check, waitingFor: 'agent-with-read' as const };
+  const notUsed = { ...check, waitingFor: 'agent-use' as const };
   it.each<[string, Partial<ConnectorTeamWritesState>]>([
     ['DorkOS is still checking this account.', { check }],
+    ['To check this account, DorkOS needs an agent with Read access.', { check: noReader }],
+    ['DorkOS checks this account as agents use it.', { check: notUsed }],
     ['DorkOS couldn’t check this account.', { checkUnreadable: true }],
     [
       'Issues here sync to another app, so this stays off.',
@@ -131,6 +136,14 @@ describe('the switch on the account’s page', () => {
   // Agents ask in each of these, so "They can create and edit…" would be untrue.
   it.each<[string, Partial<ConnectorTeamWritesState>]>([
     ['DorkOS is still checking this account, so agents still ask.', { ready: false, check }],
+    [
+      'Agents still ask. To check this account, DorkOS needs an agent with Read access.',
+      { ready: false, check: noReader },
+    ],
+    [
+      'Agents still ask. DorkOS checks this account as they use it.',
+      { ready: false, check: notUsed },
+    ],
     [
       'DorkOS couldn’t check this account, so agents still ask.',
       { ready: false, checkUnreadable: true },

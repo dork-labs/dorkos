@@ -71,6 +71,25 @@ function queuedRun(): TurnStartRequest {
   };
 }
 
+/** A queued run of words a person typed, which its start keeps until they are sent. */
+function typedRun(): TurnStartRequest {
+  const run = record.store.create({
+    chatKey: `chat-${Math.random()}`,
+    status: 'queued',
+    openedBy: 'caller',
+    origin: { kind: 'interactive' },
+  });
+  record.effects.insert({
+    kind: 'start_turn',
+    key: `start:${run.id}`,
+    runId: run.id,
+    payload: { content: 'Deploy the fix.' },
+    delivery: 'repeatable',
+    notAfter: null,
+  });
+  return requestFor(run.id, run.sessionId);
+}
+
 /** A second queued run in a chat that already has one. */
 function queuedRunIn(sessionId: string): TurnStartRequest {
   const run = record.store.create({
@@ -137,10 +156,10 @@ function depsWith(
       computerOfHost: (hostId: string) => (hostId === HOST ? 'c1' : 'c2'),
       agentOfChat: () => undefined,
       bindings,
+      agentOfStart: () => ({ agentId: AGENT, path: '/a', onChat: true }),
+      saveFirstStart: ({ sessionId, runtime }: { sessionId: string; runtime: string }) =>
+        !!runtimes.set(sessionId, runtimes.get(sessionId) ?? runtime),
       refusalOf: () => null,
-      bindRuntime: (sessionId: string, runtime: string) => {
-        if (!runtimes.has(sessionId)) runtimes.set(sessionId, runtime);
-      },
       runtimeTypeOf: () => 'claude-code',
       homeOnComputer: () => '/computer/agents/agent-1',
       stateOf: () => state,
@@ -365,15 +384,15 @@ describe('the store and face picked by binding, then placement (W15)', () => {
     expect(runtimes.get(request.sessionId)).toBe('remote:01KJXYKJYW4N8QGQ5W4GB6YH01:claude-code');
   });
 
-  it('keeps a bound chat on its computer: after the agent moves, its runs wait bound_elsewhere', async () => {
+  it('keeps a bound chat on its computer: after the agent moves, its runs end there', async () => {
     const first = queuedRun();
     await remoteHandTo(depsWith(faceAnswering(accepted).face).deps, EFFECT, CTX, first);
     const next = { ...queuedRunIn(first.sessionId) };
     const { face, sent } = faceAnswering(accepted);
     await remoteHandTo(depsWith(face, READY, 'c2', OTHER).deps, EFFECT, CTX, next);
     expect(record.store.get(next.runId)).toMatchObject({
-      status: 'queued',
-      waitReason: 'bound_elsewhere',
+      status: 'cancelled',
+      endingDetail: { cancelledBecause: 'chat_left_behind' },
     });
     expect(sent).toEqual([]);
   });
@@ -383,7 +402,7 @@ describe('the store and face picked by binding, then placement (W15)', () => {
     runtimes.set(request.sessionId, 'claude-code');
     const { face, sent } = faceAnswering(accepted);
     await remoteHandTo(depsWith(face).deps, EFFECT, CTX, request);
-    expect(record.store.get(request.runId)?.waitReason).toBe('bound_elsewhere');
+    expect(record.store.get(request.runId)?.endingDetail.cancelledBecause).toBe('chat_left_behind');
     expect(sent).toEqual([]);
   });
 
@@ -469,19 +488,11 @@ describe('one runner at a time (W18)', () => {
     }
   });
 
-  it('parks a chat its agent left: no pass and no other wake takes it, only a move', async () => {
-    const elsewhere = queuedRun();
+  it('parks typed words in a chat its agent left: no pass and no other wake takes it, only a move', async () => {
+    const elsewhere = typedRun();
     runtimes.set(elsewhere.sessionId, 'claude-code');
     const { deps } = depsWith(faceAnswering().face);
     const effects = record.effects;
-    effects.insert({
-      kind: 'start_turn',
-      key: 'start',
-      runId: elsewhere.runId,
-      payload: {},
-      delivery: 'repeatable',
-      notAfter: null,
-    });
     const { id } = effects.leaseNext('home-boot', 1_000)!;
     const answer = await remoteHandTo(deps, EFFECT, CTX, elsewhere);
     expect(answer).toMatchObject({ kind: 'wait', outcome: { waiting: 'bound_elsewhere' } });
@@ -499,7 +510,7 @@ describe('placement is read again at every send (Security’s condition on the S
 
   it('sends a run put back in line where its computer is reached now, never the old one', async () => {
     const old = faceAnswering(accepted);
-    const request = queuedRun();
+    const request = typedRun();
     await remoteHandTo(depsWith(old.face).deps, EFFECT, CTX, request);
     // The computer's status does not hold it: back in line, a new attempt.
     const status = { bootId: BOOT, held: [], owed: [], owedMore: false };

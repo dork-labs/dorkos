@@ -37,7 +37,8 @@ environment (a worktree, or any machine whose default ports are busy).
 ### Native OpenCode restart test
 
 Use a Linux x64 environment with only loopback, built workspace dependencies, and the pinned
-native OpenCode 1.19.3 executable. For a local container, launch it from the host through
+native OpenCode executable from `@dorkos/test-utils`. For a local container, use an init
+process to reap orphaned children and launch it from the host through
 `pnpm heavy`. Run the API-only check from the repository root inside the prepared environment.
 
 ```bash

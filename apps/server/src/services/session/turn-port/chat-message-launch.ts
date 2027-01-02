@@ -21,18 +21,27 @@ export type TodoLaunchReader = (
 /**
  * Resolve a message's lock and first-bind receipt together. Only the actual
  * sending chat can open a fresh DM on its first attempt (T6b).
+ *
+ * @param request - The start.
+ * @param agentPath - The agent's home on this computer.
+ * @param place - The room seats, on a computer that keeps them.
+ * @param todoLaunch - Matches a to-do's start to its saved row, on the computer that keeps to-dos.
+ * @param homeSavesTodos - This is an agent computer: its home keeps the to-dos (step W20).
  */
 export function chatMessageLaunchOf(
   request: TurnStartRequest,
   agentPath: string | undefined,
   place: RoomSessionPlacePort | undefined,
-  todoLaunch?: TodoLaunchReader
+  todoLaunch?: TodoLaunchReader,
+  homeSavesTodos = false
 ): MessageLaunch | undefined {
   const chat = request.newDirectChat;
   if (chat && (request.origin.kind !== 'chat-message' || request.attempt !== 1)) {
     throw new Error('Only a chat message’s first attempt opens a direct chat');
   }
   if (request.origin.kind !== 'chat-message') return;
+  if (homeSavesTodos && isTodoFromHome(request))
+    return { clientId: turnPortClientId(request.runId) };
   if (
     !chat &&
     request.askedByRef === undefined &&
@@ -66,6 +75,24 @@ export function chatMessageLaunchOf(
       targetAgent: chat.targetAgent,
     },
   };
+}
+
+/**
+ * Whether an agent computer's start is a to-do's: no chat sent it. The to-do,
+ * its Direct chat and its new chat's reservation are the home's, which matched
+ * them before it sent the start. What the start itself shows is checked here:
+ * nobody attends it, it names the level it is held to, and it opens no chat.
+ */
+function isTodoFromHome(request: TurnStartRequest): boolean {
+  const asked = request.askedByRef === undefined ? null : parseDorkReference(request.askedByRef);
+  return (
+    (asked === null || (asked.ok && asked.value.kind === 'todo' && !request.carriedMarks)) &&
+    request.agentId !== undefined &&
+    request.unattended === true &&
+    request.permissionCeiling !== undefined &&
+    request.tier === 'owner' &&
+    !request.newDirectChat
+  );
 }
 
 /** Use the run's own identity for a to-do wake. There is no sending chat. */

@@ -11,10 +11,12 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import { ExternalLink } from 'lucide-react';
+import { useCloudCredits } from '@/layers/shared/model';
 import { Button, Label, PasswordInput } from '@/layers/shared/ui';
 import {
   getLoginCopy,
   getRuntimeDescriptor,
+  creditsTurnedOnFor,
   useCheckRuntimeCredential,
   useDelegateRuntimeLogin,
   useRuntimeKeyStatus,
@@ -159,6 +161,7 @@ function PasteKeyForm({
   const store = useStoreRuntimeCredential(type);
   const status = useRuntimeKeyStatus(type);
   const test = useCheckRuntimeCredential(type);
+  const { data: credits } = useCloudCredits();
   // Once only, for the same reason the sign-in half latches (see above).
   const reported = useRef(false);
   const keyField = useRef<HTMLInputElement>(null);
@@ -183,6 +186,8 @@ function PasteKeyForm({
 
   const saved = status.data?.key.saved ? status.data.key : null;
   const hasKey = key.trim().length > 0;
+  const keyUse = creditsTurnedOnFor(credits, type) ? copy.keyUseOnCredits : copy.keyUse;
+  const keyUseId = `api-key-use-${type}`;
   // Read-only while EITHER request is in flight — a Test's answer is about the
   // field as it stood when it was sent, so editing mid-flight would leave an
   // answer on screen about a key that is no longer there. The form STAYS on
@@ -208,8 +213,14 @@ function PasteKeyForm({
       <Label htmlFor={`api-key-${type}`} className="text-xs">
         {copy.keyLabel}
       </Label>
+      {keyUse && (
+        <p id={keyUseId} className="text-muted-foreground text-xs">
+          {keyUse}
+        </p>
+      )}
       <PasswordInput
         id={`api-key-${type}`}
+        aria-describedby={keyUse ? keyUseId : undefined}
         ref={keyField}
         value={key}
         disabled={busy}

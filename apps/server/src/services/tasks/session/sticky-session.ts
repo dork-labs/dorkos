@@ -43,7 +43,8 @@
  */
 import { randomUUID } from 'node:crypto';
 import type { Task } from '@dorkos/shared/types';
-import type { RunSessionBinding } from './run-session-store.js';
+import { forwardedRuntimeOf } from '@dorkos/shared/wire/reads';
+import type { RunSessionBinding, RunSessionStore } from './run-session-store.js';
 
 /** The store method {@link resolveRunSession} needs — the resume-target lookup. */
 export interface StickySessionLookup {
@@ -57,6 +58,8 @@ export interface StickySessionLookup {
 /** Dispatch also reads the durable owner before resuming any history. */
 interface RunSessionLookup extends StickySessionLookup {
   getRunSessionBinding(sessionId: string): RunSessionBinding | null;
+  /** Which computer an agent runs on now. */
+  readonly runSessions: Pick<RunSessionStore, 'elsewhere'>;
 }
 
 /** Which session a run runs on, and whether it resumes existing history. */
@@ -73,11 +76,20 @@ export interface RunSession {
    * fire; true once a sticky task has a prior run to resume.
    */
   hasStarted: boolean;
+  /** Set when the run's agent runs on another computer, so its first turn there binds the chat. */
+  elsewhere?: true;
+  /** The last chat of a sticky task that starts over because its agent moved away from it. */
+  leftChat?: string;
 }
 
 /** A session of this run's own, with no history behind it. */
-function freshSession(): RunSession {
-  return { sessionId: randomUUID(), hasStarted: false };
+function freshSession(place: Pick<RunSession, 'elsewhere'>, leftChat?: string): RunSession {
+  return {
+    sessionId: randomUUID(),
+    hasStarted: false,
+    ...place,
+    ...(leftChat !== undefined ? { leftChat } : {}),
+  };
 }
 
 /**
@@ -109,34 +121,48 @@ function freshSession(): RunSession {
  * production (DOR-1615 review). Runs record one now (DOR-4027), but rows from
  * before that still have none, so the run row stays the authority.
  *
+ * ## …or its agent moved to another computer (W20)
+ *
+ * A chat never follows its agent, so a sticky task resumes only a chat that ran
+ * where its agent runs now. The chat's runtime names its computer when that is
+ * not this one (`remote:<computer>:<type>`). A chat left behind either way
+ * starts the task over: its run says so, and the new chat keeps the mode set on
+ * the old one (`leftChat`).
+ *
  * @param lookup - The resume-target lookup (the task store).
  * @param task - The task being dispatched.
  * @param opts.runtimeType - The runtime THIS run resolved to.
  * @param opts.agentPath - The verified agent this run may use, absent for an agent-less run.
  * @returns The session id and whether to resume it.
+ * @throws When where the agent runs, or the prior chat's row, can't be read: no run starts.
  */
 export function resolveRunSession(
   lookup: RunSessionLookup,
-  task: Pick<Task, 'id' | 'sticky'>,
+  task: Pick<Task, 'id' | 'sticky' | 'agentId'>,
   opts: { runtimeType: string; agentPath?: string }
 ): RunSession {
-  if (!task.sticky) return freshSession();
+  const computer = task.agentId ? lookup.runSessions.elsewhere.computerOf(task.agentId) : null;
+  const place = computer === null ? {} : { elsewhere: true as const };
+  if (!task.sticky) return freshSession(place);
   const previous = lookup.latestStickyRun(task.id);
-  if (!previous) return freshSession();
+  if (!previous) return freshSession(place);
 
   // A run predating resolved_runtime may still have a durable binding. Check
   // that below rather than inferring ownership or backfilling old history.
   if (previous.runtime !== null && previous.runtime !== opts.runtimeType) {
-    return freshSession();
+    return freshSession(place);
   }
   // History belongs to its recorded owner. Reassignment, removing an agent,
   // and an old unrecorded conversation acquiring an agent all start fresh;
   // otherwise recordRunSession could grant apps to unverified prior history.
   const binding = lookup.getRunSessionBinding(previous.sessionId);
-  if (binding?.runtime !== opts.runtimeType || binding.agentPath !== (opts.agentPath ?? null)) {
-    return freshSession();
+  const there = binding?.runtime ? forwardedRuntimeOf(binding.runtime) : null;
+  const ranOn = there?.runtimeType ?? binding?.runtime;
+  if (ranOn !== opts.runtimeType || binding?.agentPath !== (opts.agentPath ?? null)) {
+    return freshSession(place);
   }
-  return { sessionId: previous.sessionId, hasStarted: true };
+  if ((there?.hostId ?? null) !== computer) return freshSession(place, previous.sessionId);
+  return { sessionId: previous.sessionId, hasStarted: true, ...place };
 }
 
 /**

@@ -2,6 +2,7 @@ import { useId, useState, type ReactNode } from 'react';
 import { ACCOUNT_RESUME_PROMPT, CREDITS_ACCOUNT_ID } from '@dorkos/shared/account-usage';
 import { AccountName, Banner, Button } from '@/layers/shared/ui';
 import { formatResetTime, modelBucketName } from '@/layers/shared/lib';
+import { creditsContinuationLabel } from '@/layers/entities/runtime';
 import { useCreditsOfferSlot, useNow } from '@/layers/shared/model';
 import {
   bannerActions,
@@ -302,7 +303,7 @@ export function AccountLimitBanner({
               intent: 'keep-going',
               // Continuing spends at once, so after a link it asks, never acts.
               confirmAfterLink: {
-                prompt: 'Linked. Continue on DorkOS credits?',
+                prompt: `Linked. ${creditsContinuationLabel(banner.runtime)}?`,
                 action: 'Continue',
               },
               onChoose: () => banner.continueOn({ account: CREDITS_ACCOUNT_ID }),

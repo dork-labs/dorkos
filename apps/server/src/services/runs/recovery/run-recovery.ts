@@ -30,7 +30,9 @@
  * `RUNS.RESTART_AGE_BOUND_MS` old gets its true ending, its line and its
  * stamp, and nothing else: nothing continues, nothing wakes, no person or
  * chat is told. A person's own words still come back as a draft, and a mini
- * app still gets its failed answer, since that starts nothing.
+ * app still gets its failed answer, since that starts nothing. A lost
+ * background-work record that old wakes nobody either, and its person gets one
+ * card (`lost-work.ts`).
  *
  * **A task's run** (§7.3, steps 4 and 6; DOR-5496): its words wait at the
  * scheduler's source (`task-run:<id>`), and the scheduler that read its turn
@@ -64,8 +66,12 @@ import {
 import type { SpaceTurnPort } from '../turn-port.js';
 import { continueAfterRestartEffect, type ContinuationBound } from './continue-after-restart.js';
 import { decideRestart, pastAgeBound } from './decide-restart.js';
-import { lostWorkKey, lostWorkWakeEffect, type LostWorkRecord } from './lost-work.js';
-import { RUNS } from '../../../config/constants.js';
+import {
+  lostWorkKey,
+  lostWorkSettled,
+  lostWorkWakeEffect,
+  type LostWorkRecord,
+} from './lost-work.js';
 import { ROOM_TRIGGER_SOURCE } from '../room-hold.js';
 
 /** The two restart capabilities a runtime declares (§7.2). */
@@ -484,7 +490,6 @@ export class RunRecovery {
       const chatKey = this.deps.chat.keyOf(record.sessionId);
       const runtime = record.runtime ?? this.deps.runtimeOf?.(record.sessionId);
       const letGo =
-        now - record.since > RUNS.RESTART_AGE_BOUND_MS ||
         this.elsewhere.has(record.sessionId) ||
         this.elsewhere.has(record.key) ||
         this.startedAgain.has(chatKey) ||
@@ -501,11 +506,11 @@ export class RunRecovery {
       const continued =
         store.waitingContinuationOf(chatKey) !== undefined ||
         effects.hasOpen('continue_after_restart', chatKey);
-      // Woken already by a boot that died before it let the record go, or its
-      // wake ended for good: the record goes, nobody is woken twice.
+      // Woken, or its card saved, by a boot that died before it let the record go:
+      // the record goes, nobody is woken or told twice.
       const saved = effects.byKey(key);
-      const settled = saved !== undefined && saved.state !== 'pending' && saved.state !== 'leased';
-      if (continued || settled || store.findByStartKey(key)) this.releaseLostWork(key);
+      const over = saved !== undefined && saved.state !== 'pending' && saved.state !== 'leased';
+      if (continued || over || lostWorkSettled(store, key)) this.releaseLostWork(key);
       else effects.insert(lostWorkWakeEffect(record, now));
     }
     this.waiting = still;

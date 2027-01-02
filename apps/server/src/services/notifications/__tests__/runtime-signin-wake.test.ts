@@ -13,12 +13,14 @@ import { registerWithTestRunIds } from '../../../__tests__/setup/turn-rules-wiri
 import { NotificationStore } from '../notification-store.js';
 import { NotificationService, setNotificationService } from '../notification-service.js';
 import {
+  endSigninWarnings,
   noteSigninRepaired,
   resetSigninEpisodes,
   setRuntimeSigninSink,
   setSigninRecheck,
 } from '../../telemetry/index.js';
 import { watchRuntimeSigninFailures } from '../emitters/runtime-signin.js';
+import { runtimeSigninTitle } from '../runtime-signin-copy.js';
 
 const ACCOUNT = '/home/dev/.claude-work';
 let store: NotificationStore;
@@ -70,6 +72,49 @@ afterEach(() => {
   setSigninRecheck(null);
   resetSigninEpisodes();
   vi.restoreAllMocks();
+});
+
+describe('a sign-in warning a saved API key ended', () => {
+  it('says what Claude chats use now, never that the sign-in works', async () => {
+    watchRuntimeSigninFailures();
+    await signOut();
+    endSigninWarnings('claude-code', 'key', () => false);
+    await settle();
+    expect(clearedRows()).toEqual([
+      expect.objectContaining({
+        title: 'Claude chats now use your API key, billed per use.',
+        clearedBy: 'key',
+      }),
+    ]);
+  });
+
+  it('leaves out chats on credits while credits are on, and keeps those words later', async () => {
+    let creditsOn = true;
+    watchRuntimeSigninFailures({ creditsTurnedOnFor: () => creditsOn });
+    await signOut();
+    endSigninWarnings('claude-code', 'key', () => false);
+    await settle();
+    creditsOn = false;
+    expect(clearedRows()[0]?.title).toBe(
+      'Claude chats now use your API key, billed per use, except chats on credits.'
+    );
+  });
+
+  it('says OpenCode works again, because its key is its sign-in', () => {
+    const at = '2027-01-01T00:00:00.000Z';
+    const ended = { since: at, clearedAt: at, clearedBy: 'key' as const, exceptCredits: true };
+    expect(runtimeSigninTitle({ runtime: 'opencode', ...ended })).toBe(
+      'Your OpenCode sign-in is working again'
+    );
+  });
+
+  it('is not marked so when the account signed in again', async () => {
+    watchRuntimeSigninFailures();
+    await signOut();
+    noteSigninRepaired('claude-code', ACCOUNT, 'login');
+    await settle();
+    expect(clearedRows()[0]).not.toHaveProperty('clearedBy');
+  });
 });
 
 describe('a sign-in that works again', () => {

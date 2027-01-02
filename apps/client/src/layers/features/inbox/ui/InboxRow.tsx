@@ -286,6 +286,8 @@ export function InboxRow({ notification, agent, onOpen, index }: InboxRowProps) 
     notification.kind === 'mcp-server.tool_added' ||
     notification.kind === 'mcp-server.reserved_name' ||
     notification.kind === 'report.undelivered' ||
+    // What chats cost from now on comes last, where a phone would cut it.
+    notification.clearedBy === 'key' ||
     // The app's full name and restart status are the point of this notice.
     notification.kind === 'extension.stopped' ||
     // The agent's reason is the point of a changed promise (DOR-3034).

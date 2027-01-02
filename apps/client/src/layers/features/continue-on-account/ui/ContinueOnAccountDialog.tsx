@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import type { ContinueOptionAccount } from '@dorkos/shared/account-usage';
+import { CREDITS_ACCOUNT_ID, type ContinueOptionAccount } from '@dorkos/shared/account-usage';
+import { creditsContinuationLabel } from '@/layers/entities/runtime';
 import { beginSessionNavigation, useLiveLocation, useSessionId } from '@/layers/entities/session';
 import type { SessionAccount } from '@/layers/features/status';
 import {
@@ -194,9 +195,12 @@ export function ContinueOnAccountDialog({
   const list = data?.ranking;
   // A session that cannot carry over is offered nothing, whatever the list says.
   // DorkOS credits ride last when the server offers them (ADR 261001-000811).
+  // The server offers this continuation only for a bound Claude Code chat.
+  // A stale runtime hint must not advertise a different destination.
+  const offersCredits = data?.credits && sessionRuntime === 'claude-code';
   const rows =
     data && !isWaitOnly(data.plan)
-      ? [...data.ranking.accounts, ...(data.credits ? [creditsContinueRow(sessionRuntime)] : [])]
+      ? [...data.ranking.accounts, ...(offersCredits ? [creditsContinueRow(sessionRuntime)] : [])]
       : [];
   const anySelectable = rows.some(isSelectable);
   const selectedKey = choice ?? (list ? initialChoice(list, sessionRuntime) : null);
@@ -204,6 +208,10 @@ export function ContinueOnAccountDialog({
   // A refetch can turn the picked account out while the picker is open.
   const canSubmit = selectedRow !== null && isSelectable(selectedRow);
   const nameOf = (row: ContinueOptionAccount) => rowName(row, sessionRuntime, nameFor);
+  const continueLabel = (row: ContinueOptionAccount) =>
+    row.id === CREDITS_ACCOUNT_ID && !isOtherRuntime(row, sessionRuntime)
+      ? creditsContinuationLabel(sessionRuntime)
+      : `Continue on ${nameOf(row)}`;
   const { same, other } = splitByRuntime(rows, sessionRuntime);
   // Only an item this chat works on itself carries over from flow's checkpoint;
   // work it started in chats of their own stays where it runs.
@@ -337,14 +345,13 @@ export function ContinueOnAccountDialog({
             Cancel
           </Button>
           <Button
+            className="h-auto min-h-9 min-w-0 shrink whitespace-normal"
             onClick={submit}
             disabled={!showList || !anySelectable || !canSubmit || move.isPending}
             aria-busy={move.isPending || undefined}
           >
             {move.isPending && <Spinner />}
-            {selectedRow && showList && anySelectable
-              ? `Continue on ${nameOf(selectedRow)}`
-              : 'Continue'}
+            {selectedRow && showList && anySelectable ? continueLabel(selectedRow) : 'Continue'}
           </Button>
         </ResponsiveDialogFooter>
       </ResponsiveDialogContent>

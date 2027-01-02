@@ -566,7 +566,8 @@ export async function handleAgentMessage(
 
   // Before the turn runs, so whatever it calls already knows who started it.
   // The host's note must not throw (`TurnStartNote`).
-  if (!stoppedBeforeStart) deps.noteTurnStart?.({ sessionId: ccaSessionKey, from: envelope.from });
+  if (!stoppedBeforeStart)
+    deps.noteTurnStart?.({ sessionId: ccaSessionKey, from: envelope.from, messageId: envelope.id });
   const isInboxReplyTo = envelope.replyTo?.startsWith('relay.inbox.');
   const eventStream = stoppedBeforeStart
     ? NO_EVENTS

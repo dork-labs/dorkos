@@ -1,4 +1,9 @@
-import type { DbTransaction, SessionBirthAllocation } from '@dorkos/db';
+import type { DbTransaction, SessionBirthAllocation, sessionMetadata } from '@dorkos/db';
+
+/** The mode a new chat starts with, and whether a person chose it. */
+export type StartingMode = Partial<
+  Pick<typeof sessionMetadata.$inferInsert, 'permissionMode' | 'permissionModeByPerson'>
+>;
 
 /** The exact scheduled run that reserved its own new chat. */
 export interface TaskRunBirthWriteContext {
@@ -7,9 +12,13 @@ export interface TaskRunBirthWriteContext {
   scheduleId: string;
   sessionId: string;
   runtime: string;
+  /** The chat's first turn runs on another computer, so no runtime is written here. */
+  elsewhere?: true;
   allocationCreatedAt: string;
   /** The task store rechecks the run on this exact transaction. */
   sourceIsCurrent: (tx: DbTransaction, context: TaskRunBirthWriteContext) => boolean;
+  /** The mode of the chat a schedule started over from, read in the write that makes the new one. */
+  startingMode?: (tx: DbTransaction) => StartingMode;
 }
 
 /** A local heartbeat's selected day chat and its admitted run. */

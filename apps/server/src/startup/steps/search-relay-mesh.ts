@@ -22,8 +22,8 @@ import { AdapterRegistry, RelayCore, SignalEmitter } from '@dorkos/relay';
 import { TraceStore } from '../../services/relay/trace-store.js';
 import { traceRelay } from '../../services/telemetry/index.js';
 import { eventFanOut } from '../../services/core/event-fan-out.js';
-import { notify } from '../../services/notifications/notification-service.js';
-import { deadLetterPayload } from '../../services/notifications/emitters/dead-letter.js';
+import { remoteTargetsNow } from '../computers/remote-hand-over.js';
+import { tellOfDeadLetter } from '../records/relay-dead-letters.js';
 import { MeshCore } from '@dorkos/mesh';
 import { isUnfitAgentFolderPath } from '../../lib/fs/agent-folder.js';
 import { blockBuddyNamer } from '../../services/mesh/nicknames/block-buddy-namer.js';
@@ -215,10 +215,11 @@ export async function startSearchRelayAndMesh(
           // Tick the Pulse attention badge the instant a message is dead-lettered
           // (DOR-403) instead of waiting for the 30s dead-letters poll, and
           // leave a quiet row in the inbox so it is still findable tomorrow.
-          onDeadLetter: (notice) => {
-            eventFanOut.broadcast('relay_dead_letter', notice);
-            void notify('dead-letter.created', deadLetterPayload(notice));
-          },
+          onDeadLetter: (notice) =>
+            tellOfDeadLetter(notice, {
+              nameOf: (agentId) => refs.meshCore?.get(agentId)?.name,
+              ofChat: (sessionId) => remoteTargetsNow()?.agentOfChat(sessionId),
+            }),
         })
       );
       await refs.relayCore.registerEndpoint('relay.system.console');

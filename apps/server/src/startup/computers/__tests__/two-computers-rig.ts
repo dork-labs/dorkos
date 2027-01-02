@@ -117,6 +117,8 @@ export interface LinkedBox extends Box {
 export class TestHome {
   /** The tool calls that ran on the home. */
   readonly toolsRun: string[] = [];
+  /** The server's live references, as startup fills them in. */
+  readonly refs = {} as ServerRefs;
   /** What each of those calls was decided at: its turn facts, and whether its turn read as marked. */
   readonly decidedAt: { facts?: CapabilityHandlerContext['sessionTurnFacts']; marked: boolean }[] =
     [];
@@ -163,7 +165,8 @@ export class TestHome {
       getByPath: (dir: string) => (idAt(dir) ? { id: idAt(dir) } : undefined),
       get: (id: string) => (this.agents.has(id) ? { id, runtime: 'claude-code' } : undefined),
     };
-    const refs = { meshCore: mesh } as unknown as ServerRefs;
+    const { refs } = this;
+    Object.assign(refs, { meshCore: mesh });
     setAgentPathLookup({ getByPath: mesh.getByPath } as never);
     wireAgentHomes(refs, db, folder);
     wireAgentFacts();
@@ -182,6 +185,7 @@ export class TestHome {
     installRunRecord(db, {
       epoch: 'home-boot',
       ownerHolds: () => true,
+      agentHome: () => (id) => this.agents.get(id),
       onResumed: (listener) => agentPause()?.onResumed(listener) ?? (() => {}),
       turnLevelAtEnd,
       ...runStartSources(db, refs),

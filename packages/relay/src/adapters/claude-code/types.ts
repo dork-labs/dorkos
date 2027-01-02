@@ -199,11 +199,18 @@ export type TurnRuntimeTypeResolver = (turn: {
 /**
  * See {@link ClaudeCodeAdapterDeps.noteTurnStart}. Must not throw.
  *
+ * @param turn.messageId - The message the turn answers, so a host that refuses
+ *   the turn knows its dead letter; absent for a scheduled task's run.
  * @param turn.taskRunId - The scheduler's run this turn is, set only by the
  *   task handler: the host names the run's words after it, as the scheduler's
  *   own fire does (DOR-5508).
  */
-export type TurnStartNote = (turn: { sessionId: string; from: string; taskRunId?: string }) => void;
+export type TurnStartNote = (turn: {
+  sessionId: string;
+  from: string;
+  messageId?: string;
+  taskRunId?: string;
+}) => void;
 
 export type SessionRuntimeBinder = (binding: {
   sessionId: string;

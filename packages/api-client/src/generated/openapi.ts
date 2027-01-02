@@ -19506,6 +19506,8 @@ export interface components {
             /** @enum {string} */
             mark?: "refused" | "failed";
             meta?: string;
+            /** @enum {string} */
+            clearedBy?: "key";
         };
         /** @enum {string} */
         NotificationKind: "step-up.remote-refused" | "ask.pending" | "schedule.parked" | "schedule.armed_by_agent" | "approval.pending" | "session.error" | "turn.completed" | "run.completed" | "dm.received" | "mention.received" | "agent.note" | "dead-letter.created" | "agent.unreachable" | "signin.required" | "update.installed" | "report.daily" | "account.limited" | "account.reset" | "credits.refused" | "extension.approval" | "extension.decision" | "extension.stopped" | "extension.work_not_started" | "turn.restarted" | "wake.expired" | "community.owner-replacement" | "community.teammate-limit" | "community.teammate-limits-reset" | "spending.near-limit" | "spending.limit-reached" | "spending.meter-reset" | "browser.handoff" | "heartbeat.credits-offer" | "connector.destructive_pending" | "connector.destructive_executed" | "connector.access_narrowed" | "connector.write_available" | "mcp-server.tool_added" | "mcp-server.reserved_name" | "web.new_device" | "computer.duplicate" | "signin.check_added" | "signin.check_removed" | "agent.secret_files" | "agent.folder_rules_too_long" | "program.carried_over" | "program.files_unset" | "program.own_chats_files" | "account.signin_review" | "shell.check_down" | "report.undelivered" | "todo.changed" | "install.id_missing" | "marketplace.security_update" | "marketplace.updates_available";
@@ -21000,6 +21002,8 @@ export interface components {
             /** @default null */
             missedTicks: number | null;
             accountMove?: components["schemas"]["TaskRunAccountMove"];
+            /** @enum {boolean} */
+            startedOver?: true;
             createdAt: string;
         };
         /** @enum {string} */
@@ -21406,6 +21410,8 @@ export interface components {
             cleanTeams: number;
             teams: number;
             unanswered: number;
+            /** @enum {string} */
+            waitingFor: "agent-with-read" | "agent-use" | "answers";
             synced: number;
             syncedWith: string[];
         } | null;

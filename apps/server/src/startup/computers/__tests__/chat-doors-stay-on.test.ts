@@ -201,12 +201,12 @@ describe.each([
     expect(chatStaysOnNow(chat)).toBeDefined();
     const before = [two.a.starts().length, two.b.starts().length];
     const res = await ask(chat);
-    // A command is for now or never; words and presses wait for the agent.
+    // A command is for now or never, words wait for the agent, and a press ends with a card.
     if (what === 'a command') expect([res.status, res.body.code]).toEqual([409, 'session_locked']);
     else expect(res.status).toBeLessThan(300);
     await home.pass(65_000);
     expect(waiting(chat).map((run) => run.waitReason)).toEqual(
-      what === 'a command' ? [] : ['bound_elsewhere']
+      what === 'a message' ? ['bound_elsewhere'] : []
     );
     expect([two.a.starts().length, two.b.starts().length]).toEqual(before);
     expect(runtime.sendMessage).not.toHaveBeenCalled();

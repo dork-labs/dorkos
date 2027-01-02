@@ -120,6 +120,8 @@ export interface ComputerTurnPortDeps {
   meshCore: () => Pick<MeshCore, 'getProjectPath' | 'listWithPaths'> | undefined;
   /** Optional local receipt for an admitted standalone to-do. */
   todoLaunch?: TodoLaunchReader | undefined;
+  /** This is an agent computer: its home keeps the to-dos and matched each before it sent it. */
+  homeSavesTodos?: boolean;
   /** The room binding port, read at call time. */
   roomSessionPlace: () => RoomSessionPlacePort | undefined;
   /** Local first-write evidence when an agent run chose a new chat. */
@@ -300,7 +302,13 @@ export function createComputerTurnPort(deps: ComputerTurnPortDeps): ComputerTurn
     // A message by the chat box runs under its window's id, as it always has (T6c).
     const box = chatBoxLaunchOf(request);
     const place = deps.roomSessionPlace();
-    const message = chatMessageLaunchOf(request, agentPath, place, deps.todoLaunch);
+    const message = chatMessageLaunchOf(
+      request,
+      agentPath,
+      place,
+      deps.todoLaunch,
+      deps.homeSavesTodos
+    );
     const clientId =
       box?.clientId ?? message?.clientId ?? clientIdOf(request.runId, request.origin);
     const agentRun =
