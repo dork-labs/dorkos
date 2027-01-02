@@ -16,10 +16,10 @@
  *   rename the disk did not take.
  * - **What the chat is held to after that follows it too.** The home keeps a turn's marks and key
  *   limit on the one id the turn came under, and only this computer knows that two ids are one
- *   chat, which it knows until it stops. So a turn built under an id sends again each rename that
- *   leads on from that id, and a mark raised here sends all of the chat's; the home gives the new id
- *   what the old one has by then. A rename still waiting goes again once its home took it, as does
- *   one an earlier boot left here: what rose while it waited may have come home after it.
+ *   chat. So a turn built under an id sends again each rename that leads on from that id, and a mark
+ *   raised here sends all of the chat's; the home gives the new id what the old one has by then. A
+ *   rename still waiting goes again once its home took it, as does one an earlier boot left here:
+ *   what rose while it waited may have come home after it.
  * - **A mark an earlier boot left waiting may be any chat's**, so it holds every chat here but is
  *   never said of one: a rename sent while it waits goes again once the home has it.
  *

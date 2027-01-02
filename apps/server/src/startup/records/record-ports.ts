@@ -460,6 +460,10 @@ export function wireRecordPorts(db: Db, meshCore: () => MeshCore | undefined): v
     carryRename: remoteRenames(db, {
       storeOf,
       native: nativeChats(() => runtimeRegistry.listRuntimes()),
+      modesOf: (type) =>
+        runtimeRegistry.has(type)
+          ? runtimeRegistry.get(type).getCapabilities().permissionModes
+          : undefined,
     }),
     placedOn: (agentId, hostId) => computers.placementHostOf(agentId) === hostId,
     computerName: computerNameOfRef,

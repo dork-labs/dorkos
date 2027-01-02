@@ -74,6 +74,8 @@ let NEW: string;
 let both: ComputerAndHome;
 let recordsHome: RecordsHome;
 let clock: number;
+const now = () => clock;
+const modesOf = () => undefined;
 const native = vi.fn<(chatId: string) => NativeChat>();
 const rows = vi.fn<NonNullable<RecordPorts['computerMarkRow']>>();
 
@@ -148,7 +150,7 @@ beforeEach(() => {
   rows.mockReset().mockReturnValue(true);
   setRecordPorts({
     ...remoteRunlessPorts(both.db),
-    carryRename: remoteRenames(both.db, { storeOf: () => both.store, native, now: () => clock }),
+    carryRename: remoteRenames(both.db, { storeOf: () => both.store, native, modesOf, now }),
     computerMarkRow: rows,
     computerName: () => 'Tide box',
   });
