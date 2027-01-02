@@ -9,9 +9,9 @@
  * @module services/marketplace/sources/marketplace-source-manager
  */
 import { links } from '@dorkos/shared/links';
-import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { withFileLock } from '@dorkos/shared/atomic-write';
+import { readFileThroughSwap } from '@dorkos/shared/file-swap';
 import { z } from 'zod';
 import { SEEDED_SOURCES } from './seeded-sources.js';
 import { assertSupportedMarketplaceSourceUrl } from './source-url-policy.js';
@@ -261,7 +261,7 @@ export class MarketplaceSourceManager {
   private async readFileOrSeed(write: (data: string) => Promise<void>): Promise<MarketplacesFile> {
     let raw: string;
     try {
-      raw = await readFile(this.filePath, 'utf-8');
+      raw = await readFileThroughSwap(this.filePath);
     } catch (err) {
       if ((err as NodeJS.ErrnoException).code === 'ENOENT') {
         const seeded: MarketplacesFile = { version: 1, sources: buildDefaultSources() };

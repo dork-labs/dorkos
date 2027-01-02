@@ -308,7 +308,7 @@ describe('writeManifest cleanup on failure', () => {
 
     await expect(writeManifest(projectDir, makeManifest())).rejects.toThrow();
 
-    // No stray `.agent-<uuid>.tmp` left for the user to find.
+    // No stray temp file left for the user to find.
     expect(await fs.readdir(dorkDir)).toEqual([MANIFEST_FILE]);
   });
 });

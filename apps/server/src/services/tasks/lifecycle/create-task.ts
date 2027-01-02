@@ -31,6 +31,7 @@ import { SkillFrontmatterSchema } from '@dorkos/skills/schema';
 import { slugify, validateSlug } from '@dorkos/skills/slug';
 import { parseDuration } from '@dorkos/skills/duration';
 import { SKILL_FILENAME } from '@dorkos/skills/constants';
+import { readFileThroughSwap } from '@dorkos/shared/file-swap';
 import { RESERVED_TASK_DIRNAMES } from '../task-templates.js';
 import { agentSkillsRoot, globalSkillsRoot, resolveRootPath } from '../skills-roots.js';
 import { readScheduleFromSkill } from '../skills-root-discovery.js';
@@ -520,15 +521,17 @@ export async function createScheduledTask(
   }
 
   const existingPath = path.join(home.skillsDir, slug, SKILL_FILENAME);
-  try {
-    await fs.access(existingPath);
+  const taken = await readFileThroughSwap(existingPath).then(
+    () => true,
+    // Only "nothing there" frees the name; a file that won't open still has it.
+    (err: NodeJS.ErrnoException) => err.code !== 'ENOENT' && err.code !== 'ENOTDIR'
+  );
+  if (taken) {
     return {
       ok: false,
       status: 409,
       error: `Scheduled task "${slug}" already exists in target directory`,
     };
-  } catch {
-    // Nothing there — good.
   }
 
   // Built through the same planner the update path uses, so create and update

@@ -32,11 +32,12 @@
  *
  * @module server/services/rooms/repo/room-repo-store
  */
-import { randomUUID } from 'node:crypto';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { eq } from 'drizzle-orm';
 import { roomRepos, rooms, type Db } from '@dorkos/db';
+import { writeFileAtomic } from '@dorkos/shared/atomic-write';
+import { readFileThroughSwap } from '@dorkos/shared/file-swap';
 import { RoomRepoSidecarSchema, type RoomRepoSidecar } from '@dorkos/shared/room-repo';
 import { logger } from '../../../lib/logger.js';
 
@@ -149,11 +150,10 @@ export class RoomRepoStore {
    * @param sidecar - The binding to record.
    */
   async write(sidecar: RoomRepoSidecar): Promise<void> {
-    const dir = this.homeDir(sidecar.roomId);
-    await fs.mkdir(dir, { recursive: true });
-    const tmp = path.join(dir, `.${randomUUID()}.tmp`);
-    await fs.writeFile(tmp, JSON.stringify(sidecar, null, 2) + '\n', 'utf-8');
-    await fs.rename(tmp, this.sidecarPath(sidecar.roomId));
+    await writeFileAtomic(
+      this.sidecarPath(sidecar.roomId),
+      JSON.stringify(sidecar, null, 2) + '\n'
+    );
     this.upsertRow(sidecar);
   }
 
@@ -237,7 +237,7 @@ export class RoomRepoStore {
   async readSidecar(roomId: string): Promise<RoomRepoSidecar | null> {
     let raw: string;
     try {
-      raw = await fs.readFile(this.sidecarPath(roomId), 'utf-8');
+      raw = await readFileThroughSwap(this.sidecarPath(roomId));
     } catch (err) {
       if ((err as NodeJS.ErrnoException)?.code === 'ENOENT') return null;
       logger.error('[rooms] could not read a room-repo sidecar', {

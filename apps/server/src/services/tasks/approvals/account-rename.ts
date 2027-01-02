@@ -29,6 +29,7 @@ import { eq } from 'drizzle-orm';
 import { pulseSchedules, type Db } from '@dorkos/db';
 import { readRawFrontmatter } from '@dorkos/skills/parser';
 import { writeSkillFile } from '@dorkos/skills/writer';
+import { renameOver } from '@dorkos/shared/file-swap';
 import { parseContentKey, scheduleContentKey } from '../schedule-permission-clamp.js';
 import { planTaskFileUpdate } from '../task-file-update.js';
 import { logger } from '../../../lib/logger.js';
@@ -142,7 +143,7 @@ async function replaceFileAtomically(filePath: string, content: string): Promise
       await handle.close();
     }
     await fs.chmod(tmp, mode & 0o7777);
-    await fs.rename(tmp, target);
+    await renameOver(tmp, target);
   } catch (err) {
     // Any failure (a full disk mid-write included) leaves the person's file as
     // it was and no temp file behind.
