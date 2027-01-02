@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ConnectorThreadKeyRegistry } from '../../../../connectors/principal/thread-keys.js';
+import { renderedFiles } from '../../__tests__/fixtures/codex-seatbelt-glob.js';
 import { FakeAppServerHost } from '../../__tests__/fake-app-server.js';
 import { CodexAppServerPool } from '../process-pool.js';
 import {
@@ -398,12 +399,8 @@ describe('review fixes: fingerprint and identity', () => {
             },
           },
         });
-        const files = (id: string) => {
-          const config = fake.loaded.get(id)!.loadParams.config as {
-            permissions: Record<string, { filesystem: Record<string, string> }>;
-          };
-          return Object.values(config.permissions)[0]!.filesystem;
-        };
+        const files = (id: string) =>
+          renderedFiles(fake.loaded.get(id)!.loadParams.config as Record<string, unknown>);
         await loader.ensureLoaded(loadInput);
         // On macOS the home folder's scan lands in the background (DOR-4358);
         // let it land, so only the folder appearing below changes the load.

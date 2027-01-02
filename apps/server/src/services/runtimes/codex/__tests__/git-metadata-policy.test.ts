@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { minimalGitEnv } from '@dorkos/shared/safe-git';
+import { spelledOut } from './fixtures/codex-seatbelt-glob.js';
 import { codexPermissionProfile, codexProtectedConfig } from '../policy/protected-profile.js';
 import { gitMetadataReadRules } from '../policy/git-metadata.js';
 import { codexGlobLiteral } from '../policy/codex-path-keys.js';
@@ -42,7 +43,7 @@ async function render(cwd: string, mode = 'acceptEdits', writable: string[] = []
   fs.mkdirSync(policy.roots.data, { recursive: true });
   const config = await codexProtectedConfig(cwd, policy, { permissionMode: mode });
   const profiles = config.permissions as Record<string, { filesystem: Record<string, string> }>;
-  return profiles[codexPermissionProfile({ permissionMode: mode })]!.filesystem;
+  return spelledOut(profiles[codexPermissionProfile({ permissionMode: mode })]!.filesystem);
 }
 
 // Explicit literal restrictions survive an ancestor's broader writable temporary root.

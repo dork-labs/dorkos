@@ -95,7 +95,7 @@ import type {
   CodexTurnTools,
 } from './codex-transport.js';
 import { prepareCodexFilePolicy } from './prepare-file-policy.js';
-import { acquireCodexProcess, launchProcessCurrent } from './acquire-codex-process.js';
+import { acquireCodexProcess, gaveUp, launchProcessCurrent } from './acquire-codex-process.js';
 import { failedCompaction, failedSetup, failedStart, mapTurn } from './app-server-turn-failures.js';
 import { threadKeyTurn } from './thread-key-turn.js';
 import { RUNTIME_STOP_ACK_TIMEOUT_MS } from '../../shared/timing/stop-ack.js';
@@ -360,6 +360,7 @@ export class AppServerCodexTransport implements CodexTransport {
     mode: 'turn' | 'compact'
   ): AsyncGenerator<StreamEvent> {
     const sessionId = request.sessionId;
+    const asked = request;
     // A reply on a busy computer, with Codex commands already running, waits to start (DOR-4743).
     if (mode === 'turn' && !(yield* this.heavyAsks.running.startWhenCalm(request))) return;
     const onCredits = request.launch.home === 'credits';
@@ -369,8 +370,7 @@ export class AppServerCodexTransport implements CodexTransport {
     // Read once per turn, so the load and any reload agree (spec `keep-awake`).
     const preventIdleSleep = keepAwakeService.preventsIdleSleep();
     let loadInput: ThreadLoadInput;
-    // Whether the thread this turn runs on has no turn of DorkOS's still
-    // winding down in Codex.
+    // Whether no earlier turn of DorkOS's is still winding down on this thread.
     let clear: boolean;
     let modelChoice: PreparedLaunchModel;
     try {
@@ -421,8 +421,7 @@ export class AppServerCodexTransport implements CodexTransport {
       if (loaded.threadId !== current) clear = await this.settleLingering(process, loaded.threadId);
     } catch (err) {
       release?.();
-      yield* failedSetup(sessionId, err, request);
-      return;
+      return yield* gaveUp(err) ? this.run(asked, mode) : failedSetup(sessionId, err, request);
     }
     if (loaded.retired !== undefined) this.retire(process, loaded.retired);
 

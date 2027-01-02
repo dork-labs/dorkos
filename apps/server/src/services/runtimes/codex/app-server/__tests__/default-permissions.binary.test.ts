@@ -21,7 +21,7 @@
  *
  * A second suite runs folders Codex reads as globs, and broken worktrees,
  * through the same peer (DOR-4542). It lives here because the Linux
- * `codex-sandbox` job runs this file by name.
+ * `codex-sandbox` job runs this file by name. `mac-shortened-list` adds rows too.
  *
  * A throwaway `HOME` and `CODEX_HOME`, no auth, file credential stores, and
  * a loopback fake provider. Skipped by name where no vendored binary exists.
@@ -45,6 +45,8 @@ import { forgetSecretFileRenders } from '../../policy/secret-file-activity.js';
 import * as capture from '../../../../session/turn-port/__tests__/record-capture.js';
 import { codexShellEnv } from '../../transport/shell-env.js';
 import { codexInitializeParams } from '../handshake.js';
+import { renderedFiles } from '../../__tests__/fixtures/codex-seatbelt-glob.js';
+import '../../__tests__/fixtures/mac-shortened-list.js';
 import { completeHostFixture, FIXTURE_BACKUP_NAME } from './fixtures/complete-protected-home.js';
 import { shellControlReturned } from './fixtures/protected-probe.js';
 import { macProjectProtection } from './fixtures/mac-project-protection.js';
@@ -155,9 +157,7 @@ nativeSuite('the protected profile without the request’s selection', { timeout
     });
     expect(missing).toEqual([]);
     const profile = codexPermissionProfile(settings);
-    const files = (config.permissions as Record<string, { filesystem: Record<string, string> }>)[
-      profile
-    ]!.filesystem;
+    const files = renderedFiles(config);
     expect(files[path.join(home!, '.ssh')]).toBe('deny');
     expect(files[backups]).toBe('deny');
 

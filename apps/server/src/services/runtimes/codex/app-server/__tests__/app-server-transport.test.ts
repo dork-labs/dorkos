@@ -33,6 +33,7 @@ import { CODEX_STOPPED_COPY } from '../notification-mapper.js';
 import { BACKGROUND_WORK_LOST_COPY, type BackgroundWake } from '../background-work.js';
 import { THREAD_STARTS_FRESH_NOTICE } from '../thread-loader.js';
 import { codexPermissionProfile } from '../../policy/protected-profile.js';
+import { renderedFiles } from '../../__tests__/fixtures/codex-seatbelt-glob.js';
 import { throwawayFolders } from '../../__tests__/throwaway-folders.js';
 import { rest, until } from '../../__tests__/turn-stream.js';
 import type { CreditsRelay } from '../../../../core/cloud/credits-relay.js';
@@ -258,16 +259,10 @@ describe('a turn', () => {
       expect(h.host.spawns).toHaveLength(1);
       expect(h.host.spawns[0]!.args).toEqual(APP_SERVER_ARGS);
       const process = h.host.home(PERSON_HOME).processes[0]!;
-      expect(process.requestsOf('thread/start')[0]).toMatchObject({
-        permissions: 'dorkos-files-danger-full-access',
-        config: {
-          permissions: {
-            'dorkos-files-danger-full-access': {
-              filesystem: { ':root': 'write', [path.join(data, 'host.key')]: 'deny' },
-            },
-          },
-        },
-      });
+      const load = process.requestsOf('thread/start')[0]!;
+      expect(load.permissions).toBe('dorkos-files-danger-full-access');
+      const files = renderedFiles(load.config as Record<string, unknown>);
+      expect(files).toMatchObject({ ':root': 'write', [path.join(data, 'host.key')]: 'deny' });
       expect(process.requestsOf('turn/start')[0]).toMatchObject({
         permissions: 'dorkos-files-danger-full-access',
       });

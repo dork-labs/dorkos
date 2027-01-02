@@ -12,6 +12,7 @@ import path from 'node:path';
 import { afterEach, expect, it } from 'vitest';
 import type { StreamEvent } from '@dorkos/shared/types';
 import { makeAppServerHarness, PERSON_HOME } from '../../__tests__/app-server-harness.js';
+import { renderedFiles } from '../../__tests__/fixtures/codex-seatbelt-glob.js';
 import { throwawayFolders } from '../../__tests__/throwaway-folders.js';
 import { settleBackgroundScans } from '../../policy/deep-glob-scan.js';
 
@@ -42,7 +43,8 @@ it.runIf(process.platform === 'darwin')(
     expect(texts(next)).toBe('pong');
     const fake = h.host.home(PERSON_HOME).processes[0]!;
     expect(fake.requestsOf('thread/fork')).toHaveLength(1);
-    expect(JSON.stringify(fake.requestsOf('thread/fork')[0]!.config)).toContain(secret);
+    const forked = fake.requestsOf('thread/fork')[0]!.config as Record<string, unknown>;
+    expect(renderedFiles(forked)[secret]).toBe('deny');
     expect(h.bindings.at(-1)).toMatchObject({ sessionId: 's1', replaces: first });
     // Nothing changes after that, so nothing forks again.
     await h.run(folders.request({ sessionId: 's1', boundThreadId: h.bindings.at(-1)!.threadId }));

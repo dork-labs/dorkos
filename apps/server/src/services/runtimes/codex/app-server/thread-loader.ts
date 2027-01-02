@@ -31,7 +31,7 @@ import { processEnded, processStarted } from '../../shared/references/process-to
 import type { ConnectorThreadKeyPort } from '../../../core/connections-lease/index.js';
 import type { CodexTurnTools } from '../transport/codex-transport.js';
 import type { CodexAppServerProcess } from './process-pool.js';
-import { loadWithProtectedProfile } from './profile-load.js';
+import { loadHeldBack, loadWithProtectedProfile } from '../policy/profile-load.js';
 import { buildLoadOverrides } from '../policy/load-overrides.js';
 export { buildLoadOverrides } from '../policy/load-overrides.js';
 import { withThreadLoadBinding } from './thread-load-binding.js';
@@ -196,6 +196,7 @@ export class CodexThreadLoader {
         try {
           return await this.reload(input, existingId);
         } catch (err) {
+          if (loadHeldBack(err)) throw err;
           logger.warn('[CodexAppServer] could not reload a thread with refreshed credentials', {
             sessionId: input.sessionId,
             err: String(err),
@@ -262,7 +263,7 @@ export class CodexThreadLoader {
     const load: LoadToken = {};
     try {
       const { params } = await this.overrides(input, undefined, load);
-      await loadWithProtectedProfile(input.process.client, 'thread/resume', {
+      await loadWithProtectedProfile(input.process, 'thread/resume', {
         threadId,
         ...params,
       });
@@ -357,7 +358,7 @@ export class CodexThreadLoader {
       modelNote = note;
       forked = (
         await withThreadLoadBinding(input, key?.keyId, this.options.threadKeys(), () =>
-          loadWithProtectedProfile(input.process.client, 'thread/fork', { threadId, ...params })
+          loadWithProtectedProfile(input.process, 'thread/fork', { threadId, ...params })
         )
       ).thread.id;
     } catch (err) {
@@ -431,7 +432,7 @@ export class CodexThreadLoader {
       const { params, modelNote: note } = await this.overrides(input, key?.key, load);
       modelNote = note;
       await withThreadLoadBinding(input, key?.keyId, this.options.threadKeys(), () =>
-        loadWithProtectedProfile(input.process.client, 'thread/resume', { threadId, ...params })
+        loadWithProtectedProfile(input.process, 'thread/resume', { threadId, ...params })
       );
     } catch (err) {
       if (key) this.options.threadKeys()?.revoke(key.keyId, 'superseded');
@@ -477,7 +478,7 @@ export class CodexThreadLoader {
       modelNote = note;
       threadId = (
         await withThreadLoadBinding(input, key?.keyId, this.options.threadKeys(), () =>
-          loadWithProtectedProfile(input.process.client, 'thread/start', params)
+          loadWithProtectedProfile(input.process, 'thread/start', params)
         )
       ).thread.id;
     } catch (err) {
