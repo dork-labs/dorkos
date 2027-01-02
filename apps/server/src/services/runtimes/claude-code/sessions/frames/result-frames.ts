@@ -23,6 +23,21 @@ export function closesWithAFailure(message: SDKMessage): boolean {
   return (message as { is_error?: unknown }).is_error === true || closesAnAbortedTurn(message);
 }
 
+/**
+ * Whether a `result` ends a slash command that ran to its end without the model loop. Such a
+ * command may have nothing to say, so its silence is not a dead agent.
+ *
+ * @param message - The message the process just produced
+ */
+export function endsAFinishedCommand(message: SDKMessage): boolean {
+  return (
+    message.type === 'result' &&
+    message.subtype === 'success' &&
+    !closesWithAFailure(message) &&
+    readTurnProvenance(message).localCommand !== undefined
+  );
+}
+
 /** Why an empty dispatched window closed on its `result` at once rather than waiting. */
 export type ImmediateCloseReason = 'failure-result' | 'aborted' | 'local-command';
 

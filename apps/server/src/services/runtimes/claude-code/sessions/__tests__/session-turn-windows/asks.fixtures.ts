@@ -24,6 +24,7 @@ import { createCanUseTool } from '../../../messaging/interactive-handlers.js';
 import { openTurnsForAsks } from '../../dispatch/asks-between-turns.js';
 import { streamTurnWindow } from '../../pump-turn-stream.js';
 import { SessionPump } from '../../session-pump.js';
+import type { PumpLauncher } from '../../session-pump-contract.js';
 import { isWaitingOnPerson, SessionStore } from '../../session-store.js';
 import { SessionTurnWindows, type TurnWindow } from '../../session-turn-windows.js';
 import { FakeQuery, initMessage } from '../fake-pump-query.js';
@@ -44,10 +45,15 @@ function captured(call: number): { id: string; input: Record<string, unknown> } 
  * Build the session.
  *
  * @param hooks - `onEvent` sees each window's events as its stream yields them,
- *   with the window's index in opening order
+ *   with the window's index in opening order; `launch` runs a real program instead of the
+ *   stand-in, and `initTimeoutMs` is how long it gets to start
  */
 export function warmSession(
-  hooks: { onEvent?: (windowIndex: number, event: StreamEvent) => void } = {}
+  hooks: {
+    onEvent?: (windowIndex: number, event: StreamEvent) => void;
+    launch?: PumpLauncher;
+    initTimeoutMs?: number;
+  } = {}
 ) {
   vi.spyOn(logger, 'info').mockImplementation(() => undefined);
   const store = new SessionStore();
@@ -62,11 +68,17 @@ export function warmSession(
   const ref: { windows?: SessionTurnWindows } = {};
   const pump = new SessionPump({
     sessionId: SESSION_ID,
-    launch: () => {
-      const query = new FakeQuery();
-      queries.push(query);
-      return query;
-    },
+    launch:
+      hooks.launch ??
+      (() => {
+        const query = new FakeQuery();
+        queries.push(query);
+        return query;
+      }),
+    ...(hooks.initTimeoutMs !== undefined ? { initTimeoutMs: hooks.initTimeoutMs } : {}),
+    ...(hooks.launch
+      ? { hasPendingInteraction: () => isWaitingOnPerson(session, Date.now()) }
+      : {}),
     onMessage: (message) => {
       seen.push(message);
       ref.windows?.onMessage(message);
@@ -117,6 +129,8 @@ export function warmSession(
     store,
     session,
     projector,
+    pump,
+    canUseTool,
     windows,
     opened,
     streamEvents,

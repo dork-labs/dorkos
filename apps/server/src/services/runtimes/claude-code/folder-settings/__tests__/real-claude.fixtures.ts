@@ -131,6 +131,25 @@ export interface ClaudeRun {
   onQuery?: (live: Query) => void;
 }
 
+/** The options that keep a run on the fake model and in its throwaway folders. */
+export function throwawayOptions(run: ClaudeRun): Options {
+  return {
+    cwd: run.cwd,
+    env: {
+      PATH: process.env.PATH ?? '',
+      HOME: run.home,
+      CLAUDE_CONFIG_DIR: run.configDir,
+      ANTHROPIC_BASE_URL: run.modelUrl,
+      ANTHROPIC_API_KEY: 'fake-key-never-real',
+      CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1',
+      DISABLE_TELEMETRY: '1',
+      DISABLE_ERROR_REPORTING: '1',
+    },
+    settingSources: ['local', 'project', 'user'],
+    pathToClaudeCodeExecutable: BINARY!,
+  };
+}
+
 /** Run one turn of the bundled Claude Code to its result, and wait for the process to end. */
 export async function runClaude(
   run: ClaudeRun,
@@ -143,19 +162,7 @@ export async function runClaude(
   const stream = query({
     prompt: run.prompt ?? 'run the probe',
     options: {
-      cwd: run.cwd,
-      env: {
-        PATH: process.env.PATH ?? '',
-        HOME: run.home,
-        CLAUDE_CONFIG_DIR: run.configDir,
-        ANTHROPIC_BASE_URL: run.modelUrl,
-        ANTHROPIC_API_KEY: 'fake-key-never-real',
-        CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1',
-        DISABLE_TELEMETRY: '1',
-        DISABLE_ERROR_REPORTING: '1',
-      },
-      settingSources: ['local', 'project', 'user'],
-      pathToClaudeCodeExecutable: BINARY!,
+      ...throwawayOptions(run),
       ...extra,
       abortController: abort,
       spawnClaudeCodeProcess: (spawnOptions) => {

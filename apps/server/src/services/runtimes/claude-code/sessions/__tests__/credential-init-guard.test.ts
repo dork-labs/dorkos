@@ -75,7 +75,7 @@ describe('a slow start is not a sign-in that cannot be read (DOR-3670)', () => {
     expect(crash.error.code).toBe('slow_start');
     expect(crashResult(crash)).toMatchObject({
       subtype: 'error_during_execution',
-      errors: ['The agent took too long to start. It will try again.'],
+      errors: ['The agent took too long to start. Try again.'],
     });
     await pump.teardown('stop');
   });

@@ -99,6 +99,28 @@ function streamEventCarriesContent(message: SDKMessage): boolean {
 }
 
 /**
+ * The answer of a slash command that ran without the model loop (`/cost`, or a skill with
+ * `context: fork`), or undefined for any other message.
+ *
+ * The CLI sends it as one complete `assistant` message, marked with `local_command_source`, and
+ * never as stream deltas, so nothing else carries these words.
+ *
+ * @param message - The message the process just produced
+ */
+export function commandAnswerText(message: SDKMessage): string | undefined {
+  if (message.type !== 'assistant' || isHelperFrame(message)) return undefined;
+  const { local_command_source: source, message: body } = message as {
+    local_command_source?: unknown;
+    message?: { content?: unknown };
+  };
+  if (typeof source !== 'string' || !Array.isArray(body?.content)) return undefined;
+  const text = (body.content as Array<{ type?: unknown; text?: unknown }>)
+    .map((block) => (block.type === 'text' && typeof block.text === 'string' ? block.text : ''))
+    .join('');
+  return text.trim() === '' ? undefined : text;
+}
+
+/**
  * Whether a `user` message maps to a `tool_result`: a live (not replayed)
  * message whose block list holds a tool result naming its call.
  *
@@ -126,9 +148,10 @@ function userMessageCarriesToolResult(message: SDKMessage): boolean {
  * - a main-thread `stream_event` text or thinking delta, or a `tool_use` start;
  * - a main-thread, non-replayed `user` message carrying a tool result;
  * - a `tool_use_summary` naming at least one call (each becomes a `tool_result`);
- * - a MANUAL `compact_boundary`, which is the whole answer to `/compact`.
+ * - a MANUAL `compact_boundary`, which is the whole answer to `/compact`;
+ * - a slash command's own answer ({@link commandAnswerText}).
  *
- * What does not: anything forwarded from a helper ({@link isHelperFrame}), a
+ * What does not: anything forwarded from a helper ({@link isHelperFrame}), any other
  * complete `assistant` message (the live text already arrived as deltas, so the
  * mapper yields only bookkeeping for it), an automatic compaction, and every
  * other `system` line. Image attachments are announced from a tool result that
@@ -140,6 +163,8 @@ function userMessageCarriesToolResult(message: SDKMessage): boolean {
 export function carriesVisibleContent(message: SDKMessage): boolean {
   if (isHelperFrame(message)) return false;
   switch (message.type) {
+    case 'assistant':
+      return commandAnswerText(message) !== undefined;
     case 'stream_event':
       return streamEventCarriesContent(message);
     case 'user':
