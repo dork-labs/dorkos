@@ -183,7 +183,12 @@ export function createRoomSeatMover(opts: {
     newSeatRuntime: async (agentPath) =>
       asWorldRuntime(await resolveTurnRuntimeType({ sessionId: null, agentPath })),
     settingsOf: (sessionId) => runtimeRegistry.getSessionSettings(sessionId),
-    saveSettings: (sessionId, settings) => runtimeRegistry.saveSessionSettings(sessionId, settings),
+    saveSettings: (sessionId, settings, from) =>
+      runtimeRegistry.saveSessionSettings(
+        sessionId,
+        settings,
+        from === null ? undefined : { kind: 'moved-seat', fromSessionId: from }
+      ),
     declaredModes: (runtime) => capabilitiesOf(runtime)?.permissionModes,
     reseatSettings,
     // The same question the room runner asks for a new seat's first turn, so a

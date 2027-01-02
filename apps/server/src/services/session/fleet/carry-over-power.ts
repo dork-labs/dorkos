@@ -41,9 +41,28 @@ export function carriedStop(
   sourceMode: string | undefined,
   source: DeclaredPermissionModes | undefined
 ): PermissionStop {
-  const id = sourceMode ?? source?.default;
-  const stop = source?.values.find((d) => d.id === id)?.stop ?? 'ask';
+  const stop = stopOf(sourceMode, source);
   return stop === 'autonomy' ? CROSS_RUNTIME_STOP_CAP : stop;
+}
+
+/** The trust stop a mode stands at; one the profile does not declare reads as `ask`. */
+function stopOf(mode: string | undefined, modes: DeclaredPermissionModes | undefined) {
+  const id = mode ?? modes?.default;
+  return modes?.values.find((d) => d.id === id)?.stop ?? 'ask';
+}
+
+/**
+ * Whether a move to another runtime starts this chat lower because it was at Full autonomy. The
+ * lower mode is then not one a person chose, so the new chat follows its agent's level.
+ *
+ * @param sourceMode - The source session's stored mode, or undefined for none.
+ * @param source - The source runtime's declared modes.
+ */
+export function capsFullAutonomy(
+  sourceMode: string | undefined,
+  source: DeclaredPermissionModes | undefined
+): boolean {
+  return stopOf(sourceMode, source) === 'autonomy';
 }
 
 /**

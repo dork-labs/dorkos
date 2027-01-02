@@ -34,7 +34,12 @@ import type { RuntimeRegistry } from '../../core/runtime-registry.js';
 import { resolveSessionCwdOrNull } from '../resolution/resolve-read-cwd.js';
 import { sessionExists } from '../launch/session-exists.js';
 import { CarryOverError, recordsUnreadable } from './carry-over-error.js';
-import { carriedSettings, crossRuntimePermissionMode } from './carry-over-power.js';
+import {
+  capsFullAutonomy,
+  carriedSettings,
+  crossRuntimePermissionMode,
+} from './carry-over-power.js';
+import type { ContinuedChat } from '../../core/runtime-seam/save-session-settings.js';
 import {
   gatherCarryOverSummary,
   runGitForSummary,
@@ -168,7 +173,12 @@ export interface RuntimeMovePorts {
     | 'resolveForSession'
   >;
   /** Save the new chat's carried settings in the move's transaction (`writeContinuationSettings`). */
-  writeSettings: (tx: DbTransaction, sessionId: string, settings: SessionSettings) => void;
+  writeSettings: (
+    tx: DbTransaction,
+    sessionId: string,
+    settings: SessionSettings,
+    from: ContinuedChat
+  ) => void;
 }
 
 let ports: RuntimeMovePorts | undefined;
@@ -293,17 +303,20 @@ async function forkChat(
   );
   const capabilities = space.registry.getAllCapabilities();
   const crossRuntime = opts.targetRuntime !== source.runtime;
+  const sourceModes = capabilities[source.runtime]?.permissionModes;
+  const stored = (await space.registry.getSessionSettings(sessionId)) ?? {};
   const settings = carriedSettings(
-    (await space.registry.getSessionSettings(sessionId)) ?? {},
+    stored,
     crossRuntime
       ? {
           crossRuntime: {
-            source: capabilities[source.runtime]?.permissionModes,
+            source: sourceModes,
             target: capabilities[opts.targetRuntime]?.permissionModes,
           },
         }
       : {}
   );
+  const fullCapped = crossRuntime && capsFullAutonomy(stored.permissionMode, sourceModes);
   const newId = randomUUID();
   store.saveMove(
     {
@@ -317,7 +330,7 @@ async function forkChat(
       seed,
     },
     (tx) => {
-      space.writeSettings(tx, newId, settings);
+      space.writeSettings(tx, newId, settings, { sessionId, fullCapped });
       // The seed carries the old chat's words, strangers' included: the new
       // chat starts with every mark the old one carries, and its saved hold,
       // with the link. If they cannot be carried, no link is kept.
