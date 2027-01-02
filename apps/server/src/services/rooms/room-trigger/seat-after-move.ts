@@ -99,26 +99,27 @@ export function moveSeat(
   if (!owed) return { answer: { kind: 'nothing', why: 'withdrawn' } };
   const ended = askAgain(owed);
   if (ended) return { answer: ended };
+  let chat: string | null;
   try {
-    const chat = write((newSessionId) => {
+    chat = write((newSessionId) => {
       // Last in the write: whoever watches the run hears of no move that is undone.
       if (!self.line?.moveToChat(runId, newSessionId)) {
         throw new Error('The waiting run would not move to the seat’s new chat.');
       }
     });
-    // The seat or its agent changed since: asked again soon, as a move under way is.
-    if (chat === null) return { answer: { kind: 'busy', wait: 'moving' } };
-    // A hand-off or a private message waiting on this seat waits on its new chat now.
-    tellSeatFollowers(self.deps.store, {
-      roomId: owed.hold.roomId,
-      authorId: owed.hold.authorId,
-      fromSessionId: owed.run.sessionId,
-      toSessionId: chat,
-      agentMoved: true,
-    });
   } catch (err) {
     return { answer: checkFailed(self, owed, err) };
   }
+  // The seat or its agent changed since: asked again soon, as a move under way is.
+  if (chat === null) return { answer: { kind: 'busy', wait: 'moving' } };
+  // A hand-off or a private message waiting on this seat waits on its new chat now.
+  tellSeatFollowers(self.deps.store, {
+    roomId: owed.hold.roomId,
+    authorId: owed.hold.authorId,
+    fromSessionId: owed.run.sessionId,
+    toSessionId: chat,
+    agentMoved: true,
+  });
   return owedNow(self, runId) ?? { answer: { kind: 'nothing', why: 'withdrawn' } };
 }
 

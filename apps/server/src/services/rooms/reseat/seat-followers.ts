@@ -4,6 +4,7 @@
  *
  * @module services/rooms/reseat/seat-followers
  */
+import { logError, logger } from '../../../lib/logger.js';
 
 /** A seat that moved: whose it is, and the chats it left and took. */
 export interface FollowedSeat {
@@ -32,11 +33,22 @@ export function onSeatFollowed(store: object, follow: (seat: FollowedSeat) => vo
 }
 
 /**
- * Say that a seat moved to another chat, once that is saved.
+ * Say that a seat moved to another chat, once that is saved. Never throws: the move stands, so one
+ * that can't follow is logged, and the rest still hear of it.
  *
  * @param store - The room store whose seat it is.
  * @param seat - The seat, and the chats it left and took.
  */
 export function tellSeatFollowers(store: object, seat: FollowedSeat): void {
-  for (const follow of followersOf.get(store) ?? []) follow(seat);
+  for (const follow of followersOf.get(store) ?? []) {
+    try {
+      follow(seat);
+    } catch (err) {
+      logger.warn('[rooms] something waiting on a seat did not follow it to its new chat', {
+        roomId: seat.roomId,
+        authorId: seat.authorId,
+        ...logError(err),
+      });
+    }
+  }
 }

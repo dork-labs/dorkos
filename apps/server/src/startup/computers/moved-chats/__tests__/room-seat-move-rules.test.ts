@@ -13,6 +13,7 @@ import { chatHoldsOutsideText } from '../../../../services/core/turn-power/chat-
 import { noteRoomTurnWords } from '../../../../services/core/turn-power/outside-words.js';
 import { markRunningTurnOutsider } from '../../../../services/core/turn-power/turn-levels.js';
 import { runCarriesOutsiderMark } from '../../../../services/runs/turn-levels/run-marks.js';
+import { onSeatFollowed } from '../../../../services/rooms/reseat/seat-followers.js';
 import { withChatMark } from '../../remote-chat-marks.js';
 import { boundAtHome, remoteRunInputsOf } from '../../remote-run-inputs.js';
 import { ANA, RUNTIMES, hops, modeAt, movedRoomsHome } from './room-seat-moves.fixture.js';
@@ -190,6 +191,19 @@ describe('what a seat’s new chat is marked with', () => {
     const sent = withChatMark(request, remoteRunInputsOf(boundAtHome(request), 'box-rented'));
     expect(sent.marks).toMatchObject({ outsider: true });
   });
+});
+
+it('a seat that moved takes its turn when something waiting on it can’t follow', async () => {
+  const { room, old } = await leftBehind();
+  const followed = vi.fn();
+  onSeatFollowed(rooms.store, () => {
+    throw new Error('The database could not be read.');
+  });
+  onSeatFollowed(rooms.store, followed);
+  await nextTurn(room);
+  expect(home.sent[1]!.request.sessionId).toBe(rooms.seat(room));
+  expect(followed).toHaveBeenCalledWith(expect.objectContaining({ fromSessionId: old }));
+  expect(rooms.lines(room)).not.toContain('agent_unavailable');
 });
 
 describe('a seat that can’t be moved', () => {

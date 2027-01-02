@@ -61,6 +61,9 @@ interface SentTurn {
   run: TurnRun;
 }
 
+type ChatRow = typeof sessionMetadata.$inferSelect;
+type AuditRow = typeof auditEvents.$inferSelect;
+
 /** What a test changes as it goes. */
 interface Dials {
   /** The agent's own runtime. */
@@ -277,7 +280,7 @@ export function movedRoomsHome(db: Db = createTestDb()) {
     /** A move of the agent begins, and is not over. */
     beginMove: (fromHostId: string, toHostId: string) =>
       new MoveStore(db).begin({ agentId: ANA.id, fromHostId, toHostId, askedBy: 'acct_made_up' }),
-    row: (sessionId: string) =>
+    row: (sessionId: string): ChatRow | undefined =>
       db.select().from(sessionMetadata).where(eq(sessionMetadata.sessionId, sessionId)).get(),
     change: (sessionId: string, set: Partial<typeof sessionMetadata.$inferInsert>) =>
       db.update(sessionMetadata).set(set).where(eq(sessionMetadata.sessionId, sessionId)).run(),
@@ -288,7 +291,7 @@ export function movedRoomsHome(db: Db = createTestDb()) {
         .values({ sessionId, runtime: 'claude-code', createdAt: now })
         .onConflictDoNothing()
         .run(),
-    moves: () =>
+    moves: (): AuditRow[] =>
       db.select().from(auditEvents).where(eq(auditEvents.action, 'rooms.seat_moved')).all(),
     hostOf: (sessionId: string) => real.bindingOf(sessionId)?.hostId,
     close: () => {

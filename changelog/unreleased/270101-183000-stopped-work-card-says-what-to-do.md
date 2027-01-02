@@ -6,6 +6,7 @@ covers:
   - 'feat(rooms): a side turn follows an agent to its new computer'
   - "feat(todos): a to-do's Direct chat follows an agent to its new computer"
   - 'feat(rooms): a seat whose agent moved changes no account where it was'
+  - "fix(rooms): a seat that moved takes its turn even if something waiting on it can't follow"
 ---
 
 ### Changed
