@@ -73,9 +73,9 @@ export { fullPersonSettingRefusal, FULL_PERSON_SETTING_REFUSAL } from './person-
 // The id a stored permission is keyed by, for a capability gated by an old one (C9a).
 export { gateViewOf } from './declarations/gate-action.js';
 import type { CapabilitySource } from '@dorkos/shared/capabilities';
-import fs from 'node:fs/promises';
 import path from 'node:path';
 
+import { readFileThroughSwap } from '@dorkos/shared/file-swap';
 import { MANIFEST_DIR, MANIFEST_FILE } from '@dorkos/shared/manifest';
 import { AgentManifestFileSchema } from '@dorkos/shared/mesh-schemas';
 import {
@@ -230,7 +230,7 @@ export async function readAgentPermissionsFromManifest(
   const manifestPath = path.join(agentPath, MANIFEST_DIR, MANIFEST_FILE);
   let raw: string;
   try {
-    raw = await fs.readFile(manifestPath, 'utf-8');
+    raw = await readFileThroughSwap(manifestPath);
   } catch (err) {
     const code = (err as NodeJS.ErrnoException).code;
     if (code === 'ENOENT' || code === 'ENOTDIR') return undefined;

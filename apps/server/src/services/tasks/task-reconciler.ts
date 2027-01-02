@@ -48,7 +48,7 @@ import {
 import { carrySwitchIntoReleasedFile, packageOwnershipInRoot } from './task-file-update.js';
 import { fileAgentLevel } from './sync/file-agent-level.js';
 import { SKILL_FILENAME } from '@dorkos/skills/constants';
-import { readFileThroughSwap } from '@dorkos/shared/file-swap';
+import { accessThroughSwap } from '@dorkos/shared/file-swap';
 import { UNWATCHED_ROOT_SWEEP_SECONDS, type TaskWatchHealth } from './task-file-watcher.js';
 import { resolveParkedScheduleRemoved } from '../notifications/emitters/schedule-park.js';
 import { logger, logError } from '../../lib/logger.js';
@@ -727,10 +727,10 @@ export class TaskReconciler {
       // Gate 2. One stat per candidate — rows already believed missing — so
       // this costs nothing in the common case of nothing being wrong.
       let fileGone = false;
-      // Read through the swap: on Windows a save landing now hides the file for a
-      // moment, and "gone" here can delete the row and its run history.
+      // On Windows a save landing now hides the file for a moment, and "gone" here
+      // can delete the row and its run history, so the look waits that out.
       try {
-        await readFileThroughSwap(task.filePath);
+        await accessThroughSwap(task.filePath);
         // The file is right there. For an enumerated directory that means the
         // scan skipped its slot and the row stands. For an unreachable one it
         // changes nothing: what made the skill a schedule was being reachable

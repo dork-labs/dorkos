@@ -24,6 +24,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { writeFileAtomic } from '../atomic-write.js';
 import {
+  accessThroughSwap,
   readFileThroughSwap,
   readFileThroughSwapSync,
   renameOverSync,
@@ -96,6 +97,23 @@ describe('a rename refused because the target is open', () => {
     expect(rename).toHaveBeenCalledTimes(tries);
     expect(readFileSync(target, 'utf-8')).toBe('old');
     expect(readdirSync(dir)).toEqual(['settings.json']);
+  });
+
+  it('stops in the end for a synchronous writer too', () => {
+    writeFileSync(target, 'old');
+    const temp = leaveTemp(process.pid);
+    const wait = vi.spyOn(Atomics, 'wait').mockReturnValue('timed-out');
+    vi.mocked(renameSync).mockImplementation(() => {
+      throw refused();
+    });
+    try {
+      expect(() => renameOverSync(temp, target)).toThrow(/EPERM/);
+    } finally {
+      vi.mocked(renameSync).mockReset();
+    }
+
+    expect(wait).toHaveBeenCalledTimes(WINDOWS_RENAME_RETRY_DELAYS_MS.length);
+    expect(readFileSync(target, 'utf-8')).toBe('old');
   });
 
   it('retries for a synchronous writer too', () => {
@@ -171,6 +189,7 @@ describe('a file that really is missing is reported at once', () => {
     const wait = vi.spyOn(Atomics, 'wait');
     const timer = vi.spyOn(globalThis, 'setTimeout');
     await expect(readFileThroughSwap(target)).rejects.toThrow(/ENOENT/);
+    await expect(accessThroughSwap(target)).rejects.toThrow(/ENOENT/);
     expect(() => readFileThroughSwapSync(target)).toThrow(/ENOENT/);
     expect({ sync: wait.mock.calls.length, async: timer.mock.calls.length }).toEqual({
       sync: 0,
@@ -195,6 +214,13 @@ describe('a file that really is missing is reported at once', () => {
     const temp = leaveTemp(process.pid);
     const old = new Date(Date.now() - 10 * 60_000);
     utimesSync(temp, old, old);
+    await expectMissingAtOnce();
+  });
+
+  it('beside a temp dated far in the future', async () => {
+    const temp = leaveTemp(process.pid);
+    const ahead = new Date(Date.now() + 10 * 60_000);
+    utimesSync(temp, ahead, ahead);
     await expectMissingAtOnce();
   });
 

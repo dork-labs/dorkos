@@ -28,7 +28,7 @@
  * @module shared/file-swap
  */
 import { readFileSync, readdirSync, renameSync, statSync } from 'node:fs';
-import { readFile, readdir, rename, stat } from 'node:fs/promises';
+import { access, readFile, readdir, rename, stat } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
 import { isProcessAlive } from './process-liveness.js';
 
@@ -52,8 +52,9 @@ export const SWAP_WAIT_LIMIT_MS = 2_000;
 const SWAP_POLL_MS = 10;
 
 /**
- * How old a temp file may be and still count as a swap in progress. Only a
- * backstop for a recycled pid: a dead writer's temp is ruled out at once.
+ * How far from now a temp file's time may be and still count as a swap in
+ * progress, in either direction: a time far ahead must not count forever. Only
+ * a backstop for a recycled pid: a dead writer's temp is ruled out at once.
  */
 const LIVE_TEMP_AGE_MS = 60_000;
 
@@ -65,7 +66,7 @@ const LIVE_TEMP_AGE_MS = 60_000;
 const LANDED_RETRIES = 3;
 
 /** What follows `.<target name>.` in a temp name: pid, unique part, suffix. */
-const TEMP_NAME_TAIL = /^(\d+)\.[0-9a-f-]+\.(?:dorkos-)?tmp$/;
+const TEMP_NAME_TAIL = /^([1-9]\d*)\.[0-9a-f-]+\.(?:dorkos-)?tmp$/;
 
 /** Block this thread for a moment. */
 function sleepSync(ms: number): void {
@@ -148,7 +149,7 @@ function lookFor(targetPath: string, names: readonly string[]): Look {
 
 /** Whether a temp was written recently enough to be a swap in progress. */
 function isFresh(mtimeMs: number): boolean {
-  return Date.now() - mtimeMs <= LIVE_TEMP_AGE_MS;
+  return Math.abs(Date.now() - mtimeMs) <= LIVE_TEMP_AGE_MS;
 }
 
 /** Counts one read's tries, so every way of waiting ends. */
@@ -207,6 +208,19 @@ function swapInProgressSync(targetPath: string, wait: SwapWait): boolean {
   });
 }
 
+/** Run `look` at a file, again and again while a missing file may be a swap landing. */
+async function throughSwap<T>(filePath: string, look: () => Promise<T>): Promise<T> {
+  const wait = new SwapWait();
+  for (;;) {
+    try {
+      return await look();
+    } catch (error) {
+      if (!wait.mayBeSwap(error) || !(await swapInProgress(filePath, wait))) throw error;
+      await sleep(SWAP_POLL_MS);
+    }
+  }
+}
+
 /**
  * Read a text file that this repo's atomic writers replace, without mistaking a
  * swap in progress for a missing file.
@@ -225,16 +239,20 @@ function swapInProgressSync(targetPath: string, wait: SwapWait): boolean {
  * @returns The whole file, old or new.
  * @throws What the read threw, `ENOENT` included when the file really is missing.
  */
-export async function readFileThroughSwap(filePath: string): Promise<string> {
-  const wait = new SwapWait();
-  for (;;) {
-    try {
-      return await readFile(filePath, 'utf-8');
-    } catch (error) {
-      if (!wait.mayBeSwap(error) || !(await swapInProgress(filePath, wait))) throw error;
-      await sleep(SWAP_POLL_MS);
-    }
-  }
+export function readFileThroughSwap(filePath: string): Promise<string> {
+  return throughSwap(filePath, () => readFile(filePath, 'utf-8'));
+}
+
+/**
+ * Check that a file is there, without opening it, and without mistaking a swap
+ * in progress for a missing file. `access(path)`, with the same wait as
+ * {@link readFileThroughSwap}.
+ *
+ * @param filePath - Absolute path, as the writer was given it.
+ * @throws What `access` threw, `ENOENT` included when the file really is missing.
+ */
+export function accessThroughSwap(filePath: string): Promise<void> {
+  return throughSwap(filePath, () => access(filePath));
 }
 
 /**
