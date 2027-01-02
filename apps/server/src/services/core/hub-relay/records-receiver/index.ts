@@ -33,8 +33,19 @@ export interface WireReportSink {
    *
    * @param report - The report, as its frame carried it.
    * @param caller - The proven computer.
+   * @throws When it is not taken, so the computer sends it again: soon, for an error whose
+   *   `askAgainSoon` is `true` ({@link saysAskAgainSoon}).
    */
   receive(report: RecordsPutCall | RunFactCall, caller: { hostId: string }): void;
+}
+
+/**
+ * Whether a report was not taken only because its answer is still being looked up.
+ *
+ * @param error - What the receiver threw.
+ */
+export function saysAskAgainSoon(error: unknown): boolean {
+  return error instanceof Error && (error as { askAgainSoon?: unknown }).askAgainSoon === true;
 }
 
 let sink: WireReportSink | undefined;

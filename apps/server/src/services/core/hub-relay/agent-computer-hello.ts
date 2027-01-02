@@ -67,12 +67,14 @@ import {
   wireFeatureRefusal,
   type AgentComputerFeature,
 } from '@dorkos/shared/wire/features';
+import { WIRE_REPORT_SOON } from '@dorkos/shared/wire/records';
 import { wireToolsFieldOutsideAgreed } from '@dorkos/shared/wire/tools';
 import { COMPUTER_STATUS_REFUSED } from '@dorkos/shared/wire/status';
 import type { ComputerRole } from '@dorkos/shared/wire/link';
 import { logger } from '../../../lib/logger.js';
 import type { ChannelEnd } from './hub-relay-registry.js';
 import { isCappedCall } from './computer-status/computer-calls.js';
+import { saysAskAgainSoon } from './records-receiver/index.js';
 import { unreadMarkFrame } from './records-receiver/unread-mark.js';
 import {
   homeComputers,
@@ -107,6 +109,9 @@ const CALL_FAILED: RelayError = {
   code: 'internal',
   message: 'DorkOS could not answer that call.',
 };
+
+/** A report whose answer is still being looked up: the computer sends it again soon. */
+const CALL_ASK_SOON: RelayError = { ...CALL_FAILED, status: 503, code: WIRE_REPORT_SOON };
 
 /** The calls this home serves. Its features are the only ones it names. */
 export interface HomeCallServer {
@@ -294,7 +299,12 @@ export class AgentComputerLink {
     const server = this.options.calls;
     if (!server) return;
     const { computerId } = this.end;
-    const failed = () => this.send(encodeRelayFrame(relayCallRefusalFrame(id, CALL_FAILED))!);
+    const failed = (error?: unknown) =>
+      this.send(
+        encodeRelayFrame(
+          relayCallRefusalFrame(id, saysAskAgainSoon(error) ? CALL_ASK_SOON : CALL_FAILED)
+        )!
+      );
     const admitted = this.home.calls.admit(computerId, async () => {
       // A repeat of a running tool call from the same boot joins it: no place, no second run (W12).
       const running =

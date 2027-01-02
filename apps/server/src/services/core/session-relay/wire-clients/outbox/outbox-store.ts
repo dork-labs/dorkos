@@ -5,9 +5,11 @@
  * An entry is written at once, inside the caller's transaction when there is
  * one, so a fact is in the outbox before anything the turn does next; it keeps
  * the boot that made it across a restart, and its id is the one it is sent
- * under every time. Entries go in lanes: one per run, and one for entries with
- * no run. A lane sends its oldest entry first. An entry is deleted only when
- * the home has answered it.
+ * under every time. Entries go in lanes ({@link laneOf}): one per run, and for
+ * entries with no run, one for marks, one for each new id a chat was renamed to,
+ * and one for the rest. A lane sends its oldest entry first, and a rename also
+ * waits for the older one that gave its chat the id it had. An entry is deleted
+ * only when the home has answered it.
  *
  * **Nothing is dropped and nothing is refused for size.** Past
  * {@link OUTBOX_MAX_ENTRIES} entries or {@link OUTBOX_MAX_BYTES} bytes the
@@ -33,6 +35,45 @@ const OUTSIDE_MARKS = ['outsider', 'cleared_read', 'outside_text', 'room_words']
 export function raisesOutsideMark(body: unknown): boolean {
   const { kind, raised } = body as { kind?: unknown; raised?: { mark?: unknown } };
   return kind === 'mark_raised' && OUTSIDE_MARKS.some((mark) => mark === raised?.mark);
+}
+
+/** A rename with no run, waiting for its home. */
+export interface RenameOwed {
+  /** The id the chat went by. */
+  from: string;
+  /** The id it goes by now. */
+  to: string;
+  /** Whether it says a mark raised here on the old id may not be home yet. */
+  outside: boolean;
+}
+
+/**
+ * The rename an entry's body is, or `undefined` for anything else.
+ *
+ * @param body - A record, or a fact, which never is one.
+ */
+export function renameOf(body: unknown): RenameOwed | undefined {
+  const { kind, fromChatId, toChatId, outside } = body as Record<string, unknown>;
+  if (kind !== 'runless_rename') return undefined;
+  return { from: String(fromChatId), to: String(toChatId), outside: outside === true };
+}
+
+/** What starts the lane of one new id. No run's id holds a space. */
+const RENAME_LANE = 'rename ';
+
+/** The lane of marks with no run: none waits behind a rename. */
+const MARKS_LANE = 'marks ';
+
+/**
+ * The lane an entry goes in; {@link ComputerOutbox.heads} groups by the same.
+ *
+ * @param entry - The entry.
+ */
+export function laneOf({ runId, body }: Pick<OutboxEntry, 'runId' | 'body'>): string {
+  if (runId !== null) return runId;
+  const rename = renameOf(body);
+  if (rename) return `${RENAME_LANE}${rename.to}`;
+  return (body as { kind?: unknown }).kind === 'mark_raised' ? MARKS_LANE : '';
 }
 
 /**
@@ -126,13 +167,23 @@ export class ComputerOutbox {
     return id;
   }
 
-  /** The oldest entry of each lane, in the order they were made. */
+  /**
+   * The oldest entry of each lane, in the order they were made. A rename whose old id an older
+   * one still waiting gave is left out: its home would copy limits that are not all there yet.
+   */
   heads(): OutboxEntry[] {
+    const kind = sql`json_extract(body, '$.kind')`;
+    const lane = sql`CASE WHEN run_id IS NOT NULL THEN run_id WHEN ${kind} = 'runless_rename' THEN ${RENAME_LANE} || json_extract(body, '$.toChatId') WHEN ${kind} = 'mark_raised' THEN ${MARKS_LANE} ELSE '' END`;
     const rows = this.db
       .select()
       .from(computerOutbox)
       .where(
-        sql`${computerOutbox.id} IN (SELECT MIN(id) FROM computer_outbox GROUP BY COALESCE(run_id, ''))`
+        sql`${computerOutbox.id} IN (SELECT MIN(id) FROM computer_outbox GROUP BY ${lane})
+          AND NOT (${computerOutbox.runId} IS NULL AND json_extract(${computerOutbox.body}, '$.kind') = 'runless_rename'
+            AND EXISTS (SELECT 1 FROM computer_outbox AS older
+              WHERE older.run_id IS NULL AND older.id < ${computerOutbox.id}
+                AND json_extract(older.body, '$.kind') = 'runless_rename'
+                AND json_extract(older.body, '$.toChatId') = json_extract(${computerOutbox.body}, '$.fromChatId')))`
       )
       .orderBy(asc(computerOutbox.id))
       .all();
@@ -185,6 +236,19 @@ export class ComputerOutbox {
       )
       .all()
       .map((row) => row.runId);
+  }
+
+  /** Every rename with no run waiting here, oldest first. */
+  renamesOwed(): RenameOwed[] {
+    return this.db
+      .select({ body: computerOutbox.body })
+      .from(computerOutbox)
+      .where(
+        sql`${computerOutbox.runId} IS NULL AND json_extract(${computerOutbox.body}, '$.kind') = 'runless_rename'`
+      )
+      .orderBy(asc(computerOutbox.id))
+      .all()
+      .flatMap(({ body }) => renameOf(JSON.parse(body)) ?? []);
   }
 
   /** What the status reports: the runs owed, and whether the outbox is full. */

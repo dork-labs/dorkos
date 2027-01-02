@@ -95,6 +95,20 @@ export function noteSwitchRead(
   chatMarkRose(sessionId, { letThrough: true });
 }
 
+/**
+ * Give an id a chat gained the entry the chat has, the stricter of the two when it has its own. A
+ * record that cannot be read counts as one Record only let through.
+ *
+ * @param from - The chat, by its first id.
+ * @param to - The id it gained, by its first id.
+ */
+export function carrySwitchRead(from: string, to: string): void {
+  const entry = from === to ? undefined : entryOf(from);
+  if (entry === undefined) return;
+  if (entry === 'unreadable') noteSwitchRead(to, undefined, 'record-only');
+  else noteSwitchRead(to, entry.agent ?? undefined, entry.stop);
+}
+
 /** Save a chat's entry. A failed save is kept in memory. */
 function saveEntry(sessionId: string, entry: SwitchRead): void {
   if (!db) return;

@@ -37,6 +37,7 @@ import type { Db } from '@dorkos/db';
 import type { ComputerAsks } from '@dorkos/shared/computer-asks';
 import type { RelayComputerFrame, RelayWebFrame } from '@dorkos/shared/session-relay';
 import type { AgentComputerFeature } from '@dorkos/shared/wire/features';
+import { renameRecord } from '@dorkos/shared/computer-records';
 import type { PauseConfigFrame } from '@dorkos/shared/wire/pause-config';
 import type { TurnRequestFrame } from '@dorkos/shared/wire/turns';
 import { logger } from '../../../../lib/logger.js';
@@ -127,6 +128,8 @@ export interface ComputerLink {
   prompts: StartPrompts;
   /** The runs held for the home; `changed` sends the status now. */
   turns: HeldTurns;
+  /** The marks raised here, and the renames, that the home may not have yet. */
+  marks: Pick<LocalMarks, 'renamed' | 'renameOwed'>;
   /** The asks port over the wire (W14). */
   asks: ComputerAsks;
   /** What its status reports. */
@@ -226,7 +229,10 @@ export function composeComputerLink(options: ComputerDialerOptions): ComputerLin
     () => report.bootId(),
     () => sender.kick()
   );
-  const sender = new OutboxSender(outbox, undefined, (entry) => turns.answered(entry));
+  const sender = new OutboxSender(outbox, undefined, (entry) => {
+    turns.answered(entry);
+    localMarks.answered(entry);
+  });
   const intoOutbox = outboxReports(outbox);
   const { chatKeyOf } = options.turns;
   const records = keepRecords({
@@ -262,11 +268,19 @@ export function composeComputerLink(options: ComputerDialerOptions): ComputerLin
     rules,
     turns,
     raise: options.turns.raiseRules,
+    held: (chat, outside, sessionId) => localMarks.follow(chat, outside, sessionId),
     stop: (runId) => taker.stopRun(runId),
   });
   const unwatchRules = live.watch();
   const { chatMarked } = options.turns;
-  const localMarks: LocalMarks = new LocalMarks({ outbox, turns, live, chatMarked });
+  const localMarks: LocalMarks = new LocalMarks({
+    outbox,
+    turns,
+    live,
+    chatKeyOf,
+    sendRename: (rename) => records.record(renameRecord(rename, Date.now())),
+    chatMarked,
+  });
   const endChats = chatEnder(async (agentId) => {
     const root = agents.agentRootOf(agentId);
     return (root && (await options.endChatsUnder(root, () => {}))) || false;
@@ -364,6 +378,7 @@ export function composeComputerLink(options: ComputerDialerOptions): ComputerLin
     turnRules: rulesHolderFeed(rules, turns, live, chatKeyOf),
     prompts,
     turns,
+    marks: localMarks,
     asks,
     report,
     keepUp: () => dialer.keepUp(),

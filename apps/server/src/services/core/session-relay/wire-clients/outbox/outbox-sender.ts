@@ -1,8 +1,8 @@
 /**
  * Sends the outbox to the home (spec `space-computer-contract` §5.7 and §7.2,
- * step W14): one entry in flight per lane (each run, and the records with no
- * run), the next only after the last was answered, so the home reads a run's
- * facts and records in the order they were made.
+ * step W14): one entry in flight per lane (`laneOf`), the next only after the
+ * last was answered, so the home reads a run's facts and records in the order
+ * they were made.
  *
  * - The home's answer (`{ ok: true }`) deletes the entry. It is the same for a
  *   report written, refused or repeated, so this side never learns which.
@@ -13,8 +13,11 @@
  *   nothing until a connection that did.
  * - **A home that could not read an entry** is a bug or a version skew: a
  *   record is then dropped, as a refused record is; a fact is never dropped,
- *   nor a record that marks its chat, so its lane stops, its run stays owed, and the home decides nothing about
+ *   nor a record that marks its chat or says its new id, so its lane stops, its run stays owed, and the home decides nothing about
  *   it (step W17 decides a run owed for good).
+ * - **A rename** may wait long for its home to take it, so each try waits twice as
+ *   long as the last, up to an hour. A new connection tries each at once. While its home says
+ *   the answer is on its way, it goes again after the usual wait, {@link SOON_TRIES} times at most.
  *
  * The sender is attached to a connection once the home answered its first
  * status, and detached when it closes; a write while attached wakes it.
@@ -22,12 +25,28 @@
  * @module services/core/session-relay/wire-clients/outbox/outbox-sender
  */
 import type { RelayError } from '@dorkos/shared/session-relay';
-import type { RecordsPutCall, RunFactCall } from '@dorkos/shared/wire/records';
+import {
+  WIRE_REPORT_SOON,
+  type RecordsPutCall,
+  type RunFactCall,
+} from '@dorkos/shared/wire/records';
 import { logger } from '../../../../../lib/logger.js';
-import { raisesOutsideMark, type ComputerOutbox, type OutboxEntry } from './outbox-store.js';
+import {
+  laneOf,
+  raisesOutsideMark,
+  renameOf,
+  type ComputerOutbox,
+  type OutboxEntry,
+} from './outbox-store.js';
 
 /** How long to wait before trying an entry the home did not answer, while still connected. */
 const OUTBOX_RETRY_MS = 5_000;
+
+/** The longest a rename waits between two tries on one connection. */
+const RENAME_RETRY_MAX_MS = 60 * 60_000;
+
+/** How many times in a row a rename is sent again at the usual wait because its home asked for it. */
+const SOON_TRIES = 24;
 
 /** Most lanes with an entry on its way at once: the computer's own call cap. */
 const OUTBOX_MAX_LANES_IN_FLIGHT = 16;
@@ -46,19 +65,22 @@ function refusalOf(error: RelayError): Refusal {
   return error.code === 'invalid' ? 'unreadable' : 'retry';
 }
 
-/** The lane an entry goes in. */
-const laneOf = (entry: OutboxEntry) => entry.runId ?? '';
-
 /** Sends one computer's outbox, one connection at a time. */
 export class OutboxSender {
   private call: OutboxCall | null = null;
   private readonly inFlight = new Set<string>();
   private readonly stopped = new Set<string>();
-  /** Lanes the home did not answer, held until the retry timer fires. */
-  private readonly waiting = new Set<string>();
+  /** Lanes the home did not answer, and until when each is held, by the steady clock. */
+  private readonly waiting = new Map<string, number>();
+  /** How many times in a row each rename was not taken on this connection. */
+  private readonly renameTries = new Map<string, number>();
+  /** How many times in a row the home said each rename's answer is on its way. */
+  private readonly soonTries = new Map<string, number>();
   /** Whether a kick stopped at the cap, so a lane freeing up kicks again. */
   private capped = false;
   private retry: ReturnType<typeof setTimeout> | null = null;
+  /** When that timer fires, by the steady clock. */
+  private retryAt = 0;
 
   /**
    * Hold the outbox.
@@ -91,6 +113,8 @@ export class OutboxSender {
     if (this.retry) clearTimeout(this.retry);
     this.retry = null;
     this.waiting.clear();
+    this.renameTries.clear();
+    this.soonTries.clear();
     this.capped = false;
   }
 
@@ -124,13 +148,14 @@ export class OutboxSender {
             id: entry.id,
             error: (error as Error).name,
           });
-          this.retryLater(lane);
+          this.retryLater(entry);
           return false;
         })
         .then((next) => {
-          // The lane is free before the next entry is looked for.
+          // The lane is free before the next entry is looked for. A connection made meanwhile
+          // passed it by.
           this.inFlight.delete(lane);
-          if (next || this.capped) {
+          if (next || this.capped || this.call !== call) {
             this.capped = false;
             this.kick();
           }
@@ -160,6 +185,8 @@ export class OutboxSender {
     if (this.call !== call) return false;
     if (outcome.ok) {
       this.outbox.remove(entry.id);
+      this.renameTries.delete(entry.id);
+      this.soonTries.delete(entry.id);
       this.onAnswered(entry);
       return true;
     }
@@ -172,18 +199,18 @@ export class OutboxSender {
       return false;
     }
     if (refusal === 'unreadable') return this.unreadable(entry);
-    this.retryLater(laneOf(entry));
+    this.retryLater(entry, outcome.error.code === WIRE_REPORT_SOON);
     return false;
   }
 
-  /** The home could not read an entry: a record goes; a fact, or a mark, stops its lane. */
+  /** The home could not read an entry: a record goes; a fact, a mark or a rename stops its lane. */
   private unreadable(entry: OutboxEntry): boolean {
     logger.warn('[SessionRelay] the home could not read a report', {
       kind: entry.kind,
       id: entry.id,
       runId: entry.runId,
     });
-    if (entry.kind === 'record' && !raisesOutsideMark(entry.body)) {
+    if (entry.kind === 'record' && !raisesOutsideMark(entry.body) && !renameOf(entry.body)) {
       this.outbox.remove(entry.id);
       return true;
     }
@@ -191,15 +218,40 @@ export class OutboxSender {
     return false;
   }
 
-  /** Hold a lane, or the whole outbox, and try again after the retry delay. */
-  private retryLater(lane?: string): void {
-    if (lane !== undefined) this.waiting.add(lane);
-    if (this.retry) return;
-    this.retry = setTimeout(() => {
-      this.retry = null;
-      this.waiting.clear();
-      this.kick();
-    }, this.retryMs);
+  /** Try again after the retry delay, with an entry's lane held until its own time. */
+  private retryLater(entry?: OutboxEntry, soon = false): void {
+    const wait = entry ? this.delayOf(entry, soon) : this.retryMs;
+    if (entry) this.waiting.set(laneOf(entry), performance.now() + wait);
+    this.wakeIn(wait);
+  }
+
+  /** How long an entry waits: twice as long each time for a rename. */
+  private delayOf(entry: OutboxEntry, soon: boolean): number {
+    if (!renameOf(entry.body)) return this.retryMs;
+    const soonTries = soon ? (this.soonTries.get(entry.id) ?? 0) + 1 : 0;
+    this.soonTries.set(entry.id, soonTries);
+    if (soon && soonTries <= SOON_TRIES) return this.retryMs;
+    const tries = this.renameTries.get(entry.id) ?? 0;
+    this.renameTries.set(entry.id, tries + 1);
+    return Math.min(this.retryMs * 2 ** tries, RENAME_RETRY_MAX_MS);
+  }
+
+  /** Send again after `wait`, unless that is set to happen sooner already. */
+  private wakeIn(wait: number): void {
+    const at = performance.now() + Math.max(wait, 1);
+    if (this.retry && this.retryAt <= at) return;
+    if (this.retry) clearTimeout(this.retry);
+    this.retryAt = at;
+    this.retry = setTimeout(
+      () => {
+        this.retry = null;
+        const now = performance.now();
+        for (const [lane, until] of this.waiting) if (until <= now) this.waiting.delete(lane);
+        if (this.waiting.size > 0) this.wakeIn(Math.min(...this.waiting.values()) - now);
+        this.kick();
+      },
+      Math.max(wait, 1)
+    );
     (this.retry as { unref?: () => void }).unref?.();
   }
 }

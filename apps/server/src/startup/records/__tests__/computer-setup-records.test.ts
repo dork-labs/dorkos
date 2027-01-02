@@ -69,6 +69,7 @@ beforeEach(() => {
   recordsHome = composeRecordsHome({
     turns: { agentOf: () => AGENT, get: () => undefined },
     agents: { placementOf: async (id) => (id === AGENT ? { homePath: folder } : undefined) },
+    marks: both.heldHere,
   });
   before = spaceTurns();
   const { toolCalls, recordPackageHooks } = recordsHome.spaceTurns;

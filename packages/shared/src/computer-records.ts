@@ -63,6 +63,7 @@ import {
   PluginReloadedRecordSchema,
   RecordsLostRecordSchema,
   RunlessRefusalRecordSchema,
+  RunlessRenameRecordSchema,
 } from './computer-records/setup-lines.js';
 
 export { ComputerRecordActorSchema, type ComputerRecordActor } from './computer-records/base.js';
@@ -82,6 +83,7 @@ export {
   fullLoadDid,
   pluginReloadLine,
   recordCount,
+  renameRecord,
   SETUP_FILES_MAX,
   shownSetupFile,
   type FullLoadPart,
@@ -181,6 +183,7 @@ export const ComputerRecordSchema = z.discriminatedUnion('kind', [
   FullLoadRecordSchema,
   CodexFolderNestedRecordSchema,
   RunlessRefusalRecordSchema,
+  RunlessRenameRecordSchema,
   PluginReloadedRecordSchema,
 ]);
 

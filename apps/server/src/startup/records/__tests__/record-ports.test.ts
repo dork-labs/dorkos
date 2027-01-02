@@ -95,6 +95,7 @@ describe('the boot registers the record writers’ ports', () => {
       'audit',
       'beatNoted',
       'carryLevel',
+      'carryRename',
       'chatAgent',
       'chatFolderAgent',
       'chatKnown',

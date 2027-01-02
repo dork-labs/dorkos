@@ -83,9 +83,12 @@ import { setLaunchAuditWriter } from '../../services/session/launch/launch-audit
 import { accountLabelOf } from '../../services/session/fleet/carry-over.js';
 import { relayOwnerActor } from '../../services/core/session-relay/live-deps.js';
 import { setLiveRunRead } from '../../services/core/record-producer/record-producer.js';
+import { runtimeRegistry } from '../../services/core/runtime-registry.js';
 import { getRunRecord } from '../../services/runs/index.js';
 import { liveRunReadOf } from './live-run-read.js';
 import { wireRunlessMarks } from './runless-marks.js';
+import { nativeChats } from '../computers/renames/native-chats.js';
+import { remoteRenames } from '../computers/renames/rename-remote.js';
 import { remoteRunlessPorts } from '../computers/runless-remote.js';
 // declares the tool-call producer at boot so requireRecordSink covers it; W20 replaces this with the real install
 import '../../services/core/record-producer/tool-call-records.js';
@@ -454,6 +457,14 @@ export function wireRecordPorts(db: Db, meshCore: () => MeshCore | undefined): v
     },
     computerHeldTurn: writeComputerHeldTurn,
     ...remoteRunlessPorts(db),
+    carryRename: remoteRenames(db, {
+      storeOf,
+      native: nativeChats(() => runtimeRegistry.listRuntimes()),
+      modesOf: (type) =>
+        runtimeRegistry.has(type)
+          ? runtimeRegistry.get(type).getCapabilities().permissionModes
+          : undefined,
+    }),
     placedOn: (agentId, hostId) => computers.placementHostOf(agentId) === hostId,
     computerName: computerNameOfRef,
     chatKnown: chatRecordKnown,

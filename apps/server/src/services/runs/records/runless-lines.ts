@@ -1,14 +1,18 @@
 /**
- * A call another computer refused because of a mark, in a chat with no run it
- * knows (step W20 S4a): `mark_refused` with nothing to check it against. The
+ * What another computer reports in a chat with no run it knows (step W20 S4a).
+ *
+ * A call it refused because of a mark: `mark_refused` with nothing to check it against. The
  * computer's id for the chat is only a claim, so this home's own binding
  * decides what the row may name: the chat, and its one agent, only when the
  * chat is bound to that computer. Otherwise it is DorkOS's row, naming the
  * computer.
  *
+ * A chat's new id: the home ties it to that computer first, and only then names it in a row.
+ *
  * @module services/runs/records/runless-lines
  */
 import type { ComputerRecordOf } from '@dorkos/shared/computer-records';
+import { logger } from '../../../lib/logger.js';
 import { computerWord } from './clean.js';
 import { andMore, lineAllowed, NOTABLE_LINES_PER_HOUR } from './hourly-cap.js';
 import { portOf, type RecordPorts } from './ports.js';
@@ -77,4 +81,38 @@ export function writeRunlessRefusal(
     if (!write(more)) throw new Error('the audit row was not written');
   };
   return lineAllowed({ hostId, kind }, NOTABLE_LINES_PER_HOUR, count, moreTimes) ? write() : true;
+}
+
+/**
+ * Another computer's new id for a chat with no run: tied to that computer, and a row when an outside
+ * mark went with it. A row that could not be written is logged, and undoes nothing.
+ *
+ * @param record - The parsed record.
+ * @param ports - The registered ports.
+ * @param hostId - The computer that reported it.
+ * @returns Always `true`.
+ * @throws When the new id cannot be tied yet, so the computer sends it again.
+ */
+export function writeRunlessRename(
+  record: ComputerRecordOf<'runless_rename'>,
+  ports: RecordPorts,
+  hostId: string
+): boolean {
+  const { kind, fromChatId: from, toChatId: to, outside = false } = record;
+  const row = portOf(ports, 'computerMarkRow', kind);
+  const summary = `A chat on ${computerWord(ports, hostId)} got a new id, and its mark for outside words went with it.`;
+  if (portOf(ports, 'carryRename', kind)({ from, to, outside }, hostId) !== 'marked') return true;
+  const written = row(
+    {
+      action: 'turn.marked',
+      operation: 'modify',
+      outcome: 'ok',
+      summary,
+      target: { type: 'session', id: to },
+    },
+    hostId,
+    { sessionId: to }
+  );
+  if (!written) logger.warn('[records] a carried mark’s row could not be written', { hostId });
+  return true;
 }

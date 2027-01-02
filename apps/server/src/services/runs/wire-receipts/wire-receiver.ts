@@ -32,6 +32,8 @@
  *   one refused, too old or ahead of the home's clock still marks the chats it may be about, and is
  *   then answered as taken. A refused one's marks are written with its receipt. One too old, ahead
  *   of the clock or with an id that cannot be read has no receipt, so sent again it only marks again.
+ * - **A rename in a chat with no run** is taken only once its new id is tied to that computer
+ *   (`renames.ts`): refused, unreadable or too old, it is sent again instead.
  * - **Run facts** are the remote facts' (`remote-runs/remote-facts.ts`): each
  *   counts only for a run that boot owns.
  *
@@ -58,6 +60,7 @@ import { isOwnedBy, remoteRunOwner } from './remote-owner.js';
 import type { RunStore } from '../run-store.js';
 import { settleUnreadMark, type UnreadMarkPorts } from './unread-marks.js';
 import { countOldReports } from './old-reports.js';
+import { isRunlessRename, RenameWaitsError, unwrittenRename } from './renames.js';
 import { MarkNotKeptError } from '../turn-levels/run-marks.js';
 
 /** How long a receipt is kept: 7 days after its run settles, or after it was made. */
@@ -321,7 +324,9 @@ export function createWireReceiver(deps: WireReceiverDeps): WireReceiver {
         settleMark(report_, caller);
         return dropped(caller, op, 'an id that is not a ULID');
       }
-      if (made < now() - WIRE_RECEIPT_KEEP_MS) {
+      const rename = isRunlessRename(report_);
+      // A rename taken twice only gives its new id the same limits again, so it needs no receipt.
+      if (made < now() - WIRE_RECEIPT_KEEP_MS && !rename) {
         settleMark(report_, caller);
         noteOld(caller.hostId);
         return dropped(caller, op, 'a report older than its receipt');
@@ -354,10 +359,15 @@ export function createWireReceiver(deps: WireReceiverDeps): WireReceiver {
             })
             .onConflictDoNothing()
             .run();
-          if (inserted.changes === 0) return;
+          // A rename is taken again: part of it follows the first time's transaction, and can be lost.
+          if (inserted.changes === 0 && !rename) return;
           const applied = attempt(report_, caller);
           why = applied === true ? undefined : applied;
           written = applied === true;
+          if (why !== undefined && rename) {
+            const { record } = report_ as RecordsPutCall;
+            throw unwrittenRename(record, caller.hostId, deps.marks, why);
+          }
           if (why !== undefined) {
             settleMark(report_, caller);
             tellRefused(report_, caller, why);
@@ -375,6 +385,13 @@ export function createWireReceiver(deps: WireReceiverDeps): WireReceiver {
         });
       } catch (error) {
         if (error instanceof EarlierRunLiveError) tellWaiting(report_, caller, error.behind);
+        if (error instanceof RenameWaitsError) {
+          logger.info('[runs] a renamed chat of another computer waits', {
+            hostId: caller.hostId,
+            why: error.why,
+          });
+          error.markOld?.();
+        }
         throw error;
       }
       if (why !== undefined) dropped(caller, op, why);

@@ -51,6 +51,8 @@ export interface LiveRulesDeps {
   turns: Pick<HeldTurns, 'get' | 'all' | 'chatRanIn'>;
   /** Add marks to the rules object a run holds in a chat, if it holds one. */
   raise(sessionId: string, runId: string, raise: TurnRulesRaise): void;
+  /** A turn was built from a copy, or its copy now says more: what its chat is held to may be new. */
+  held(chat: string, outside: boolean, sessionId: string): void;
   /** Stop a run as the home's own stop does; whether that is confirmed. */
   stop(runId: string): Promise<boolean>;
 }
@@ -125,9 +127,14 @@ export class LiveRules {
    * @param copy - The copy.
    */
   built(runId: string, sessionId: string, copy: RulesCopy): void {
+    const run = this.deps.turns.get(runId);
+    const last = this.signed.get(runId);
     this.signed.delete(runId);
-    this.signed.set(runId, { copy, sessionId, run: this.deps.turns.get(runId) });
+    this.signed.set(runId, { copy, sessionId, run });
     if (this.signed.size > SIGNED_REMEMBERED) this.signed.delete(this.signed.keys().next().value!);
+    // The same rules signed again, to renew them, say nothing new.
+    if (run && !(last?.run === run && isDeepStrictEqual(last.copy.rules, copy.rules)))
+      this.deps.held(run.chat, copy.rules.marks.outsider === true, sessionId);
   }
 
   /**
