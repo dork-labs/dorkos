@@ -10,7 +10,11 @@
 import type { StartTurns } from '../../effects/start-turns.js';
 import type { TurnRun } from '../../run-store.js';
 
-/** How long a side turn waits to be sent before it is taken back. */
+/**
+ * How long a side turn waits to be sent before it is taken back.
+ *
+ * @internal Exported for testing.
+ */
 export const SENT_NOW_WAIT_MS = 60_000;
 
 /**
