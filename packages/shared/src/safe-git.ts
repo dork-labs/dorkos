@@ -51,6 +51,8 @@ import {
 
 export {
   findGitPlaces,
+  followGitPath,
+  readGitFile,
   type BrokenGitPointer,
   type FindGitPlacesOptions,
   type GitPlaces,

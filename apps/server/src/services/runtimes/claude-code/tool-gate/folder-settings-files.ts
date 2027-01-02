@@ -77,7 +77,10 @@ function isFolder(target: string): boolean {
   }
 }
 
-/** The checkout owning the shared git folder a `.git` file leads to, if any. */
+/**
+ * The checkout owning the shared git folder a `.git` file leads to, if any. Paths are joined as text
+ * on purpose, a `..` taken before any link: Claude Code finds the settings it loads that way.
+ */
 function mainCheckout(top: string, dotGit: string): string | undefined {
   try {
     const pointer = /^gitdir:\s*(.+?)\s*$/m.exec(fs.readFileSync(dotGit, 'utf8'))?.[1];
