@@ -46,7 +46,7 @@ export async function runPersonModeUpdate(
 }
 
 /** A limit move owns a fresh UUID, but points the source at it only after launch. */
-export interface LimitMoveBirth {
+interface LimitMoveBirth {
   kind: 'limit-move-birth';
   sessionId: string;
   source: Pick<SessionLimitRow, 'sessionId' | 'since' | 'accountId' | 'plan' | 'claimedBy'>;
@@ -72,7 +72,7 @@ export interface ContinuedChat {
 }
 
 /** A room seat's fresh chat starts with the settings of the chat it replaces. */
-export interface MovedSeatSettings {
+interface MovedSeatSettings {
   kind: 'moved-seat';
   /** The chat the seat held. */
   fromSessionId: string;
