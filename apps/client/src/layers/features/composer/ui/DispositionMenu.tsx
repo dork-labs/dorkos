@@ -4,7 +4,9 @@ import {
   ResponsiveDropdownMenuTrigger,
   ResponsiveDropdownMenuContent,
   ResponsiveDropdownMenuItem,
+  TOUCH_HIT_AREA,
 } from '@/layers/shared/ui';
+import { cn } from '@/layers/shared/lib';
 
 interface DispositionMenuProps {
   /**
@@ -51,7 +53,10 @@ export function DispositionMenu({ onSteer, onStage }: DispositionMenuProps) {
       <ResponsiveDropdownMenuTrigger asChild>
         <button
           type="button"
-          className="focus-ring bg-muted text-muted-foreground hover:bg-muted/80 shrink-0 rounded-lg p-1.5 transition-colors max-md:p-2"
+          className={cn(
+            TOUCH_HIT_AREA,
+            'focus-ring bg-muted text-muted-foreground hover:bg-muted/80 shrink-0 rounded-lg p-1.5 transition-colors max-md:p-2'
+          )}
           aria-label="More ways to send"
         >
           <ChevronDown className="size-(--size-icon-sm)" />
