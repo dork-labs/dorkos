@@ -1,4 +1,4 @@
-/* global require, process, performance, console, __filename */
+/* global require, process, performance, console, Buffer, __filename */
 // Temporary Windows probe for DOR-5802. Never merged.
 // Same file calls as writeFileAtomic and its AP-10 reader, at full speed, many
 // pairs at once. Extra looks at the disk happen only once a gap is suspected.
@@ -35,7 +35,45 @@ function reader(target, stop, out) {
   fs.writeFileSync(out, JSON.stringify({ samples, codes, gaps }));
 }
 
-function writer(seconds) {
+// How the temp file goes over the target. 'node' is what ships today.
+function renamer(how) {
+  if (how === 'node') return (a, b) => fs.renameSync(a, b);
+  const koffi = require('koffi');
+  const k = koffi.load('kernel32.dll');
+  const GetLastError = k.func('uint32 __stdcall GetLastError()');
+  const fail = (w) => {
+    const n = GetLastError();
+    throw Object.assign(new Error(`${w} ${n}`), { code: n === 5 ? 'EPERM' : `WIN${n}` });
+  };
+  if (how === 'replacefile') {
+    const ReplaceFileW = k.func(
+      'int __stdcall ReplaceFileW(str16, str16, str16, uint32, void*, void*)'
+    );
+    return (a, b) => ReplaceFileW(b, a, null, 0, null, null) || fail('ReplaceFileW');
+  }
+  const CreateFileW = k.func(
+    'intptr __stdcall CreateFileW(str16, uint32, uint32, void*, uint32, uint32, void*)'
+  );
+  const CloseHandle = k.func('int __stdcall CloseHandle(intptr)');
+  const SetInfo = k.func('int __stdcall SetFileInformationByHandle(intptr, int, void*, uint32)');
+  return (a, b) => {
+    const h = CreateFileW(a, 0x110000, 7, null, 3, 0x02200000, null);
+    if (Number(h) === -1) fail('CreateFileW');
+    const name = Buffer.from(b, 'utf16le');
+    const info = Buffer.alloc(20 + name.length + 4);
+    info.writeUInt32LE(how === 'posix' ? 3 : 1, 0); // REPLACE_IF_EXISTS | POSIX_SEMANTICS
+    info.writeUInt32LE(name.length, 16);
+    name.copy(info, 20);
+    try {
+      if (!SetInfo(h, 22, info, info.length)) fail('SetFileInformationByHandle');
+    } finally {
+      CloseHandle(h);
+    }
+  };
+}
+
+function writer(seconds, how) {
+  const rename = renamer(how);
   const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'hunt-')));
   const target = path.join(dir, 'hooks.json');
   const stop = path.join(dir, 'stop');
@@ -55,6 +93,7 @@ function writer(seconds) {
       return e.code;
     }
   };
+  os.setPriority(0, os.constants.priority.PRIORITY_LOW); // get paused mid-call, on purpose
   const episodes = [];
   let writes = 0;
   let retries = 0;
@@ -70,7 +109,8 @@ function writer(seconds) {
     for (let attempt = 0; ; attempt++) {
       const t0 = now();
       try {
-        fs.renameSync(tmp, target);
+        rename(tmp, target);
+        ep.took = +(now() - t0).toFixed(2);
         ep.landed = now();
         break;
       } catch (e) {
@@ -113,6 +153,12 @@ function writer(seconds) {
         samples: r.samples,
         codes: r.codes,
         gaps: gaps.length,
+        missingGaps: gaps.filter((g) => g.codes.ENOENT).length,
+        missingMs: gaps
+          .filter((g) => g.codes.ENOENT)
+          .map((g) => g.ms)
+          .sort((a, b) => b - a)
+          .slice(0, 8),
         gaveUp: episodes.filter((e) => e.gaveUp).length,
         lostForGood: episodes.filter((e) => e.gaveUp && e.targetAfterCleanup !== 'ok').length,
         writerSawMissing: sawMissing.length,
@@ -125,10 +171,13 @@ function writer(seconds) {
           ? [...e.attempts.slice(0, 4), `... ${e.attempts.length} in all`, ...e.attempts.slice(-3)]
           : e.attempts,
     });
-    for (const g of gaps.sort((a, b) => b.ms - a.ms).slice(0, 3)) {
+    for (const g of gaps
+      .filter((g) => g.codes.ENOENT)
+      .sort((a, b) => b.ms - a.ms)
+      .slice(0, 3)) {
       console.log('GAP ' + JSON.stringify(g));
       for (const e of episodes
-        .filter((e) => (e.landed || e.gaveUp) > g.start - 15 && e.start < g.end + 15)
+        .filter((e) => (e.landed || e.gaveUp) > g.start && e.start < g.end)
         .slice(0, 4))
         console.log('  WRITE ' + JSON.stringify(trim(e)));
     }
@@ -137,17 +186,22 @@ function writer(seconds) {
 }
 
 if (role === 'reader') reader(...process.argv.slice(3));
-else if (role === 'writer') writer(Number(process.argv[3]));
+else if (role === 'writer') writer(Number(process.argv[3]), process.argv[4]);
 else if (role === 'burn') {
   const until = Date.now() + Number(process.argv[3]) * 1000;
-  while (Date.now() < until);
+  while (Date.now() < until) {
+    const spin = now() + 8;
+    while (now() < spin);
+    sleep(1 + Math.random() * 4);
+  }
 } else {
-  const [pairs, burners, seconds] = process.argv.slice(2).map(Number);
+  const [pairs, burners, seconds] = process.argv.slice(2, 5).map(Number);
+  const how = process.argv[5];
   console.log(
     `== pairs ${pairs} burners ${burners} ${seconds}s node ${process.version} ${os.release()} cpus ${os.cpus().length}`
   );
   for (let i = 0; i < pairs; i++)
-    spawn(process.execPath, [__filename, 'writer', String(seconds)], { stdio: 'inherit' });
+    spawn(process.execPath, [__filename, 'writer', String(seconds), how], { stdio: 'inherit' });
   for (let i = 0; i < burners; i++)
     spawn(process.execPath, [__filename, 'burn', String(seconds)], { stdio: 'inherit' });
 }

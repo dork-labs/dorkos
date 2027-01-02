@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        load: ['1 0', '2 2', '4 0', '6 4']
+        how: [node, nonposix, posix, replacefile]
     runs-on: windows-latest
     timeout-minutes: 10
     defaults:
@@ -24,6 +24,6 @@ jobs:
       - uses: actions/setup-node@v7.2.0
         with:
           node-version: 24
-      - name: What is watching this disk
-        run: powershell -NoProfile -Command "Get-MpComputerStatus | Select-Object RealTimeProtectionEnabled,AntivirusEnabled | Format-List; fltmc; Get-Service WSearch -ErrorAction SilentlyContinue | Format-List Status"
-      - run: node .probe/hunt.cjs ${{ matrix.load }} 180
+      - run: npm install --prefix .probe --no-save --no-package-lock koffi@2
+      - run: node .probe/hunt.cjs 1 6 60 ${{ matrix.how }}
+      - run: node .probe/hunt.cjs 3 6 60 ${{ matrix.how }}
