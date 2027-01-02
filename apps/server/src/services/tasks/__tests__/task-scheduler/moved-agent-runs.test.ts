@@ -16,6 +16,7 @@ import { firstStarts } from '../../../../startup/computers/moved-chats/first-sta
 import { runChatsElsewhere } from '../../../../startup/computers/moved-chats/run-chats-elsewhere.js';
 import { useRealComputerReads } from '../../../runs/__tests__/computer-reads.fixture.js';
 import { createRunRecord } from '../../../runs/index.js';
+import { ChatComputerBindings } from '../../../runs/remote-runs/chat-bindings.js';
 import { RemoteChatQueue } from '../../../runs/remote-runs/remote-chat-queue.js';
 import { CLAUDE_CODE_CAPABILITIES } from '../../../runtimes/claude-code/runtime-constants.js';
 import { portTaskTurns } from '../../execution/task-turns.js';
@@ -68,14 +69,31 @@ const freshElsewhere = () => ({
   hasStarted: false,
   elsewhere: true as const,
 });
-/** The chat's first turn started on a computer, as the hand-over records it. */
-const startedOn = (sessionId: string | null, type: string) =>
-  firstStarts(db, { agents: () => undefined, taskRunOf: () => undefined }).saveFirstStart({
-    sessionId: sessionId!,
-    runtime: type,
-    origin: { kind: 'schedule' },
-    agent: { agentId: AGENT, path: home, onChat: true },
+/** As in the hand-over, a later run uses the binding and skips the first write. */
+function startedOn(sessionId: string | null, host: string) {
+  if (!sessionId) throw new Error('Expected a remote chat');
+  const bindings = new ChatComputerBindings(db);
+  const runtime = `remote:${host}:claude-code`;
+  const target = { hostId: `dork:host:${host}`, agentId: AGENT, runtimeType: 'claude-code' };
+  const bound = bindings.get(sessionId);
+  if (bound) {
+    expect(bound).toMatchObject(target);
+    expect(rowOf(sessionId)?.runtime).toBe(runtime);
+    return;
+  }
+  db.transaction(() => {
+    const starts = firstStarts(db, { agents: () => undefined, taskRunOf: () => undefined });
+    expect(
+      starts.saveFirstStart({
+        sessionId,
+        runtime,
+        origin: { kind: 'schedule' },
+        agent: { agentId: AGENT, path: home, onChat: true },
+      })
+    ).toBe(true);
+    bindings.bind({ sessionId, ...target, boundAt: new Date().toISOString() });
   });
+}
 const makeTask = (over: Partial<Parameters<typeof taskInput>[0]> = {}) =>
   store.createTask(
     taskInput({
@@ -121,7 +139,7 @@ describe('the chat of a run whose agent runs on another computer', () => {
     });
     expect(db.select().from(sessionBirthAllocations).all()).toEqual([]);
 
-    startedOn(run.sessionId, `remote:${GARAGE}:claude-code`);
+    startedOn(run.sessionId, GARAGE);
     expect(rowOf(run.sessionId)).toMatchObject({
       runtime: `remote:${GARAGE}:claude-code`,
       launchOrigin: 'schedule',
@@ -139,7 +157,7 @@ describe('the chat of a run whose agent runs on another computer', () => {
     });
     const turn = { runtime: 'claude-code', canonicalSessionId: run.sessionId!, agentPath: home };
     await expect(resolver.authorizeTurn(turn as never)).rejects.toThrow();
-    startedOn(run.sessionId, `remote:${GARAGE}:claude-code`);
+    startedOn(run.sessionId, GARAGE);
     await expect(resolver.authorizeTurn(turn as never)).rejects.toThrow();
   });
 
@@ -154,7 +172,7 @@ describe('the chat of a run whose agent runs on another computer', () => {
     });
     const birth = store.runSessions.reserveFreshSession(run.id, task.id, 'claude-code', sessionId);
     store.runSessions.recordElsewhere(sessionId, undefined, birth);
-    startedOn(sessionId, `remote:${GARAGE}:claude-code`);
+    startedOn(sessionId, GARAGE);
     expect(rowOf(sessionId)).toMatchObject({ agentPath: null, launchOrigin: 'schedule' });
     expect(resolveRunSession(store, task, { runtimeType: 'claude-code', agentPath: home })).toEqual(
       expect.objectContaining({ hasStarted: false })
@@ -189,7 +207,7 @@ describe('a schedule that remembers its last run', () => {
   /** One run, started where the agent is now. */
   async function runs(taskId: string) {
     const run = await runtimes.runToCompletion(service, taskId);
-    if (computer) startedOn(run.sessionId, `remote:${computer}:claude-code`);
+    if (computer) startedOn(run.sessionId, computer);
     return run;
   }
 
@@ -288,7 +306,7 @@ describe('the mode a person set on the chat of a schedule that remembers', () =>
     for (const place of [GARAGE, GARAGE, RENTED, null, null]) {
       computer = place;
       const { sessionId } = await runtimes.runToCompletion(service, task.id);
-      if (computer) startedOn(sessionId, `remote:${computer}:claude-code`);
+      if (computer) startedOn(sessionId, computer);
       chats.add(sessionId);
       expect(rowOf(sessionId)).toMatchObject({
         permissionMode: 'plan',
@@ -319,7 +337,7 @@ describe('the mode a person set on the chat of a schedule that remembers', () =>
       store.recordRunExecution(run.id, { runtime: 'claude-code' });
       const session = resolveRunSession(store, task, CLAUDE_AT_HOME());
       await bindRunSession(store, run, EXECUTION, session, home);
-      if (computer) startedOn(session.sessionId, `remote:${computer}:claude-code`);
+      if (computer) startedOn(session.sessionId, computer);
       expect(store.getRun(run.id)).toMatchObject({
         sessionId: session.sessionId,
         startedOver: true,
