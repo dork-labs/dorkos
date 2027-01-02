@@ -101,6 +101,8 @@ An explicit Windows-only fixture selection uses the reviewed native metadata inb
 
 For hosted evidence, apply `run:windows-vitest-custody` to a reviewed same-repository draft. The Windows custody workflow checks out that exact head and builds and verifies a fresh inbox addon in each Windows Node row before calling the same driver. It retains a separate architecture artifact with the inbox build and receipt, the fixture worker observer build digests, the stock JSON lines, and bounded logs. A partial run retains its evidence and fails the optional job. The label uses the existing workflow path filter, so a proof PR must touch one of those paths.
 
+The separate Windows Job check below uses the prepared guardian in place of the disposable observer.
+
 Run the driver from a clean Windows checkout with installed workspace dependencies and that Node architecture's source-built inbox artifact. The driver takes the prepared addon and the fixture-only worker observer, with absolute paths and their independently captured digests.
 
 ```text
@@ -114,6 +116,24 @@ The first hosted run at `de45fa4af9cb1bbbc316cc258d24861aeee3f2c7` reached main 
 The next hosted run confirmed all ten eligible gate-declined and scope cases plus the ia32 root compatibility result. In all five forced-main cases, the scope connection closed within 2 ms of the main connection and neither worker resumption nor a JavaScript exit receipt arrived. The retained native observer adds the separate process terminal fact to that stock evidence. The hosted run with that observer is still due.
 
 A separate watch proof can reuse the macOS method above in a disposable Windows checkout. Trigger a watched fixture change under the stock config, record the same run ID with a new generation, verify the old inbox is retired, confirm a request made for the old generation gets no reply, and confirm an admitted request on the new generation. The portable generation tests already exercise rotation, and the hosted watch receipt is still due. The original Windows helper label still runs its separate process and inbox witness. The stock driver receipts are still due for x64, ARM64 and eligible ia32. Native target cleanup remains in tasks 3.1 and 4.1.
+
+### Windows Job check with separate Vitest owners
+
+Use a fresh PowerShell session in a reviewed Windows checkout. Prepare the guardian as described in [paid paths](../../contributing/paid-paths.md) and build the inbox with `pnpm heavy pnpm --filter @dorkos/test-utils build:run-custody:windows:inbox <local-node-development-directory>`. Use the same Node version and architecture for the inbox and tests. Select the matching guardian manifest from the build output. Close the shell after both runs.
+
+```powershell
+$env:DORKOS_TEST_WINDOWS_GUARDIAN_PROOF = Read-Host 'Absolute directory of the prepared inbox'
+$env:DORKOS_TEST_WINDOWS_PROOF_INBOX_SHA256 = Read-Host 'Inbox manifest SHA-256'
+$env:DORKOS_TEST_CUSTODY_WINDOWS_MANIFEST_SHA256 = Read-Host 'Guardian manifest SHA-256'
+$case = 'src/services/runtimes/opencode/__tests__/custody/windows-guardian.test.ts'
+pnpm heavy pnpm vitest run --project server "apps/server/$case" --maxWorkers=1 --retry=0 --reporter=verbose
+$rootExit = $LASTEXITCODE
+pnpm heavy pnpm --filter @dorkos/server exec vitest run $case --maxWorkers=1 --retry=0 --reporter=verbose
+$serverExit = $LASTEXITCODE
+if ($rootExit -ne 0 -or $serverExit -ne 0) { throw "Root exit $rootExit, server exit $serverExit" }
+```
+
+Record the commit, Node version, architecture, both manifest digests and both reports. Require two passes per entry point. A skip leaves that row open. The worker starts an inert Node child and checks its reported PID. Each case closes one connection, checks which owner the guardian lost and requires Job cleanup and both output streams to finish. Abrupt process death, native OpenCode and live turns still need separate evidence.
 
 ## Task 3.1 — Credits fixture uses authenticated custody
 
