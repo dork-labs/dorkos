@@ -1,0 +1,23 @@
+{
+  "runtime": "codex",
+  "runtimeVersion": "0.180.0",
+  "revision": "c6301c7c149cfd177ab05cdd079b9d841d2262eb",
+  "source": "harness-smoke",
+  "mode": "live",
+  "binary": {
+    "platform": "darwin-arm64",
+    "digest": "sha256:80203a1d83c9e8ec14ae4089f33adc3cd0d9df1007498cb129f14b2fe811316c"
+  },
+  "cases": [
+    {
+      "id": "RT-EXT-01",
+      "status": "passed",
+      "scope": "Each fresh app-server process loaded a thread against the fixture listener. The dorkos tool list came from the native thread's MCP status before turn start. The listener recorded tool discovery on each thread. No model requests or extension invocations.",
+      "baselineCount": 55,
+      "registeredCount": 56,
+      "removedCount": 55,
+      "added": ["ext_agent_tools_ext__echo"],
+      "restoredExactBaseline": true
+    }
+  ]
+}

@@ -252,38 +252,38 @@ An `L` reference names a passing case in a JSON receipt under `contributing/capa
 
 | ID | Capability | claude-code | codex | opencode | doe | test-mode |
 | --- | --- | --- | --- | --- | --- | --- |
-| RT-TASK-01 | Run a task on its chosen runtime | yes (U) | yes (U) | yes (U) | yes (U) | yes (U) |
+| RT-TASK-01 | Run a task on its chosen runtime | yes (U) | yes (U) | yes (U) | yes (U, L) | yes (U) |
 
 - **RT-TASK-01** A scheduled run uses its named runtime and records a failure without starting a turn elsewhere when that runtime is disabled.
   - claude-code. U [runs only on Claude Code or records its absence](../../apps/server/src/services/tasks/__tests__/task-scheduler/task-scheduler.relay.test.ts)
   - codex. U [runs on the runtime the task names, and stamps the resolved runtime and model](../../apps/server/src/services/tasks/__tests__/task-scheduler/task-scheduler.runtimes.test.ts), U [fails the run loudly when the named runtime is not turned on, and starts no turn](../../apps/server/src/services/tasks/__tests__/task-scheduler/task-scheduler.runtimes.test.ts)
   - opencode. U [runs a scheduled task only on OpenCode or records its absence](../../apps/server/src/services/tasks/__tests__/task-scheduler/task-scheduler.relay.test.ts)
-  - doe. U [runs a scheduled task only on Doe or records its absence](../../apps/server/src/services/tasks/__tests__/task-scheduler/task-scheduler.relay.test.ts)
+  - doe. U [runs a scheduled task only on Doe or records its absence](../../apps/server/src/services/tasks/__tests__/task-scheduler/task-scheduler.relay.test.ts), L [RT-TASK-01 on 0.169.2](../../contributing/capabilities/runtime-evidence/doe-0.169.2-ollama.json)
   - test-mode. U [runs a scheduled task only on Test Mode or records its absence](../../apps/server/src/services/tasks/__tests__/task-scheduler/task-scheduler.relay.test.ts)
 
 ## Relay
 
 | ID | Capability | claude-code | codex | opencode | doe | test-mode |
 | --- | --- | --- | --- | --- | --- | --- |
-| RT-RELAY-01 | Deliver to the target agent’s runtime | yes (U) | yes (U) | yes (U) | yes (U) | n/a |
+| RT-RELAY-01 | Deliver to the target agent’s runtime | yes (U) | yes (U) | yes (U) | yes (U, L) | n/a |
 
 - **RT-RELAY-01** An agent message reaches the registered runtime named by the target’s manifest and starts one turn there.
   - claude-code. U [answers a claude-code agent on claude-code](../../apps/server/src/services/relay/__tests__/agent-subject-target-runtime.integration.test.ts)
   - codex. U [answers a codex agent on codex, not on the default runtime](../../apps/server/src/services/relay/__tests__/agent-subject-target-runtime.integration.test.ts)
   - opencode. U [answers an opencode agent on opencode despite the Claude Code default](../../apps/server/src/services/relay/__tests__/agent-subject-target-runtime.integration.test.ts)
-  - doe. U [answers a doe agent on doe despite the Claude Code default](../../apps/server/src/services/relay/__tests__/agent-subject-target-runtime.integration.test.ts)
+  - doe. U [answers a doe agent on doe despite the Claude Code default](../../apps/server/src/services/relay/__tests__/agent-subject-target-runtime.integration.test.ts), L [RT-RELAY-01 on 0.169.2](../../contributing/capabilities/runtime-evidence/doe-0.169.2-ollama.json)
 
 ## Extension tools
 
 | ID | Capability | claude-code | codex | opencode | doe | test-mode |
 | --- | --- | --- | --- | --- | --- | --- |
-| RT-EXT-01 | List accepted extension tools | yes (U) | yes (U) | yes (U) | yes (U) | n/a |
+| RT-EXT-01 | List accepted extension tools | yes (U, L) | yes (U, L) | yes (U, L) | yes (U, L) | n/a |
 
 - **RT-EXT-01** The session tool list includes accepted extension tools alongside built-in tools and drops extension tools when unregistered.
-  - claude-code. U [lists every core tool and the accepted extension tools, and never the refused one](../../apps/server/src/services/runtimes/claude-code/mcp-tools/__tests__/extension-tool-listing.test.ts)
-  - codex. U [keeps Codex built-in tools and lists an accepted extension until unregistration](../../apps/server/src/services/runtimes/codex/__tests__/tool-turn/extension-tool-listing.test.ts)
-  - opencode. U [keeps OpenCode built-in tools and lists an accepted extension until unregistration](../../apps/server/src/services/runtimes/opencode/__tests__/tool-turn/extension-tool-listing.test.ts)
-  - doe. U [keeps Doe built-ins and discovers only accepted extension tools until unregistration](../../apps/server/src/services/runtimes/doe/__tests__/extension-tool-listing.test.ts)
+  - claude-code. U [lists every core tool and the accepted extension tools, and never the refused one](../../apps/server/src/services/runtimes/claude-code/mcp-tools/__tests__/extension-tool-listing.test.ts), L [RT-EXT-01 on 2.1.357](../../contributing/capabilities/runtime-evidence/claude-code-2.1.357-extension.json)
+  - codex. U [keeps Codex built-in tools and lists an accepted extension until unregistration](../../apps/server/src/services/runtimes/codex/__tests__/tool-turn/extension-tool-listing.test.ts), L [RT-EXT-01 on 0.180.0](../../contributing/capabilities/runtime-evidence/codex-0.180.0-extension.json)
+  - opencode. U [keeps OpenCode built-in tools and lists an accepted extension until unregistration](../../apps/server/src/services/runtimes/opencode/__tests__/tool-turn/extension-tool-listing.test.ts), L [RT-EXT-01 on 1.19.6](../../contributing/capabilities/runtime-evidence/opencode-1.19.6-extension.json)
+  - doe. U [keeps Doe built-ins and discovers only accepted extension tools until unregistration](../../apps/server/src/services/runtimes/doe/__tests__/extension-tool-listing.test.ts), L [RT-EXT-01 on 0.169.2](../../contributing/capabilities/runtime-evidence/doe-0.169.2-extension.json)
 
 ## Sleep and keep-awake
 
