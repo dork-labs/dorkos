@@ -1,4 +1,4 @@
-/* global require, process, performance, console, Buffer, __filename */
+/* global require, process, performance, console, Buffer, setTimeout, __filename */
 // Temporary Windows probe for DOR-5802. Never merged.
 // Same file calls as writeFileAtomic and its AP-10 reader, at full speed, many
 // pairs at once. Extra looks at the disk happen only once a gap is suspected.
@@ -28,6 +28,21 @@ function reader(target, stop, out) {
       const c = e.code || String(e);
       codes[c] = (codes[c] || 0) + 1;
       if (!gap) gaps.push((gap = { start: now(), end: 0, codes: {}, syscall: e.syscall }));
+      if (gap.looks === undefined) gap.looks = [];
+      if (c === 'ENOENT' && gap.looks.length < 3) {
+        // While the target is missing: is the writer's temp file still listed?
+        const names = fs.readdirSync(path.dirname(target));
+        let still = 'ENOENT';
+        try {
+          fs.statSync(target);
+          still = 'back';
+        } catch {
+          // still missing
+        }
+        gap.looks.push(
+          `target=${names.includes('hooks.json')} temp=${names.some((n) => n.endsWith('.dorkos-tmp'))} then=${still}`
+        );
+      }
       gap.end = now();
       gap.codes[c] = (gap.codes[c] || 0) + 1;
     }
@@ -39,6 +54,17 @@ function reader(target, stop, out) {
 // How the temp file goes over the target. 'node' is what ships today.
 function renamer(how) {
   if (how === 'node') return (a, b) => fs.renameSync(a, b);
+  if (how === 'high') {
+    const P = os.constants.priority;
+    return (a, b) => {
+      os.setPriority(0, P.PRIORITY_HIGH);
+      try {
+        fs.renameSync(a, b);
+      } finally {
+        os.setPriority(0, P.PRIORITY_NORMAL);
+      }
+    };
+  }
   const koffi = require('koffi');
   const k = koffi.load('kernel32.dll');
   const GetLastError = k.func('uint32 __stdcall GetLastError()');
@@ -187,7 +213,34 @@ function writer(seconds, how) {
 
 if (role === 'reader') reader(...process.argv.slice(3));
 else if (role === 'writer') writer(Number(process.argv[3]), process.argv[4]);
-else if (role === 'burn') {
+else if (role === 'kill') {
+  // Kill a writer at a random moment, over and over: is the target ever gone afterwards?
+  (async () => {
+    const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'kill-')));
+    const target = path.join(dir, 'hooks.json');
+    fs.writeFileSync(target, 'A');
+    const src = `const fs=require('fs');for(let i=0;;i++){const t=process.argv[1]+'.'+process.pid+'.'+i+'.dorkos-tmp';fs.writeFileSync(t,'B');try{fs.renameSync(t,process.argv[1])}catch{}}`;
+    const end = Date.now() + Number(process.argv[3]) * 1000;
+    let kills = 0;
+    let gone = 0;
+    while (Date.now() < end) {
+      await Promise.all(
+        [0, 1, 2, 3].map(async (n) => {
+          const t = `${target}${n}`;
+          fs.writeFileSync(t, 'A');
+          const c = spawn(process.execPath, ['-e', src, t]);
+          await new Promise((ok) => setTimeout(ok, 150 + Math.random() * 100));
+          const exited = new Promise((ok) => c.on('close', ok));
+          c.kill('SIGKILL');
+          await exited;
+          kills++;
+          if (!fs.existsSync(t)) gone++;
+        })
+      );
+    }
+    console.log('KILLS ' + JSON.stringify({ kills, targetGoneAfterKill: gone }));
+  })();
+} else if (role === 'burn') {
   const until = Date.now() + Number(process.argv[3]) * 1000;
   while (Date.now() < until) {
     const spin = now() + 8;
