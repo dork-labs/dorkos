@@ -6,26 +6,48 @@ permissions:
   contents: read
 env:
   DO_NOT_TRACK: '1'
-  FAST: '1'
 jobs:
-  probe:
-    strategy:
-      fail-fast: false
-      matrix:
-        how: [node, high]
+  tests:
     runs-on: windows-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     defaults:
       run:
         shell: bash
     steps:
       - uses: actions/checkout@v7
-        with:
-          sparse-checkout: .probe
+      - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7.2.0
         with:
           node-version: 24
-      - run: node .probe/hunt.cjs 2 4 60 ${{ matrix.how }}
-      - run: node .probe/hunt.cjs 4 4 60 ${{ matrix.how }}
-      - run: node .probe/hunt.cjs 6 8 60 ${{ matrix.how }}
-      - run: node .probe/hunt.cjs kill 45
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec turbo build --filter=@dorkos/harness...
+      - name: The new tests and both race suites pass
+        run: pnpm vitest run packages/shared/src/__tests__/file-swap.test.ts packages/shared/src/__tests__/atomic-write.test.ts packages/shared/src/__tests__/manifest.test.ts packages/harness/src/apply packages/harness/src/__tests__/journeys/j12-two-writers.test.ts
+      - name: The forced cases fail when the reader is a plain read
+        run: |
+          sed -i "s/process.platform === 'win32' \&\&/false \&\&/" packages/shared/src/file-swap.ts packages/shared/dist/file-swap.js
+          grep -n 'false &&' packages/shared/src/file-swap.ts packages/shared/dist/file-swap.js
+          if pnpm vitest run packages/shared/src/__tests__/file-swap.test.ts packages/harness/src/apply/__tests__/atomic-write.test.ts; then echo 'BROKEN READER PASSED'; exit 1; fi
+          echo 'broken reader failed, as it must'
+  soak:
+    strategy:
+      fail-fast: false
+      matrix:
+        kind: [sync, async]
+        copy: [1, 2]
+    runs-on: windows-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: 24
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec turbo build --filter=@dorkos/harness...
+      - run: node .probe/soak.mjs ${{ matrix.kind }} 2 4 60
+      - run: node .probe/soak.mjs ${{ matrix.kind }} 4 4 60
+      - run: node .probe/soak.mjs ${{ matrix.kind }} 6 8 60
