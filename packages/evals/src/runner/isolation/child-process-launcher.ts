@@ -254,12 +254,24 @@ export function darwinObserverSelection() {
   return { directory, manifestSha256 };
 }
 
-/** OpenCode evals on Linux and macOS always need a process owner. */
+const WINDOWS_MANIFEST = 'DORKOS_TEST_CUSTODY_WINDOWS_MANIFEST_SHA256';
+
+/** OpenCode child-process evals require a process owner on Windows, Linux and macOS. */
 export function defaultChildLauncher(
   openCode: boolean,
   signal?: AbortSignal,
   opts: ChildProcessLauncherOptions = {}
 ): IsolationLauncher {
+  if (openCode && process.platform === 'win32') {
+    // eslint-disable-next-line no-restricted-syntax -- only the runner can pin the prepared guardian.
+    const manifestSha256 = process.env[WINDOWS_MANIFEST];
+    if (!manifestSha256 || !/^[0-9a-f]{64}$/.test(manifestSha256)) {
+      throw new Error(
+        `Run pnpm --filter @dorkos/test-utils build:run-custody:windows and set ${WINDOWS_MANIFEST} for this Node architecture. See contributing/paid-paths.md.`
+      );
+    }
+    return windowsLauncher({ kind: 'prepared', manifestSha256 }, signal, opts);
+  }
   const selection = openCode ? darwinObserverSelection() : undefined;
   if (openCode && process.platform === 'darwin' && !selection)
     throw new Error(
@@ -310,6 +322,14 @@ export function windowsOwnedChildLauncher(
   signal?: AbortSignal,
   opts: ChildProcessLauncherOptions = {}
 ): IsolationLauncher {
+  return windowsLauncher({ kind: 'checkout' }, signal, opts);
+}
+
+function windowsLauncher(
+  owner: { kind: 'prepared'; manifestSha256: string } | { kind: 'checkout' },
+  signal: AbortSignal | undefined,
+  opts: ChildProcessLauncherOptions
+): IsolationLauncher {
   const command = serverCommand(opts);
   const managedShutdown = opts.managedShutdown ?? opts.serverEntry === undefined;
   if (managedShutdown) command.argv.push(EVAL_SHUTDOWN_ARGUMENT);
@@ -317,24 +337,47 @@ export function windowsOwnedChildLauncher(
     id: 'child-process',
     async launch(spec) {
       signal?.throwIfAborted();
-      const [{ withWindowsEvalArtifactHome }, { launchVerifiedWindowsEvalServer }] =
-        await Promise.all([
-          import('./windows-eval-artifact-home.js'),
-          import('./owned-server-windows.js'),
-        ]);
+      const { launchOwnedWindowsServer, launchVerifiedWindowsEvalServer } =
+        await import('./owned-server-windows.js');
+      signal?.throwIfAborted();
+      const env = buildEnv(spec);
+      // The guardian skips undefined entries before folding case. Remove aliases
+      // of unset keys too, or they can undo the runner's sandbox choices.
+      for (const key of Object.keys(env)) {
+        const upper = key.toUpperCase();
+        if (
+          upper === WINDOWS_MANIFEST ||
+          upper === 'DORKOS_TEST_RUNTIME' ||
+          upper === 'DORKOS_TEST_RUNTIME_SECONDARY' ||
+          (upper === 'OPENCODE_DB' && spec.claudeConfigDir !== undefined)
+        )
+          delete env[key];
+      }
+      const request = {
+        ...command,
+        env,
+        stdio: {
+          stdin: managedShutdown ? 'pipe' : 'ignore',
+          stdout: 'pipe',
+          stderr: 'pipe',
+        } as const,
+      };
+      const baseUrl = `http://${spec.host}:${spec.port}`;
+      if (owner.kind === 'prepared') {
+        const { resolvePreparedWindowsGuardian } =
+          await import('@dorkos/test-utils/run-custody/windows-guardian');
+        return launchOwnedWindowsServer(
+          request,
+          baseUrl,
+          () => resolvePreparedWindowsGuardian(owner.manifestSha256),
+          signal
+        );
+      }
+      const { withWindowsEvalArtifactHome } = await import('./windows-eval-artifact-home.js');
       signal?.throwIfAborted();
       return withWindowsEvalArtifactHome(spec.dorkHome, async (artifactHome) => {
         signal?.throwIfAborted();
-        return launchVerifiedWindowsEvalServer(
-          {
-            ...command,
-            env: buildEnv(spec),
-            stdio: { stdin: managedShutdown ? 'pipe' : 'ignore', stdout: 'pipe', stderr: 'pipe' },
-          },
-          `http://${spec.host}:${spec.port}`,
-          artifactHome,
-          signal
-        );
+        return launchVerifiedWindowsEvalServer(request, baseUrl, artifactHome, signal);
       });
     },
   };
