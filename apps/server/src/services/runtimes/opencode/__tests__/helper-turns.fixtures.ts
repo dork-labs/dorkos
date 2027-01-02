@@ -15,6 +15,7 @@ import { initAuth } from '../../../core/auth/index.js';
 import { initConfigManager } from '../../../core/config-manager.js';
 import { runtimeRegistry } from '../../../core/runtime-registry.js';
 import { onDispatchLifecycle } from '../../../session/message-dispatcher.js';
+import type { OpenCodeRuntime as PinnedRuntime } from '../opencode-runtime.js';
 import type { OpenCodeServerManager } from '../server-manager.js';
 import { createPinnedManagerCustody } from './pinned-manager-custody.js';
 import { OFFLINE_PROXY_ENV, pinnedOpenCode } from './pinned-opencode.js';
@@ -100,7 +101,12 @@ export async function startPinnedOpenCode(opts: {
   db: (root: string) => Db | Promise<Db>;
   agent?: object;
   runtimes?: object;
-}) {
+}): Promise<{
+  runtime: PinnedRuntime;
+  db: Db;
+  workspace: string;
+  settled: Map<string, string>;
+}> {
   const custody = createPinnedManagerCustody(inject('openCodeCustody'), opts.signal);
   const root = await realpath(await mkdtemp(join(opts.under, 'oc-helpers-')));
   cleanups.push(() => rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }));

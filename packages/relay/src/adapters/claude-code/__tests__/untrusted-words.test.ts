@@ -106,7 +106,8 @@ describe('words the binding router did not vouch for (DOR-2980)', () => {
 
     expect(stranger.opts.permissionMode).toBe('bypassPermissions');
     expect(stranger.opts).not.toHaveProperty('permissionCeiling');
-    expect(stranger.opts).toEqual(owner.opts);
+    // Only who wrote the words goes along.
+    expect(stranger.opts).toEqual({ ...owner.opts, wordsFrom: 'outside' });
   });
 
   it('defuses another agent`s words, and it cannot vouch for itself', async () => {

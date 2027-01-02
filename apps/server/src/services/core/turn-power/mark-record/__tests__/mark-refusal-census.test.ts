@@ -210,6 +210,8 @@ const NOT_GATES: Record<string, string> = {
 const LEFT_OUT: Record<string, string> = {
   'services/tasks/agent-mode/agent-mode-decision.ts':
     'a mode card the mark raises: marking it as the mark’s would change the card’s words',
+  'services/runtimes/opencode/messaging/keep-asks.ts':
+    'turns helpers off for the whole turn and tells the agent; it writes no row yet',
   'routes/task-approval-request.ts':
     'a person approving a marked task is asked to confirm; no agent turn is refused',
 };
