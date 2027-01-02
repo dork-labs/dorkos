@@ -5,7 +5,7 @@
  */
 import { agents as agentsTable, auditEvents, eq, sessionMetadata, type Db } from '@dorkos/db';
 import type { RuntimeCapabilities } from '@dorkos/shared/agent-runtime';
-import type { RoomWithRoster } from '@dorkos/shared/room-schemas';
+import type { RoomEntry, RoomWithRoster } from '@dorkos/shared/room-schemas';
 import type { TurnStartRequest } from '@dorkos/shared/turn-port';
 import { REMOTE_COMPUTER_MIN_FEATURES } from '@dorkos/shared/wire/features';
 import { createTestDb } from '@dorkos/test-utils/db';
@@ -19,11 +19,19 @@ import {
 import {
   createHarnessRecord,
   testTurnLine,
+  type HarnessRecord,
 } from '../../../../services/rooms/__tests__/room-test-record.js';
-import { createRoomSubsystem } from '../../../../services/rooms/index.js';
+import { createRoomSubsystem, type RoomSubsystem } from '../../../../services/rooms/index.js';
 import type { RoomService } from '../../../../services/rooms/room-service.js';
 import { createSessionRoomTurnRunner } from '../../../../services/rooms/room-turn-runner.js';
-import { setRoomSeatPlaces } from '../../../../services/rooms/reseat/seat-places.js';
+import {
+  setRoomSeatPlaces,
+  type RoomSeatPlaces,
+} from '../../../../services/rooms/reseat/seat-places.js';
+import type {
+  OpenedRoom,
+  PostedEntry,
+} from '../../../../services/rooms/service/room-service-deps.js';
 import {
   createRunFactsSink,
   type RoomSlotSeat,
@@ -84,6 +92,44 @@ interface Dials {
   present: boolean;
 }
 
+/** One boot of the rooms: the room service's own parts over the record, and what a test does there. */
+interface BootedRooms extends RoomSubsystem, HarnessRecord {
+  places: RoomSeatPlaces;
+  viewer: ReturnType<typeof viewerOf>;
+  /** The agent, as the rooms' author. */
+  ana: string;
+  channel(title?: string): OpenedRoom;
+  say(room: RoomWithRoster, text?: string): PostedEntry;
+  /** The agent's chat in the room. */
+  seat(room: RoomWithRoster): string;
+  runOf(room: RoomWithRoster): TurnRun;
+  /** The room's lines about the agent. */
+  lines(room: RoomWithRoster): RoomEntry['body']['notice'][];
+}
+
+/** A home with one agent and two other computers, and what a test changes and reads there. */
+interface MovedRoomsHome {
+  db: Db;
+  dials: Dials;
+  /** Each turn another computer was sent, in order. */
+  sent: SentTurn[];
+  /** Boot the rooms on this database, with the server's own runner when `real`. */
+  boot(opts?: { real?: boolean }): BootedRooms;
+  garage: string;
+  rented: string;
+  /** The agent is now on a computer, or on this home. */
+  place(hostId: string | null): void;
+  /** A move of the agent begins, and is not over. */
+  beginMove(fromHostId: string, toHostId: string): void;
+  row(sessionId: string): ChatRow | undefined;
+  change(sessionId: string, set: Partial<typeof sessionMetadata.$inferInsert>): void;
+  /** A chat's runtime, as its first turn on this home saves it. */
+  ranHere(sessionId: string): void;
+  moves(): AuditRow[];
+  hostOf(sessionId: string): string | undefined;
+  close(): void;
+}
+
 /** The rooms' turns as the server starts them: the production runner over the real record. */
 function realTurns(db: Db, remote: RemoteStartDeps) {
   let slots: RoomSlotSeat | undefined;
@@ -108,7 +154,7 @@ function realTurns(db: Db, remote: RemoteStartDeps) {
 }
 
 /** A home with one agent and two other computers. */
-export function movedRoomsHome(db: Db = createTestDb()) {
+export function movedRoomsHome(db: Db = createTestDb()): MovedRoomsHome {
   const now = new Date().toISOString();
   db.insert(agentsTable)
     .values({
@@ -201,7 +247,7 @@ export function movedRoomsHome(db: Db = createTestDb()) {
   };
 
   /** One boot of the rooms on this database, with the server's own runner when `real`. */
-  const boot = ({ real = false } = {}) => {
+  const boot = ({ real = false }: { real?: boolean } = {}): BootedRooms => {
     const line = real
       ? realTurns(db, remote)
       : testTurnLine(
