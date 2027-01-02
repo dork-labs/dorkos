@@ -128,6 +128,18 @@ it('keeps waiting after the restart, then runs once each, oldest first', async (
   expect(h.answered).toHaveLength(2);
 });
 
+it('runs on the account its send was let go on, which only the record kept', async () => {
+  await type('what is the total?');
+  const { store } = h.record!;
+  const [waiting] = store.listForChat(h.sessionId);
+  store.annotate(waiting!.id, { accountRef: 'meadow' });
+
+  await restart();
+  await free();
+  expect(h.answered).toEqual(['what is the total?']);
+  expect(h.inner.sendMessage.mock.calls[0]![2]).toMatchObject({ accountHint: 'meadow' });
+});
+
 it('leaves a row that was not waiting for an agent for the next Send', async () => {
   programFree = true;
   getMessageQueueStore()!.enqueue({

@@ -18,7 +18,9 @@ import {
   type StartTurnInput,
 } from '@dorkos/shared/turn-port';
 import { TurnCommandIntentSchema } from '@dorkos/shared/turn-command-intent';
+import { accountRuleDecides } from '../admission.js';
 import { RoomHoldSchema } from '../room-hold.js';
+import type { RunStore, TurnRun } from '../run-store.js';
 
 const fields = StartTurnInputSchema.shape;
 
@@ -89,6 +91,44 @@ export function startPayloadOf(start: StartTurnInput): StartPayload {
   if (!room) return payload;
   const { context: _context, ...saved } = room;
   return { ...payload, room: saved };
+}
+
+/**
+ * A run's saved start as its hand-over reads it. Only a chat's first send names
+ * the account a person picked, so a start that names none carries the chat's
+ * last pick until a turn of the chat has finished (DOR-5849). From then on the
+ * chat's own transcript says which account it is on.
+ *
+ * @param runs - The run record.
+ * @param run - The run being handed over.
+ * @param payload - Its saved `start_turn` payload.
+ */
+export function savedStartOf(
+  runs: Pick<RunStore, 'listForChat'>,
+  run: Pick<TurnRun, 'id' | 'sessionId' | 'accountRef'>,
+  payload: unknown
+): ReturnType<typeof StartPayloadSchema.safeParse> {
+  const start = StartPayloadSchema.safeParse(payload);
+  if (!start.success || start.data.accountHint !== undefined || run.accountRef !== null)
+    return start;
+  const accountHint = pickedAccountOf(runs, run);
+  return accountHint === undefined
+    ? start
+    : { success: true, data: { ...start.data, accountHint } };
+}
+
+/** The account a person last picked for a chat no turn has finished in. */
+function pickedAccountOf(
+  runs: Pick<RunStore, 'listForChat'>,
+  run: Pick<TurnRun, 'id' | 'sessionId'>
+): string | undefined {
+  const earlier = runs.listForChat(run.sessionId).filter((other) => other.id !== run.id);
+  if (earlier.some((other) => other.ending === 'completed')) return undefined;
+  // An account the account rule chose is not a pick: the rule chooses again each time.
+  return earlier.findLast(
+    ({ accountRef, origin }) =>
+      accountRef !== null && origin !== null && !accountRuleDecides(origin)
+  )?.accountRef as string | undefined;
 }
 
 /**

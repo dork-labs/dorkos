@@ -92,7 +92,7 @@ export function markLeftoversPaused(sessionId: string): void {
   for (const row of getMessageQueueStore()?.list(queueKeyOf(sessionId)) ?? []) {
     if (!isPersonWindowClientId(row.enqueuedBy)) continue;
     if (pending.has(row.id) || launching.has(row.id)) continue;
-    feedRun({ runId: adoptRun(sessionId, row.id) }, 'held by a pause', (feed, runId) =>
+    feedRun({ runId: adoptRun(sessionId, row.id)?.id }, 'held by a pause', (feed, runId) =>
       feed.waiting(runId, 'paused')
     );
   }

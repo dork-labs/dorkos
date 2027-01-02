@@ -185,14 +185,14 @@ export function adoptQueuedMessages(opts: AdoptQueuedMessagesOpts): number {
     const dispatchId = newDispatchId();
     recordDispatchStart({ dispatchId, origin: 'queue-recovery', sessionId: sessionKey });
     // The run its acceptance wrote, or one for a row an earlier build queued.
-    const runId = adoptRun(opts.sessionId, row.id);
+    const run = adoptRun(opts.sessionId, row.id);
     const plan: DispatchPlan = {
       sessionId: opts.sessionId,
       sessionKey,
       clientId: row.enqueuedBy,
       content: row.content,
       messageId: row.id,
-      ...(runId !== undefined ? { runId } : {}),
+      ...(run !== undefined ? { runId: run.id } : {}),
       projector: opts.projector,
       runtime: opts.runtime,
       budgetMs: SESSIONS.LOCK_TTL_MS,
@@ -215,6 +215,8 @@ export function adoptQueuedMessages(opts: AdoptQueuedMessagesOpts): number {
           ? { additionalDirectories: opts.additionalDirectories }
           : {}),
         ...(row.context !== null ? { context: row.context } : {}),
+        // The account its send was let go on, which only the run kept (DOR-5849).
+        ...(run?.accountRef ? { accountHint: run.accountRef } : {}),
         ...(row.packageCommand ? { packageCommand: row.packageCommand } : {}),
         // A to-do's turn kept its power only in the process that queued it (DOR-3088, Must 4):
         // recovered, it runs at the stranger's bound and unattended, never at the chat's own mode.

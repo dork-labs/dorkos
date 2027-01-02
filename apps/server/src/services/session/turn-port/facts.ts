@@ -85,6 +85,9 @@ export interface ObservedTurnEnd {
   limitSince?: string;
 }
 
+/** A queue row's run, as the process adopting the row reads it. */
+export type AdoptedRun = { id: string; accountRef: string | null };
+
 /** The Mac dispatcher's moments, each one write (or none) on the run record (§4.7). */
 export interface DispatcherRunFeed {
   /**
@@ -189,9 +192,9 @@ export interface DispatcherRunFeed {
    *
    * @param input.chatKey - The chat, by the id its queue rows are kept under.
    * @param input.queueMessageId - The row.
-   * @returns The run's id.
+   * @returns The run's id, and the account it was let go on, `null` when none was named.
    */
-  runOfQueueRow(input: { chatKey: string; queueMessageId: string }): string;
+  runOfQueueRow(input: { chatKey: string; queueMessageId: string }): AdoptedRun;
   /**
    * A queued run waits for a reason (transition 3), or stops waiting (`null`).
    *
