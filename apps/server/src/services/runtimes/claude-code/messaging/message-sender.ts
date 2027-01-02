@@ -288,6 +288,9 @@ export async function* executeSdkQuery(
   let contentEventCount = 0;
   let wasInteractive = false;
   let commandFinished = false;
+  /** Whether the turn has shown nothing, with no error, prompt or Stop to explain it. */
+  const endsEmpty = (): boolean =>
+    contentEventCount === 0 && !emittedError && !wasInteractive && !wasStopped();
   // Anchor for the NEXT turn's resume: the last main-thread assistant uuid seen
   // this turn (undefined until one arrives). Committed to the session in the
   // `finally`, unless a recursion retry already set the authoritative value.
@@ -585,13 +588,7 @@ export async function* executeSdkQuery(
           // silence a fault, which reaches the operator as the crash notice
           // "Claude Code stopped unexpectedly" for something they did on
           // purpose (DOR-1244).
-          if (
-            contentEventCount === 0 &&
-            !emittedError &&
-            !wasInteractive &&
-            !commandFinished &&
-            !wasStopped()
-          ) {
+          if (endsEmpty() && !commandFinished) {
             logger.warn('[sendMessage] stream completed with zero content events', {
               session: sessionId,
               eventCount,
@@ -758,13 +755,7 @@ export async function* executeSdkQuery(
   // without this the turn reported "The agent did not respond" and settled
   // `error` — and the error latch set here would suppress the interrupted
   // terminal below on top of that (DOR-1244).
-  if (
-    contentEventCount === 0 &&
-    !emittedError &&
-    !emittedDone &&
-    !wasInteractive &&
-    !wasStopped()
-  ) {
+  if (!emittedDone && endsEmpty()) {
     logger.warn('[sendMessage] stream completed with zero content events', {
       session: sessionId,
       eventCount,

@@ -1,6 +1,7 @@
 ---
 covers:
   - 'fix(chat): show a slash command’s answer and end its turn as a success'
+  - 'refactor(chat): check for an empty reply in one place'
 ---
 
 ### Fixed
