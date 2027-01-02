@@ -8,12 +8,13 @@
  */
 import fs from 'fs/promises';
 import path from 'path';
-import { randomUUID } from 'crypto';
 import {
   AgentManifestFileSchema,
   AgentManifestSchema,
   AgentWorkspaceBindingSchema,
 } from './mesh-schemas.js';
+import { writeFileAtomic } from './atomic-write.js';
+import { readFileThroughSwap } from './file-swap.js';
 import { CONVENTION_DIR } from './convention-files.js';
 import { stringifyForPrettier } from './prettier-json.js';
 import type { AgentManifest } from './mesh-schemas.js';
@@ -48,7 +49,7 @@ export async function readManifest(
 
   let content: string;
   try {
-    content = await fs.readFile(manifestPath, 'utf-8');
+    content = await readFileThroughSwap(manifestPath);
   } catch {
     // Missing or unreadable file — the expected "not an agent" case. Silent.
     return null;
@@ -146,7 +147,7 @@ export async function probeManifest(projectPath: string): Promise<ManifestProbe>
 
   let content: string;
   try {
-    content = await fs.readFile(manifestPath, 'utf-8');
+    content = await readFileThroughSwap(manifestPath);
   } catch (err) {
     const code = (err as NodeJS.ErrnoException).code;
     // ENOENT: no such file. ENOTDIR: a path component is not a directory, which
@@ -173,9 +174,9 @@ export async function probeManifest(projectPath: string): Promise<ManifestProbe>
 /**
  * Write an agent manifest to a project directory atomically.
  *
- * Creates the `.dork/` directory if it doesn't exist. Writes to a temp
- * file first, then atomically renames to `agent.json` to prevent partial
- * writes from corrupting the manifest.
+ * Creates the `.dork/` directory if it doesn't exist. Goes through
+ * {@link writeFileAtomic}, so a partial write never reaches `agent.json` and a
+ * failed one leaves no stray temp file in the user's `.dork/`.
  *
  * The text is laid out the way prettier expects, because the agent may live in
  * a repo that checks (DOR-3025).
@@ -190,8 +191,7 @@ export async function probeManifest(projectPath: string): Promise<ManifestProbe>
  * @throws Error when `manifest` fails schema validation
  */
 export async function writeManifest(projectPath: string, manifest: AgentManifest): Promise<void> {
-  const dorkDir = path.join(projectPath, MANIFEST_DIR);
-  const manifestPath = path.join(dorkDir, MANIFEST_FILE);
+  const manifestPath = path.join(projectPath, MANIFEST_DIR, MANIFEST_FILE);
 
   const validation = AgentManifestSchema.safeParse(manifest);
   if (!validation.success) {
@@ -202,25 +202,7 @@ export async function writeManifest(projectPath: string, manifest: AgentManifest
     );
   }
 
-  await fs.mkdir(dorkDir, { recursive: true });
-
-  const tempPath = path.join(dorkDir, `.agent-${randomUUID()}.tmp`);
-
-  const content = stringifyForPrettier(manifest);
-  try {
-    await fs.writeFile(tempPath, content, 'utf-8');
-    await fs.rename(tempPath, manifestPath);
-  } catch (err) {
-    // A write that runs out of disk, or a rename that cannot land, leaves the
-    // temp file behind. Clean it up so a failure never strands a stray
-    // dot-file in the user's `.dork/` for them to find and wonder about.
-    try {
-      await fs.rm(tempPath, { force: true });
-    } catch {
-      /* best-effort cleanup */
-    }
-    throw err;
-  }
+  await writeFileAtomic(manifestPath, stringifyForPrettier(manifest));
 }
 
 /**

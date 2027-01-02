@@ -28,6 +28,7 @@ import path from 'node:path';
 import { z } from 'zod';
 import { writeFileAtomic } from '@dorkos/shared/atomic-write';
 import type { HttpInputRefusal } from '@dorkos/shared/capabilities';
+import { readFileThroughSwap } from '@dorkos/shared/file-swap';
 
 import {
   CapabilityToolError,
@@ -71,7 +72,7 @@ function placesOf(deps: ExtensionPersonDeps) {
 /** The file's JSON, or nothing saved: a missing file and one that is not JSON answer the same. */
 async function savedJson(file: string, context: CapabilityHandlerContext): Promise<unknown> {
   try {
-    return JSON.parse(await fs.readFile(file, 'utf-8')) as unknown;
+    return JSON.parse(await readFileThroughSwap(file)) as unknown;
   } catch {
     context.httpAnswer?.status(204);
     return null;

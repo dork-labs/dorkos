@@ -133,6 +133,30 @@ describe('TaskReconciler', () => {
   });
 
   describe('a file that is on disk is never treated as deleted', () => {
+    it('keeps a task whose file is hidden for a moment while a save lands on Windows', async () => {
+      const filePath = path.join(skillsDir, 'mid-save', 'SKILL.md');
+      await fs.mkdir(path.dirname(filePath));
+      const temp = path.join(path.dirname(filePath), `.SKILL.md.${process.pid}.0a.tmp`);
+      await fs.writeFile(temp, skillFile('mid-save'), 'utf-8');
+      const taskId = rowAt('mid-save', filePath).id;
+      store.createRun(taskId, 'manual');
+      expireGracePeriod();
+      const realPlatform = process.platform;
+      Object.defineProperty(process, 'platform', { value: 'win32', configurable: true });
+      try {
+        const pass = reconciler.reconcile();
+        setTimeout(() => void fs.rename(temp, filePath), 300);
+        await pass;
+      } finally {
+        Object.defineProperty(process, 'platform', { value: realPlatform, configurable: true });
+      }
+
+      expect(store.getTask(taskId)?.status).not.toBe('paused');
+      expect(
+        db.select().from(pulseRuns).where(eq(pulseRuns.scheduleId, taskId)).all()
+      ).toHaveLength(1);
+    });
+
     it('keeps a task whose frontmatter stopped parsing, with its run history', async () => {
       const filePath = await writeTask('typo-task', 'typo-task');
       await reconciler.reconcile();

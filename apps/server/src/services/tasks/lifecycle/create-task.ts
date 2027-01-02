@@ -31,6 +31,7 @@ import { SkillFrontmatterSchema } from '@dorkos/skills/schema';
 import { slugify, validateSlug } from '@dorkos/skills/slug';
 import { parseDuration } from '@dorkos/skills/duration';
 import { SKILL_FILENAME } from '@dorkos/skills/constants';
+import { accessThroughSwap } from '@dorkos/shared/file-swap';
 import { RESERVED_TASK_DIRNAMES } from '../task-templates.js';
 import { agentSkillsRoot, globalSkillsRoot, resolveRootPath } from '../skills-roots.js';
 import { readScheduleFromSkill } from '../skills-root-discovery.js';
@@ -521,7 +522,7 @@ export async function createScheduledTask(
 
   const existingPath = path.join(home.skillsDir, slug, SKILL_FILENAME);
   try {
-    await fs.access(existingPath);
+    await accessThroughSwap(existingPath);
     return {
       ok: false,
       status: 409,
