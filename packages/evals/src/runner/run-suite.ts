@@ -462,7 +462,7 @@ export async function runSuite(
   // through DorkOS. Resolved once, from the HOST home, before anything boots.
   let openCodeBinaryPath: string | undefined;
   if (runtime === 'opencode') {
-    openCodeBinaryPath = resolveHostOpenCodeBinary();
+    openCodeBinaryPath = await resolveHostOpenCodeBinary();
     if (!openCodeBinaryPath) throw new PaidTierRefusedError(noOpenCodeBinaryMessage());
   }
 
