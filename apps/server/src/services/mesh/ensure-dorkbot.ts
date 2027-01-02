@@ -62,16 +62,15 @@ async function provisionDorkbotSkills(dorkbotDir: string): Promise<void> {
  * @param dorkbotDir - DorkBot's workspace root.
  */
 async function backfillDorkbotMemory(dorkbotDir: string): Promise<void> {
-  const memoryFile = path.join(dorkbotDir, MANIFEST_DIR, CONVENTION_FILES.memory);
   try {
-    await fs.access(memoryFile);
-  } catch {
-    try {
-      await writeConventionFile(dorkbotDir, CONVENTION_FILES.memory, defaultMemoryTemplate());
-      logger.info('[Mesh] Backfilled DorkBot memory file');
-    } catch (err) {
-      logger.warn('[Mesh] Failed to backfill DorkBot memory file: %s', String(err));
-    }
+    const wrote = await writeConventionFileIfAbsent(
+      dorkbotDir,
+      CONVENTION_FILES.memory,
+      defaultMemoryTemplate()
+    );
+    if (wrote) logger.info('[Mesh] Backfilled DorkBot memory file');
+  } catch (err) {
+    logger.warn('[Mesh] Failed to backfill DorkBot memory file: %s', String(err));
   }
 }
 

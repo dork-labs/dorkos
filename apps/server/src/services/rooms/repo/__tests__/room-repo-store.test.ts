@@ -99,23 +99,18 @@ describe('RoomRepoStore', () => {
   describe('file-first ordering', () => {
     it('writes the sidecar before the cache row', async () => {
       const order: string[] = [];
-      // Passthrough spies rather than stubs: the store must genuinely write the
+      // A passthrough spy rather than a stub: the store must genuinely write the
       // file and genuinely insert the row, so what is under test is the ORDER
       // and not a mock's willingness to be called.
-      const realRename = fsp.rename.bind(fsp);
-      vi.spyOn(fsp, 'rename').mockImplementation(async (from, to) => {
-        order.push('sidecar');
-        await realRename(from, to);
-      });
       const realInsert = db.insert.bind(db);
       vi.spyOn(db, 'insert').mockImplementation((table) => {
-        order.push('row');
+        order.push(existsSync(store.sidecarPath(ROOM_ID)) ? 'sidecar, then row' : 'row alone');
         return realInsert(table);
       });
 
       await store.write(sidecarFor());
 
-      expect(order).toEqual(['sidecar', 'row']);
+      expect(order).toEqual(['sidecar, then row']);
     });
 
     it('drops the cache row before the sidecar', async () => {
@@ -365,10 +360,11 @@ describe('RoomRepoReconciler', () => {
     // permission to (EACCES) would have deleted the cache row of every room on
     // the install.
     await store.write(sidecarFor());
-    const denied = Object.assign(new Error('permission denied'), { code: 'EACCES' });
-    vi.spyOn(fsp, 'readFile').mockRejectedValue(denied);
+    // A folder where the file goes: something is there, and it cannot be read.
+    await fsp.rm(store.sidecarPath(ROOM_ID));
+    await fsp.mkdir(store.sidecarPath(ROOM_ID));
 
-    await expect(reconciler.reconcile()).rejects.toThrow('permission denied');
+    await expect(reconciler.reconcile()).rejects.toThrow(/EISDIR/);
     expect(store.getRow(ROOM_ID)).not.toBeNull();
   });
 

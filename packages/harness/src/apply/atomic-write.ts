@@ -20,10 +20,20 @@
  * `services/harness/project-with-consent.ts`).
  *
  * Writing to a sibling temp file and renaming it over the target closes the
- * window instead of narrowing it. `rename(2)` is atomic on POSIX and, within one
- * volume, on NTFS: every reader sees either all the old bytes or all the new
- * ones, never a splice and never an empty file. That is the property AP-10
- * needs, and it is the whole of what this module does.
+ * window instead of narrowing it: a reader that opens the file gets all the old
+ * bytes or all the new ones, never a splice and never an empty file, on every
+ * platform. That is the property AP-10 needs, and it is the whole of what this
+ * module does.
+ *
+ * ## Windows: the file can be missing for a moment
+ *
+ * `rename(2)` also never leaves the path empty on macOS and Linux. Windows does
+ * not keep that promise (measured, DOR-5802): inside one successful rename the
+ * old name can go before the new one appears, for up to about a second, and a
+ * reader in between gets `ENOENT`. It is rare (50 in about 600,000 swaps),
+ * nothing is lost, and no other Windows call tried was better. `@dorkos/shared/file-swap` has the numbers and a reader that waits it
+ * out. **Codex, Claude Code and editors do not use that reader, so on Windows
+ * they can still hit the gap**; their next read finds the file.
  *
  * ## Deliberately not done
  *
@@ -37,12 +47,10 @@
  *   cannot do any more is leave a reader holding half a file. The end state is
  *   whichever writer renamed last, which is the same bytes either way when both
  *   apply the same plan (the engine's output is deterministic).
- * - **A bounded Windows sharing retry.** The first real Windows concurrency run
- *   found NTFS returning `EPERM` when a reader held the destination during the
- *   rename. {@link renameOverExisting} retries only that measured combination:
- *   Windows, `rename`, and `EPERM`. It never unlinks the destination, never
- *   retries another failure, and gives the original error back after a finite
- *   1,024 ms window.
+ * - **No unbounded wait for a reader.** Windows refuses the rename with `EPERM`
+ *   while a reader has the destination open. `renameOverSync` retries only that,
+ *   for a finite 1,024 ms, then gives the original error back with the old file
+ *   still in place. It never unlinks the destination.
  *
  * ## The cost of rename: a path-watcher stops seeing the file
  *
@@ -127,16 +135,9 @@
  * @module apply/atomic-write
  */
 import { randomBytes } from 'node:crypto';
-import {
-  chmodSync,
-  mkdirSync,
-  realpathSync,
-  renameSync,
-  rmSync,
-  statSync,
-  writeFileSync,
-} from 'node:fs';
+import { chmodSync, mkdirSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
+import { renameOverSync } from '@dorkos/shared/file-swap';
 
 /**
  * The suffix every temp file this module creates carries.
@@ -156,40 +157,6 @@ export const ATOMIC_TMP_SUFFIX = '.dorkos-tmp';
  * any threshold short enough to race one is the bug this exists to prevent.
  */
 export const STALE_TEMP_AGE_MS = 60_000;
-
-/**
- * Delays between Windows retries when an atomic rename races an open reader.
- *
- * A real Windows reader can reopen the destination continuously rather than
- * holding it for one known interval. Sixty-four 16 ms scheduler windows give
- * the rename repeated chances to land while keeping the requested-delay budget
- * to 1,024 ms. Scheduler delays can make elapsed time longer. The sequence is
- * exported only so the boundary test can prove the loop stops; callers use
- * {@link writeFileAtomic}.
- *
- * @internal
- */
-export const WINDOWS_RENAME_RETRY_DELAYS_MS = Object.freeze(Array.from({ length: 64 }, () => 16));
-
-/** Block this synchronous filesystem operation for a bounded retry delay. */
-function sleepSync(ms: number): void {
-  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
-}
-
-/** Rename a completed temp file over its target, with the measured Windows retry. */
-function renameOverExisting(tmp: string, target: string): void {
-  for (let attempt = 0; ; attempt++) {
-    try {
-      renameSync(tmp, target);
-      return;
-    } catch (error) {
-      const code = (error as NodeJS.ErrnoException).code;
-      const delay = WINDOWS_RENAME_RETRY_DELAYS_MS[attempt];
-      if (process.platform !== 'win32' || code !== 'EPERM' || delay === undefined) throw error;
-      sleepSync(delay);
-    }
-  }
-}
 
 /**
  * Whether a directory entry is one of this module's temp files.
@@ -255,8 +222,9 @@ function existingMode(absPath: string): number | undefined {
  * Write a file so that no reader can ever observe it half-written.
  *
  * Creates the parent directory, writes the bytes to a sibling temp file, and
- * renames it over the target. A reader concurrent with this call sees either the
- * old file or the new one.
+ * renames it over the target. A reader concurrent with this call gets the old
+ * file or the new one; on Windows it may find neither for a moment (see the
+ * module comment).
  *
  * @param absPath - absolute path of the file to write.
  * @param content - the exact bytes to write.
@@ -276,7 +244,7 @@ export function writeFileAtomic(absPath: string, content: string): void {
     writeFileSync(tmp, content);
     const mode = existingMode(target);
     if (mode !== undefined) chmodSync(tmp, mode);
-    renameOverExisting(tmp, target);
+    renameOverSync(tmp, target);
   } catch (err) {
     rmSync(tmp, { force: true });
     throw err;

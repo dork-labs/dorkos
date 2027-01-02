@@ -10,9 +10,10 @@
  *
  * @module services/communities/remote/connection-store/side-records
  */
-import { randomUUID } from 'node:crypto';
-import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
+import { writeFileAtomic } from '@dorkos/shared/atomic-write';
+import { readFileThroughSwap } from '@dorkos/shared/file-swap';
 import { z } from 'zod';
 
 /**
@@ -66,7 +67,7 @@ export class ConnectionSideRecords {
   async read<Name extends SideRecordName>(name: Name): Promise<SideEntries<Name>> {
     try {
       return SIDE_RECORDS[name].schema.parse(
-        JSON.parse(await readFile(this.file(name), 'utf8'))
+        JSON.parse(await readFileThroughSwap(this.file(name)))
       ) as SideEntries<Name>;
     } catch (error) {
       // Missing or unreadable: nothing recorded, so nothing is shown. Except who may wake
@@ -85,12 +86,6 @@ export class ConnectionSideRecords {
    */
   async write(name: SideRecordName, entries: Record<string, unknown>): Promise<void> {
     await mkdir(this.directory, { recursive: true, mode: 0o700 });
-    const temporary = path.join(this.directory, `.${name}-${randomUUID()}.tmp`);
-    try {
-      await writeFile(temporary, JSON.stringify(entries), { mode: 0o600, flag: 'wx' });
-      await rename(temporary, this.file(name));
-    } finally {
-      await rm(temporary, { force: true });
-    }
+    await writeFileAtomic(this.file(name), JSON.stringify(entries), { mode: 0o600 });
   }
 }

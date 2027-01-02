@@ -15,10 +15,10 @@
  *
  * @module mesh/agent-id-write-back
  */
-import { randomUUID } from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { foldAgentId } from '@dorkos/shared/agent-id-fold';
+import { withFileLock } from '@dorkos/shared/atomic-write';
 import { DORK_ID_PATTERN } from '@dorkos/shared/dork-ref';
 import { MANIFEST_DIR, MANIFEST_FILE } from '@dorkos/shared/manifest';
 import type { AgentManifest } from '@dorkos/shared/mesh-schemas';
@@ -52,18 +52,14 @@ export interface AgentIdWriteBackDeps {
  * @returns Whether the file changed.
  */
 export async function patchJsonFile(file: string, patch: RawJsonPatch): Promise<boolean> {
-  const before = await fs.readFile(file, 'utf-8');
-  const after = patchRawJson(before, patch);
-  if (after === before) return false;
-  JSON.parse(after);
-  const temporary = path.join(path.dirname(file), `.agent-${randomUUID()}.tmp`);
-  try {
-    await fs.writeFile(temporary, after, 'utf-8');
-    await fs.rename(temporary, file);
-  } finally {
-    await fs.rm(temporary, { force: true });
-  }
-  return true;
+  return withFileLock(file, async (write) => {
+    const before = await fs.readFile(file, 'utf-8');
+    const after = patchRawJson(before, patch);
+    if (after === before) return false;
+    JSON.parse(after);
+    await write(after);
+    return true;
+  });
 }
 
 /** The file's raw top-level object, or `undefined` when it cannot be read as one. */

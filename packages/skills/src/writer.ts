@@ -1,6 +1,6 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { randomUUID } from 'node:crypto';
+import { writeFileAtomic } from '@dorkos/shared/atomic-write';
 import { SKILL_FILENAME } from './constants.js';
 import { stringifyFrontmatter } from './frontmatter.js';
 
@@ -8,7 +8,7 @@ import { stringifyFrontmatter } from './frontmatter.js';
  * Write a SKILL.md file atomically inside a named directory.
  *
  * Creates the directory structure `{parentDir}/{name}/SKILL.md`.
- * Uses temp file + rename to prevent corruption on crash.
+ * Goes through the shared atomic writer, so a crash leaves the old file whole.
  *
  * @param parentDir - The directory containing skill subdirectories
  * @param name - Kebab-case skill name (becomes the directory name)
@@ -22,16 +22,8 @@ export async function writeSkillFile(
   frontmatter: Record<string, unknown>,
   body: string
 ): Promise<string> {
-  const skillDir = path.join(parentDir, name);
-  await fs.mkdir(skillDir, { recursive: true });
-
-  const content = stringifyFrontmatter(body, frontmatter);
-  const targetPath = path.join(skillDir, SKILL_FILENAME);
-  const tempPath = path.join(skillDir, `.skill-${randomUUID()}.tmp`);
-
-  await fs.writeFile(tempPath, content, 'utf-8');
-  await fs.rename(tempPath, targetPath);
-
+  const targetPath = path.join(parentDir, name, SKILL_FILENAME);
+  await writeFileAtomic(targetPath, stringifyFrontmatter(body, frontmatter));
   return targetPath;
 }
 

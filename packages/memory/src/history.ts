@@ -19,6 +19,7 @@ import { mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
 import { withFileLock } from '@dorkos/shared/atomic-write';
+import { readFileThroughSwap } from '@dorkos/shared/file-swap';
 import { MEMORY_INBOX_DESCRIPTION, MEMORY_INBOX_NOTE } from '@dorkos/shared/memory-tidy';
 
 import { MEMORY_FILE_NAME, MEMORY_MAX_CHARS, MEMORY_NOTES_DIR_NAME } from './constants.js';
@@ -254,7 +255,7 @@ async function readManifest(historyDir: string, id: string): Promise<MemorySnaps
 /** A file's text, or `null` when there is none. */
 async function readOrNull(file: string): Promise<string | null> {
   try {
-    return await readFile(file, 'utf8');
+    return await readFileThroughSwap(file);
   } catch (err) {
     if ((err as NodeJS.ErrnoException).code === 'ENOENT') return null;
     throw err;

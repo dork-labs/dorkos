@@ -39,12 +39,12 @@ import {
   createProjectSettingsReader,
   createRequirePerson,
 } from './inbox/extension-inbox-context.js';
-import fs from 'fs/promises';
 import { mkdirSync } from 'fs';
 import path from 'path';
 import { logger } from '../../lib/logger.js';
 import { createToolBinding, type ToolBinding } from './agent-tools/tool-binding.js';
 import type { ExtensionToolCheck } from '@dorkos/extension-api/tool-check';
+import { readFileThroughSwap } from '@dorkos/shared/file-swap';
 import { isolatedFilesDir } from './isolation/grants.js';
 import { createPersonRecordApi, outsidePersonRequest } from './person-record/person-record.js';
 import { gateInboxByPlace } from './inbox/inbox-place-gate.js';
@@ -348,7 +348,7 @@ export function createDataProviderContext(deps: CreateContextDeps): {
   const storage = {
     async loadData<T = unknown>(): Promise<T | null> {
       try {
-        const raw = await fs.readFile(dataPath, 'utf-8');
+        const raw = await readFileThroughSwap(dataPath);
         return JSON.parse(raw) as T;
       } catch {
         return null;
