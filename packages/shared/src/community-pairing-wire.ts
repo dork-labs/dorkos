@@ -60,8 +60,11 @@ export const CommunityWirePairingPollRequestSchema = z.strictObject({
   pairingId: id,
   verifier: id,
 });
-/** Cancellation uses the same verifier-bound identity as polling. */
-export const CommunityWirePairingCancelRequestSchema = CommunityWirePairingPollRequestSchema;
+/** Cancellation proves the same verifier as polling. */
+export const CommunityWirePairingCancelRequestSchema = z.strictObject({
+  pairingId: id,
+  verifier: id,
+});
 /** Browser-safe pairing status; neither code nor bearer appears here. */
 export const CommunityWirePairingStatusResponseSchema = z.strictObject({
   pairingId: id,
