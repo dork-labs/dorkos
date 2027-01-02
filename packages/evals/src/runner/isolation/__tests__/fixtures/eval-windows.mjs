@@ -92,6 +92,7 @@ async function layoutFiles(layout) {
   const files = [
     'harness-server',
     'isolation/child-process-launcher',
+    'opencode-sandbox',
     'isolation/owned-server-windows',
     'isolation/windows-eval-artifact-home',
   ];
@@ -104,6 +105,7 @@ async function layoutFiles(layout) {
   for (const [entry, name] of [
     ['harness-boot', 'harness-boot.ts'],
     ['windows-owner', 'startup/runtimes/opencode-sidecar.ts'],
+    ['opencode-host', 'startup/runtimes/opencode-host.ts'],
     ['eval-shutdown', 'startup/shutdown/eval-contract.ts'],
   ]) {
     const resolved = new URL(import.meta.resolve('@dorkos/server/' + entry));
@@ -125,8 +127,18 @@ export async function checkWindows(fixture, layout) {
     process.send(report);
   };
   phase('layout');
-  const [harness, launcher] = await layoutFiles(layout);
+  const [harness, launcher, sandbox] = await layoutFiles(layout);
   await import('tsx');
+  const { resolveHostOpenCodeBinary } = await import(sandbox);
+  const { OPENCODE_PACKAGE_VERSION } = await import('@dorkos/server/opencode-host');
+  const { managedOpenCodeFixture } =
+    await import('../../../__tests__/fixtures/managed-opencode.ts');
+  const host = join(home, 'host');
+  assert.ok(arch === 'x64' || arch === 'arm64');
+  const { exe, install } = await managedOpenCodeFixture(host, arch);
+  await install(OPENCODE_PACKAGE_VERSION);
+  const openCodeBinaryPath = await resolveHostOpenCodeBinary({ dorkHome: host });
+  assert.equal(openCodeBinaryPath, exe);
   const { startChildProcessServer } = await import(harness);
   const { defaultChildLauncher, windowsOwnedChildLauncher } = await import(launcher);
   const { EVAL_SHUTDOWN_CONFIRMED } = await import('@dorkos/server/eval-shutdown');
@@ -149,7 +161,7 @@ export async function checkWindows(fixture, layout) {
     runtime: 'opencode',
     provider: 'fixture',
     model: 'fixture/example',
-    openCodeBinaryPath: join(home, 'unused'),
+    openCodeBinaryPath,
     env: {
       FIXTURE_MODE: 'windows',
       FIXTURE_TOKEN: token,
@@ -167,6 +179,8 @@ export async function checkWindows(fixture, layout) {
     launcher: {
       id: owned.id,
       async launch(spec) {
+        const config = JSON.parse(await readFile(join(data, 'config.json'), 'utf8'));
+        assert.equal(config.runtimes.opencode.binaryPath, exe);
         phase(prepared ? 'verify-prepared' : 'owner-build');
         start = performance.now();
         // First sight of the final receipt rename is an upper bound on publication time.

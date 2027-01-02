@@ -95,13 +95,20 @@ export async function ensureProvisionedOpenCodeVersion(): Promise<string | null>
   return result.ok ? (result.binaryPath ?? null) : null;
 }
 
+/**
+ * Check a managed Windows install without installing or repairing anything.
+ * The eval runner must supply the host directory before it creates its sandbox.
+ */
+export function windowsHostOpenCode(
+  provisionDir: string,
+  arch: NodeJS.Architecture
+): string | null {
+  return resolveWindowsManagedOpenCode(provisionDir, OPENCODE_PACKAGE_VERSION, arch);
+}
+
 function installedOpenCodeBinary(): string | null {
   if (process.platform === 'win32') {
-    return resolveWindowsManagedOpenCode(
-      resolveOpenCodeProvisionDir(),
-      OPENCODE_PACKAGE_VERSION,
-      process.arch
-    );
+    return windowsHostOpenCode(resolveOpenCodeProvisionDir(), process.arch);
   }
   const binary = resolveProvisionedOpenCodePath();
   return existsSync(binary) ? binary : null;

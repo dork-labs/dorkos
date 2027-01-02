@@ -41,9 +41,9 @@ pnpm heavy node packages/evals/src/runner/isolation/__tests__/fixtures/check-pre
 if ($LASTEXITCODE -ne 0) { throw 'Windows eval check failed' }
 ```
 
-Require separate `prepared` results for the source and emitted layouts. The check uses an inert HTTP server and waits for its child to finish. The separate x64 checkout builder test uses a different launcher.
+Require separate `prepared` results for the source and emitted layouts. Each uses a simulated host install and checks that the sandbox receives the selected native path. Only an inert HTTP server and its child run under the guardian. The separate x64 checkout builder test uses a different launcher.
 
-**Live Windows limit.** The eval runner can still select the npm `opencode.cmd` shim. The server starts a configured binary without a shell and needs a native executable. A successful guardian check proves neither native OpenCode startup nor a model turn. Keep the paid checks above in place.
+**OpenCode on the host.** Connect OpenCode in Settings → Runtimes first. Use the host's absolute `DORK_HOME` or its default. The eval runner checks the managed install for the pinned version and a native `opencode.exe` matching x64 or ARM64 Node. The npm `opencode.cmd` file alone is insufficient. The check never installs or launches OpenCode. A passing check leaves native startup and a live model turn unverified. Keep the paid checks above in place.
 
 ## Preparing OpenCode checks on macOS
 

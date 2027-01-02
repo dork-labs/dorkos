@@ -7,6 +7,7 @@
     ".": "./src/index.ts",
     "./harness-boot": "./src/harness-boot.ts",
     "./windows-owner": "./src/startup/runtimes/opencode-sidecar.ts",
+    "./opencode-host": "./src/startup/runtimes/opencode-host.ts",
     "./eval-shutdown": "./src/startup/shutdown/eval-contract.ts",
     "./services/runtimes/claude-code": "./src/services/runtimes/claude-code/index.ts",
     "./services/runtimes/claude-code/auth-probe": "./src/services/runtimes/claude-code/tooling/claude-cli-auth.ts",
