@@ -26,8 +26,8 @@ function agentsWaitingLabel(count: number): string {
 
 /**
  * The status under a signed-out account's name: who waits on it, and what its
- * chats use once an API key is saved. Agents already waiting keep waiting, so
- * then only new messages use the key and the line keeps its warning colour.
+ * chats use once an API key is saved. Agents already waiting use the key too,
+ * from their next look; the line keeps its warning colour until they have.
  *
  * @param accountId - The account's id (`default` for Main); without one, no count.
  * @param accountRoot - The account's folder.
@@ -77,9 +77,7 @@ export function AccountSignedOutLine({
       </p>
       {usesKey && (
         <p className="text-muted-foreground mt-0.5 text-xs" data-testid="claude-account-uses-key">
-          {calm
-            ? 'Chats here use your API key, billed per use.'
-            : 'New messages use your API key, billed per use.'}
+          Chats here use your API key, billed per use.
         </p>
       )}
     </>

@@ -186,7 +186,10 @@ function PasteKeyForm({
 
   const saved = status.data?.key.saved ? status.data.key : null;
   const hasKey = key.trim().length > 0;
-  const keyUse = creditsTurnedOnFor(credits, type) ? copy.keyUseOnCredits : copy.keyUse;
+  const onCredits = creditsTurnedOnFor(credits, type);
+  const keyUse = onCredits ? copy.keyUseOnCredits : copy.keyUse;
+  // The credits line speaks of waiting work itself, which may be on credits.
+  const keyUseWaiting = onCredits ? undefined : copy.keyUseWaiting;
   const keyUseId = `api-key-use-${type}`;
   // Read-only while EITHER request is in flight — a Test's answer is about the
   // field as it stood when it was sent, so editing mid-flight would leave an
@@ -214,9 +217,10 @@ function PasteKeyForm({
         {copy.keyLabel}
       </Label>
       {keyUse && (
-        <p id={keyUseId} className="text-muted-foreground text-xs">
-          {keyUse}
-        </p>
+        <div id={keyUseId} className="text-muted-foreground text-xs">
+          <p>{keyUse}</p>
+          {keyUseWaiting && <p>{keyUseWaiting}</p>}
+        </div>
       )}
       <PasswordInput
         id={`api-key-${type}`}

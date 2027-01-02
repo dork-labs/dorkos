@@ -138,11 +138,11 @@ describe('a signed-out account row with an API key saved', () => {
     expect(screen.getByRole('button', { name: 'Sign in to Claude4' })).toBeInTheDocument();
   });
 
-  it('keeps the warning colour while agents wait, and speaks only of new messages', async () => {
+  it('keeps the warning colour while agents wait, and says the same of every chat', async () => {
     renderRow('signed-out', { getRuntimeKeyStatus: saved });
     await screen.findByRole('button', { name: '2 agents waiting' });
     expect(
-      await screen.findByText('New messages use your API key, billed per use.')
+      await screen.findByText('Chats here use your API key, billed per use.')
     ).toBeInTheDocument();
     expect(screen.getByTestId('claude-account-signed-out')).toHaveClass('text-destructive');
   });

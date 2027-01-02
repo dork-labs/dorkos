@@ -31,8 +31,14 @@ export interface LoginCopy {
    * from every sign-in at once.
    */
   keyUse?: string;
-  /** The same, while some of its chats can be on DorkOS credits, which keep paying. */
+  /** The same, waiting work included, while some of it can be on DorkOS credits, which keep paying. */
   keyUseOnCredits?: string;
+  /**
+   * What the key means for work already waiting for an account, said under
+   * `keyUse`: when it starts, it runs on the key. It says no time, because work
+   * waiting for usage may wait for the reset first.
+   */
+  keyUseWaiting?: string;
   /** Placeholder for the key input (a format hint, never a real key). */
   keyPlaceholder: string;
   /** Optional "get a key" link. */
@@ -47,7 +53,9 @@ const LOGIN_COPY: Record<string, LoginCopy> = {
     signInPending: 'Waiting for sign-in to complete…',
     keyLabel: 'Anthropic API key',
     keyUse: 'Claude chats on every account will use this key, billed per use.',
-    keyUseOnCredits: 'Claude chats will use this key, billed per use, except chats on credits.',
+    keyUseOnCredits:
+      'Claude chats and waiting work will use this key, billed per use, except on credits.',
+    keyUseWaiting: 'Waiting work will use this key too.',
     keyPlaceholder: 'sk-ant-…',
     getKeyUrl: 'https://console.anthropic.com/settings/keys',
   },

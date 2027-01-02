@@ -535,7 +535,7 @@ describe('LoginConnect — what a saved key changes', () => {
   it('says a Claude key is used on every account, and ties it to the field', async () => {
     await openKeyForm('claude-code');
     expect(screen.getByLabelText('Anthropic API key')).toHaveAccessibleDescription(
-      'Claude chats on every account will use this key, billed per use.'
+      'Claude chats on every account will use this key, billed per use. Waiting work will use this key too.'
     );
   });
 
@@ -559,9 +559,10 @@ describe('LoginConnect — what a saved key changes', () => {
     });
     expect(
       await screen.findByText(
-        'Claude chats will use this key, billed per use, except chats on credits.'
+        'Claude chats and waiting work will use this key, billed per use, except on credits.'
       )
     ).toBeInTheDocument();
+    expect(screen.queryByText('Waiting work will use this key too.')).not.toBeInTheDocument();
   });
 
   it('says nothing for Codex', async () => {
