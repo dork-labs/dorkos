@@ -1,0 +1,9 @@
+{
+ "schema": 1,
+ "id": "270102-052446",
+ "file": "ci/ledger/270102-052446-install-age-retries-dropped-connections.md",
+ "pr": 6740,
+ "merged_at": "2027-01-02T06:19:48Z",
+ "sha": "bae202901647bdeac7523971c9f5b370c4003cec",
+ "resolved_at": "2027-01-02T11:57:04.286Z"
+}

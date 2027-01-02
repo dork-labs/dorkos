@@ -3,7 +3,7 @@
  "id": "270101-210706",
  "verdict": "pending",
  "reason": "The after-window runs to 2027-01-15T22:19:26Z; the verdict is computed on 2027-01-16.",
- "computed_at": "2027-01-02T03:04:24.812Z",
+ "computed_at": "2027-01-02T11:57:04.286Z",
  "hypothesis_hash": "ee56114d79df1061",
  "metric": "gate.wf.test.test-shard.duration_p90@merge_group",
  "anchor": "2027-01-01T22:19:26Z",
