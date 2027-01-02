@@ -1,7 +1,7 @@
 /** Durable destination-owned recovery constraints plus process-local pending ownership. */
 import type { SessionSettings } from '@dorkos/shared/types';
 import { pickSettings } from '../../core/runtime-seam/session-metadata-columns.js';
-import { withinSessionBirthWrite } from '../../core/runtime-seam/session-birth-write.js';
+import { everyIdOf, withinSessionBirthWrite } from '../../core/runtime-seam/session-birth-write.js';
 import {
   currentRecoveryBirthSource,
   latestRecoverySourceFailure,
@@ -27,6 +27,7 @@ import {
   type DbTransaction,
 } from '@dorkos/db';
 import { forgetRoomSeatBirths } from '../session-bindings/room-seat-birth.js';
+import { carryConnectionChoices } from './carried-connections.js';
 import { FailedSeatLedger } from './failed-seat-ledger.js';
 // Hands in the space rows a chat's birth reads, wherever the runtime registry loads (C19).
 import './chat-birth-sources.js';
@@ -293,6 +294,7 @@ export class RequiredRoomLaunchStore {
           })
           .run()
       );
+      carryConnectionChoices(tx, everyIdOf(input.sourceSessionId), input.destinationSessionId);
       const seat = and(
         eq(roomSessions.roomId, input.roomId),
         eq(roomSessions.authorId, input.authorId),

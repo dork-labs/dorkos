@@ -1,7 +1,8 @@
 /**
  * The space rows a chat's birth re-reads inside its own transaction (spec
  * `computer-side-starts-alone` §5.8, C19): the agent registration, the room seat and its
- * author, a chat message's receipt, and a person draft's saved source. The computer reads them
+ * author, a chat message's receipt, a person draft's saved source, and the connected-app choices a
+ * continuing chat keeps. The computer reads them
  * through `chatBirthSources()` and never names these tables. Handed in when this module loads;
  * `required-launch-store.ts` imports it so it loads wherever the runtime registry does.
  *
@@ -18,6 +19,7 @@ import {
   type Db,
   type DbTransaction,
 } from '@dorkos/db';
+import { carryConnectionChoices, dropConnectionChoices } from './carried-connections.js';
 import { provideChatBirthSources, type ChatBirthSources } from '@dorkos/shared/turn-start-hooks';
 
 /** The local database's chat-birth reads, the same queries the computer made before C19. */
@@ -40,6 +42,8 @@ const localChatBirthSources: ChatBirthSources<Db | DbTransaction> = {
   retireDraftSource: (tx, sessionId) =>
     tx.delete(sessionDraftSources).where(eq(sessionDraftSources.sessionId, sessionId)).run()
       .changes,
+  carryConnectionChoices,
+  dropConnectionChoices,
 };
 
 provideChatBirthSources(localChatBirthSources);

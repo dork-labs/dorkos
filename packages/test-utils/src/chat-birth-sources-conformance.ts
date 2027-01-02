@@ -8,7 +8,8 @@
  *
  * What it asserts: every read is empty for a row that is not there; an agent, a room seat, an
  * author (a retired one with its time) and a chat message receipt read back as seeded; a draft's
- * source is recorded once, reads back exactly, is refused a second time, and is retired once.
+ * source is recorded once, reads back exactly, is refused a second time, and is retired once; a
+ * chat's connected-app choice goes along to the chat continuing it, and is taken back from it alone.
  *
  * What it does not: who may birth a chat (the birth write checks that, `session-birth-write.ts`).
  *
@@ -40,6 +41,10 @@ export interface ChatBirthSourcesUnderTest<D> {
   seedChatReceipt(receiptId: string, row: BirthChatReceiptRow): void;
   /** Add an unbound chat a draft source can belong to. */
   seedChat(sessionId: string): void;
+  /** Turn a connected app off for one chat. */
+  seedAppOff(sessionId: string): void;
+  /** Whether a connected app is turned off for one chat. */
+  appOff(sessionId: string): boolean;
 }
 
 const STAMP = '2026-12-01T00:00:00.000Z';
@@ -158,6 +163,16 @@ export function chatBirthSourcesConformance<D>(
       expect(store.sources.retireDraftSource(store.tx, 'chat-draft')).toBe(1);
       expect(store.sources.retireDraftSource(store.tx, 'chat-draft')).toBe(0);
       expect(store.sources.draftSource(store.tx, 'chat-draft')).toBeUndefined();
+    });
+
+    it('carries an app choice to the chat that continues another, and takes back only that one', () => {
+      const { sources, tx, seedAppOff, appOff } = makeHarness();
+      seedAppOff('chat-old');
+      sources.carryConnectionChoices(tx, ['chat-other', 'chat-old'], 'chat-new');
+      expect(appOff('chat-new')).toBe(true);
+      sources.dropConnectionChoices(tx, 'chat-new');
+      expect(appOff('chat-new')).toBe(false);
+      expect(appOff('chat-old')).toBe(true);
     });
   });
 }

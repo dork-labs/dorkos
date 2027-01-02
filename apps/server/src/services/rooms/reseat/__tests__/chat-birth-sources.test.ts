@@ -3,7 +3,18 @@
  * and the registry they hand themselves into when they load.
  */
 import { describe, expect, it } from 'vitest';
-import { agents, authors, chatMessages, roomSessions, sessionMetadata, type Db } from '@dorkos/db';
+import {
+  agents,
+  authors,
+  chatMessages,
+  connections,
+  connectorProviderInstances,
+  eq,
+  roomSessions,
+  sessionConnectionOverrides,
+  sessionMetadata,
+  type Db,
+} from '@dorkos/db';
 import { createTestDb } from '@dorkos/test-utils/db';
 import { chatBirthSourcesConformance } from '@dorkos/test-utils/chat-birth-sources-conformance';
 import { chatBirthSources, registeredTurnStartHooks } from '@dorkos/shared/turn-start-hooks';
@@ -64,6 +75,41 @@ function makeHarness() {
         .run(),
     seedChat: (sessionId: string) =>
       void db.insert(sessionMetadata).values({ sessionId, runtime: null, createdAt: STAMP }).run(),
+    seedAppOff: (sessionId: string) => {
+      const stamps = { createdAt: STAMP, updatedAt: STAMP };
+      db.insert(connectorProviderInstances)
+        .values({
+          id: 'provider-demo',
+          type: 'fake',
+          mode: 'byo',
+          displayName: 'Demo',
+          custody: 'self-host',
+          capabilityJson: '{}',
+          status: 'available',
+          ...stamps,
+        })
+        .run();
+      db.insert(connections)
+        .values({
+          id: 'app-demo',
+          providerInstanceId: 'provider-demo',
+          externalAccountRef: 'account-demo',
+          toolkit: 'gmail',
+          label: 'Demo mail',
+          status: 'active',
+          ...stamps,
+        })
+        .run();
+      db.insert(sessionConnectionOverrides)
+        .values({ sessionId, connectionId: 'app-demo', state: 'detached', updatedAt: STAMP })
+        .run();
+    },
+    appOff: (sessionId: string) =>
+      db
+        .select()
+        .from(sessionConnectionOverrides)
+        .where(eq(sessionConnectionOverrides.sessionId, sessionId))
+        .get()?.state === 'detached',
   };
 }
 

@@ -282,6 +282,10 @@ export interface ChatBirthSources<D> {
   recordDraftSource(tx: D, row: DraftSourceRow): number;
   /** Forget a person draft's source once it binds; returns the rows removed. */
   retireDraftSource(tx: D, sessionId: string): number;
+  /** Give the new chat `to` the connected-app choices made for the chat it continues. */
+  carryConnectionChoices(tx: D, fromIds: string[], to: string): void;
+  /** Take those choices back from a new chat that never started. */
+  dropConnectionChoices(tx: D, sessionId: string): void;
 }
 
 let birthSources: ChatBirthSources<never> | undefined;

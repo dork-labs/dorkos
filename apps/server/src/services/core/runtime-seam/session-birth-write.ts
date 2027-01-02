@@ -88,6 +88,9 @@ export type SessionBirthWriteContext = {
   | ContinuationBirthWriteContext
 );
 
+/** Passed on for the writers of a continuing chat's records, which read the old chat's. */
+export { everyIdOf };
+
 /** Refuse a fresh birth at an alias or an ID already attached to a runtime session. */
 export function assertFreshSessionBirthKey(tx: DbTransaction, sessionId: string): void {
   if (

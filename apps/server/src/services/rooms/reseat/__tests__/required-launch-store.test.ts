@@ -4,9 +4,12 @@ import { createTestDb } from '@dorkos/test-utils/db';
 import {
   eq,
   authors,
+  connections,
+  connectorProviderInstances,
   roomSessions,
   sessionMetadata,
   sessionBirthAllocations,
+  sessionConnectionOverrides,
   roomSeatLaunchRequirements,
   sql,
 } from '@dorkos/db';
@@ -335,6 +338,57 @@ describe('atomic publication of a fresh recovery destination', () => {
       });
     }
   );
+
+  it('publishes the seat with the connected-app choices made for its chat', () => {
+    const f = owned();
+    f.db
+      .insert(connectorProviderInstances)
+      .values({
+        id: 'provider',
+        type: 'fake',
+        mode: 'byo',
+        displayName: 'Mail',
+        custody: 'self-host',
+        capabilityJson: '{}',
+        status: 'available',
+        createdAt: 'now',
+        updatedAt: 'now',
+      })
+      .run();
+    f.db
+      .insert(connections)
+      .values({
+        id: 'mail',
+        providerInstanceId: 'provider',
+        externalAccountRef: 'account',
+        toolkit: 'gmail',
+        label: 'Mail',
+        status: 'active',
+        createdAt: 'now',
+        updatedAt: 'now',
+      })
+      .run();
+    const off = {
+      agentId: 'a',
+      connectionId: 'mail',
+      state: 'detached' as const,
+      updatedAt: 'now',
+    };
+    f.db
+      .insert(sessionConnectionOverrides)
+      .values({ sessionId: 'old', ...off })
+      .run();
+    f.scoped(() => {
+      f.store.publish(f.input, () => true, { birth: f.prepare(), settings: {} });
+    });
+    expect(
+      f.db
+        .select()
+        .from(sessionConnectionOverrides)
+        .where(eq(sessionConnectionOverrides.sessionId, 'fresh'))
+        .get()
+    ).toMatchObject(off);
+  });
 
   it('leaves the original seat intact if a person changes its mode before publication', () => {
     const f = owned();

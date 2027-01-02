@@ -13,6 +13,7 @@ import {
   type SessionLimitRow,
 } from '@dorkos/db';
 import type { MovedChatRecord } from '@dorkos/shared/merged-holds';
+import { chatBirthSources } from '@dorkos/shared/turn-start-hooks';
 import type { SessionSettings } from '@dorkos/shared/types';
 import { readDraftSource, updatePersonDraftSettings } from './person-draft-settings.js';
 import { pickSettings } from './session-metadata-columns.js';
@@ -20,6 +21,7 @@ import { PreparedSettingsWriteError, preparedSettingsWrite } from './prepared-se
 import {
   assertFreshSessionBirthKey,
   carriedModeMark,
+  everyIdOf,
   SessionBirthWriteError,
   withSessionBirthWrite,
   type SessionBirthWriteContext,
@@ -81,6 +83,11 @@ export interface MovedSeatSettings {
 /** What a settings write knows about the chat it writes, beside the settings themselves. */
 export type SettingsWriteSource = SessionBirthWriteContext | LimitMoveBirth | MovedSeatSettings;
 
+/** Keep the old chat's connected-app choices, in the write that makes the chat continuing it. */
+function keepConnectionChoices(tx: DbTransaction, from: string, to: string): void {
+  chatBirthSources<DbTransaction>().carryConnectionChoices(tx, everyIdOf(from), to);
+}
+
 function writeSettingsRow(
   tx: DbTransaction,
   sessionId: string,
@@ -103,7 +110,8 @@ function writeSettingsRow(
 }
 
 /**
- * Write the settings the owner carried into a fresh destination under its link transaction.
+ * Write the settings the owner carried into a fresh destination under its link transaction, with
+ * the old chat's own connected-app choices.
  *
  * @param tx - The transaction that also writes the link.
  * @param sessionId - The new chat.
@@ -116,21 +124,26 @@ export function writeContinuationSettings(
   settings: SessionSettings,
   from: ContinuedChat
 ): void {
+  keepConnectionChoices(tx, from.sessionId, sessionId);
   const patch = pickSettings(settings);
   if (Object.keys(patch).length === 0) return;
   const mark = from.fullCapped ? {} : carriedModeMark(tx, from.sessionId, patch.permissionMode);
   writeSettingsRow(tx, sessionId, { ...patch, ...mark }, { modelLaunchState: 'pending-v1' });
 }
 
-/** Write the settings a moved room seat's fresh chat starts with. */
+/** Write the settings a moved room seat's fresh chat starts with, and its connected-app choices. */
 function writeMovedSeatSettings(
   db: Db,
   sessionId: string,
   patch: ReturnType<typeof pickSettings>,
   move: MovedSeatSettings
 ): void {
-  if (Object.keys(patch).length === 0) return;
+  if (Object.keys(patch).length === 0) {
+    db.transaction((tx) => keepConnectionChoices(tx, move.fromSessionId, sessionId));
+    return;
+  }
   withSessionBirthWrite(db, sessionId, undefined, (tx, insertBirth) => {
+    keepConnectionChoices(tx, move.fromSessionId, sessionId);
     const mark = carriedModeMark(tx, move.fromSessionId, patch.permissionMode);
     return writeSettingsRow(tx, sessionId, { ...patch, ...mark }, insertBirth);
   });
@@ -153,6 +166,7 @@ function discardLimitMove(db: Db, inserted: typeof sessionMetadata.$inferSelect)
         tx.select().from(chatLinks).where(eq(chatLinks.toSessionId, id)).get()
       )
         return false;
+      chatBirthSources<DbTransaction>().dropConnectionChoices(tx, id);
       return (
         tx.delete(sessionMetadata).where(eq(sessionMetadata.sessionId, id)).run().changes === 1
       );
@@ -209,6 +223,7 @@ function writeLimitMoveSettings(
       'reject'
     );
     if (result.changes !== 1) throw new SessionBirthWriteError('write');
+    keepConnectionChoices(tx, source.sessionId, sessionId);
     const inserted = tx
       .select()
       .from(sessionMetadata)

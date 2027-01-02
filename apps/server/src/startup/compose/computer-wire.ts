@@ -146,6 +146,8 @@ const NO_TURN_STARTS: ComputerTurnStartHooks = {
     draftSource: noTurnStarts,
     recordDraftSource: noTurnStarts,
     retireDraftSource: noTurnStarts,
+    carryConnectionChoices: noTurnStarts,
+    dropConnectionChoices: noTurnStarts,
   },
 };
 

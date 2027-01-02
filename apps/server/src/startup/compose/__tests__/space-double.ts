@@ -249,6 +249,8 @@ export function createSpaceDouble(agent: DoubleAgent): SpaceDouble {
         draftSource: () => undefined,
         recordDraftSource: () => 0,
         retireDraftSource: () => 0,
+        carryConnectionChoices: nothing,
+        dropConnectionChoices: nothing,
       },
     },
   };
