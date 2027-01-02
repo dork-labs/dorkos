@@ -44,7 +44,6 @@ import { keyLevelGate } from '../lib/program-reach/key-level-gate.js';
 import { createA2aRoutes, type A2aRouteDeps } from '../routes/a2a.js';
 import { createAdminRoutes, type AdminDeps } from '../routes/admin.js';
 import { createAgentsRoutes, type AgentsRouterDeps } from '../routes/agents.js';
-import { createApprovalsRoutes, type ApprovalsRouterOptions } from '../routes/approvals.js';
 import { createApiDocsRoutes } from '../routes/api-docs.js';
 import { createConnectorRoutes, type ConnectorRoutesDeps } from '../routes/connectors.js';
 import {
@@ -184,8 +183,8 @@ export interface ComposedGroupDeps {
   notifications?: NotificationService;
   /** Web push devices and their key, for the `/api/push` doors on the mount. */
   push?: PushDoorDeps;
-  /** Request cards and their answers (`/api/approvals`). */
-  approvals?: { service: ApprovalService; options: ApprovalsRouterOptions };
+  /** Request cards, for the capability doors that read them. */
+  approvals?: { service: ApprovalService };
   /**
    * Managing extensions (`/api/extensions`) and each running extension's own
    * API (`/api/ext/:id/*`). Only handed over when the extension system
@@ -451,10 +450,6 @@ export function createHonoApi(options: HonoApiOptions): Hono<ApiEnv> {
     app.route('/api/tasks', createTasksRoutes(deps.tasks));
   }
   if (deps.connectors) app.route('/api/connectors', createConnectorRoutes(deps.connectors));
-  if (deps.approvals) {
-    const { service, options } = deps.approvals;
-    app.route('/api/approvals', createApprovalsRoutes(service, options));
-  }
   if (deps.extensions) {
     app.route('/api/extensions', createExtensionsRoutes({ manager: deps.extensions.manager }));
     const { manager } = deps.extensions;

@@ -148,6 +148,11 @@ export const NETWORK_MODE_CAPABILITY_IDS: ReadonlyMap<string, CapabilityNetworkM
   ['sessions.run_command_intent', 'handler-rules'],
   ['sessions.send_widget_action', 'handler-rules'],
   ['sessions.answer_ask', 'handler-rules'],
+  // A person's answer to an approval (DOR-5542): from the network only a no, and a held no carries
+  // no reason. Turning a suggestion off and asking about a hook again keep no rule.
+  ['approvals.answer_approval', 'handler-rules'],
+  ['approvals.dismiss_suggestion', 'handler-rules'],
+  ['approvals.ask_again', 'handler-rules'],
   // Forking a chat, reloading its plugins, Switch now, and what its preview page reported
   // (DOR-4978): their signed rows keep no rule, and Switch now keeps its owner bar.
   ['sessions.fork', 'handler-rules'],

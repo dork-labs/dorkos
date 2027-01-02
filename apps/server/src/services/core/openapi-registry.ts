@@ -74,7 +74,6 @@ import {
 } from '@dorkos/shared/room-files';
 import { ProfileAvatarResponseSchema } from '@dorkos/shared/team-schemas';
 import { DeepHealthResponseSchema } from '@dorkos/shared/health-schemas';
-import { registerApprovalsOpenApi } from './approvals/approval-openapi.js';
 import { registerCapabilitiesInOpenApi } from './capabilities/index.js';
 import { composeCapabilityRegistryForDocs } from './self-description/dorkos-registry.js';
 import {
@@ -896,8 +895,6 @@ for (const surface of ['executions', 'cli/executions'] as const) {
 // (`services/relay/chat-routes/`, A1 ruling R6). ---
 
 // --- Approvals (spec `agent-trust` §3.3) ---
-
-registerApprovalsOpenApi(registry);
 
 // `PUT /api/extensions/{id}/run-approval` and `POST /api/extensions/approve-set` are
 // `extensions.approve_run` and `extensions.approve_set`, described by the mount (DOR-4978).

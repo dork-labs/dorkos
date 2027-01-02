@@ -233,6 +233,10 @@ export const KEY_WRITES: Readonly<Record<string, KeyWriteAnswer>> = {
   'sessions.send_queued_message': 'person',
   // Whether a tool runs is a person's own answer, in the app.
   'sessions.answer_ask': 'person',
+  // So is the answer to an approval.
+  'approvals.answer_approval': 'person',
+  'approvals.dismiss_suggestion': 'person',
+  'approvals.ask_again': 'person',
   // Syncing a project's agent files and moving a skill are a person's.
   'harness.create_sync': 'person',
   'harness.move_skill': 'person',

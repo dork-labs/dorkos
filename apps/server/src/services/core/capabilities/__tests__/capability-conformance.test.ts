@@ -18,7 +18,7 @@
  *
  * And it proves the other half of the gate: `requesterDecideProbe` takes the
  * approval the REAL invoke route just handed an anonymous caller and tries to grant
- * it through the REAL approvals router as that same caller. That must be refused
+ * it through the REAL approvals door as that same caller. That must be refused
  * with the approval left pending — otherwise an agent grants its own permission,
  * which is precisely what review reproduced end to end.
  *
@@ -463,7 +463,7 @@ const CLI_VERBS = 'agent task page activity capabilities call version ask run'.s
 const { createCapabilitiesInvokeRoutes } =
   await import('../../../../routes/capabilities-invoke.js');
 const { honoGroupListener } = await import('../../../../http/__tests__/hono-group-listener.js');
-const { createApprovalsRoutes } = await import('../../../../routes/approvals.js');
+const { approvalAnswerGroups } = await import('../../../../routes/__tests__/approval-groups.js');
 const { initCapabilityTierGate, APPROVAL_TOKEN_HEADER } = await import('../tier-enforcement.js');
 const { askFor } = await import('./permission-gate-fixtures.js');
 const { ApprovalService } = await import('../../approvals/index.js');
@@ -598,7 +598,7 @@ function externalProbe(identity?: typeof PROBE_IDENTITY) {
 
 /**
  * Ask for an approval through the REAL invoke route as an anonymous caller, then
- * try to GRANT it through the REAL approvals router as that same caller — carrying
+ * try to GRANT it through the REAL approvals door as that same caller — carrying
  * exactly what the 202 handed it and nothing a person in the cockpit would carry.
  *
  * Login is off here (`isLoginEnabled: () => false`), which is the DEFAULT posture
@@ -609,10 +609,7 @@ const requesterDecideProbe = async () => {
   requestTarget.mount(
     honoGroupListener([
       { path: '/api/capabilities', routes: createCapabilitiesInvokeRoutes(registry) },
-      {
-        path: '/api/approvals',
-        routes: createApprovalsRoutes(approvalService, { isLoginEnabled: () => false }),
-      },
+      ...approvalAnswerGroups(approvalService, { isLoginEnabled: () => false }),
     ])
   );
 

@@ -220,7 +220,7 @@
         }
       ]
     },
-    "routes/approval-spend-guard.ts": {
+    "routes/capability-caller-facts.ts": {
       "isInstallOwner": [
         {
           "class": "b",

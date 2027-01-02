@@ -14,7 +14,7 @@ import {
   summariseHookProjection,
   visibleHookValue,
 } from '../../../harness/hook-card.js';
-import { createApprovalsRoutes } from '../../../../routes/approvals.js';
+import { approvalAnswerGroups } from '../../../../routes/__tests__/approval-groups.js';
 import { approvalGroups } from '../../../../routes/__tests__/approval-groups.js';
 import { INCOMPLETE_APPROVAL_MESSAGE } from '../approval-completeness.js';
 import type { HookProjectionRequest } from '../../../harness/hook-consent.js';
@@ -341,10 +341,7 @@ describe('package approvals require a whole card', () => {
   it('HTTP grant refuses once and always with the exact explanation; decline still works', async () => {
     const ticket = ask('x'.repeat(4001));
     const app = target.mount(
-      honoGroupListener({
-        path: '/api/approvals',
-        routes: createApprovalsRoutes(service, { isLoginEnabled: () => false }),
-      })
+      honoGroupListener(approvalAnswerGroups(service, { isLoginEnabled: () => false }))
     );
     for (const answer of ['once', 'always']) {
       const response = await request(app)

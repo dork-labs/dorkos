@@ -24,6 +24,7 @@ import {
 import { AGENT_IDENTITY_HEADER } from '../../lib/http/agent-identity-header.js';
 import { MainRequestAdmission } from '../../services/core/lifecycle/main-request-admission.js';
 import { composedListener } from '../../http/__tests__/composed-listener.js';
+import { approvalServerDeps } from './approval-groups.js';
 import { eventFanOut } from '../../services/core/event-fan-out.js';
 import { TaskStore } from '../../services/tasks/task-store.js';
 import { probeUpdate } from '../../services/tasks/agent-tools/__tests__/probe-update-capability.js';
@@ -66,9 +67,7 @@ describe('agent A setting the mode of agent B’s task', () => {
     vi.spyOn(eventFanOut, 'broadcast').mockImplementation(() => {});
     store = new TaskStore(db);
     fixtureTarget.mount(
-      composedListener(new MainRequestAdmission(), {
-        approvals: { service: approvals, options: {} },
-      })
+      composedListener(new MainRequestAdmission(), approvalServerDeps(approvals))
     );
   });
 

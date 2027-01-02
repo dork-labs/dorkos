@@ -515,6 +515,10 @@ export function conformanceMountMoveSamples(
     'config.move_backup': { name: 'dork-20260101-daily.db', move: { destination: '/made-up' } },
     'approvals.get_full_detail': { id: 'conformance-approval' },
     'approvals.withdraw': { approvalId: 'conformance-approval' },
+    // A person's answers: behind the decision bar, refused below the mount.
+    'approvals.answer_approval': { id: 'conformance-approval', decision: { answer: 'deny' } },
+    'approvals.dismiss_suggestion': { id: 'conformance-approval' },
+    'approvals.ask_again': { id: 'conformance-approval' },
     // Testing, adding and saving a chat connection (DOR-4978).
     'relay.test_connection': { type: 'webhook', config: {} },
     'relay.add_connection': { type: 'webhook', id: 'conformance-connection', config: {} },

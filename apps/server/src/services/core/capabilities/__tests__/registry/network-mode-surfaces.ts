@@ -12,6 +12,15 @@ import { SPACE_NETWORK_MODE_SURFACES } from './network-mode-space-surfaces.js';
 /** The pinned surfaces, sorted by capability id. */
 export const NETWORK_MODE_SURFACES: readonly (readonly (string | undefined)[])[] = [
   ['agent.pause', 'lowers-power', 'post', '/api/agents/{agentId}/pause', undefined],
+  ['approvals.answer_approval', 'handler-rules', 'post', '/api/approvals/{id}/decision', 'person'],
+  ['approvals.ask_again', 'handler-rules', 'post', '/api/approvals/{id}/ask-again', 'person'],
+  [
+    'approvals.dismiss_suggestion',
+    'handler-rules',
+    'post',
+    '/api/approvals/{id}/dismiss-suggestion',
+    'person',
+  ],
   ['canvas.send_doc_event', 'handler-rules', 'post', '/api/canvas/docs/{id}/events', undefined],
   [
     'chat.stop_background_work',

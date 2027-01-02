@@ -370,8 +370,10 @@ describe('main HTTP admission through the real app', () => {
     // 59 -> 56: first run, moving a backup and previewing a package moved there too, so all three
     // are asked for by hand.
     // 56 -> 55: the owner's space connections moved there too, so they are asked for by hand.
-    expect(mounts).toHaveLength(55);
+    // 55 -> 54: answering an approval moved there too, so `/api/approvals` is asked for by hand.
+    expect(mounts).toHaveLength(54);
     const byHand = [
+      '/api/approvals',
       '/api/community-connections',
       '/api/onboarding',
       '/api/config/backups',

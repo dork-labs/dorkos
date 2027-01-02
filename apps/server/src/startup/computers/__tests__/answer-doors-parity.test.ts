@@ -25,7 +25,7 @@ import { swappableServer } from '@dorkos/test-utils/listening-server';
 import { createTestDb } from '@dorkos/test-utils/db';
 import type { AgentRuntime } from '@dorkos/shared/agent-runtime';
 import { honoGroupListener } from '../../../http/__tests__/hono-group-listener.js';
-import { createApprovalsRoutes } from '../../../routes/approvals.js';
+import { approvalAnswerGroups } from '../../../routes/__tests__/approval-groups.js';
 import { answerDoorGroup } from '../../../routes/__tests__/chat-read-routes.js';
 import { createStepUpRoutes } from '../../../routes/step-up.js';
 import { setTestOwner } from '../../../routes/__tests__/test-owner.js';
@@ -187,13 +187,10 @@ function away() {
     honoGroupListener(
       [
         answerDoorGroup(() => forwarding),
-        {
-          path: '/api/approvals',
-          routes: createApprovalsRoutes(approvals, {
-            isLoginEnabled: () => true,
-            activity: { emit: async () => {} } as never,
-          }),
-        },
+        ...approvalAnswerGroups(approvals, {
+          isLoginEnabled: () => true,
+          activity: { emit: async () => {} } as never,
+        }),
         {
           path: '/api/step-up',
           routes: createStepUpRoutes({

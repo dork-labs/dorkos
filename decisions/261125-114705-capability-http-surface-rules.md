@@ -131,6 +131,15 @@ Decided with Security and the architect on DOR-5540. It is built and enforced by
 
 18. **A `front-door` hold may declare `runsBound`, a schema for what its sheet binds.** The registry checks the sheet's `bound` against it, copies and freezes it, hashes that copy into the request code, and hands the same copy to the handler as `context.bound` once the person confirms. The schema only checks: a `bound` it would refuse or change fails the ask with a plain 500 that says nothing of the value. Only the registry sets `context.bound`. A confirmed call without one runs nothing. The owner still comes from the confirming request, never from `bound`.
 
+## Amendment (2026-12-29, DOR-5542): answers about the caller, `http.callerFacts`
+
+Decided with Security on DOR-5542. It lands with the approval answers' move to the capability mount, and is enforced by code and a pinned test.
+
+19. **A capability may declare `http.callerFacts`: answers about its caller that the mount works out from the request.** The names come from a closed list (`packages/shared/src/capability-http-answers.ts`), and a handler reads only the ones it declared.
+    - `mayAllowPaidRun` is one: yes or no, whether this caller may say yes to a paid run.
+    - It is worked out when the hold or handler first reads it.
+    - It is absent on MCP, in-session and in-process calls, where it counts as no.
+
 ## Consequences
 
 ### Positive

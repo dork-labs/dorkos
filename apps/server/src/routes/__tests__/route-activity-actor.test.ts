@@ -136,12 +136,12 @@ const EXEMPT_SITES: Record<string, Array<{ contains: string; reason: string }>> 
         'Naming the heartbeat sender would say an agent changed its own status.',
     },
   ],
-  'approvals.ts': [
+  'approval-answers.ts': [
     {
       contains: 'PERMISSION_ANSWERED_EVENT',
       reason:
-        'The actor comes from the permission writer (`writerForPosture`), after ' +
-        '`resolveDecisionAuthority` has already refused every caller naming itself an ' +
+        'The actor comes from the permission writer (`writerForDecisionPass`), and the pass it ' +
+        'reads is one the mount gives only after refusing every caller naming itself an ' +
         'agent, so it can only be a person. It follows the permission honesty rule instead ' +
         'of the header reader: with login off it says "Someone on this computer", never ' +
         '"You", which is what every other permission line says too.',
@@ -150,7 +150,7 @@ const EXEMPT_SITES: Record<string, Array<{ contains: string; reason: string }>> 
       contains: 'PERMISSION_SUGGESTION_DISMISSED_EVENT',
       reason:
         '"Not now" on the Always allow suggestion clears the same two person bars an answer ' +
-        'does, so its actor comes from the same permission writer (`writerForPosture`), by ' +
+        'does, so its actor comes from the same permission writer (`writerForDecisionPass`), by ' +
         'the same honesty rule.',
     },
   ],
@@ -158,7 +158,7 @@ const EXEMPT_SITES: Record<string, Array<{ contains: string; reason: string }>> 
     {
       contains: 'PERMISSION_ANSWERED_EVENT',
       reason:
-        'The same answer line `approvals.ts` writes, for a person allowing or turning off a ' +
+        'The same answer line `approval-answers.ts` writes, for a person allowing or turning off a ' +
         'document route. Its actor comes from the same permission writer (`writerForPosture`), ' +
         'after `decideAsPerson` has refused every caller naming itself an agent or holding an ' +
         'approval token, so it can only be a person, named by the same honesty rule.',

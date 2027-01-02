@@ -406,15 +406,16 @@ const PROTECTED_EFFECTS: ProtectedEffect[] = [
     what: 'records the YES that lets a destructive action through, which is the whole gate',
     call: 'approvals.grant(',
     allowed: {
-      'routes/approvals.ts':
-        'the cockpit route a person answers on — runs the agent bar, the requester bar, and under login the cookie bar, so an API key cannot answer for a person (DOR-474)',
+      'routes/approval-answers.ts':
+        'the work behind `approvals.answer_approval`, which a person answers on: its bar refuses an agent, the requester, and under login an API key (DOR-474)',
     },
   },
   {
     what: 'records a NO, which buries the card a person would otherwise have answered',
     call: 'approvals.deny(',
     allowed: {
-      'routes/approvals.ts': 'the same route, guarded the same way — see the grant entry above',
+      'routes/approval-answers.ts':
+        'the same capability, guarded the same way: see the grant entry above',
       'services/canvas/doc-channel/route-controls/controls.ts':
         'a person allowing or turning off a document route from its controls (DOR-2665): the service will not run without a decision only route-controls/person-decision.ts mints, after the same agent, requester and cookie bars; it answers agent requests still waiting on that route, so those agents hear back',
     },
@@ -761,7 +762,7 @@ const PROTECTED_EFFECTS: ProtectedEffect[] = [
     allowed: {
       'routes/permissions.ts':
         "`PATCH /api/agents/:agentId/permissions`: a raise waits for the owner to confirm it's them (DOR-4355); a raise from the network is refused",
-      'routes/approvals.ts':
+      'routes/approval-answers.ts':
         'Always allow on a card writes the standing rule; that answer is held in DOR-3648 (remote approval step-up), which merges first or in the same release',
       'services/core/permissions/permission-capabilities.ts':
         "an agent's own permission change, decided by the tool gate as a card a person answers",

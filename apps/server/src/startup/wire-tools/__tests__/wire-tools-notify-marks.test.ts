@@ -17,7 +17,7 @@ import { swappableServer } from '@dorkos/test-utils/listening-server';
 import { CAPABILITY_APPROVAL_HOLD_CAP_MS } from '@dorkos/shared/constants';
 import { logger } from '../../../lib/logger.js';
 import { honoGroupListener } from '../../../http/__tests__/hono-group-listener.js';
-import { createApprovalsRoutes } from '../../../routes/approvals.js';
+import { approvalAnswerGroups } from '../../../routes/__tests__/approval-groups.js';
 import { initConfigManager } from '../../../services/core/config-manager.js';
 import { createPermissionWorld } from '../../../services/core/permissions/__tests__/permission-fixtures.js';
 import {
@@ -61,16 +61,15 @@ afterEach(() => {
 /** The home's approvals, over HTTP, as the app reads and answers them. */
 function homeApp() {
   return target.mount(
-    honoGroupListener({
-      path: '/api/approvals',
-      routes: createApprovalsRoutes(world.approvals, {
+    honoGroupListener(
+      approvalAnswerGroups(world.approvals, {
         activity: { emit: async () => {} } as never,
         permissions: createPermissionWorld({ preset: 'trusted' }).service,
         isLoginEnabled: () => false,
         describeCapability: (id) =>
           id === 'relay.notify_user' ? { title: 'Send the person a message' } : undefined,
-      }),
-    })
+      })
+    )
   );
 }
 

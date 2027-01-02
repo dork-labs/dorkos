@@ -22,6 +22,7 @@
  * - `which document routes are on`: a document's event routes (`canvas.allow_doc_route`, and
  *   `routes/canvas-doc-route-controls.ts`);
  *   `declined hooks`: the hook requests a person said no to (`GET /api/approvals/declined-hooks`);
+ *   `an approval`: a person's answer to what waits on them (`/api/approvals/:id/*`);
  *   `whether a tool runs`: answering what a chat waits on (`POST /api/sessions/:id/answers`). An
  *   approval answer's two bars in their own words, `401` when signed out, and each route's own
  *   sentence for an API key.
@@ -35,6 +36,7 @@ export const DECISION_SUBJECTS = [
   'which account folders are hidden',
   'which document routes are on',
   'declined hooks',
+  'an approval',
   'whether a tool runs',
 ] as const;
 
@@ -60,7 +62,7 @@ export const DECISION_SUBJECT_SENTENCES = [
   'Approvals are decided by a person in DorkOS, not by an agent',
   'The caller holding an approval token cannot also decide that approval',
   'Sign in to DorkOS to decide an approval',
-  // The same three routes, to an API key with login on.
+  // The same routes, to an API key with login on.
   'Answer this inside DorkOS, signed in. An API key can’t answer for you.',
   'A program with an API key can’t answer. Open DorkOS and answer it there.',
 ] as const;

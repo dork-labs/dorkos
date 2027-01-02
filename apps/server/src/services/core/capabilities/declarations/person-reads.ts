@@ -71,6 +71,10 @@ export const PERSON_READS: Readonly<Record<string, DorkosToolRead>> = {
   'sessions.run_command_intent': 'local',
   'sessions.send_widget_action': 'local',
   'sessions.answer_ask': 'local',
+  // A person's answer to an approval: its id, and one of a few fixed words (DOR-5542).
+  'approvals.answer_approval': 'local',
+  'approvals.dismiss_suggestion': 'local',
+  'approvals.ask_again': 'local',
   // A person allowing a document's route: the route's own ids, times and agent name (DOR-4978).
   'canvas.allow_doc_route': 'local',
   // A person's skip answers with nothing (DOR-3069).

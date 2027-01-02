@@ -21,7 +21,7 @@ import { ApprovalService, hashApprovalInput } from '../../services/core/approval
 import { AGENT_IDENTITY_HEADER } from '../../lib/http/agent-identity-header.js';
 import { eventFanOut } from '../../services/core/event-fan-out.js';
 import type { ActivityService } from '../../services/record/activity/activity-service.js';
-import { createApprovalsRoutes } from '../approvals.js';
+import { approvalAnswerGroups } from './approval-groups.js';
 import { createStepUpRoutes } from '../step-up.js';
 import { resetHeldStepUpsForTests } from '../../services/core/auth/step-up/step-up-holds.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
@@ -44,7 +44,7 @@ describe('a paid-run card', () => {
   let approvals: ApprovalService;
   let tapRefusal: string | null;
   let app: Server;
-  let routes: ReturnType<typeof createApprovalsRoutes>;
+  let groups: ReturnType<typeof approvalAnswerGroups>;
   let loginOn: boolean;
 
   beforeEach(() => {
@@ -69,23 +69,22 @@ describe('a paid-run card', () => {
     });
     vi.spyOn(eventFanOut, 'broadcast').mockImplementation(() => {});
     loginOn = false;
-    routes = createApprovalsRoutes(approvals, {
+    groups = approvalAnswerGroups(approvals, {
       activity: { emit: async () => undefined } as unknown as ActivityService,
       permissions: createPermissionWorld({ preset: 'full', agents: [] }).service,
       isLoginEnabled: () => loginOn,
       spending: { tapRefusal: () => tapRefusal },
     });
     app = target.mount(
-      honoGroupListener(
-        { path: '/api/approvals', routes },
-        {
-          before: async (c, next) => {
-            // Marked as the network listener marks a request it accepted.
-            if (network.on) markIngress(c.env.incoming, 'lan');
-            await next();
-          },
-        }
-      )
+      honoGroupListener(groups, {
+        before: async (c, next) => {
+          // Marked as the network listener marks a request it accepted.
+          if (network.on) markIngress(c.env.incoming, 'lan');
+          // This computer has an owner, so an answer is theirs once signed in.
+          c.set('user', { userId: 'owner', credential: 'cookie', sessionId: 'sess-owner' });
+          await next();
+        },
+      })
     );
   });
 
@@ -168,15 +167,12 @@ describe('a paid-run card', () => {
     loginOn = true;
     const asUser = (userId: string) =>
       target.mount(
-        honoGroupListener(
-          { path: '/api/approvals', routes },
-          {
-            before: async (c, next) => {
-              c.set('user', { userId, credential: 'cookie', sessionId: `sess-${userId}` });
-              await next();
-            },
-          }
-        )
+        honoGroupListener(groups, {
+          before: async (c, next) => {
+            c.set('user', { userId, credential: 'cookie', sessionId: `sess-${userId}` });
+            await next();
+          },
+        })
       );
     const teammate = await request(asUser('teammate'))
       .post(`/api/approvals/${card.approvalId}/decision`)
@@ -200,7 +196,7 @@ describe('a paid-run card', () => {
       target.mount(
         honoGroupListener(
           [
-            { path: '/api/approvals', routes },
+            ...groups,
             {
               path: '/api/step-up',
               routes: createStepUpRoutes({

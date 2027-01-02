@@ -69,7 +69,7 @@ describe('the request text behind a waiting card', () => {
     const app = target.mount(
       honoGroupListener(
         [
-          ...approvalGroups(approvals),
+          // First, so the card's detail is read from this registry, which has the database.
           {
             path: '/',
             routes: createCapabilityHttpRoutes({
@@ -77,6 +77,7 @@ describe('the request text behind a waiting card', () => {
               capabilities: registry.capabilities,
             }),
           },
+          ...approvalGroups(approvals),
           { path: '/api/capabilities', routes: createCapabilitiesInvokeRoutes(registry) },
         ],
         {

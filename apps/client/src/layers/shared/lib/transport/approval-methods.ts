@@ -40,7 +40,7 @@ export function createApprovalMethods(baseUrl: string) {
       return { approvals: (await readAllPages(read, (page) => page.approvals, DECLINED)).rows };
     },
     async askAgainHookApproval(approvalId: string): Promise<{ ok: true; approvalId: string }> {
-      return (await api.call('approvals.createAskAgain', { path: { id: approvalId } })) as {
+      return (await api.call('approvals.ask_again', { path: { id: approvalId } })) as {
         ok: true;
         approvalId: string;
       };
@@ -64,21 +64,22 @@ export function createApprovalMethods(baseUrl: string) {
       approvalId: string,
       options?: { answer?: ApprovalAnswer }
     ): Promise<ApprovalDecisionResponse> {
-      return api.call('approvals.answer_approval', {
+      // A person's own answer: it never answers `202 approval_required`.
+      return (await api.call('approvals.answer_approval', {
         path: { id: approvalId },
         body: { answer: options?.answer ?? 'once' },
-      });
+      })) as ApprovalDecisionResponse;
     },
 
     async denyApproval(approvalId: string, reason?: string): Promise<ApprovalDecisionResponse> {
-      return api.call('approvals.answer_approval', {
+      return (await api.call('approvals.answer_approval', {
         path: { id: approvalId },
         body: reason ? { answer: 'deny', reason } : { answer: 'deny' },
-      });
+      })) as ApprovalDecisionResponse;
     },
 
     async dismissAlwaysSuggestion(approvalId: string): Promise<{ ok: true; approvalId: string }> {
-      return (await api.call('approvals.createDismissSuggestion', {
+      return (await api.call('approvals.dismiss_suggestion', {
         path: { id: approvalId },
       })) as { ok: true; approvalId: string };
     },

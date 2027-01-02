@@ -44,6 +44,8 @@ import type { StartSearchRelayAndMeshResult } from './search-relay-mesh.js';
 import type { WireSessionServicesResult } from './session-services.js';
 import type { StartTelemetryExtensionsAndRuntimesResult } from './telemetry-extensions-runtimes.js';
 import type { ServerRefs } from '../server-refs.js';
+import { approvalAnswerWork } from '../../routes/approval-answers.js';
+import { setApprovalAnswerWork } from '../../services/core/approvals/doors/approval-answer-capabilities.js';
 import { spendTapRefusal } from '../../services/connectors/spending/spend-gate.js';
 import { sessionLocationStore } from '../../services/core/runtime-seam/session-location-store.js';
 import {
@@ -189,11 +191,11 @@ export async function mountLateRoutes(refs: ServerRefs, built: MountLateRoutesIn
   deps.harness = { dorkHome, approvals: approvalService };
   mountedRouters.push('harness');
 
-  // Approvals — always available. The cockpit lists what is waiting on a person
-  // and records their decision (spec `agent-trust` §3.3).
-  deps.approvals = {
-    service: approvalService,
-    options: {
+  // Approvals — always available. The app lists what is waiting on a person
+  // and records their decision (spec `agent-trust` §3.3), on the capability mount.
+  deps.approvals = { service: approvalService };
+  setApprovalAnswerWork(
+    approvalAnswerWork(approvalService, {
       dorkHome,
       activity: activityService,
       // An "Always allow" writes through the one permission write owner, like
@@ -205,8 +207,8 @@ export async function mountLateRoutes(refs: ServerRefs, built: MountLateRoutesIn
         describeApprovalCapability(refs.capabilityRegistry, capabilityId),
       // A paid-run card re-checks the monthly limit at the tap (DOR-4204 PR 2).
       spending: { tapRefusal: (id) => spendTapRefusal(approvalService.serviceActionOf(id)) },
-    },
-  };
+    })
+  );
   // Only a yes on a paid-run card lets a paid run spend (DOR-4204 PR 2, Security Must 2).
   setSpendCardLookup(spendCardLookupFrom(approvalService));
   // A card offers Always allow only for an action the Always allow write accepts.

@@ -191,6 +191,11 @@ export interface HttpCallerFacts {
    */
   readonly answeringFrom?: () => Promise<string | undefined>;
   /**
+   * Whether this caller may say yes to a paid run: anyone the person bar let through while no
+   * person's session is asked for, and after that only the account that owns this install.
+   */
+  readonly mayAllowPaidRun?: boolean;
+  /**
    * Whether the session gate asked this request for a credential (`credentialGated`), read per
    * request. Not a check on the caller: a `true` says a sign-in was asked for, never whose it is.
    */

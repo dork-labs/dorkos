@@ -24,7 +24,7 @@ import { boundTo } from './approval-groups.js';
 import { eventFanOut } from '../../services/core/event-fan-out.js';
 import type { AgentIdentity } from '../../services/core/agent-identity/index.js';
 import { createCapabilitiesInvokeRoutes } from '../capabilities-invoke.js';
-import { createApprovalsRoutes } from '../approvals.js';
+import { approvalAnswerGroups } from './approval-groups.js';
 import { createCapabilitiesCatalogRoutes } from '../capabilities-catalog.js';
 import { capabilityGroup } from '../../http/__tests__/capability-group.js';
 import { runtimeMenuDomains } from '../../services/core/runtime-doors/runtime-menu-capabilities.js';
@@ -391,10 +391,7 @@ describe('POST /api/capabilities/:id/invoke — tier enforcement', () => {
       return honoGroupListener(
         [
           { path: '/api/capabilities', routes: createCapabilitiesInvokeRoutes(registry) },
-          {
-            path: '/api/approvals',
-            routes: createApprovalsRoutes(approvals, { isLoginEnabled: () => false }),
-          },
+          ...approvalAnswerGroups(approvals, { isLoginEnabled: () => false }),
         ],
         { before: presenting(identity) }
       );
@@ -480,10 +477,7 @@ describe('a network sign-in and capabilities (DOR-2969)', () => {
     return honoGroupListener(
       [
         { path: '/api/capabilities', routes: createCapabilitiesInvokeRoutes(registry) },
-        {
-          path: '/api/approvals',
-          routes: createApprovalsRoutes(approvals, { isLoginEnabled: () => false }),
-        },
+        ...approvalAnswerGroups(approvals, { isLoginEnabled: () => false }),
       ],
       {
         before: async (c, next) => {

@@ -55,7 +55,7 @@ import {
 } from '../../../../core/operator/config-write-policy.js';
 import type { ActivityService } from '../../../../record/activity/activity-service.js';
 import { createPermissionWorld } from '../../../../core/permissions/__tests__/permission-fixtures.js';
-import { createApprovalsRoutes } from '../../../../../routes/approvals.js';
+import { approvalAnswerGroups } from '../../../../../routes/__tests__/approval-groups.js';
 import { honoGroupListener } from '../../../../../http/__tests__/hono-group-listener.js';
 import { resolveFolderAllows } from '../apply-folder-allows.js';
 import { folderAllowEntry } from '../folder-allow-consent.js';
@@ -95,28 +95,25 @@ describe('an agent cannot grant itself its folder allow list', () => {
   /** The real approvals routes, as a person (no identity) or as the agent. */
   function approvalsApp(as: 'person' | 'agent'): Server {
     const world = createPermissionWorld({ preset: 'full', agents: [] });
-    const routes = createApprovalsRoutes(approvals, {
+    const groups = approvalAnswerGroups(approvals, {
       activity: { emit: async () => undefined } as unknown as ActivityService,
       permissions: world.service,
       isLoginEnabled: () => false,
       describeCapability: describeFolderAllowCapability,
     });
     return target.mount(
-      honoGroupListener(
-        { path: '/api/approvals', routes },
-        {
-          before: async (c, next) => {
-            if (as === 'agent') {
-              c.set('agentIdentity', {
-                agentPath: home,
-                displayName: AGENT.name,
-                createdAt: new Date().toISOString(),
-              });
-            }
-            await next();
-          },
-        }
-      )
+      honoGroupListener(groups, {
+        before: async (c, next) => {
+          if (as === 'agent') {
+            c.set('agentIdentity', {
+              agentPath: home,
+              displayName: AGENT.name,
+              createdAt: new Date().toISOString(),
+            });
+          }
+          await next();
+        },
+      })
     );
   }
 

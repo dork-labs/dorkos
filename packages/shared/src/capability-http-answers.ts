@@ -69,6 +69,7 @@ export type HttpRoomCallerDoor = (typeof HTTP_ROOM_CALLER_DOORS)[number];
  * - `signedInSession`: whether a browser session signed in, so a sheet has someone to ask.
  * - `goesOnWithoutSheet`: whether the person at this computer needs no "Confirm it's you".
  * - `answeringFrom`: the name of the other device an approval is answered from.
+ * - `mayAllowPaidRun`: whether this caller may say yes to a paid run.
  * - `signInAsked`: whether the session gate asked this request for a credential. It says nothing
  *   about who answered, and an open gate asks nobody.
  * - `agentSecretWrite`: whether an agent may enter a secret, by the marks on its turn.
@@ -97,6 +98,7 @@ export const HTTP_CALLER_FACTS = [
   'signedInSession',
   'goesOnWithoutSheet',
   'answeringFrom',
+  'mayAllowPaidRun',
   'signInAsked',
   'agentSecretWrite',
   'signInLifetime',

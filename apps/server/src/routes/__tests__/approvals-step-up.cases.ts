@@ -10,7 +10,7 @@ import { markIngress, type IngressKind } from '../../services/core/remote/ingres
 import { resetRemotePasswordFailuresForTests } from '../../services/core/auth/step-up/remote-password-failures.js';
 import { resetHeldStepUpsForTests } from '../../services/core/auth/step-up/step-up-holds.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
-import type { ApprovalsRouterOptions } from '../approvals.js';
+import type { ApprovalAnswerOptions } from '../approval-answers.js';
 import { approvalGroups, boundTo } from './approval-groups.js';
 import { createStepUpRoutes } from '../step-up.js';
 import { setTestOwner } from './test-owner.js';
@@ -43,7 +43,7 @@ export function registerApprovalStepUpCases(): void {
     let events: Record<string, unknown>[];
     const remoteFailure = vi.fn(async () => undefined);
     const setAgent = vi.fn(async () => []);
-    const permissions: NonNullable<ApprovalsRouterOptions['permissions']> = {
+    const permissions: NonNullable<ApprovalAnswerOptions['permissions']> = {
       agentByPath: (projectPath) => ({ id: 'kestrel', name: 'kestrel', projectPath }),
       setAgent,
     };

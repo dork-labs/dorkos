@@ -93,7 +93,7 @@ export type HookProjectionAsk = Extract<AskRequest, { kind: 'hook_projection' }>
  * What an approval card calls this, and how loudly.
  *
  * A third id space alongside registry capabilities and hand-registered MCP tools
- * (the two `routes/approvals.ts` already resolves titles from), because this is
+ * (the two `routes/approval-answers.ts` already resolves titles from), because this is
  * not something an agent can invoke: nothing accepts `harness.project_hooks` as a
  * call. It exists so the card, the stored row, and the audit trail name the action
  * rather than an empty string. `index.ts` teaches `ApprovalService` this one

@@ -1,5 +1,5 @@
 /**
- * Only the app's approval route may grant a capability approval (DOR-4778).
+ * Only the app's approval answer may grant a capability approval (DOR-4778).
  *
  * Every surface that can say Allow must show the card's full detail: a
  * `config_patch` card's list of settings is the only place every changed
@@ -16,7 +16,7 @@ import { describe, expect, it } from 'vitest';
 const SRC = join(__dirname, '..', '..', '..', '..');
 
 /** The files allowed to grant a capability approval, relative to `src`. */
-const GRANTING_FILES = ['routes/approvals.ts'];
+const GRANTING_FILES = ['routes/approval-answers.ts'];
 
 /** A call to the approval service's grant, by whatever name holds it. */
 const GRANT_CALL = /\b\w*[aA]pprovals?\w*\.grant\(/;
@@ -30,7 +30,7 @@ function sourceFiles(dir: string): string[] {
 }
 
 describe('who may grant a capability approval', () => {
-  it('is the approval route alone, so every Allow shows the full detail', () => {
+  it('is the approval answer alone, so every Allow shows the full detail', () => {
     const callers = sourceFiles(SRC)
       .filter((file) => GRANT_CALL.test(readFileSync(file, 'utf8')))
       .map((file) => relative(SRC, file).split('\\').join('/'));

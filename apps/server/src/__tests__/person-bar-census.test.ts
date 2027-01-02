@@ -46,9 +46,10 @@ const CREDENTIAL_GATED_ALLOWED: Record<string, string> = {
 
 /** Each route the step-up protects, and the session-aware bar it must run. */
 const ROUTE_BARS: Record<string, readonly string[]> = {
-  // The two bars moved out of routes/approvals.ts, which runs both (DOR-4355).
-  'routes/approvals.ts': ['decisionAuthority', 'requirePersonToDecide'],
-  'routes/approval-person-bars.ts': ['requireOperatorCookieUnderLogin', 'readCallerAuthority'],
+  // A person's answers to approvals: the mount's decision bar, on all three (DOR-5542).
+  'services/core/approvals/doors/approval-answer-capabilities.ts': [
+    "decisionSubject: 'an approval'",
+  ],
   // Answering what a chat waits on: the mount's decision bar (DOR-4978).
   'services/core/runtime-doors/chat-turns/answer-ask-capability.ts': [
     "decisionSubject: 'whether a tool runs'",

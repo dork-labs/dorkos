@@ -10,7 +10,7 @@
  *
  * There is one predicate for that question — `resolveDecisionAuthority` — and two
  * kinds of surface that need it: the endpoints that DECIDE an approval
- * (`routes/approvals.ts`), and the mutation routes that must act without one when
+ * (`routes/approval-answers.ts`), and the mutation routes that must act without one when
  * the caller is a person (`routes/config.ts`, `routes/tasks.ts`,
  * `routes/extensions-person-bar.ts` — the first reaches it both directly and
  * through `trustedCaller`, the last two through one path each. The

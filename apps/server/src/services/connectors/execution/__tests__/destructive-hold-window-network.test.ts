@@ -5,7 +5,7 @@
  * over plain `http`, where a copied sign-in could be anyone, a destructive
  * connected-app call below Full keeps its approval card instead of the
  * 60-second window, whoever started the turn. That card cannot be answered
- * from the network (`routes/approvals.ts`). HTTPS on that path (DOR-3173) lifts it.
+ * from the network (`approvals.answer_approval`). HTTPS on that path (DOR-3173) lifts it.
  *
  * A chat set to Full autonomy has no such limit (the owner's rule): it waits
  * out the same 60 seconds, which anyone but the agent can cancel, network access open

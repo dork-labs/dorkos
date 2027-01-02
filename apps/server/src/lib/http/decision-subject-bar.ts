@@ -127,6 +127,10 @@ const CHECKS: Readonly<Record<DecisionSubject, (facts: RequestFacts) => Decision
       'declined hooks',
       'Answer this inside DorkOS, signed in. An API key can’t answer for you.'
     ),
+    'an approval': answering(
+      'an approval',
+      'Answer this inside DorkOS, signed in. An API key can’t answer for you.'
+    ),
     'whether a tool runs': answering(
       'whether a tool runs',
       'A program with an API key can’t answer. Open DorkOS and answer it there.'

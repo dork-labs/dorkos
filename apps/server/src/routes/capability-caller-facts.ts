@@ -24,7 +24,12 @@ import type { RequestFacts } from '../http/request-facts.js';
 import { isPersonAtTheApp } from '../lib/caller-authority.js';
 import { assessFrontDoor } from '../lib/http/front-door-bar.js';
 import { isPersonWithoutSession, notePersonSessionMissing } from '../lib/person-without-session.js';
-import { credentialGated, isAtThisComputer } from '../services/core/auth/gate-policy.js';
+import {
+  credentialGated,
+  isAtThisComputer,
+  personSessionRequired,
+} from '../services/core/auth/gate-policy.js';
+import { isInstallOwner } from '../services/core/auth/install-owner.js';
 import { registerWithCredential } from '../services/core/auth/programs/live-program-connections.js';
 import { registerLiveConnection } from '../services/core/auth/sessions/live-connections.js';
 import type { LiveConnectionKind } from '../services/core/auth/sessions/live-holds.js';
@@ -80,6 +85,7 @@ const FACTS: {
   signedInSession: (facts) => facts.user?.credential === 'cookie' && !!facts.user.sessionId,
   goesOnWithoutSheet: (facts) => deskGoesOnWithoutSheet(facts),
   answeringFrom: (facts) => async () => (await remoteAnswerDevice(facts))?.label,
+  mayAllowPaidRun: (facts) => !personSessionRequired(facts) || isInstallOwner(facts.user),
   signInAsked: (facts) => credentialGated(facts),
   agentSecretWrite: (facts) => agentSecretWriteOf(facts),
   signInLifetime: (facts) =>

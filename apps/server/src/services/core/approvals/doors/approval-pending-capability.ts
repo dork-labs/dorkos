@@ -1,7 +1,7 @@
 /**
  * The approvals still waiting on a person, as the capability the mount serves on
- * `GET /api/approvals/pending` (spec `agent-trust` §3.3, DOR-4978). Answering one stays a hand
- * route (`routes/approvals.ts`).
+ * `GET /api/approvals/pending` (spec `agent-trust` §3.3, DOR-4978). Answering one is
+ * `approvals.answer_approval` (`approval-answer-capabilities.ts`).
  *
  * **Open to every caller the login gate lets in, deliberately**: a pending card is meant to be
  * agent-readable, and it carries no token material and no agent path. Every reader sees the same

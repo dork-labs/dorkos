@@ -3,7 +3,7 @@ import { beforeEach, afterEach, expect, it, vi } from 'vitest';
 import request from '@dorkos/test-utils/supertest';
 import { swappableServer } from '@dorkos/test-utils/listening-server';
 import { createTestDb } from '@dorkos/test-utils/db';
-import { createApprovalsRoutes } from '../../../routes/approvals.js';
+import { approvalAnswerGroups } from '../../../routes/__tests__/approval-groups.js';
 import { honoGroupListener } from '../../../http/__tests__/hono-group-listener.js';
 import { markIngress } from '../../core/remote/ingress-mark.js';
 import { ApprovalService, hashApprovalInput } from '../../core/approvals/index.js';
@@ -24,25 +24,22 @@ afterEach(() => vi.restoreAllMocks());
 
 function app(kind: 'person' | 'agent' | 'schedule' | 'heartbeat' | 'lan' | 'remote') {
   return target.mount(
-    honoGroupListener(
-      {
-        path: '/api/approvals',
-        routes: createApprovalsRoutes(approvals, { isLoginEnabled: () => false }),
+    honoGroupListener(approvalAnswerGroups(approvals, { isLoginEnabled: () => false }), {
+      before: async (c, next) => {
+        if (['agent', 'schedule', 'heartbeat'].includes(kind))
+          c.set('agentIdentity', {
+            agentPath: '/agents/scout',
+            displayName: 'Scout',
+            createdAt: 'x',
+          });
+        // From away, login is always asked, so somebody is signed in.
+        if (kind === 'lan' || kind === 'remote')
+          c.set('user', { userId: 'owner', credential: 'cookie', sessionId: 'away' });
+        if (kind === 'lan') markIngress(c.env.incoming, 'lan');
+        if (kind === 'remote') markIngress(c.env.incoming, 'own-tunnel');
+        await next();
       },
-      {
-        before: async (c, next) => {
-          if (['agent', 'schedule', 'heartbeat'].includes(kind))
-            c.set('agentIdentity', {
-              agentPath: '/agents/scout',
-              displayName: 'Scout',
-              createdAt: 'x',
-            });
-          if (kind === 'lan') markIngress(c.env.incoming, 'lan');
-          if (kind === 'remote') markIngress(c.env.incoming, 'own-tunnel');
-          await next();
-        },
-      }
-    )
+    })
   );
 }
 
