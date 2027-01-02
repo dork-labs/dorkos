@@ -22,7 +22,7 @@ export type G10Answer = 'allow' | G10Refusal;
 const no = (status: number, code: string, words: string): G10Refusal => ({ status, code, words });
 const A = 'allow';
 const WATCH = no(403, 'operator_only', 'Watch from DorkOS on this computer.');
-const SIGN = no(403, 'person_only', 'Turn on sign-in to watch the agent’s browser.');
+const SIGN = no(403, 'person_only', 'Turn on the computer password to watch the agent’s browser.');
 const USE = no(403, 'operator_only', 'Use DorkOS on this computer to control its browser.');
 const OWN = no(403, 'owner_only', 'Only this DorkOS owner can choose its browser.');
 const PER = no(403, 'person_only', 'Only you can do this, from DorkOS.');
@@ -36,7 +36,7 @@ const CMT = no(
 const VIEW = no(403, 'forbidden', 'Open the browser view again.');
 const FIND = no(403, 'person_only', 'Only you can find your browsers, from DorkOS.');
 // The chain's person-session step answers a write the app's person could make with a session.
-const STEP = no(401, 'person_session_required', 'Enter your password to confirm it’s you.');
+const STEP = no(401, 'person_session_required', 'Confirm it’s you, then try again.');
 
 /** G10's sites, in the order of the table's columns; a name stands for its line on main. */
 export const G10_SITE_NAMES = [

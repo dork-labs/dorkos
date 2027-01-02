@@ -33,7 +33,7 @@ describe('describeOperatorOnlyRefusal', () => {
   it('keeps the reach description for the settings it is true of', () => {
     const message = describeOperatorOnlyRefusal(['auth.enabled', 'tunnel.domain']);
     expect(message).toContain(
-      'Who can reach this instance, and how far it reaches on this machine'
+      'Who can reach this instance, and how far it reaches on this computer'
     );
     expect(message).toContain('auth.enabled, tunnel.domain');
   });
@@ -65,7 +65,7 @@ describe('describeOperatorOnlyRefusal', () => {
     expect(message).toContain('rooms.engagedWindowMinutes, rooms.maxAgentDepth');
     expect(message).not.toMatch(/who can reach this instance/i);
     expect(message).not.toMatch(/credentials/i);
-    expect(message).not.toMatch(/leaves this machine/i);
+    expect(message).not.toMatch(/leaves this computer/i);
   });
 
   it('describes a greeting cap as what it is', () => {
@@ -73,7 +73,7 @@ describe('describeOperatorOnlyRefusal', () => {
     expect(message).toContain('When your agents speak on their own');
     expect(message).not.toMatch(/who can reach this instance/i);
     expect(message).not.toMatch(/credentials/i);
-    expect(message).not.toMatch(/leaves this machine/i);
+    expect(message).not.toMatch(/leaves this computer/i);
   });
 
   it('gives a mixed refusal one sentence per stake, each naming its own paths', () => {
@@ -83,9 +83,9 @@ describe('describeOperatorOnlyRefusal', () => {
       'welcomeBack.enabled',
     ]);
     expect(message).toContain(
-      'Who can reach this instance, and how far it reaches on this machine: auth.enabled.'
+      'Who can reach this instance, and how far it reaches on this computer: auth.enabled.'
     );
-    expect(message).toContain('What leaves this machine: telemetry.usage.');
+    expect(message).toContain('What leaves this computer: telemetry.usage.');
     expect(message).toContain('welcomeBack.enabled.');
   });
 
@@ -134,7 +134,7 @@ describe('describeOperatorOnlyRefusal', () => {
       'uploads.maxFiles',
     ]);
     expect(message).toContain(
-      'How much of this machine the work may take up: ' +
+      'How much of this computer the work may take up: ' +
         'runtimes.claudeCode.persistentSession, uploads.maxFiles.'
     );
     expect(message).not.toMatch(/who can reach this instance/i);

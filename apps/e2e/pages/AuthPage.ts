@@ -3,7 +3,7 @@ import { openFromCommandPalette } from './command-palette';
 
 /**
  * Page Object Model for the local-login (Better Auth) surface:
- * - the Settings → Login & security panel ("Ask for a password on this computer too" toggle, sign-out),
+ * - the Settings → Security panel ("Ask for the computer password on this computer too" toggle, sign-out),
  * - the owner-setup dialog, and
  * - the full-bleed LoginScreen that the AuthGuard renders when a session is
  *   required.
@@ -18,7 +18,7 @@ export class AuthPage {
   }
 
   /**
-   * Open Settings from the command palette and switch to the Login & security
+   * Open Settings from the command palette and switch to the Security
    * tab — the local half of what was the Access tab (DOR-2628).
    */
   async openLoginSecurityTab() {
@@ -29,24 +29,26 @@ export class AuthPage {
       await openFromCommandPalette(this.page, 'Settings');
       await this.settingsDialog.waitFor({ state: 'visible' });
     }
-    await this.settingsDialog.getByRole('tab', { name: /^login & security$/i }).click();
+    await this.settingsDialog.getByRole('tab', { name: /^security$/i }).click();
   }
 
-  /** The "Ask for a password on this computer too" toggle in Settings → Login & security. */
+  /** The "Ask for the computer password on this computer too" toggle in Settings → Security. */
   get requireLoginSwitch() {
     return this.settingsDialog.getByRole('switch', {
-      name: /ask for a password on this computer too/i,
+      name: /ask for the computer password on (this|your) (computer|mac) too/i,
     });
   }
 
-  /** The "Sign out" control shown in Settings → Login & security when signed in. */
+  /** The "Sign out of this computer" control (or "this Mac") in Settings → Security. */
   get signOutButton() {
-    return this.settingsDialog.getByRole('button', { name: /^sign out$/i });
+    return this.settingsDialog.getByRole('button', {
+      name: /^sign out of (this|your) (computer|mac)$/i,
+    });
   }
 
-  // ---------- Programs (Settings → Login & security) ----------
+  // ---------- Programs (Settings → Security) ----------
 
-  /** The "Programs" block inside Settings → Login & security. */
+  /** The "Programs" block inside Settings → Security. */
   get programsHeading() {
     return this.settingsDialog.getByText('Programs', { exact: true });
   }
@@ -87,7 +89,7 @@ export class AuthPage {
     await this.programNameInput.fill(name);
     await this.makeProgramButton.click();
     const sheet = this.page.getByRole('alertdialog', { name: 'Confirm it’s you' });
-    await sheet.getByLabel('DorkOS password').fill(password);
+    await sheet.getByLabel('Computer password').fill(password);
     await sheet.getByRole('button', { name: 'Make program', exact: true }).click();
     await this.programKeyReveal.waitFor({ state: 'visible' });
     await this.settingsDialog.getByRole('button', { name: /^done$/i }).click();
@@ -96,35 +98,37 @@ export class AuthPage {
   // ---------- Owner-setup dialog ----------
 
   get ownerDialog() {
-    return this.page.getByRole('dialog', { name: /create an owner account/i });
+    return this.page.getByRole('dialog', { name: /set a computer password/i });
   }
 
   /** Fill and submit the owner-setup dialog. */
   async createOwner(email: string, password: string) {
     await this.ownerDialog.getByLabel('Email').fill(email);
-    await this.ownerDialog.getByLabel('Password', { exact: true }).fill(password);
+    await this.ownerDialog.getByLabel('Computer password', { exact: true }).fill(password);
     await this.ownerDialog.getByLabel('Confirm password').fill(password);
-    await this.ownerDialog.getByRole('button', { name: /create account/i }).click();
+    await this.ownerDialog.getByRole('button', { name: /set password/i }).click();
   }
 
   // ---------- Turn-on-login dialog (an owner already exists) ----------
 
   /** The dialog that asks the existing owner to sign in before login turns on (DOR-2964). */
   get turnOnLoginDialog() {
-    return this.page.getByRole('dialog', { name: /ask for a password here too/i });
+    return this.page.getByRole('dialog', {
+      name: /ask for the computer password on (this|your) (computer|mac) too/i,
+    });
   }
 
   /** Type the owner's password into the turn-on-login dialog and submit it. */
   async confirmOwnerPassword(password: string) {
-    await this.turnOnLoginDialog.getByLabel('Password', { exact: true }).fill(password);
-    await this.turnOnLoginDialog.getByRole('button', { name: /sign in & ask here too/i }).click();
+    await this.turnOnLoginDialog.getByLabel('Computer password', { exact: true }).fill(password);
+    await this.turnOnLoginDialog.getByRole('button', { name: /confirm & turn on/i }).click();
   }
 
   // ---------- LoginScreen (AuthGuard) ----------
 
   /** Heading unique to the full-bleed sign-in screen. */
   get loginHeading() {
-    return this.page.getByRole('heading', { name: /sign in to dorkos/i });
+    return this.page.getByRole('heading', { name: /^open dorkos on your computer$/i });
   }
 
   /**
@@ -150,7 +154,7 @@ export class AuthPage {
   /** Fill and submit the full-bleed LoginScreen. */
   async signIn(email: string, password: string) {
     await this.page.getByLabel('Email').fill(email);
-    await this.page.getByLabel('Password', { exact: true }).fill(password);
-    await this.page.getByRole('button', { name: /^sign in$/i }).click();
+    await this.page.getByLabel('Computer password', { exact: true }).fill(password);
+    await this.page.getByRole('button', { name: /^open$/i }).click();
   }
 }

@@ -78,7 +78,7 @@ export const RELAY_APPROVAL_TOO_LARGE: RelayError = {
  */
 export const RELAY_APPROVAL_AT_COMPUTER: RelayError = {
   ...RELAY_APPROVAL_NO_PASSKEY,
-  message: 'Do this at this computer.',
+  message: 'Do this at your computer.',
 };
 
 /** The chat is no longer waiting on that tool call. */

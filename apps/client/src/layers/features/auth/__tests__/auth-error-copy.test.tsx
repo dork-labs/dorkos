@@ -87,7 +87,7 @@ describe('describeAuthError', () => {
   it('passes through a message the server already wrote for people', () => {
     // Flattening these into something vaguer would be a loss, not a gain.
     const closed: AuthError = {
-      message: 'Registration is closed. An owner account already exists for this DorkOS instance.',
+      message: 'This computer already has an owner.',
       status: 403,
       code: 'REGISTRATION_CLOSED',
     };
@@ -118,9 +118,9 @@ describe('OwnerSetupScreen — a refused origin', () => {
     );
 
     await user.type(screen.getByLabelText('Email'), 'owner@example.com');
-    await user.type(screen.getByLabelText('Password'), 'sup3rsecret');
+    await user.type(screen.getByLabelText('Computer password'), 'sup3rsecret');
     await user.type(screen.getByLabelText('Confirm password'), 'sup3rsecret');
-    await user.click(screen.getByRole('button', { name: /create account/i }));
+    await user.click(screen.getByRole('button', { name: /set password/i }));
 
     const alert = await screen.findByRole('alert');
     await waitFor(() => expect(alert).toHaveTextContent(/doesn’t trust/));

@@ -41,7 +41,7 @@ export const UNVERIFIED: Refusal = {
 };
 const NO_SESSION: Refusal = {
   refuse: 'PERSON_SESSION_REQUIRED',
-  words: 'Confirm it’s you with your password to do this.',
+  words: 'Confirm it’s you to do this.',
 };
 const KEY_WRITE: Refusal = {
   refuse: 'PERSON_SESSION_REQUIRED',

@@ -34,7 +34,7 @@ const API_NOT_FOUND = problemBody('not_found', {
 });
 const HOST_NOT_ALLOWED = problemBody('host_not_allowed', {
   detail:
-    'DorkOS doesn’t answer to "evil.example". Add it to DORKOS_TRUSTED_HOSTS, or turn on login.',
+    'DorkOS doesn’t answer to "evil.example". Add it to DORKOS_TRUSTED_HOSTS, or turn on asking for the computer password on this computer.',
 });
 const VALIDATION_FAILED = z
   .object({ code: z.literal('invalid_request'), issues: z.unknown() })

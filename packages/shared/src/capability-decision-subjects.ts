@@ -49,17 +49,17 @@ export type DecisionSubject = (typeof DECISION_SUBJECTS)[number];
 export const DECISION_SUBJECT_SENTENCES = [
   'Only a person can read this view. Agents can read the template.',
   'Only you can unlink a dev link, not an agent.',
-  'DorkOS requires sign-in. Unlink this in the app.',
+  'Open DorkOS first. Unlink this in the app.',
   'Only you can decide whether a held-back package runs, not an agent.',
-  'DorkOS requires sign-in. In the app, open Marketplace, Installed, and press Review.',
+  'Open DorkOS first. In the app, open Marketplace, Installed, and press Review.',
   'Only you can keep these files as yours, not an agent.',
-  'DorkOS requires sign-in. In the app, open Marketplace, Installed, then press Keep these as mine.',
+  'Open DorkOS first. In the app, open Marketplace, Installed, then press Keep these as mine.',
   'Only a person can start an account check here. Agents use the accounts_probe tool.',
   'Only a person can hide an account folder.',
   // An approval answer's own words (`services/core/approvals/decision-authority.ts`).
   'Approvals are decided by a person in DorkOS, not by an agent',
   'The caller holding an approval token cannot also decide that approval',
-  'Sign in to DorkOS to decide an approval',
+  'Open DorkOS to decide this',
   // The same three routes, to an API key with login on.
   'Answer this inside DorkOS, signed in. An API key can’t answer for you.',
   'A program with an API key can’t answer. Open DorkOS and answer it there.',

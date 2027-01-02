@@ -23,16 +23,16 @@ interface DocToolRefusal {
 /** Each document refusal's problem code and status, by tool code. */
 const REFUSALS: Readonly<Record<string, [ProblemCode, ProblemStatus | undefined, string]>> = {
   CANVAS_DOC_INVALID_REQUEST: ['invalid_request', 400, 'The document event or query is not valid.'],
-  CANVAS_DOC_UNAUTHENTICATED: ['unauthenticated', 401, 'Sign in or use a valid agent token.'],
+  CANVAS_DOC_UNAUTHENTICATED: ['unauthenticated', 401, 'Open DorkOS, or use a valid agent token.'],
   CANVAS_DOC_AGENT_UNVERIFIED: [
     'agent_identity_unverified',
     401,
-    'Sign in or use a valid agent token.',
+    'Open DorkOS, or use a valid agent token.',
   ],
   CANVAS_DOC_SESSION_REQUIRED: [
     'person_session_required',
     401,
-    'Enter your password to confirm it’s you, then try again.',
+    'Confirm it’s you, then try again.',
   ],
   CANVAS_DOC_FORBIDDEN: ['forbidden', 403, 'You cannot use this document.'],
   CANVAS_DOC_PERSON_ONLY: [

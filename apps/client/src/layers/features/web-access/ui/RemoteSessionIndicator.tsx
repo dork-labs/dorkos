@@ -76,7 +76,7 @@ export function RemoteSessionIndicator() {
             <p className="text-muted-foreground text-xs">This also pauses chat from the web.</p>
           </div>
         ) : (
-          <p className="text-muted-foreground text-xs">End it on the computer DorkOS runs on.</p>
+          <p className="text-muted-foreground text-xs">End it at your computer.</p>
         )}
         {error && (
           <p className="text-destructive text-xs" role="alert">

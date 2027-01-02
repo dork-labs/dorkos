@@ -73,13 +73,13 @@ function ownerOf(
   if (refusal) return frontDoorProblem(c, refusal);
   if (classifyRequest(facts, currentServerRole()).kind !== 'this-computer') {
     return problem(c, 'operator_only', {
-      detail: 'Change sign-in checks on the computer DorkOS runs on.',
+      detail: 'Change this at your computer.',
     });
   }
   const owner = readFactorOwner();
   const sessionId = facts.user?.sessionId;
   if (!owner || facts.user?.userId !== owner.id || !sessionId) {
-    return problem(c, 'owner_only', { detail: 'Sign in to change sign-in checks.' });
+    return problem(c, 'owner_only', { detail: 'Open DorkOS to change sign-in checks.' });
   }
   return { userId: owner.id, sessionId };
 }
@@ -176,7 +176,7 @@ export function createOwnerFactorRoutes(): Hono<ApiEnv> {
       kind: 'owner-factor.change',
       target: 'passkey',
       input: { add: 'passkey', label, origin },
-      reason: 'Add a passkey to your DorkOS account.',
+      reason: 'Add a passkey to your computer.',
       subject: SUBJECT,
       run: async (confirming) => {
         const who = ownerOf(c, confirming);
@@ -250,7 +250,7 @@ export function createOwnerFactorRoutes(): Hono<ApiEnv> {
       kind: 'owner-factor.change',
       target: 'authenticator',
       input: { add: 'authenticator', label },
-      reason: 'Add an authenticator app to your DorkOS account.',
+      reason: 'Add an authenticator app to your computer.',
       subject: SUBJECT,
       run: async (confirming) => {
         const who = ownerOf(c, confirming);

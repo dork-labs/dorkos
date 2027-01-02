@@ -15,6 +15,7 @@
  */
 import { useState } from 'react';
 import { ProfileRolePicker, useProfile } from '@/layers/entities/user-profile';
+import { useComputerWords } from '@/layers/entities/config';
 import { FieldCard, FieldCardContent, SettingRow } from '@/layers/shared/ui';
 import { FieldNote } from './ProfileFields';
 
@@ -37,6 +38,7 @@ function sameRoles(a: readonly string[], b: readonly string[]): boolean {
  */
 export function ProfileRolesField() {
   const { roles: storedRoles, isLoading, saveRoles } = useProfile();
+  const computer = useComputerWords();
   const [selected, setSelected] = useState<string[]>(storedRoles);
   const [seed, setSeed] = useState<string[]>(storedRoles);
   const [status, setStatus] = useState<'idle' | 'saving' | 'error'>('idle');
@@ -62,7 +64,7 @@ export function ProfileRolesField() {
       <FieldCardContent className="space-y-3">
         <SettingRow
           label="What kind of work you do"
-          description="Only DorkBot and your agents read this. It stays on this machine."
+          description={`Only DorkBot and your agents read this. It stays on ${computer.phrase}.`}
           orientation="vertical"
         >
           <ProfileRolePicker

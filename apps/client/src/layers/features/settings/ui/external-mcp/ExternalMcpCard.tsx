@@ -269,7 +269,7 @@ function McpAuthRow({
       </div>
       <p className="text-muted-foreground text-xs">Other apps sign in with a personal API key.</p>
       <p className="text-muted-foreground text-xs">
-        Make one in Settings → Login & security. Send it as a{' '}
+        Make one in Settings → Security → Programs. Send it as a{' '}
         <code className="font-mono">Bearer</code> token.
       </p>
     </div>
@@ -381,8 +381,8 @@ function LocalTokenAuthRow({
           onClick={() => setTab('security')}
         >
           {canMakeProgram
-            ? 'Make one in Login & security → Programs.'
-            : 'Turn on "Ask for a password" in Login & security, then make a program.'}
+            ? 'Make one in Settings → Security → Programs.'
+            : 'Set a computer password first, then make a program.'}
         </Button>
       </p>
       {revealedToken ? (

@@ -330,7 +330,7 @@ describe.each(WRITES)('%s, the owner at this computer only', (label, send) => {
       const mounted = ingress === 'lan' && ON_THE_MOUNT.includes(label);
       expect(res.body.code).toBe(mounted ? 'not_from_network' : NEEDS_THIS_COMPUTER);
       expect(res.body.detail).toBe(
-        mounted ? 'Do this at this computer.' : 'Change this on the computer DorkOS runs on.'
+        mounted ? 'Do this at your computer.' : 'Change this at your computer.'
       );
       unchanged();
     }
@@ -390,7 +390,7 @@ describe('POST /api/session-relay/hub-link', () => {
       .send(CODE);
     expect(res.status).toBe(409);
     expect(res.body.code).toBe('conflict');
-    expect(res.body.detail).toBe('Create an owner account first, then link.');
+    expect(res.body.detail).toBe('Set a computer password first.');
     expect(deps.link).not.toHaveBeenCalled();
   });
 
@@ -533,7 +533,7 @@ describe('the owner’s password, for every change that opens access wider', () 
     deps.checkPassword.mockResolvedValueOnce('no-password');
     const none = await complete(request(app()).post('/api/session-relay/hub-link').send(CODE));
     expect(none.status).toBe(409);
-    expect(none.body.detail).toBe('Set a password for this computer’s owner first.');
+    expect(none.body.detail).toBe('Set a computer password first.');
     expect(deps.link).not.toHaveBeenCalled();
   });
 

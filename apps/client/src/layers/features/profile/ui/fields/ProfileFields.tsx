@@ -19,6 +19,7 @@ import {
   SettingRow,
 } from '@/layers/shared/ui';
 import { nameProvenanceNote, teamMemberFace } from '@/layers/entities/team';
+import { useComputerWords, useIsHub } from '@/layers/entities/config';
 import {
   avatarErrorMessage,
   handleErrorMessage,
@@ -270,6 +271,16 @@ export function ProfileHandleField({ member }: ProfileFieldProps) {
 
 /** Your email: read-only here, because it comes from the login. */
 export function ProfileEmailField({ member }: ProfileFieldProps) {
+  const computer = useComputerWords();
+  // A DorkOS on the web has no computer password, so it keeps its own hint.
+  const isHub = useIsHub();
+  const hint = member.person?.email
+    ? isHub
+      ? 'Your sign-in email. It stays fixed.'
+      : 'The email for your computer password. It stays fixed.'
+    : isHub
+      ? 'No sign-in email yet.'
+      : 'No computer password yet. Set one in Settings › Security.';
   return (
     <FieldCard>
       <FieldCardContent>
@@ -277,18 +288,14 @@ export function ProfileEmailField({ member }: ProfileFieldProps) {
           label="Email"
           // Nothing in the app changes the email, so the hint names no setting
           // to change it in (DOR-2964).
-          description={
-            member.person?.email
-              ? 'Your sign-in email. It stays fixed.'
-              : 'No login on this machine. Turn one on in Settings › Login & security.'
-          }
+          description={hint}
           orientation="vertical"
         >
           <Input
             readOnly
             aria-label="Email"
             value={member.person?.email ?? ''}
-            placeholder="No email on this machine"
+            placeholder={`No email on ${computer.phrase}`}
             className="text-muted-foreground"
           />
         </SettingRow>

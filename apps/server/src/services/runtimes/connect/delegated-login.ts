@@ -329,7 +329,7 @@ export async function delegateRuntimeLogin(
       };
     }
     if (!isKnownClaudeAccountRoot(deps.accountRoot)) {
-      return { ok: false, error: 'That Claude account is not recognized on this machine.' };
+      return { ok: false, error: 'That Claude account is not recognized on your computer.' };
     }
   }
 

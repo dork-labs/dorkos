@@ -231,7 +231,7 @@ export function recordAccountCreated(user: { id: string; name: string }): void {
     target: { type: 'account', id: user.id, name: user.name || 'Owner' },
     outcome: 'ok',
     change: [{ field: 'accountId', before: trail.accounts.installAccountId(), after: user.id }],
-    summary: 'Created the owner account',
+    summary: 'Created the owner of this DorkOS',
   });
 }
 

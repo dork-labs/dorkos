@@ -21,7 +21,7 @@ function serverError(message: string, code?: string): Error & { code?: string } 
 describe('describeDecisionRefusal', () => {
   it('shows the server’s own sentence for every refusal that has one', () => {
     const cases: [string, string][] = [
-      ['person_only', 'Only a person signed in to DorkOS can change that'],
+      ['person_only', 'Only a person in DorkOS can change that'],
       ['not_from_network', 'Answer at your computer or over Remote Access.'],
       [
         'always_not_offered',

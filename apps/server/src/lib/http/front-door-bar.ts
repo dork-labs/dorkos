@@ -60,7 +60,7 @@ function refuseRemoteAccessChange(facts: RequestFacts): Problem | undefined {
   }
   if (!isAtThisComputer(facts) && !isOnEncryptedConnection(facts)) {
     return problemBody('operator_only', {
-      detail: 'Remote access can only be changed on the computer DorkOS runs on.',
+      detail: 'Change this at your computer.',
     });
   }
   return refuseAtTheFrontDoor(facts, 'remote access');
@@ -151,7 +151,7 @@ function refuseSignInChecks(facts: RequestFacts): Problem | undefined {
   const refused = refuseAtTheFrontDoor(facts, 'sign-in checks');
   if (refused) return refused;
   if (facts.user?.sessionId) return undefined;
-  return problemBody('owner_only', { detail: 'Sign in to change sign-in checks.' });
+  return problemBody('owner_only', { detail: 'Open DorkOS to change sign-in checks.' });
 }
 
 /** What anyone but the owner in person hears about chatting from the web. */
@@ -162,7 +162,7 @@ function webChatCallerRefusal(facts: RequestFacts): Problem | undefined {
   const refusal = requirePersonAtThisComputer(facts);
   if (!refusal) return undefined;
   const elsewhere = refusal === 'not-at-this-computer';
-  const detail = elsewhere ? 'Change this on the computer DorkOS runs on.' : WEB_CHAT_OWNER_ONLY;
+  const detail = elsewhere ? 'Change this at your computer.' : WEB_CHAT_OWNER_ONLY;
   return problemBody('operator_only', { detail });
 }
 

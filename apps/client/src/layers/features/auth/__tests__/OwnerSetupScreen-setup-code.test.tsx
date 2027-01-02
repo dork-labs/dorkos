@@ -33,9 +33,9 @@ function setup(signUpEmail: AuthClient['signUp']['email'], onCreated = vi.fn()) 
 
 async function fillAndSubmit(user: ReturnType<typeof userEvent.setup>) {
   await user.type(screen.getByLabelText('Email'), 'owner@example.com');
-  await user.type(screen.getByLabelText('Password'), 'sup3rsecret');
+  await user.type(screen.getByLabelText('Computer password'), 'sup3rsecret');
   await user.type(screen.getByLabelText('Confirm password'), 'sup3rsecret');
-  await user.click(screen.getByRole('button', { name: /create account/i }));
+  await user.click(screen.getByRole('button', { name: /set password/i }));
 }
 
 describe('OwnerSetupScreen — the setup code', () => {
@@ -57,16 +57,14 @@ describe('OwnerSetupScreen — the setup code', () => {
     await fillAndSubmit(user);
 
     expect(await screen.findByLabelText('Setup code')).toBeInTheDocument();
-    expect(screen.getByRole('alert')).toHaveTextContent(
-      'Enter the setup code from the computer DorkOS runs on.'
-    );
+    expect(screen.getByRole('alert')).toHaveTextContent('Enter the setup code from your computer.');
     expect(signUpEmail).toHaveBeenLastCalledWith(
       { email: 'owner@example.com', password: 'sup3rsecret', name: '' },
       undefined
     );
 
     await user.type(screen.getByLabelText('Setup code'), 'ABCDE-12345');
-    await user.click(screen.getByRole('button', { name: /create account/i }));
+    await user.click(screen.getByRole('button', { name: /set password/i }));
 
     expect(signUpEmail).toHaveBeenLastCalledWith(
       { email: 'owner@example.com', password: 'sup3rsecret', name: '' },
@@ -88,7 +86,7 @@ describe('OwnerSetupScreen — the setup code', () => {
 
     await fillAndSubmit(user);
     await user.type(await screen.findByLabelText('Setup code'), 'WRONG-CODE0');
-    await user.click(screen.getByRole('button', { name: /create account/i }));
+    await user.click(screen.getByRole('button', { name: /set password/i }));
 
     expect(await screen.findByText(/wrong or expired/)).toBeInTheDocument();
     expect(screen.getByLabelText('Setup code')).toBeInTheDocument();

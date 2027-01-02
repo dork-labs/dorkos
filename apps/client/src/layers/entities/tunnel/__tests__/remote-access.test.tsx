@@ -305,10 +305,13 @@ describe('a start against a tunnel that is already up converges (DOR-1738)', () 
     const { result, transport } = setup();
     await settled(result);
     vi.mocked(transport.startTunnel).mockRejectedValue(
-      Object.assign(new Error('Exposing DorkOS requires a login. Create an owner account first.'), {
-        status: 409,
-        code: 'auth_required_for_exposure',
-      })
+      Object.assign(
+        new Error('Set a computer password before other devices can reach this computer.'),
+        {
+          status: 409,
+          code: 'auth_required_for_exposure',
+        }
+      )
     );
 
     await act(async () => {
@@ -318,7 +321,7 @@ describe('a start against a tunnel that is already up converges (DOR-1738)', () 
     // Both refusals are 409s; only one of them means the tunnel is up.
     const request = getOwnerSetupRequest();
     expect(request?.reason).toBe('exposure');
-    expect(request?.message).toBe('Remote access needs a login.');
+    expect(request?.message).toBe('You need it before other devices can reach your computer.');
     expect(result.current.remote.state).toBe('off');
     expect(result.current.remote.error).toBeNull();
   });

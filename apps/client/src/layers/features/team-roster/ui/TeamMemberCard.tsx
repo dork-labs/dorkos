@@ -10,22 +10,17 @@ import { nameProvenanceNote, teamMemberFace, teamMemberLabel } from '@/layers/en
 /**
  * The second line under a name: what is true of this identity and nothing else.
  *
- * An agent runs on something; a person is somewhere. Neither line is invented —
- * a person with no declared role says where they are rather than guessing at a
- * title, which is the honest version of the same sentence.
- *
- * Both names go through the same resolvers the rest of the cockpit uses —
- * `getRuntimeDescriptor` for a runtime, `platformLabel` for a platform — so a
- * person bridged in reads "On Telegram" here and everywhere else, rather than
- * the wire token this surface happens to hold.
+ * An agent runs on something; a person is somewhere. Neither line is invented:
+ * with no declared role, a person says where they are. `getRuntimeDescriptor`
+ * and `platformLabel` name things as every other surface does.
  */
-function secondaryLine(member: TeamMember): string {
+function secondaryLine(member: TeamMember, computerPhrase: string): string {
   if (member.agent) {
     const runtime = getRuntimeDescriptor(member.agent.runtime).label;
     return member.agent.model ? `${runtime} · ${member.agent.model}` : runtime;
   }
   if (member.person?.role) return member.person.role;
-  if (member.origin === 'local') return 'On this machine';
+  if (member.origin === 'local') return `On ${computerPhrase}`;
   return `On ${platformLabel(member.origin.platform)}`;
 }
 
@@ -158,6 +153,8 @@ export interface TeamMemberCardProps {
    * saying what it said before — which reads as a control that does nothing.
    */
   linkError?: string;
+  /** What to call the computer DorkOS runs on. The caller reads it. */
+  computerPhrase?: string;
   className?: string;
 }
 
@@ -208,6 +205,7 @@ export function TeamMemberCard({
   ownedAgentCount,
   layoutAnimated = false,
   ref,
+  computerPhrase = 'your computer',
   className,
 }: TeamMemberCardProps) {
   const face = teamMemberFace(member);
@@ -376,7 +374,9 @@ export function TeamMemberCard({
             {suggestedName}
           </p>
         )}
-        <p className="text-muted-foreground mt-1.5 truncate text-xs">{secondaryLine(member)}</p>
+        <p className="text-muted-foreground mt-1.5 truncate text-xs">
+          {secondaryLine(member, computerPhrase)}
+        </p>
         {member.agent?.recentlyActive && (
           <p className="text-muted-foreground mt-0.5 text-xs">Active in the last hour</p>
         )}

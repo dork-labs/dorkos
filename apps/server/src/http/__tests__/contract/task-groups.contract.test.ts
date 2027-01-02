@@ -1214,7 +1214,7 @@ describe('contract: the same groups with login on', () => {
       expect: {
         status: 403,
         body: problemBody('person_only', {
-          detail: 'Only a person signed in to DorkOS can delete a scheduled task.',
+          detail: 'Only a person in DorkOS can delete a scheduled task.',
         }),
       },
     });
@@ -1225,7 +1225,7 @@ describe('contract: the same groups with login on', () => {
       expect: {
         status: 403,
         body: problemBody('person_only', {
-          detail: 'Only a person signed in to DorkOS can cancel a scheduled run.',
+          detail: 'Only a person in DorkOS can cancel a scheduled run.',
         }),
       },
     });

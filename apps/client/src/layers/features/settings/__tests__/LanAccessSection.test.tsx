@@ -75,7 +75,7 @@ describe('LanAccessSection', () => {
 
     await waitFor(() => expect(getOwnerSetupRequest()).not.toBeNull());
     expect(getOwnerSetupRequest()?.message).toBe(
-      'Letting devices on your network in needs a login.'
+      'You need it before devices on your network can get in.'
     );
     getOwnerSetupRequest()?.onComplete();
     await waitFor(() => expect(setLanAccess).toHaveBeenCalledTimes(2));

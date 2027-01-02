@@ -29,8 +29,7 @@ const REFUSALS: Record<SetupCodeRefusal, { code: string; message: string }> = {
   },
   'too-many-attempts': {
     code: SETUP_CODE_TOO_MANY_ATTEMPTS,
-    message:
-      'Too many wrong setup codes. Wait ten minutes, or create the owner on the computer DorkOS runs on.',
+    message: 'Too many wrong setup codes. Wait ten minutes, or set the password at your computer.',
   },
 };
 

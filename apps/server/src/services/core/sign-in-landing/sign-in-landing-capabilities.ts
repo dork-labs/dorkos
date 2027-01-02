@@ -32,7 +32,7 @@ const AREA_NOTE = 'the page a sign-in to a service ends on, for the browser that
 /** The place bar in the hand routes' own sentence. */
 const HERE = {
   callerBar: 'place',
-  placeSentence: 'Open this on the computer DorkOS runs on.',
+  placeSentence: 'Open this at your computer.',
 } as const;
 
 /** The record's id, for both calls. */

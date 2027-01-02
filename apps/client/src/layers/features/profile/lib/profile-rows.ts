@@ -134,6 +134,10 @@ export interface ProfileAgentFacts {
 export interface ProfileRowsContext {
   /** What this identity is to you. */
   relationship: ProfileRelationship;
+  /** What to call the computer DorkOS runs on ("this Mac", "your computer"). */
+  computerPhrase: string;
+  /** Whether this is a DorkOS on the web, which has no computer password. */
+  isHub: boolean;
   /** The agents this identity owns, resolved from the roster. */
   manages: TeamMember[];
   /** The agent's description, when one has been read. */
@@ -201,11 +205,11 @@ export interface ProfileTodosSummary {
  */
 const SYSTEM_LOCK_REASON = 'DorkBot’s name, face and description are part of DorkOS.';
 
-/**
- * Why your email is not editable. It used to point at Settings › Login &
- * security, which has no such control (DOR-2964).
- */
-const EMAIL_LOCK_REASON = 'Your email is how you sign in, so it stays fixed.';
+/** Why your email is not editable. Names no setting: none changes it (DOR-2964). */
+const EMAIL_LOCK_REASON = 'Your computer password uses this email, so it stays fixed.';
+
+/** The same, on a DorkOS on the web, which has no computer password. */
+const WEB_EMAIL_LOCK_REASON = 'Your email is how you sign in, so it stays fixed.';
 
 /**
  * One room, written the way the rest of the cockpit writes it.
@@ -271,8 +275,8 @@ function selfRows(member: TeamMember, ctx: ProfileRowsContext): ProfileRowGroup[
           id: 'email',
           kind: 'locked',
           label: 'Email',
-          value: member.person?.email ?? 'No email on this machine',
-          lockedReason: EMAIL_LOCK_REASON,
+          value: member.person?.email ?? `No email on ${ctx.computerPhrase}`,
+          lockedReason: ctx.isHub ? WEB_EMAIL_LOCK_REASON : EMAIL_LOCK_REASON,
         },
       ],
     },

@@ -87,7 +87,7 @@ export function reachesPastTheScreen(action: string): boolean {
 export function uiActionRefusalMessage(action: string): string {
   return (
     `control_ui "${action}" is refused for an agent reaching in from outside the DorkOS app. ` +
-    `It writes to this machine — changing files, configuration and scheduled work — and there ` +
+    `It writes to this computer — changing files, configuration and scheduled work — and there ` +
     `is no way to ask the person first from here. Ask them to do it in the DorkOS app instead.`
   );
 }

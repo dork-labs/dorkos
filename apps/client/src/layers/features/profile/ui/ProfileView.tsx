@@ -15,7 +15,12 @@ import type { TeamMember } from '@dorkos/shared/team-schemas';
 import { Skeleton } from '@/layers/shared/ui';
 import { useSafeNavigate } from '@/layers/shared/model';
 import { useCurrentAgent } from '@/layers/entities/agent';
-import { useDmViewEnabled, usePublishedPagesAvailable } from '@/layers/entities/config';
+import {
+  useComputerWords,
+  useDmViewEnabled,
+  useIsHub,
+  usePublishedPagesAvailable,
+} from '@/layers/entities/config';
 import { useInteractionStore } from '@/layers/entities/interactions';
 import { useOpenDirectChat, useRoomBoundSession } from '@/layers/entities/room';
 import {
@@ -152,6 +157,8 @@ export function ProfileView({
 
   const ctx: ProfileRowsContext = {
     relationship,
+    computerPhrase: useComputerWords().phrase,
+    isHub: useIsHub(),
     manages: roster.filter((row) => row.kind === 'agent' && row.ownerId === member.id),
     description: manifest.data?.description ?? null,
     rooms: rooms.data ? { count: rooms.data.rooms.length, rooms: rooms.data.rooms } : null,

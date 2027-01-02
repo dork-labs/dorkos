@@ -130,7 +130,7 @@ export function registerMcpServerTests({ apiUrl }: { apiUrl: string }) {
         // The footer every "Confirm it's you" shares: normal size, on the right, Confirm last.
         const cancel = sheet.getByRole('button', { name: 'Cancel' });
         const confirm = sheet.getByRole('button', { name: 'Confirm', exact: true });
-        const password = sheet.getByLabel('DorkOS password');
+        const password = sheet.getByLabel('Computer password');
         await expect(password).toBeEnabled();
         await settleAnimations(page);
         const [sheetBox, cancelBox, confirmBox] = await Promise.all([
@@ -155,7 +155,7 @@ export function registerMcpServerTests({ apiUrl }: { apiUrl: string }) {
         await expect(row).toHaveCount(0);
 
         await dialog.getByRole('button', { name: 'Add', exact: true }).click();
-        await sheet.getByLabel('DorkOS password').fill(OWNER.password);
+        await sheet.getByLabel('Computer password').fill(OWNER.password);
         await sheet.getByRole('button', { name: 'Confirm', exact: true }).click();
         await expect(sheet).toBeHidden();
         await expect(dialog).toBeHidden();

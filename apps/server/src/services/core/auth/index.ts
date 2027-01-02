@@ -372,8 +372,7 @@ function buildAuthOptions(db: Db, dorkHome: string, port: number): AuthOptions {
               }
               throw new APIError('FORBIDDEN', {
                 code: 'REGISTRATION_CLOSED',
-                message:
-                  'Registration is closed. An owner account already exists for this DorkOS instance.',
+                message: 'This computer already has an owner.',
               });
             }
             if (mode === 'setup-code') refuseWithoutSetupCode();

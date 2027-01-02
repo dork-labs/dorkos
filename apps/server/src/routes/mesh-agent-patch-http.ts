@@ -135,7 +135,7 @@ async function checked({
         status: 403,
         code: 'operator_only',
         detail: request.frontDoorElsewhere
-          ? 'Change the DorkOS account on the computer DorkOS runs on.'
+          ? 'Change the DorkOS account at your computer.'
           : 'Only the owner can change the DorkOS account, in the app.',
       });
     }

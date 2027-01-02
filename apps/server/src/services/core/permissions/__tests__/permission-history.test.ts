@@ -64,7 +64,7 @@ describe('listPermissionHistory', () => {
 
     expect(row).toMatchObject({
       actorLabel: 'Someone on this computer',
-      actorDetail: "Login is off, so DorkOS can't confirm who made this change.",
+      actorDetail: 'No password is asked here, so DorkOS can’t confirm who changed this.',
     });
     expect(row!.actorLabel).not.toMatch(/\bYou\b/);
   });

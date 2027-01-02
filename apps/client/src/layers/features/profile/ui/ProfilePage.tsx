@@ -8,6 +8,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ChevronLeft } from 'lucide-react';
 import type { TeamMember } from '@dorkos/shared/team-schemas';
+import { useComputerWords } from '@/layers/entities/config';
 import { profileStatusText } from '../lib/profile-status';
 import { hasUnsavedProfileEdits } from '../model/profile-leave-guard';
 import { useProfileScope } from '../model/profile-scope';
@@ -42,7 +43,8 @@ export function ProfilePage({ member, title, meta, onBack, children }: ProfilePa
   // a dirty editor in the sheet cannot hold the docked profile's back button.
   const scope = useProfileScope();
   const heading = useRef<HTMLHeadingElement>(null);
-  const status = profileStatusText(member);
+  const { phrase } = useComputerWords();
+  const status = profileStatusText(member, new Date(), 0, phrase);
   // Asked at the moment you leave, not held as state: the pages that save on a
   // button are the only ones that can have anything pending, and they register
   // it themselves (`profile-leave-guard`).

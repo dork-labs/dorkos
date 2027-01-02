@@ -61,7 +61,7 @@ describe('NetworkSignInScreen', () => {
     fireEvent.change(screen.getByLabelText('Code'), {
       target: { value: 'abcd2345' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Open' }));
     await waitFor(() => expect(getAuthRequired()).toBe(false));
     const finish = fetchMock.mock.calls[1]!;
     expect(finish[0]).toBe('/api/network-sign-in/finish');
@@ -81,7 +81,7 @@ describe('NetworkSignInScreen', () => {
     fireEvent.change(await screen.findByLabelText('Code'), {
       target: { value: 'WRONG123' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Open' }));
     expect(
       await screen.findByText('That code didn’t match. Check it and try again.')
     ).toBeInTheDocument();

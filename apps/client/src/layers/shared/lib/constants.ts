@@ -242,7 +242,7 @@ export const SETTINGS_TAB_DIRECTORY: readonly SettingsTabEntry[] = [
   // How DorkOS reaches your apps; the Connections page is for the apps.
   { id: 'connections', label: 'Connections', group: 'Agents' },
   // The local half of what was the Access tab (DOR-2628).
-  { id: 'security', label: 'Login & security', group: 'This computer' },
+  { id: 'security', label: 'Security', group: 'This computer' },
   { id: 'remote-access', label: 'Remote access', group: 'This computer', onHub: false },
   { id: 'privacy', label: 'Privacy & data', group: 'This computer' },
   // The database copies on this computer, and a person's cleanup of older ones (DOR-4253).

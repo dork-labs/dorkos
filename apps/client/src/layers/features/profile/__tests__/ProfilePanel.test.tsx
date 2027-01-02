@@ -249,10 +249,25 @@ describe('ProfilePanel — name and email', () => {
     expect(email).toHaveAttribute('readonly');
   });
 
-  it('says where to turn login on when this machine has no account', () => {
+  it('says where to set a computer password when there is no account', () => {
     const noAccount: TeamMember = { ...SELF, person: { role: null, lastSeenAt: null } };
     renderPanel(noAccount);
     expect(screen.getByLabelText('Email')).toHaveValue('');
-    expect(screen.getByText(/no login on this machine/i)).toBeInTheDocument();
+    expect(screen.getByText(/no computer password yet/i)).toBeInTheDocument();
+  });
+
+  it('ties the email to the computer password on a computer', () => {
+    renderPanel(SELF);
+    expect(screen.getByText(/the email for your computer password/i)).toBeInTheDocument();
+  });
+
+  it.each([
+    [SELF, 'Your sign-in email. It stays fixed.'],
+    [{ ...SELF, person: { role: null, lastSeenAt: null } }, /no sign-in email yet/i],
+  ])('never names a computer password on a DorkOS on the web (%#)', async (member, hint) => {
+    const getConfig = vi.fn().mockResolvedValue({ serverRole: 'hub' });
+    renderPanel(member, { getConfig } as Partial<Transport>);
+    expect(await screen.findByText(hint)).toBeInTheDocument();
+    expect(screen.queryByText(/computer password/i)).toBeNull();
   });
 });

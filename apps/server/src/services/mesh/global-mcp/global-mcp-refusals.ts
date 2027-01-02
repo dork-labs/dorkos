@@ -31,7 +31,7 @@ export const GLOBAL_MCP_FRONT_DOOR = {
   /** A caller that is not the owner. */
   notTheOwner: `Only the owner can change ${WRITE_SUBJECT}, in the app.`,
   /** The owner, from somewhere front-door settings can't be changed from. */
-  elsewhere: `Change ${WRITE_SUBJECT} on the computer DorkOS runs on.`,
+  elsewhere: `Change ${WRITE_SUBJECT} at your computer.`,
 } as const;
 
 /** The sentences an Undo of a standing yes refuses with. */

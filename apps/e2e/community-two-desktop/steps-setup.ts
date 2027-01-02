@@ -83,7 +83,9 @@ export async function setupSteps(ctx: JourneyContext): Promise<World> {
     await page.goto(o.origin);
     await page.getByLabel('Setup secret').fill(o.secret);
     await page.getByRole('button', { name: 'Continue', exact: true }).click();
-    await page.getByRole('button', { name: 'Create account', exact: true }).click();
+    // The space's own setup page. An owner gets one button in this group; it is found by place
+    // because the app renamed its own button with the same words (check:copy-spec-drift).
+    await page.getByRole('group', { name: 'Account', exact: true }).getByRole('button').click();
     await page.getByLabel('Your name').fill(o.person);
     await page.getByLabel('Email', { exact: true }).fill(o.email);
     await page.getByLabel('Password', { exact: true }).fill(PASSWORD);

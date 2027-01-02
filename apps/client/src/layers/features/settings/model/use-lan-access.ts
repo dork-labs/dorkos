@@ -62,7 +62,7 @@ export function useLanAccess(): LanAccessModel {
             // Login first, then the same switch again once the owner exists.
             requestOwnerSetup({
               reason: 'exposure',
-              message: 'Letting devices on your network in needs a login.',
+              message: 'You need it before devices on your network can get in.',
               onComplete: () => void send(true),
             });
           } else {

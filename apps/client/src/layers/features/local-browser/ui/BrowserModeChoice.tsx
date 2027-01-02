@@ -7,7 +7,7 @@ const BROWSER_MODE_LABELS: Record<LocalBrowserMode, string> = {
 };
 const HELP: Record<LocalBrowserMode, string> = {
   embedded: 'Browse here. Saved sign-ins stay separate from your usual browser.',
-  'new-window': 'Opens on the computer running DorkOS. Saved sign-ins stay separate.',
+  'new-window': 'Opens on your computer. Saved sign-ins stay separate.',
 };
 
 /** Two browser choices, with truthful availability on the current app surface. */

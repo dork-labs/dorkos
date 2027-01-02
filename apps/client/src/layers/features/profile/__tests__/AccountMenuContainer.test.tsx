@@ -68,10 +68,13 @@ afterEach(() => {
   mockRun.mockResolvedValue({ ok: true });
 });
 
+/** The item names the computer it signs out of. */
+const SIGN_OUT = /^Sign out of (this|your) (Mac|computer)$/;
+
 /** Open the menu and press Sign out. */
 async function signOutFromMenu() {
   await userEvent.click(await screen.findByRole('button', { name: /your account/i }));
-  await userEvent.click(await screen.findByText('Sign out'));
+  await userEvent.click(await screen.findByText(SIGN_OUT));
 }
 
 describe('AccountMenuContainer', () => {
@@ -92,14 +95,14 @@ describe('AccountMenuContainer', () => {
     mockUser = { id: 'user-1' };
     renderContainer();
     await userEvent.click(await screen.findByRole('button', { name: /your account/i }));
-    expect(await screen.findByText('Sign out')).toBeInTheDocument();
+    expect(await screen.findByText(SIGN_OUT)).toBeInTheDocument();
     cleanup();
 
     mockUser = null;
     renderContainer();
     await userEvent.click(await screen.findByRole('button', { name: /your account/i }));
     await screen.findByText('View profile');
-    expect(screen.queryByText('Sign out')).not.toBeInTheDocument();
+    expect(screen.queryByText(/^Sign out/)).not.toBeInTheDocument();
   });
 
   it('says so when signing out FAILS, instead of closing as though it worked', async () => {

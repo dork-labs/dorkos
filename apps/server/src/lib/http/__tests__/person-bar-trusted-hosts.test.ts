@@ -101,7 +101,7 @@ describe('a listed host', () => {
       { userId: 'owner', credential: 'api-key', credentialId: 'key-1' }
     );
     expect(refused?.code).toBe('person_only');
-    expect(refused?.detail).toMatch(/^Only a person signed in to DorkOS/);
+    expect(refused?.detail).toMatch(/^Only a person in DorkOS/);
   });
 });
 

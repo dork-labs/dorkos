@@ -153,7 +153,7 @@ export interface SessionRelayBars {
 }
 
 /** `/finish` from anywhere but a direct loopback caller. */
-const NOT_HERE = 'Add the passkey on the computer DorkOS runs on.';
+const NOT_HERE = 'Add the passkey at your computer.';
 
 /** `/finish` from anything but the return page's own script. */
 const WRONG_PAGE = 'Add the passkey from the page this computer opened. Start again in Settings.';
@@ -260,7 +260,7 @@ export function createSessionRelayPasskeyRoutes(
     const parsed = SessionRelayPasskeyStartBodySchema.safeParse(readJsonBody(c));
     if (!parsed.success) return refuse(c, 400, 'Name the passkey, up to 64 characters.');
     if (readOwnerAccount() === null)
-      return refuse(c, 409, 'Set a DorkOS password before adding a passkey.');
+      return refuse(c, 409, 'Set a computer password before adding a passkey.');
     const pin = bars.readPin();
     if (!pin) return refuse(c, 409, 'Link this computer to your hub first.');
     if (deps.keysUnreadable()) return refuse(c, 409, UNREADABLE_KEYS_REFUSAL);

@@ -912,7 +912,7 @@
       "name": "DORKOS_TRUSTED_HOSTS",
       "secret": false,
       "required": false,
-      "description": "Extra host names, comma-separated, that the server accepts when login is off, for use behind a proxy."
+      "description": "Extra host names, comma-separated, that the server accepts when no password is asked, for use behind a proxy."
     },
     {
       "name": "DORKOS_TRUST_PROXY",

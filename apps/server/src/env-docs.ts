@@ -215,7 +215,7 @@ export const serverEnvDocs = {
   },
   DORKOS_TRUSTED_HOSTS: {
     description:
-      'Extra host names, comma-separated, that the server accepts when login is off, for use behind a proxy.',
+      'Extra host names, comma-separated, that the server accepts when no password is asked, for use behind a proxy.',
     secret: false,
   },
   DORKOS_TRUST_PROXY: {

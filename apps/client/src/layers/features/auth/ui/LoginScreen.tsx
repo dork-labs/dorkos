@@ -16,6 +16,9 @@ const SECOND_FACTOR_REQUIRED = 'SECOND_FACTOR_REQUIRED';
 /** The server's code when the second step given did not check out. */
 const SECOND_FACTOR_REFUSED = 'SECOND_FACTOR_REFUSED';
 
+/** The auth layer's code for a wrong email or password, which never says which. */
+const WRONG_CREDENTIALS = 'INVALID_EMAIL_OR_PASSWORD';
+
 /**
  * Sign-in form for a login-protected instance. Rendered full-bleed by the
  * {@link AuthGuard} when a gated request reports that login is required, and to
@@ -63,7 +66,9 @@ export function LoginScreen({ onSignedIn }: LoginScreenProps) {
       ? null
       : error?.code === SECOND_FACTOR_REFUSED
         ? { message: 'That code didn’t match. Try the newest one.', detail: undefined }
-        : describeAuthError(error, window.location.origin);
+        : error?.code === WRONG_CREDENTIALS
+          ? { message: 'That email or password didn’t match.', detail: undefined }
+          : describeAuthError(error, window.location.origin);
   const passkeyError = passkey.error?.message;
 
   return (
@@ -74,12 +79,12 @@ export function LoginScreen({ onSignedIn }: LoginScreenProps) {
             <Lock className="size-5" />
           </div>
           <h1 className="text-lg font-semibold">
-            {needsSecondStep ? 'One more step' : 'Sign in to DorkOS'}
+            {needsSecondStep ? 'One more step' : 'Open DorkOS on your computer'}
           </h1>
           <p className="text-muted-foreground mt-1 text-sm">
             {needsSecondStep
-              ? 'Signing in from here needs a second step. Use your passkey or authenticator app.'
-              : 'Login is on for this computer.'}
+              ? 'This device needs a second step. Use your passkey or authenticator app.'
+              : 'Use the computer password you set in DorkOS.'}
           </p>
         </div>
 
@@ -98,7 +103,7 @@ export function LoginScreen({ onSignedIn }: LoginScreenProps) {
             />
           </Field>
           <Field className="gap-1.5" hidden={needsSecondStep}>
-            <FieldLabel htmlFor={passwordId}>Password</FieldLabel>
+            <FieldLabel htmlFor={passwordId}>Computer password</FieldLabel>
             <PasswordInput
               id={passwordId}
               autoComplete="current-password"
@@ -107,6 +112,9 @@ export function LoginScreen({ onSignedIn }: LoginScreenProps) {
               onChange={(e) => setPassword(e.target.value)}
               required
             />
+            <p className="text-muted-foreground text-xs">
+              DorkOS’s own password for your computer, not the one that unlocks it.
+            </p>
           </Field>
           {offerCode && (
             <Field className="gap-1.5">
@@ -140,7 +148,7 @@ export function LoginScreen({ onSignedIn }: LoginScreenProps) {
             hidden={needsSecondStep && !offerCode}
             disabled={isPending}
           >
-            {isPending ? 'Signing in…' : 'Sign in'}
+            {isPending ? 'Opening…' : 'Open'}
           </Button>
         </form>
 

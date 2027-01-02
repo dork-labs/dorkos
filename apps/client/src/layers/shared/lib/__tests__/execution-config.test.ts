@@ -74,7 +74,7 @@ describe('describeAgentExecution', () => {
     expect(report.isBroken).toBe(true);
     expect(report.breakages[0].kind).toBe('runtime-not-connected');
     // Written the way the product names the runtime, not the way the wire does.
-    expect(report.breakages[0].message).toBe('Codex is not connected on this machine.');
+    expect(report.breakages[0].message).toBe('Codex is not connected on your computer.');
   });
 
   it('breaks on a model the runtime no longer offers', () => {
@@ -96,7 +96,7 @@ describe('describeAgentExecution', () => {
       knownRuntimes: ['claude-code'],
       runtimeLabel: (type) => (type === 'codex' ? 'Codex CLI' : type),
     });
-    expect(report.breakages[0].message).toBe('Codex CLI is not connected on this machine.');
+    expect(report.breakages[0].message).toBe('Codex CLI is not connected on your computer.');
   });
 
   it('breaks on an effort set for a runtime whose API has none', () => {

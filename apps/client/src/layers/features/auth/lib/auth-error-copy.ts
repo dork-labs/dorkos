@@ -39,7 +39,7 @@ function mismatchedOriginMessage(appOrigin: string | undefined): string {
 
 /** What each setup-code refusal tells the person, by its server code. */
 const SETUP_CODE_COPY: Record<string, string> = {
-  SETUP_CODE_REQUIRED: 'Enter the setup code from the computer DorkOS runs on.',
+  SETUP_CODE_REQUIRED: 'Enter the setup code from your computer.',
   SETUP_CODE_INVALID: 'That setup code is wrong or expired. Check the newest one.',
   SETUP_CODE_TOO_MANY_ATTEMPTS: 'Too many wrong setup codes. Wait ten minutes, then try again.',
 };

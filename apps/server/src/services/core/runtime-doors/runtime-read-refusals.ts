@@ -59,7 +59,7 @@ export const RUNTIME_READ_SENTENCES = {
  */
 export function runtimeNotAvailableSentence(runtime: string): string {
   const program = runtimeDisplayName(runtime);
-  return `This chat runs on ${program}, which isn't running on this machine. Turn ${program} back on to pick it up, or start a new chat to use what's running now.`;
+  return `This chat runs on ${program}, which isn't running on this computer. Turn ${program} back on to pick it up, or start a new chat to use what's running now.`;
 }
 
 /** The runtimes DorkOS ships, whose `runtime_not_available` sentences the mount may send. */

@@ -143,8 +143,8 @@ describe('remote /mcp bad-key throttle on the real API chain', () => {
       code: 'AUTH_REQUIRED',
       message:
         'Unauthorized. Other devices need a personal API key. ' +
-        'Make one in DorkOS: Settings → Login & security → Programs ' +
-        "(turn on the local password first if Programs isn't there). " +
+        'Make one in DorkOS: Settings → Security → Programs ' +
+        "(set a computer password first if Programs isn't there). " +
         'Send it as "Authorization: Bearer <key>".',
     };
     for (const response of [missing, bad, throttled]) {
@@ -165,7 +165,7 @@ describe('remote /mcp bad-key throttle on the real API chain', () => {
         code: 'AUTH_REQUIRED',
         message:
           'Unauthorized. Send a personal API key as "Authorization: Bearer <key>". ' +
-          'Create one in DorkOS: Settings → Login & security → Programs.',
+          'Create one in DorkOS: Settings → Security → Programs.',
       });
     } finally {
       configManager.set('auth', { enabled: false });

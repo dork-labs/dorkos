@@ -64,7 +64,8 @@ export interface PermissionWriter {
 const LOCAL_TRUST_ACTOR_LABEL = 'Someone on this computer';
 
 /** The honesty line a login-off write carries in the history. */
-const LOCAL_TRUST_ACTOR_DETAIL = "Login is off, so DorkOS can't confirm who made this change.";
+const LOCAL_TRUST_ACTOR_DETAIL =
+  'No password is asked here, so DorkOS can’t confirm who changed this.';
 
 /** The writer every upgrade step records. */
 export const UPGRADE_WRITER: PermissionWriter = {

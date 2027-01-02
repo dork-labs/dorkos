@@ -64,9 +64,9 @@ import type { Problem } from '@dorkos/shared/problem';
  */
 function refusalMessage(hostname: string | null): string {
   if (!hostname) {
-    return 'Send a Host header. Behind a proxy, add it to DORKOS_TRUSTED_HOSTS, or turn on login.';
+    return 'Send a Host header. Behind a proxy, add it to DORKOS_TRUSTED_HOSTS, or turn on asking for the computer password on this computer.';
   }
-  return `DorkOS doesn’t answer to "${hostname}". Add it to DORKOS_TRUSTED_HOSTS, or turn on login.`;
+  return `DorkOS doesn’t answer to "${hostname}". Add it to DORKOS_TRUSTED_HOSTS, or turn on asking for the computer password on this computer.`;
 }
 
 /**

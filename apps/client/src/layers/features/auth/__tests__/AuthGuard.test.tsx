@@ -56,20 +56,20 @@ describe('AuthGuard', () => {
   it('renders children when auth is not required', () => {
     renderGuard();
     expect(screen.getByText('protected app')).toBeInTheDocument();
-    expect(screen.queryByText('Sign in to DorkOS')).not.toBeInTheDocument();
+    expect(screen.queryByText('Open DorkOS on your computer')).not.toBeInTheDocument();
   });
 
   it('renders the login screen when the auth-required state is set', () => {
     renderGuard();
     act(() => setAuthRequired(true));
-    expect(screen.getByText('Sign in to DorkOS')).toBeInTheDocument();
+    expect(screen.getByText('Open DorkOS on your computer')).toBeInTheDocument();
     expect(screen.queryByText('protected app')).not.toBeInTheDocument();
   });
 
   it('returns to children when the auth-required state is cleared', () => {
     renderGuard();
     act(() => setAuthRequired(true));
-    expect(screen.getByText('Sign in to DorkOS')).toBeInTheDocument();
+    expect(screen.getByText('Open DorkOS on your computer')).toBeInTheDocument();
     act(() => setAuthRequired(false));
     expect(screen.getByText('protected app')).toBeInTheDocument();
   });

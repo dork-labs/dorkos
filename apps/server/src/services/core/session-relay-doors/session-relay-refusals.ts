@@ -29,15 +29,15 @@ export const SESSION_RELAY_SAYS = {
   /** The whole group on a hub, or with the experiment off: the `/api` 404's own sentence. */
   off: API_NOT_FOUND_DETAIL,
   /** The person bar, for a request from somewhere these can't be changed from. */
-  elsewhere: 'Change this on the computer DorkOS runs on.',
+  elsewhere: 'Change this at your computer.',
   /** The person bar, for a caller who is not the owner in the app. */
   notTheOwner: 'Only you can change this, in the app on this computer.',
   /** A change to a link that is not there. */
   notLinked: 'This computer isn’t linked.',
   /** Full control before this computer has an owner. */
-  noOwner: 'Create an owner account first.',
+  noOwner: 'Set a computer password first.',
   /** Linking before this computer has an owner. */
-  noOwnerToLink: 'Create an owner account first, then link.',
+  noOwnerToLink: 'Set a computer password first.',
   /** A confirmed link once the group is off here. */
   unavailable: 'Chat from the web is unavailable.',
   /** A link replaced since the change was asked for. */

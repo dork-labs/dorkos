@@ -13,7 +13,7 @@
 import { currentServerRole } from '../../../lib/server-role.js';
 
 /** Why a write was refused on a hub. */
-export const HUB_LOGIN_ALWAYS_ON = 'Login is always on here. It cannot be turned off.';
+export const HUB_LOGIN_ALWAYS_ON = 'Sign-in is always on here. It can’t be turned off.';
 
 /**
  * A config section as a hub reads it: `auth.enabled` is always `true`.

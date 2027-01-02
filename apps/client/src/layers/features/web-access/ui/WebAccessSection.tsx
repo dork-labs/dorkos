@@ -215,7 +215,7 @@ export function WebAccessSection({ className }: { className?: string }) {
         Chat from the web
       </p>
       {!access.canChange && (
-        <p className="text-muted-foreground text-xs">Change this on the computer DorkOS runs on.</p>
+        <p className="text-muted-foreground text-xs">Change this at your computer.</p>
       )}
       {status.linked ? (
         <>

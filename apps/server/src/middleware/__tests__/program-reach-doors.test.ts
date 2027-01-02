@@ -183,7 +183,7 @@ describe('what a key with own reach is told', () => {
     install();
     expect(KEY_REACH_REFUSAL).toBe(
       'This key reaches only its own chats. Its owner can set What it may read to All chats in ' +
-        'DorkOS: Settings → Login & security → Programs.'
+        'DorkOS: Settings → Security → Programs.'
     );
     const { status, body } = await callWithBody('GET', '/api/search');
     expect(status).toBe(403);

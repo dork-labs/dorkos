@@ -218,7 +218,7 @@ export const PERSON_ONLY_AGENT_HINTS = [
  */
 export const KEY_REACH_REFUSAL =
   'This key reaches only its own chats. Its owner can set What it may read to All chats in ' +
-  'DorkOS: Settings → Login & security → Programs.';
+  'DorkOS: Settings → Security → Programs.';
 
 /** One of {@link PERSON_ONLY_AGENT_HINTS}. */
 export type PersonOnlyAgentHint = (typeof PERSON_ONLY_AGENT_HINTS)[number];

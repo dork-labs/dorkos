@@ -14,6 +14,7 @@ import { cn, useBlockBuddies, useCopyFeedback } from '@/layers/shared/lib';
 import { Badge, Button, IdentityAvatar, IDENTITY_MARK_GROUP, PRESS_MARK } from '@/layers/shared/ui';
 import { teamMemberFace } from '@/layers/entities/team';
 import { useAgentPause } from '@/layers/entities/mesh';
+import { useComputerWords } from '@/layers/entities/config';
 import type { ProfileRelationship } from '../lib/profile-relationship';
 import { profileStatusText } from '../lib/profile-status';
 import { profileFrameKey } from '../model/profile-stack';
@@ -71,7 +72,8 @@ export function ProfileHeader({
   onEditHandle,
 }: ProfileHeaderProps) {
   const { copied, failed, copy } = useCopyFeedback();
-  const status = profileStatusText(member, new Date(), runningChats);
+  const { phrase } = useComputerWords();
+  const status = profileStatusText(member, new Date(), runningChats, phrase);
   // Paused everywhere (spec `audit-trail` PR5): a flag on the name row, like
   // `system` and `default`. Asked only of an agent.
   const pause = useAgentPause(member.agent?.manifestId ?? null);

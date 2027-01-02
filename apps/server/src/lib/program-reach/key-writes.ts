@@ -355,14 +355,14 @@ export interface KeyWrites {
 const READ_ONLY: KeyRefusal = {
   error:
     'This key is Read only, so it can’t change anything. Its owner can raise its level in ' +
-    'DorkOS: Settings → Login & security → Programs.',
+    'DorkOS: Settings → Security → Programs.',
   code: 'key_read_only',
 };
 
 const NEEDS_FULL: KeyRefusal = {
   error:
     'A key needs Full autonomy to do this. Its owner can set that in DorkOS: ' +
-    'Settings → Login & security → Programs.',
+    'Settings → Security → Programs.',
   code: 'key_needs_full',
 };
 

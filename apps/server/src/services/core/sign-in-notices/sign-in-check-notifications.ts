@@ -37,7 +37,7 @@ export interface SignInCheckPayloads {
 }
 
 /** The remedy every row names. */
-const REMEDY = 'Not you? Remove it in Settings, then change your password.';
+const REMEDY = 'Not you? Remove it in Settings, then change the computer password.';
 
 /** The entries, spread into the registry's `ENTRIES`. */
 export const SIGN_IN_CHECK_ENTRIES: {
@@ -63,7 +63,7 @@ export const SIGN_IN_CHECK_ENTRIES: {
     locate: (p) => ({ subjectId: p.factorId }),
     title: (p) =>
       p.kind === 'passkey' ? 'A passkey was removed' : 'An authenticator app was removed',
-    body: () => 'Not you? Change your password, then add a sign-in check again.',
+    body: () => 'Not you? Change the computer password, then add a sign-in check again.',
     dedupeKey: (p) => `signin-check-removed:${p.factorId}`,
     relay: 'never',
   },

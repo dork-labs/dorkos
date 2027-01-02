@@ -620,7 +620,7 @@ export function bridgeTurnFailedText(agentName: string): string {
  */
 export function buildAgentGoneNotice(agentName: string, subjectAuthorId: string): RoomEntryBody {
   return {
-    text: `${agentName} isn't set up on this machine any more, so it can't answer here. Register it again, then add it back to this room.`,
+    text: `${agentName} isn't set up on this computer any more, so it can't answer here. Register it again, then add it back to this room.`,
     notice: 'agent_gone',
     subjectAuthorId,
   };
@@ -670,7 +670,7 @@ export function buildRuntimeGoneNotice(
   const program = runtime === undefined ? 'the app it runs on' : runtimeDisplayName(runtime);
   return {
     text:
-      `${agentName} answers here through ${program}, which isn't running on this machine, so it can't reply. ` +
+      `${agentName} answers here through ${program}, which isn't running on this computer, so it can't reply. ` +
       `Turn ${program} back on to pick up where you left off, or remove ${agentName} from this room and add it back to start fresh.`,
     notice: 'runtime_gone',
     subjectAuthorId,

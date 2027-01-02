@@ -347,7 +347,7 @@ export function describeAgentExecution(input: DescribeAgentExecutionInput): Agen
   if (knownRuntimes !== undefined && !knownRuntimes.includes(runtime)) {
     breakages.push({
       kind: 'runtime-not-connected',
-      message: `${runtimeLabel(runtime)} is not connected on this machine.`,
+      message: `${runtimeLabel(runtime)} is not connected on your computer.`,
     });
   } else {
     // Both of these are only asked when the runtime IS connected: a catalog and

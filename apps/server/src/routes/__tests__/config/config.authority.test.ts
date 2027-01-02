@@ -113,7 +113,7 @@ describe('PATCH /api/config, who may write what', () => {
       expect(refused.body.code).toBe('person_only');
       expect(refused.body.paths).toContain('server.boundary');
       // The key meets the sign-in bar, not only the agent bar behind it.
-      if (who !== 'an agent') expect(refused.body.message).toContain('Only a person signed in');
+      if (who !== 'an agent') expect(refused.body.message).toContain('Only a person in DorkOS');
       expect((await store()).getDot('server.boundary')).toEqual(before);
     }
   );

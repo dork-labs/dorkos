@@ -51,23 +51,23 @@ export const WORKSPACE_AND_ACCESS_PROBLEM_CODES = [
   { code: 'spend_limit_reached', status: 409, title: 'This month’s spending limit is reached.' },
   // Signing in, confirming it's you, devices and remote access.
   /** The password typed for a step-up or the person session didn't match the owner's. */
-  { code: 'wrong_password', status: 403, title: 'That’s not your DorkOS password.' },
+  { code: 'wrong_password', status: 403, title: 'That’s not the computer password.' },
   /** One held action took its last wrong password and was dropped. */
   { code: 'too_many_tries', status: 403, title: 'Too many wrong passwords. Nothing changed.' },
   /** The password matched but is too short to confirm with: choose a longer one. */
   { code: 'password_too_short', status: 409, title: 'That password is too short to confirm with.' },
-  { code: 'no_password', status: 409, title: 'This computer’s owner has no password yet.' },
-  { code: 'no_owner', status: 409, title: 'Create an owner account first.' },
+  { code: 'no_password', status: 409, title: 'This computer has no computer password yet.' },
+  { code: 'no_owner', status: 409, title: 'Set a computer password first.' },
   /** A password may not cross this connection: confirm at the computer DorkOS runs on. */
   {
     code: 'insecure_connection',
     status: 403,
-    title: 'Confirm this on the computer DorkOS runs on.',
+    title: 'Confirm this at your computer.',
   },
   /** A loaded mini app an agent can edit keeps confirming off. `blockedBy` names them. */
   { code: 'extension_risk', status: 409, title: 'A mini app an agent can edit is loaded.' },
   /** The sign-in began before a risky mini app was cleared: sign in again. */
-  { code: 'stale_sign_in', status: 409, title: 'Sign in again, then try once more.' },
+  { code: 'stale_sign_in', status: 409, title: 'Open DorkOS again, then try once more.' },
   /** The page opened before a risky mini app was cleared: reload it. */
   { code: 'stale_page', status: 409, title: 'Reload this page, then try again.' },
   { code: 'passkey_needed', status: 409, title: 'Add a passkey on this computer first.' },
@@ -82,7 +82,7 @@ export const WORKSPACE_AND_ACCESS_PROBLEM_CODES = [
   {
     code: 'auth_required_for_exposure',
     status: 409,
-    title: 'Turn on sign-in before other devices can reach DorkOS.',
+    title: 'Set a computer password before other devices can reach this computer.',
   },
   { code: 'lan_access_unsupported', status: 409, title: 'Network access doesn’t work here yet.' },
   /** An environment variable decides this setting, so it can't be changed here. */

@@ -71,14 +71,14 @@ const PASSWORD_REFUSALS: Record<
   Exclude<OwnerPasswordCheck, 'ok'>,
   { code: PersonSessionRefusalCode; detail: string }
 > = {
-  required: { code: 'invalid_request', detail: 'Enter your password.' },
-  wrong: { code: 'wrong_password', detail: 'That’s not your DorkOS password. Try again.' },
+  required: { code: 'invalid_request', detail: 'Enter the computer password.' },
+  wrong: { code: 'wrong_password', detail: 'That’s not the computer password. Try again.' },
   'too-many-attempts': {
     code: 'rate_limited',
     detail: 'Too many wrong passwords. Try again in a few minutes.',
   },
-  'no-owner': { code: 'no_owner', detail: 'Create an owner account first.' },
-  'no-password': { code: 'no_password', detail: 'Set a password for this computer’s owner first.' },
+  'no-owner': { code: 'no_owner', detail: 'Set a computer password first.' },
+  'no-password': { code: 'no_password', detail: 'Set a computer password first.' },
 };
 
 /** The answer when there is no owner to sign in as. */
@@ -99,7 +99,7 @@ function callerOrRefusal(
   const facts = honoRequestFacts(c);
   const requestClass = classifyRequest(facts, currentServerRole());
   if (requestClass.kind !== 'this-computer') {
-    return problem(c, 'operator_only', { detail: 'Do this on the computer DorkOS runs on.' });
+    return problem(c, 'operator_only', { detail: 'Do this at your computer.' });
   }
   const origin = facts.headers.origin;
   const site = facts.headers['sec-fetch-site'];

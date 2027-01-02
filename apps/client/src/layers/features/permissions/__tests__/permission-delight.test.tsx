@@ -105,7 +105,7 @@ describe('the why line', () => {
 
   it('names the last change by the honesty rule, with where it was made', () => {
     expect(lastChangeWhy(CHANGE)).toMatch(
-      /^Changed on .+ from a request card\. With login off, who is unknown\.$/
+      /^Changed on .+ from a request card\. No password was asked, so who is unknown\.$/
     );
     expect(
       lastChangeWhy({
@@ -142,7 +142,7 @@ describe('the why line', () => {
       'Allowed, from the default (Full power).'
     );
     expect(screen.getByTestId('permission-why-change')).toHaveTextContent(
-      /from a request card\. With login off/
+      /from a request card\. No password was asked/
     );
   });
 });

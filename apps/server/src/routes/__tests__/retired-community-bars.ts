@@ -26,7 +26,7 @@ function owner(c: Context<ApiEnv>): string | Response {
   if (cookieRefusal) return problem(c, 'person_only', { detail: `${cookieRefusal.error}.` });
   if (!facts.user && !isAtThisComputer(facts)) {
     return problem(c, 'operator_only', {
-      detail: 'Manage space connections from the computer DorkOS runs on.',
+      detail: 'Manage space connections at your computer.',
     });
   }
   let caller;

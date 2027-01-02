@@ -241,7 +241,7 @@ export class LocalCommunityAdapter implements CommunityAdapter {
     } catch (err) {
       return Promise.resolve({
         status: 'unreachable',
-        error: `this machine's room store did not answer: ${errorMessage(err)}`,
+        error: `this computer's room store did not answer: ${errorMessage(err)}`,
       });
     }
   }

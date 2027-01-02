@@ -101,7 +101,7 @@ const CODEX: PermissionModeDescriptor[] = [
     asks: 'never',
     reach: 'workspace',
     promise:
-      'Codex can read anything on this machine, and change files and run commands in this project and in temporary folders. It cannot stop to ask you first.',
+      'Codex can read anything on your computer, and change files and run commands in this project and in temporary folders. It cannot stop to ask you first.',
     native: 'workspace-write',
   },
   {
@@ -111,7 +111,7 @@ const CODEX: PermissionModeDescriptor[] = [
     asks: 'never',
     reach: 'everything',
     promise:
-      'Codex can change anything on this machine, network included. It cannot stop to ask you first.',
+      'Codex can change anything on your computer, network included. It cannot stop to ask you first.',
     native: 'danger-full-access',
   },
 ];

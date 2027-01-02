@@ -29,7 +29,7 @@ export type FilesHold = 'own' | 'all';
 type FilesAsk = 'files' | 'add-agent' | 'folder' | 'default-folder';
 
 /** Where an owner turns files on. */
-const PROGRAMS = 'Settings → Login & security → Programs.';
+const PROGRAMS = 'Settings → Security → Programs.';
 
 /** What a key without files is told, by what it asked for and why it has none. */
 const SENTENCES: Readonly<Record<FilesAsk, Readonly<Record<FilesHold, string>>>> = {

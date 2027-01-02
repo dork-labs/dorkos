@@ -456,7 +456,7 @@ function InlineApprovalPrompt() {
 
       {/* The three reaches one button can have. Worth seeing side by side:
           the same click means "until this chat ends" and "every Claude session
-          on this machine", and the only thing separating them is this line of
+          on this computer", and the only thing separating them is this line of
           text (DOR-1462). */}
       <ShowcaseLabel>Always Allow — the three grant scopes</ShowcaseLabel>
       <ShowcaseDemo>

@@ -911,13 +911,13 @@ describe('contract: the space routes with login on', () => {
   };
   const AUTH_REQUIRED = z.object({ code: z.literal('AUTH_REQUIRED') }).loose();
   const COOKIE_REQUIRED = problemBody('person_only', {
-    detail: 'Only a person signed in to DorkOS can change space connections.',
+    detail: 'Only a person in DorkOS can change space connections.',
   });
   // A new key reaches its own chats only (spec send-to-an-agent §8.7): a space's rooms are the person's.
   const KEY_REACH = problemBody('person_only', {
     detail:
       'This key reaches only its own chats. Its owner can set What it may read to All chats in ' +
-      'DorkOS: Settings → Login & security → Programs.',
+      'DorkOS: Settings → Security → Programs.',
   });
 
   beforeAll(async () => {

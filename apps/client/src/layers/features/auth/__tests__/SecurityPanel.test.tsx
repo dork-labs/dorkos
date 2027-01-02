@@ -99,7 +99,9 @@ describe('SecurityPanel', () => {
       await screen.findByText('You sign in here with your DorkOS account.')
     ).toBeInTheDocument();
     expect(
-      screen.queryByRole('switch', { name: /ask for a password on this computer too/i })
+      screen.queryByRole('switch', {
+        name: /ask for the computer password on (this|your) (mac|computer) too/i,
+      })
     ).not.toBeInTheDocument();
   });
 
@@ -107,7 +109,9 @@ describe('SecurityPanel', () => {
     setup({ authEnabled: false });
     // The single entry point is present…
     expect(
-      await screen.findByRole('switch', { name: /ask for a password on this computer too/i })
+      await screen.findByRole('switch', {
+        name: /ask for the computer password on (this|your) (mac|computer) too/i,
+      })
     ).toBeInTheDocument();
     // …but nothing that implies a user concept.
     expect(screen.queryByRole('button', { name: /sign out/i })).not.toBeInTheDocument();
@@ -119,7 +123,9 @@ describe('SecurityPanel', () => {
     setup({ authEnabled: false });
 
     // The panel has drawn (its one switch is up), so the absence means something.
-    await screen.findByRole('switch', { name: /ask for a password on this computer too/i });
+    await screen.findByRole('switch', {
+      name: /ask for the computer password on (this|your) (mac|computer) too/i,
+    });
     expect(screen.queryByRole('switch', { name: 'Standing permissions' })).not.toBeInTheDocument();
   });
 
@@ -174,14 +180,16 @@ describe('SecurityPanel', () => {
     });
 
     await user.click(
-      await screen.findByRole('switch', { name: /ask for a password on this computer too/i })
+      await screen.findByRole('switch', {
+        name: /ask for the computer password on (this|your) (mac|computer) too/i,
+      })
     );
 
     // Owner-setup dialog appears; fill and submit.
     await user.type(screen.getByLabelText('Email'), 'owner@example.com');
-    await user.type(screen.getByLabelText('Password'), 'sup3rsecret');
+    await user.type(screen.getByLabelText('Computer password'), 'sup3rsecret');
     await user.type(screen.getByLabelText('Confirm password'), 'sup3rsecret');
-    await user.click(screen.getByRole('button', { name: /create account & ask here too/i }));
+    await user.click(screen.getByRole('button', { name: /set password & turn on/i }));
 
     await waitFor(() => {
       expect(signUpEmail).toHaveBeenCalledWith(
@@ -205,10 +213,12 @@ describe('SecurityPanel', () => {
     setup({ authEnabled: false, ownerEmail: null });
 
     await user.click(
-      await screen.findByRole('switch', { name: /ask for a password on this computer too/i })
+      await screen.findByRole('switch', {
+        name: /ask for the computer password on (this|your) (mac|computer) too/i,
+      })
     );
 
-    expect(screen.getByRole('dialog', { name: /create an owner account/i })).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: /set a computer password/i })).toBeInTheDocument();
     expect(screen.getByLabelText('Email')).toHaveValue('');
   });
 
@@ -218,11 +228,15 @@ describe('SecurityPanel', () => {
       setup({ authEnabled: false, ownerEmail: 'dalton@example.com' });
 
       await user.click(
-        await screen.findByRole('switch', { name: /ask for a password on this computer too/i })
+        await screen.findByRole('switch', {
+          name: /ask for the computer password on (this|your) (mac|computer) too/i,
+        })
       );
 
-      const dialog = screen.getByRole('dialog', { name: /ask for a password here too/i });
-      expect(dialog).toHaveTextContent('Sign in as dalton@example.com');
+      const dialog = screen.getByRole('dialog', {
+        name: /ask for the computer password on (this|your) (mac|computer) too/i,
+      });
+      expect(dialog).toHaveTextContent('Owner: dalton@example.com');
       expect(screen.queryByLabelText('Confirm password')).not.toBeInTheDocument();
       expect(screen.queryByRole('dialog', { name: /create an owner/i })).not.toBeInTheDocument();
     });
@@ -237,13 +251,15 @@ describe('SecurityPanel', () => {
       });
 
       await user.click(
-        await screen.findByRole('switch', { name: /ask for a password on this computer too/i })
+        await screen.findByRole('switch', {
+          name: /ask for the computer password on (this|your) (mac|computer) too/i,
+        })
       );
-      await user.type(screen.getByLabelText('Password'), 'not-it');
-      await user.click(screen.getByRole('button', { name: /sign in & ask here too/i }));
+      await user.type(screen.getByLabelText('Computer password'), 'not-it');
+      await user.click(screen.getByRole('button', { name: /confirm & turn on/i }));
 
       expect(await screen.findByRole('alert')).toHaveTextContent(
-        'Wrong password. Login is still off.'
+        'That isn’t the computer password. It’s the one you set in DorkOS.'
       );
       expect(signInEmail).toHaveBeenCalledWith({
         email: 'dalton@example.com',
@@ -269,10 +285,12 @@ describe('SecurityPanel', () => {
       });
 
       await user.click(
-        await screen.findByRole('switch', { name: /ask for a password on this computer too/i })
+        await screen.findByRole('switch', {
+          name: /ask for the computer password on (this|your) (mac|computer) too/i,
+        })
       );
-      await user.type(screen.getByLabelText('Password'), 'sup3rsecret');
-      await user.click(screen.getByRole('button', { name: /sign in & ask here too/i }));
+      await user.type(screen.getByLabelText('Computer password'), 'sup3rsecret');
+      await user.click(screen.getByRole('button', { name: /confirm & turn on/i }));
 
       await waitFor(() =>
         expect(transport.updateConfig).toHaveBeenCalledWith({ auth: { enabled: true } })
@@ -280,7 +298,9 @@ describe('SecurityPanel', () => {
       expect(order).toEqual(['sign-in', 'enable']);
       await waitFor(() =>
         expect(
-          screen.queryByRole('dialog', { name: /ask for a password here too/i })
+          screen.queryByRole('dialog', {
+            name: /ask for the computer password on (this|your) (mac|computer) too/i,
+          })
         ).not.toBeInTheDocument()
       );
     });
@@ -290,12 +310,14 @@ describe('SecurityPanel', () => {
       setup({ authEnabled: false, ownerEmail: 'dalton@example.com' });
 
       await user.click(
-        await screen.findByRole('switch', { name: /ask for a password on this computer too/i })
+        await screen.findByRole('switch', {
+          name: /ask for the computer password on (this|your) (mac|computer) too/i,
+        })
       );
-      expect(screen.queryByText('dorkos auth reset-password')).not.toBeInTheDocument();
+      expect(screen.queryByText('dorkos computer password reset')).not.toBeInTheDocument();
       await user.click(screen.getByRole('button', { name: /forgot it\?/i }));
 
-      expect(screen.getByText('dorkos auth reset-password')).toBeInTheDocument();
+      expect(screen.getByText('dorkos computer password reset')).toBeInTheDocument();
     });
 
     it.each([
@@ -326,17 +348,21 @@ describe('SecurityPanel', () => {
         });
 
         await user.click(
-          await screen.findByRole('switch', { name: /ask for a password on this computer too/i })
+          await screen.findByRole('switch', {
+            name: /ask for the computer password on (this|your) (mac|computer) too/i,
+          })
         );
         vi.mocked(transport.getConfig).mockResolvedValue(configWith(false, 'dalton@example.com'));
         await user.type(screen.getByLabelText('Email'), typedEmail);
-        await user.type(screen.getByLabelText('Password'), 'sup3rsecret');
+        await user.type(screen.getByLabelText('Computer password'), 'sup3rsecret');
         await user.type(screen.getByLabelText('Confirm password'), 'sup3rsecret');
-        await user.click(screen.getByRole('button', { name: /create account & ask here too/i }));
+        await user.click(screen.getByRole('button', { name: /set password & turn on/i }));
 
         // Always the owner's address from the fresh read, never just what was typed.
-        const dialog = await screen.findByRole('dialog', { name: /ask for a password here too/i });
-        expect(dialog).toHaveTextContent('Sign in as dalton@example.com');
+        const dialog = await screen.findByRole('dialog', {
+          name: /ask for the computer password on (this|your) (mac|computer) too/i,
+        });
+        expect(dialog).toHaveTextContent('Owner: dalton@example.com');
         expect(screen.queryByText(/user already exists/i)).not.toBeInTheDocument();
         expect(transport.updateConfig).not.toHaveBeenCalled();
       }
@@ -358,18 +384,22 @@ describe('SecurityPanel', () => {
       });
 
       await user.click(
-        await screen.findByRole('switch', { name: /ask for a password on this computer too/i })
+        await screen.findByRole('switch', {
+          name: /ask for the computer password on (this|your) (mac|computer) too/i,
+        })
       );
       await user.type(screen.getByLabelText('Email'), 'someone-else@example.com');
-      await user.type(screen.getByLabelText('Password'), 'sup3rsecret');
+      await user.type(screen.getByLabelText('Computer password'), 'sup3rsecret');
       await user.type(screen.getByLabelText('Confirm password'), 'sup3rsecret');
-      await user.click(screen.getByRole('button', { name: /create account & ask here too/i }));
+      await user.click(screen.getByRole('button', { name: /set password & turn on/i }));
 
       expect(await screen.findByRole('alert')).toHaveTextContent(
         'This computer already has an owner.'
       );
       expect(
-        screen.queryByRole('dialog', { name: /ask for a password here too/i })
+        screen.queryByRole('dialog', {
+          name: /ask for the computer password on (this|your) (mac|computer) too/i,
+        })
       ).not.toBeInTheDocument();
       expect(screen.queryByText(/registration is closed/i)).not.toBeInTheDocument();
       expect(transport.updateConfig).not.toHaveBeenCalled();

@@ -40,8 +40,9 @@ import { programKeyOperationKeys } from '../../connectors/principal/program-key-
 /** The note every description of the default carries: what a local call needs. */
 const LOCAL_CALLS =
   'From this computer, an operation that takes the sign-in cookie or a personal API key needs ' +
-  'neither while "Ask for a password on this computer too" is off, which is how DorkOS ' +
-  'installs (`dorkos auth enable` turns it on). A request from another device always needs one.';
+  'neither while "Ask for the computer password on this computer too" is off, which is how ' +
+  'DorkOS installs (`dorkos computer password set` turns it on). A request from another ' +
+  'device always needs one.';
 
 /** The document's `info.description`. */
 export const API_DESCRIPTION =
@@ -67,7 +68,7 @@ const API_KEY = {
   scheme: 'bearer',
   description:
     'A personal API key, sent as `Authorization: Bearer <key>`. Create one in DorkOS under ' +
-    'Settings → Login & security → Programs, shown once this DorkOS has an owner. The `dorkos` command line sends the key in ' +
+    'Settings → Security → Programs, shown once this DorkOS has an owner. The `dorkos` command line sends the key in ' +
     '`DORKOS_API_KEY`, or the one saved in `api-key` in its data folder. A few operations ' +
     "take only a key, even from this computer, such as running a connected app's action " +
     `from a script. ${LOCAL_CALLS}`,

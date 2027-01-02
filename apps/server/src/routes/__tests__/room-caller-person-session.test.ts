@@ -93,7 +93,7 @@ const LIVE = {
 const UNVERIFIED =
   'AGENT_IDENTITY_UNVERIFIED: That agent identity could not be verified. Its token may have been revoked, or it may have expired.';
 const KEY_WRITE = 'PERSON_SESSION_REQUIRED: Post as yourself from the DorkOS app.';
-const NO_SESSION_WRITE = 'PERSON_SESSION_REQUIRED: Confirm it’s you with your password to do this.';
+const NO_SESSION_WRITE = 'PERSON_SESSION_REQUIRED: Confirm it’s you to do this.';
 const COOKIE = (userId: string) => ({ userId, credential: 'cookie' as const });
 const KEY = (userId: string) => ({ userId, credential: 'api-key' as const, credentialId: 'key-1' });
 

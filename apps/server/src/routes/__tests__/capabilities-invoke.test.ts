@@ -527,7 +527,7 @@ describe('a network sign-in and capabilities (DOR-2969)', () => {
     expect(res.status).toBe(403);
     expect(res.body).toMatchObject({
       code: 'not_from_network',
-      detail: 'Do this at this computer.',
+      detail: 'Do this at your computer.',
     });
     expect(ran).toEqual([]);
   });

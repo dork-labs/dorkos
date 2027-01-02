@@ -58,12 +58,15 @@ export const FRONT_DOOR_TOOL_REFUSALS = {
     detail: 'Couldn’t open your link. Try again.',
   },
   // The sign-in checks read, when the owner went away since the bar (`owner-factors.list`).
-  SIGN_IN_CHECKS_OWNER_ONLY: { code: 'owner_only', detail: 'Sign in to change sign-in checks.' },
+  SIGN_IN_CHECKS_OWNER_ONLY: {
+    code: 'owner_only',
+    detail: 'Open DorkOS to change sign-in checks.',
+  },
   // A managed change with no real login: the code the client routes into owner setup, in the
   // exposure guard's own sentence (`EXPOSURE_REQUIRES_LOGIN_MESSAGE`; a test pins the two equal).
   REMOTE_ACCESS_NEEDS_LOGIN: {
     code: 'auth_required_for_exposure',
-    detail: 'Exposing DorkOS requires a login. Create an owner account first.',
+    detail: 'Set a computer password before other devices can reach this computer.',
   },
   REMOTE_ACCESS_UNAVAILABLE: {
     code: 'remote_access_unavailable',

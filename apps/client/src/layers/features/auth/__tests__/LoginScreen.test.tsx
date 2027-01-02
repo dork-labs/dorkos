@@ -34,9 +34,9 @@ describe('LoginScreen', () => {
     const code = screen.getByLabelText('Enter the code from your authenticator app.');
     expect(code).toHaveAttribute('autocomplete', 'one-time-code');
     fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'kai@example.com' } });
-    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'secret' } });
+    fireEvent.change(screen.getByLabelText('Computer password'), { target: { value: 'secret' } });
     fireEvent.change(code, { target: { value: '123456' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Open' }));
     await waitFor(() =>
       expect(signIn.run).toHaveBeenCalledWith('kai@example.com', 'secret', '123456')
     );
@@ -60,8 +60,8 @@ describe('LoginScreen', () => {
     // The password first, as a person signs in; the server answers with the second step.
     const view = render(<LoginScreen />);
     fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'kai@example.com' } });
-    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'secret' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+    fireEvent.change(screen.getByLabelText('Computer password'), { target: { value: 'secret' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Open' }));
     await waitFor(() => expect(signIn.run).toHaveBeenCalled());
     signIn.error = required;
     view.rerender(<LoginScreen />);
@@ -122,13 +122,13 @@ describe('LoginScreen', () => {
     const onSignedIn = vi.fn();
     render(<LoginScreen onSignedIn={onSignedIn} />);
     const email = screen.getByLabelText('Email');
-    const password = screen.getByLabelText('Password');
+    const password = screen.getByLabelText('Computer password');
     expect(email).toHaveAttribute('autocomplete', 'username');
     expect(password).toHaveAttribute('autocomplete', 'current-password');
-    expect(screen.getByRole('button', { name: 'Sign in' })).toHaveAttribute('type', 'submit');
+    expect(screen.getByRole('button', { name: 'Open' })).toHaveAttribute('type', 'submit');
     fireEvent.change(email, { target: { value: 'kai@example.com' } });
     fireEvent.change(password, { target: { value: 'secret' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Open' }));
     await waitFor(() => expect(signIn.run).toHaveBeenCalledWith('kai@example.com', 'secret'));
     await waitFor(() => expect(onSignedIn).toHaveBeenCalledTimes(1));
   });
@@ -136,7 +136,7 @@ describe('LoginScreen', () => {
   // Visibility is an in-form button action and must never submit credentials.
   it('toggles password visibility without submitting', () => {
     render(<LoginScreen />);
-    const password = screen.getByLabelText('Password');
+    const password = screen.getByLabelText('Computer password');
     expect(password).toHaveAttribute('type', 'password');
     fireEvent.click(screen.getByRole('button', { name: 'Show password' }));
     expect(password).toHaveAttribute('type', 'text');
@@ -155,13 +155,25 @@ describe('LoginScreen', () => {
     const id = alerts[0]?.id;
     expect(id).toBeTruthy();
     expect(screen.getByLabelText('Email')).toHaveAttribute('aria-describedby', id);
-    expect(screen.getByLabelText('Password')).toHaveAttribute('aria-describedby', id);
+    expect(screen.getByLabelText('Computer password')).toHaveAttribute('aria-describedby', id);
+  });
+
+  // A wrong email and a wrong password get one line, so neither is given away.
+  it('words a wrong email or password as one line, in place of the auth layer’s', () => {
+    signIn.error = {
+      message: 'Invalid email or password',
+      status: 401,
+      code: 'INVALID_EMAIL_OR_PASSWORD',
+    };
+    render(<LoginScreen />);
+    expect(screen.getByRole('alert')).toHaveTextContent('That email or password didn’t match.');
+    expect(screen.queryByText('Invalid email or password')).not.toBeInTheDocument();
   });
 
   // Pending requests keep the form's existing disabled text and single action.
   it('shows the pending state on the submit button', () => {
     signIn.isPending = true;
     render(<LoginScreen />);
-    expect(screen.getByRole('button', { name: 'Signing in…' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Opening…' })).toBeDisabled();
   });
 });

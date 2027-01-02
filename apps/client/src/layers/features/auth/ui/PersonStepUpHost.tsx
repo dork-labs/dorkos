@@ -15,10 +15,11 @@ import {
   getPersonStepUpOpen,
   subscribePersonStepUp,
 } from '@/layers/shared/lib';
+import { useComputerWords } from '@/layers/entities/config';
 import { confirmItsYou, type ConfirmItsYouResult } from '../model/confirm-its-you';
 
 /** The command that sets or resets the owner's password, run on the computer DorkOS runs on. */
-const RESET_PASSWORD_COMMAND = 'dorkos auth reset-password';
+const RESET_PASSWORD_COMMAND = 'dorkos computer password reset';
 
 type Failure = Extract<ConfirmItsYouResult, { ok: false }>;
 
@@ -65,6 +66,7 @@ function PersonStepUpDialog({ dismissible }: { dismissible: boolean }) {
   // When a too-many-tries wait ends, and the seconds left on it.
   const [waitUntil, setWaitUntil] = useState<number | null>(null);
   const [secondsLeft, setSecondsLeft] = useState(0);
+  const computer = useComputerWords();
 
   useEffect(() => {
     if (waitUntil === null) return;
@@ -134,7 +136,7 @@ function PersonStepUpDialog({ dismissible }: { dismissible: boolean }) {
           <div className="space-y-1.5">
             {!noPassword && (
               <>
-                <Label htmlFor={passwordId}>DorkOS password</Label>
+                <Label htmlFor={passwordId}>Computer password</Label>
                 <PasswordInput
                   id={passwordId}
                   autoComplete="current-password"
@@ -161,7 +163,7 @@ function PersonStepUpDialog({ dismissible }: { dismissible: boolean }) {
             )}
             {(showReset || noPassword) && !offline && (
               <p className="text-muted-foreground text-xs">
-                {noPassword ? 'Set one' : 'Reset it'} in a terminal on this computer:{' '}
+                {noPassword ? 'Set one' : 'Reset it'} in a terminal on {computer.phrase}:{' '}
                 <code className="bg-muted rounded px-1 py-0.5 font-mono">
                   {RESET_PASSWORD_COMMAND}
                 </code>
@@ -200,12 +202,13 @@ function FailureLine({
   failure: Failure;
   secondsLeft: number;
 }) {
+  const computer = useComputerWords();
   // The wait grows with each wrong password but never passes a minute, so it reads in seconds.
   const text = {
-    wrong_password: 'That’s not your DorkOS password. Try again.',
+    wrong_password: 'That isn’t the computer password. It’s the one you set in DorkOS.',
     rate_limited: `Too many tries. Try again in ${Math.max(1, secondsLeft)} sec.`,
-    no_password: 'This computer has no DorkOS password yet.',
-    offline: 'Can’t reach DorkOS on this computer.',
+    no_password: `${computer.capitalized} has no computer password yet.`,
+    offline: `Can’t reach DorkOS on ${computer.phrase}.`,
     other: failure.message,
   }[failure.reason];
   return (

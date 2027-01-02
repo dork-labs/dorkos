@@ -134,14 +134,14 @@ interface Lead {
 
 /** A sign-up from another device minted the code. */
 const SIGN_UP_LEAD: Lead = {
-  headline: 'Someone is creating the owner account from another device.',
+  headline: 'Someone is setting the computer password from another device.',
   ask: 'If it is you, enter this setup code there',
 };
 
 /** A container minted the code at boot. */
 const BOOT_LEAD: Lead = {
-  headline: 'DorkOS has no owner account yet. Create it in your browser.',
-  ask: 'Enter this setup code when you sign up',
+  headline: 'This computer has no computer password yet. Set it in your browser.',
+  ask: 'Enter this setup code when you set it',
 };
 
 /** The current code, minted (and printed) when there is none or it expired. */

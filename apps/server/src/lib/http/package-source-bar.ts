@@ -56,6 +56,6 @@ export function refuseUntrustedSourceWrite(
   // at this computer (DOR-2969). With no owner yet, locality alone.
   if (isAtThisComputer(facts)) return undefined;
   return problemBody('operator_only', {
-    detail: 'Change where packages come from on the computer DorkOS runs on.',
+    detail: 'Change where packages come from at your computer.',
   });
 }

@@ -32,7 +32,7 @@ export const POWER_HOLD_REFUSALS = {
   EXTENSION_YES_NEEDS_SIGN_IN: {
     status: 403,
     code: 'person_only',
-    detail: 'Sign in to DorkOS to decide an approval.',
+    detail: 'Open DorkOS to decide this.',
     when: 'a yes from another device with no signed-in session',
   },
 } as const;

@@ -1,11 +1,12 @@
 import { useId, useState, type FormEvent } from 'react';
 import { Button, Label, PasswordInput } from '@/layers/shared/ui';
+import { useComputerWords } from '@/layers/entities/config';
 import { describeAuthError, type AuthErrorCopy } from '../lib/auth-error-copy';
 import { useSignIn } from '../model/use-auth-session';
 import type { AuthError } from '../model/auth-client';
 
 /** The command that resets the owner's password, run on the computer DorkOS runs on. */
-const RESET_PASSWORD_COMMAND = 'dorkos auth reset-password';
+const RESET_PASSWORD_COMMAND = 'dorkos computer password reset';
 
 interface OwnerSignInScreenProps {
   /** The existing owner account's email. The person signs in as it; it is not editable. */
@@ -31,7 +32,7 @@ function isWrongPassword(error: AuthError): boolean {
  * The owner signs in before login turns on, for an install that already has an
  * owner account (DOR-2964).
  *
- * Turning on "Ask for a password on this computer too" with an owner present used to open the create
+ * Turning on "Ask for the computer password on this computer too" with an owner present used to open the create
  * form, which can only fail there. This asks for the owner's password instead
  * and proves it with a real sign-in, through the same rate limit as the login
  * screen, before the host flips `auth.enabled`. A wrong password leaves login
@@ -39,7 +40,7 @@ function isWrongPassword(error: AuthError): boolean {
  */
 export function OwnerSignInScreen({
   ownerEmail,
-  submitLabel = 'Sign in & ask here too',
+  submitLabel = 'Confirm & turn on',
   onVerified,
   onCancel,
 }: OwnerSignInScreenProps) {
@@ -47,6 +48,7 @@ export function OwnerSignInScreen({
   const [password, setPassword] = useState('');
   const [showReset, setShowReset] = useState(false);
   const { run, isPending, error } = useSignIn();
+  const computer = useComputerWords();
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -57,18 +59,21 @@ export function OwnerSignInScreen({
 
   const errorCopy: AuthErrorCopy | null =
     error && isWrongPassword(error)
-      ? { message: 'Wrong password. Login is still off.', detail: null }
+      ? {
+          message: 'That isn’t the computer password. It’s the one you set in DorkOS.',
+          detail: null,
+        }
       : describeAuthError(error, window.location.origin);
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
       <p className="text-sm">
-        Sign in as <span className="font-medium break-all">{ownerEmail}</span>
+        Owner: <span className="font-medium break-all">{ownerEmail}</span>
       </p>
       {/* Lets a password manager match the saved login to this owner. */}
       <input type="email" autoComplete="username" value={ownerEmail} readOnly hidden aria-hidden />
       <div className="space-y-1.5">
-        <Label htmlFor={passwordId}>Password</Label>
+        <Label htmlFor={passwordId}>Computer password</Label>
         <PasswordInput
           id={passwordId}
           autoComplete="current-password"
@@ -89,7 +94,7 @@ export function OwnerSignInScreen({
         </button>
         {showReset && (
           <p className="text-muted-foreground text-xs">
-            Reset it in a terminal on this computer:{' '}
+            Set a new one in a terminal on {computer.phrase}:{' '}
             <code className="bg-muted rounded px-1 py-0.5 font-mono">{RESET_PASSWORD_COMMAND}</code>
           </p>
         )}
@@ -109,7 +114,7 @@ export function OwnerSignInScreen({
           </Button>
         )}
         <Button type="submit" className="flex-1" disabled={isPending}>
-          {isPending ? 'Signing in…' : submitLabel}
+          {isPending ? 'Checking…' : submitLabel}
         </Button>
       </div>
     </form>

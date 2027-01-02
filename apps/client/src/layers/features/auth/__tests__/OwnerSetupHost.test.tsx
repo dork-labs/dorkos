@@ -63,9 +63,9 @@ describe('OwnerSetupHost — exposure flow', () => {
     expect(await screen.findByText('Exposing DorkOS requires a login.')).toBeInTheDocument();
 
     await user.type(screen.getByLabelText('Email'), 'owner@example.com');
-    await user.type(screen.getByLabelText('Password'), 'sup3rsecret');
+    await user.type(screen.getByLabelText('Computer password'), 'sup3rsecret');
     await user.type(screen.getByLabelText('Confirm password'), 'sup3rsecret');
-    await user.click(screen.getByRole('button', { name: /create account & continue/i }));
+    await user.click(screen.getByRole('button', { name: /set password & continue/i }));
 
     await waitFor(() => expect(signUpEmail).toHaveBeenCalled());
     await waitFor(() => expect(onComplete).toHaveBeenCalled());
@@ -93,10 +93,10 @@ describe('OwnerSetupHost — exposure flow', () => {
 
       raise(onComplete);
 
-      const dialog = await screen.findByRole('dialog', { name: /^sign in$/i });
-      expect(dialog).toHaveTextContent('Sign in as dalton@example.com');
-      await user.type(screen.getByLabelText('Password'), 'sup3rsecret');
-      await user.click(screen.getByRole('button', { name: /sign in & continue/i }));
+      const dialog = await screen.findByRole('dialog', { name: /^enter the computer password$/i });
+      expect(dialog).toHaveTextContent('Owner: dalton@example.com');
+      await user.type(screen.getByLabelText('Computer password'), 'sup3rsecret');
+      await user.click(screen.getByRole('button', { name: /^continue$/i }));
 
       await waitFor(() => expect(onComplete).toHaveBeenCalled());
       expect(transport.updateConfig).not.toHaveBeenCalled();
@@ -122,14 +122,14 @@ describe('OwnerSetupHost — exposure flow', () => {
 
       raise(onComplete);
 
-      await screen.findByRole('dialog', { name: /create an owner account/i });
+      await screen.findByRole('dialog', { name: /set a computer password/i });
       await user.type(screen.getByLabelText('Email'), 'dalton@example.com');
-      await user.type(screen.getByLabelText('Password'), 'sup3rsecret');
+      await user.type(screen.getByLabelText('Computer password'), 'sup3rsecret');
       await user.type(screen.getByLabelText('Confirm password'), 'sup3rsecret');
-      await user.click(screen.getByRole('button', { name: /create account & continue/i }));
+      await user.click(screen.getByRole('button', { name: /set password & continue/i }));
 
-      const dialog = await screen.findByRole('dialog', { name: /^sign in$/i });
-      expect(dialog).toHaveTextContent('Sign in as dalton@example.com');
+      const dialog = await screen.findByRole('dialog', { name: /^enter the computer password$/i });
+      expect(dialog).toHaveTextContent('Owner: dalton@example.com');
       expect(transport.updateConfig).not.toHaveBeenCalled();
       expect(onComplete).not.toHaveBeenCalled();
     });

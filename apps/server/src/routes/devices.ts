@@ -92,7 +92,7 @@ interface DevicesCaller {
 async function resolveCaller(c: Context<ApiEnv>): Promise<DevicesCaller | null | Response> {
   const facts = honoRequestFacts(c);
   const peopleOnly = (): Response =>
-    problem(c, 'person_only', { detail: 'Only a person can manage signed-in devices.' });
+    problem(c, 'person_only', { detail: 'Only a person can manage devices.' });
   if (presentsAgentIdentity(facts) || requestSessionRoute(facts) === null) return peopleOnly();
   let user = facts.user;
   if (!user && mayCarrySessionCookie(facts.headers.cookie ?? '')) {
@@ -114,7 +114,7 @@ async function resolveCaller(c: Context<ApiEnv>): Promise<DevicesCaller | null |
     // How to sign in from here (a hub, a network code), as the session gate says it.
     const { signInWith } = authRequiredBody(facts.ingress);
     return problem(c, 'unauthenticated', {
-      detail: 'Sign in to manage signed-in devices.',
+      detail: 'Open DorkOS to manage your devices.',
       ...(signInWith ? { extensions: { signInWith } } : {}),
     });
   }
@@ -181,7 +181,7 @@ export function createDevicesRoutes(auth: () => Auth | undefined = getAuth): Hon
     const own = sessionId === caller.sessionId;
     if (!own && !caller.atThisComputer) {
       return problem(c, 'operator_only', {
-        detail: 'Sign out other devices on the computer DorkOS runs on.',
+        detail: 'Sign out other devices at your computer.',
       });
     }
     const run = async () => {
@@ -194,7 +194,7 @@ export function createDevicesRoutes(auth: () => Auth | undefined = getAuth): Hon
       target: c.req.param('id'),
       input: { deviceId: c.req.param('id'), userId: caller.userId },
       reason: 'Sign this other device out of DorkOS.',
-      subject: 'signed-in devices',
+      subject: 'this computer’s devices',
       run,
     });
   });
@@ -217,7 +217,7 @@ export function createDevicesRoutes(auth: () => Auth | undefined = getAuth): Hon
     // The classifier's own verdict, never a container port or an address.
     const atTheMac = classifyRequest(facts, currentServerRole()).kind === 'this-computer';
     if (!caller || !caller.atThisComputer || !atTheMac || caller.sessionId === undefined) {
-      return problem(c, 'operator_only', { detail: 'Do this on the computer DorkOS runs on.' });
+      return problem(c, 'operator_only', { detail: 'Do this at your computer.' });
     }
     return { userId: caller.userId, sessionId: caller.sessionId };
   };
@@ -299,7 +299,7 @@ export function createDevicesRoutes(auth: () => Auth | undefined = getAuth): Hon
     if (caller instanceof Response) return caller;
     if (caller && !caller.atThisComputer) {
       return problem(c, 'operator_only', {
-        detail: 'Sign out everywhere on the computer DorkOS runs on.',
+        detail: 'Sign out everywhere at your computer.',
       });
     }
     if (!instance || !caller) return c.json({ signedOut: 0 } satisfies SignOutEverywhereElseResult);
@@ -308,7 +308,7 @@ export function createDevicesRoutes(auth: () => Auth | undefined = getAuth): Hon
       target: 'other-sessions',
       input: { userId: caller.userId, keepSessionId: caller.sessionId ?? null },
       reason: 'Sign every other device out of DorkOS.',
-      subject: 'signed-in devices',
+      subject: 'this computer’s devices',
       run: async () =>
         c.json({
           signedOut: await signOutOtherSessions(instance, caller.userId, caller.sessionId),

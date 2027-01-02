@@ -105,7 +105,7 @@ describe.each(AGENT_FILE_WRITES)('%s, a person’s alone', (id, domain, method, 
   const keyRefused = {
     status: 403,
     code: 'person_only',
-    detail: 'Only a person signed in to DorkOS can change agent files, in the DorkOS app.',
+    detail: 'Only a person in DorkOS can change agent files, in the DorkOS app.',
   };
 
   it.each([

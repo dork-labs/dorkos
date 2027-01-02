@@ -112,7 +112,7 @@ export const DECISION_AUTHORITY_REFUSAL =
   'Only a person can change permissions. Agents can ask the person.';
 
 /** The one sentence the `this-computer` bar refuses a caller elsewhere with (`operator_only`). */
-export const THIS_COMPUTER_ONLY = 'Do this at the computer running DorkOS.';
+export const THIS_COMPUTER_ONLY = 'Do this at your computer.';
 
 /**
  * Whether a caller bar runs the person bar with its own copy (`HttpSurface.personCopy`), and so

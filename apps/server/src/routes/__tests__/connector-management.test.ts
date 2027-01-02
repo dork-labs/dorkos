@@ -831,7 +831,7 @@ describe('connector management routes', () => {
         ),
         status: 403,
         code: 'person_only',
-        explanation: 'Sign in to the DorkOS app to make this decision.',
+        explanation: 'Open DorkOS to make this decision.',
       },
       {
         response: await request(fixtureTarget.mount(buildApp({ ownerUnavailable: true }))).get(

@@ -576,7 +576,7 @@ export function createApprovalsRoutes(
     }
     const hash = approvals.stepUpHash(id)!;
     if (authority.facts.user?.credential !== 'cookie' || !authority.facts.user.sessionId) {
-      return problem(c, 'person_only', { detail: 'Sign in to DorkOS to decide an approval.' });
+      return problem(c, 'person_only', { detail: 'Open DorkOS to decide this.' });
     }
     const from = await answeringFrom(authority.facts);
     return holdForStepUp(c, {

@@ -225,7 +225,7 @@ describe('rooms.update_canvas_diff answers as its hand route did', () => {
       expect([door.status, door.code]).toEqual([403, 'not_from_network']);
     }
     // REST meets the central list, as the old path did, in its own sentence.
-    expect(doors.rest.detail).toBe('Files can be changed only at this computer.');
+    expect(doors.rest.detail).toBe('Files can be changed only at your computer.');
   });
 
   it.each(ROWS.filter((row) => row !== 'network'))(

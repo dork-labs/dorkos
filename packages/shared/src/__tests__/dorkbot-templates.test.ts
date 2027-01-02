@@ -91,7 +91,7 @@ describe('dorkbot-templates', () => {
     it('names the storage fact for the existing-user card prompt (DOR-1972)', () => {
       expect(DORKBOT_ONBOARDING_LINES.profileCardPrompt).toHaveLength(2);
       expect(DORKBOT_ONBOARDING_LINES.profileCardPrompt[0]).toContain('What kind of work');
-      expect(DORKBOT_ONBOARDING_LINES.profileCardPrompt[1]).toContain('Stored on this machine');
+      expect(DORKBOT_ONBOARDING_LINES.profileCardPrompt[1]).toContain('Stored on your computer');
     });
   });
 

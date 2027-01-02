@@ -72,7 +72,7 @@ export function createBrowserViewerRoutes(
       )
     )
       return problem(c, 'person_only', {
-        detail: 'Turn on sign-in to watch the agent’s browser.',
+        detail: 'Turn on the computer password to watch the agent’s browser.',
       });
     if (/\/(take-over|input|hand-back|copies|paste|files)$/.test(c.req.path) && !inputEnabled()) {
       registry.disableInput();

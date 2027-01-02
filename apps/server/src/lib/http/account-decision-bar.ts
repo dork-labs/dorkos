@@ -81,7 +81,7 @@ export type AccountDecisionOutcome =
 export const ACCOUNT_DECISION_SENTENCES = {
   'foreign-origin': 'Open this account action from the DorkOS app.',
   machine: 'Programs and agents can’t make account decisions.',
-  'no-session': 'Sign in to the DorkOS app to make this decision.',
+  'no-session': 'Open DorkOS to make this decision.',
   'owner-unknown': 'DorkOS couldn’t confirm who owns this account.',
 } as const satisfies Record<Exclude<AccountDecisionRefusalReason, 'not-the-owner'>, string>;
 

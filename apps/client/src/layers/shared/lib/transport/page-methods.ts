@@ -36,7 +36,7 @@ const COPY_TIMEOUT_MS = 5 * 60_000;
  */
 function finished<T extends object>(answer: object, done: keyof T & string): T {
   if (done in answer) return answer as T;
-  const message = 'Nothing changed. Sign in as the owner, then try again.';
+  const message = 'Nothing changed. Enter the computer password, then try again.';
   throw Object.assign(new Error(message), { status: 202 });
 }
 

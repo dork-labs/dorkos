@@ -165,18 +165,18 @@ function passwordMayCross(facts: RequestFacts): boolean {
  */
 const REFUSALS: Record<StepUpRefusalCode, { detail: string; status?: ProblemStatus }> = {
   expired: { detail: 'That took too long. Nothing changed.', status: 404 },
-  wrong_password: { detail: 'That’s not your DorkOS password.' },
+  wrong_password: { detail: 'That’s not the computer password.' },
   too_many_tries: { detail: 'Too many wrong passwords. Nothing changed.' },
   rate_limited: { detail: 'Too many wrong passwords. Try again in a few minutes.' },
-  password_too_short: { detail: 'Your password is too short. Choose a longer one to go on.' },
+  password_too_short: { detail: 'Your computer password is too short. Choose a longer one.' },
   invalid_request: { detail: 'Choose a longer password.' },
-  no_password: { detail: 'Set a password for this computer’s owner first.' },
-  insecure_connection: { detail: 'Confirm this on the computer running DorkOS.' },
+  no_password: { detail: 'Set a computer password first.' },
+  insecure_connection: { detail: 'Confirm this at your computer.' },
   extension_risk: {
     detail: 'Confirming is off while a mini app can be edited by an agent. Nothing changed.',
   },
   stale_sign_in: {
-    detail: 'Something changed after you signed in. Sign in again, then try once more.',
+    detail: 'Something changed after you signed in. Open DorkOS again, then try once more.',
   },
   stale_page: { detail: 'This page opened before a change. Reload it, then try again.' },
   person_only: { detail: 'Only you can confirm this, in the DorkOS app.' },
@@ -421,7 +421,7 @@ export function createStepUpRoutes(deps: StepUpRouteDeps = liveDeps): Hono<ApiEn
     }
     if (check === 'no-owner' || check === 'no-password') return refuse(c, 'no_password');
     if (check === 'required') {
-      return refuse(c, 'invalid_request', {}, undefined, 'Enter your password.');
+      return refuse(c, 'invalid_request', {}, undefined, 'Enter the computer password.');
     }
     // Count before re-reading the hold: cancelling it during a password check
     // cannot hide an actual wrong attempt or reset this device's notice count.
@@ -539,7 +539,7 @@ export function createStepUpRoutes(deps: StepUpRouteDeps = liveDeps): Hono<ApiEn
     if (unavailable) return refuseUnavailable(c, unavailable, risks);
     const parsed = StepUpChangePasswordBodySchema.safeParse(readJsonBody(c));
     if (!parsed.success) {
-      return refuse(c, 'invalid_request', {}, undefined, 'Enter your password.');
+      return refuse(c, 'invalid_request', {}, undefined, 'Enter the computer password.');
     }
     const { currentPassword, newPassword } = parsed.data;
     const passwordRefusal = await refusePassword(c, entry, currentPassword);

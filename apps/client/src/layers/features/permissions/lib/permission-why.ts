@@ -154,7 +154,7 @@ export function lastChangeWhy(change: PermissionLastChange | undefined): string 
       return `Changed by ${who} ${on}${where}.`;
     }
     case 'local-trust':
-      return `Changed ${on}${where}. With login off, who is unknown.`;
+      return `Changed ${on}${where}. No password was asked, so who is unknown.`;
     case 'agent-request-approved':
       return `Changed ${on}: ${change.actorLabel}.`;
     case 'agent':

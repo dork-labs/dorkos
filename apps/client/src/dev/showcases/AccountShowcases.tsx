@@ -69,7 +69,7 @@ export function AccountMenuShowcases() {
   return (
     <PlaygroundSection
       title="Account Menu"
-      description="Your face in the bottom-left of the sidebar, and the menu behind it. Open one: the header carries your name and your @handle, then View profile, Settings, and — only when this machine has a login — Sign out. Narrow the browser under 768px and the same menu becomes a bottom drawer."
+      description="Your face in the bottom-left of the sidebar, and the menu behind it. Open one: the header carries your name and your @handle, then View profile, Settings, and — only when this computer has a password — Sign out. Narrow the browser under 768px and the same menu becomes a bottom drawer."
     >
       <ShowcaseLabel>With a local account, and without one</ShowcaseLabel>
       <ShowcaseDemo>
@@ -100,7 +100,7 @@ export function AccountMenuShowcases() {
       <ShowcaseLabel>
         When DorkBot picked the name (DOR-1022). Open the menu: the header says so under your name,
         until you save one yourself in Settings &rsaquo; Profile. The second menu is the same
-        install with an agent this machine cannot identify.
+        install with an agent this computer cannot identify.
       </ShowcaseLabel>
       <ShowcaseDemo>
         <div className="flex items-center gap-6">

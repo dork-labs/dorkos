@@ -120,9 +120,7 @@ describe('Approvals from the web', () => {
     const go = within(dialog).getByRole('button', { name: 'Continue' });
     expect(go).toBeDisabled();
     await userEvent.type(within(dialog).getByLabelText('Name'), 'MacBook passkey');
-    expect(
-      within(dialog).queryByLabelText('Your password for this computer')
-    ).not.toBeInTheDocument();
+    expect(within(dialog).queryByLabelText('Computer password')).not.toBeInTheDocument();
     await userEvent.click(go);
     expect(pending.open).toHaveBeenCalledTimes(1);
     expect(startSessionRelayPasskey).toHaveBeenCalledWith({
@@ -173,7 +171,7 @@ describe('Approvals from the web', () => {
     const dialog = await screen.findByRole('alertdialog');
     expect(within(dialog).getByText('Remove this passkey?')).toBeInTheDocument();
     expect(removeSessionRelayPasskey).not.toHaveBeenCalled();
-    await userEvent.type(within(dialog).getByLabelText('Password'), 'hunter22');
+    await userEvent.type(within(dialog).getByLabelText('Computer password'), 'hunter22');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Remove' }));
     expect(removeSessionRelayPasskey).toHaveBeenCalledWith('cred-1', 'hunter22');
     expect(await screen.findByText('No passkeys yet.')).toBeInTheDocument();
@@ -195,7 +193,7 @@ describe('Approvals from the web', () => {
     expect(screen.getByRole('button', { name: 'Add a passkey' })).toBeDisabled();
     await userEvent.click(screen.getByRole('button', { name: 'Remove' }));
     const dialog = await screen.findByRole('alertdialog');
-    await userEvent.type(within(dialog).getByLabelText('Password'), 'hunter22');
+    await userEvent.type(within(dialog).getByLabelText('Computer password'), 'hunter22');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Remove' }));
     expect(removeDamagedSessionRelayPasskeys).toHaveBeenCalledWith('hunter22');
     expect(await screen.findByText('No passkeys yet.')).toBeInTheDocument();

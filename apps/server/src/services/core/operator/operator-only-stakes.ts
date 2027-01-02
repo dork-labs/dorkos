@@ -103,7 +103,7 @@ export const OPERATOR_ONLY_STAKES: readonly OperatorOnlyStakeGroup[] = [
   {
     stake: 'reach',
     area: 'reach',
-    description: 'Who can reach this instance, and how far it reaches on this machine',
+    description: 'Who can reach this instance, and how far it reaches on this computer',
     paths: [
       'auth.enabled',
       'tunnel.enabled',
@@ -268,7 +268,7 @@ export const OPERATOR_ONLY_STAKES: readonly OperatorOnlyStakeGroup[] = [
   {
     stake: 'disclosure',
     area: 'reach',
-    description: 'What leaves this machine',
+    description: 'What leaves this computer',
     paths: [
       'telemetry.userHasDecided',
       'telemetry.install',
@@ -374,7 +374,7 @@ export const OPERATOR_ONLY_STAKES: readonly OperatorOnlyStakeGroup[] = [
     // `reach` nor `initiative` would be a true sentence about them. They are here
     // because a person tightened a bound on their own machine and the wipe floor
     // says an agent may not slacken it back (DOR-1497).
-    description: 'How much of this machine the work may take up',
+    description: 'How much of this computer the work may take up',
     paths: [
       'uploads.maxFileSize',
       'uploads.maxFiles',

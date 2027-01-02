@@ -64,7 +64,7 @@ function isOwnerExists(code: string | undefined): boolean {
 export function OwnerSetupScreen({
   title,
   description,
-  submitLabel = 'Create account',
+  submitLabel = 'Set password',
   onCreated,
   onOwnerExists,
   onCancel,
@@ -122,7 +122,7 @@ export function OwnerSetupScreen({
           // With a host, the next step is its sign-in; without one, say where to go.
           message: onOwnerExists
             ? 'This computer already has an owner.'
-            : 'This computer already has an owner. Sign in instead.',
+            : 'This computer already has an owner. Reload to enter the password.',
           detail: null,
         }
       : describeAuthError(error, window.location.origin));
@@ -149,11 +149,11 @@ export function OwnerSetupScreen({
             autoFocus
           />
           <p className="text-muted-foreground text-xs">
-            Only used to sign in here. No email is sent.
+            You type it to open DorkOS on other devices. Nothing is sent now.
           </p>
         </div>
         <div className="space-y-1.5">
-          <Label htmlFor={passwordId}>Password</Label>
+          <Label htmlFor={passwordId}>Computer password</Label>
           <PasswordInput
             id={passwordId}
             autoComplete="new-password"
@@ -161,6 +161,9 @@ export function OwnerSetupScreen({
             onChange={(e) => setPassword(e.target.value)}
             required
           />
+          <p className="text-muted-foreground text-xs">
+            DorkOS’s own password for your computer, not the one that unlocks it.
+          </p>
         </div>
         <div className="space-y-1.5">
           <Label htmlFor={confirmId}>Confirm password</Label>
@@ -207,7 +210,7 @@ export function OwnerSetupScreen({
             </Button>
           )}
           <Button type="submit" className="flex-1" disabled={isPending}>
-            {isPending ? 'Creating…' : submitLabel}
+            {isPending ? 'Setting…' : submitLabel}
           </Button>
         </div>
       </form>

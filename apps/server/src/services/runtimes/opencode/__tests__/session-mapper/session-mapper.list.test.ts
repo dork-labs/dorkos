@@ -201,7 +201,7 @@ describe('OpenCodeSessionMapper', () => {
 
       // Degrades to a per-runtime warning (ADR-0310), which is the honest
       // answer; it must NOT return the 3 rows it happened to see.
-      await expect(mapper.listSessions(PROJECT_DIR)).rejects.toThrow(/on this machine/);
+      await expect(mapper.listSessions(PROJECT_DIR)).rejects.toThrow(/on this computer/);
     });
 
     // Any cap, not one blessed value: a sidecar that dropped `limit` AND moved

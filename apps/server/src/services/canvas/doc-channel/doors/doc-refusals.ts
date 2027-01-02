@@ -99,7 +99,7 @@ function codeOf(error: unknown): string | undefined {
 /** The document events' sentence for each status (`/events`, `/channel`). */
 const EVENT_MESSAGES: Readonly<Record<number, string>> = {
   400: 'The document event or query is not valid.',
-  401: 'Sign in or use a valid agent token.',
+  401: 'Open DorkOS, or use a valid agent token.',
   403: 'You cannot use this document.',
   404: 'The document is not available.',
   409: 'The document changed. Refresh it before trying again.',
@@ -173,7 +173,7 @@ const ROUTE_CODE_MESSAGES: Readonly<Record<string, string>> = {
 };
 const ROUTE_STATUS_MESSAGES: Readonly<Record<number, string>> = {
   400: 'The route request is not valid.',
-  401: 'Sign in to change document routes.',
+  401: 'Open DorkOS to change document routes.',
   403: 'This route cannot be changed right now.',
   404: 'The document or route is not available.',
   409: 'The route changed. Review it again.',
@@ -255,7 +255,7 @@ const FILE_SAVE_SENTENCES = {
   invalid: 'That save recovery request isn’t valid.',
   missing: 'The document save evidence is not available.',
   unavailable: 'Save evidence isn’t available right now. Try again soon.',
-  needsSession: 'Enter your password to confirm it’s you, then try again.',
+  needsSession: 'Confirm it’s you, then try again.',
 } as const;
 
 /**

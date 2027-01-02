@@ -59,7 +59,7 @@ vi.mock('../../services/core/auth/exposure-guard.js', () => ({
   canExpose: vi.fn(() => true),
   AUTH_REQUIRED_FOR_EXPOSURE: 'AUTH_REQUIRED_FOR_EXPOSURE',
   EXPOSURE_REQUIRES_LOGIN_MESSAGE:
-    'Exposing DorkOS requires a login. Create an owner account first.',
+    'Set a computer password before other devices can reach this computer.',
 }));
 
 // The session gate lets every request through: with login off it is a
@@ -361,7 +361,7 @@ describe('Tunnel Route', () => {
       expect(res.status).toBe(409);
       expect(res.headers['content-type']).toMatch(/^application\/problem\+json/);
       expect(res.body).toMatchObject({
-        detail: 'Exposing DorkOS requires a login. Create an owner account first.',
+        detail: 'Set a computer password before other devices can reach this computer.',
         code: 'auth_required_for_exposure',
       });
       // Blocked before any ngrok work — no tunnel is opened.

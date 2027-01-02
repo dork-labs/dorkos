@@ -76,7 +76,7 @@ contractSuite('health', [
       status: 403,
       body: problemBody('host_not_allowed', {
         detail:
-          'DorkOS doesn’t answer to "evil.example". Add it to DORKOS_TRUSTED_HOSTS, or turn on login.',
+          'DorkOS doesn’t answer to "evil.example". Add it to DORKOS_TRUSTED_HOSTS, or turn on asking for the computer password on this computer.',
       }),
     },
   },

@@ -49,7 +49,7 @@ export const SKILL_COMMAND_DENIAL =
  * @internal Exported for testing.
  */
 export const HELD_SKILL_COMMAND_REASON =
-  'DorkOS can’t confirm the owner started all of this work, so a command inside this skill didn’t run. To run it, use the skill in a new chat on the computer running DorkOS.';
+  'DorkOS can’t confirm the owner started all of this work, so a command inside this skill didn’t run. To run it, use the skill in a new chat on your computer.';
 
 /**
  * What the model is told in a held turn.
@@ -57,7 +57,7 @@ export const HELD_SKILL_COMMAND_REASON =
  * @internal Exported for testing.
  */
 export const HELD_SKILL_COMMAND_DENIAL =
-  "A command inside this skill didn't run, because DorkOS can't confirm the owner started all of this work. Trying again won't help. Ask the owner to run the skill in a new chat on the computer running DorkOS.";
+  "A command inside this skill didn't run, because DorkOS can't confirm the owner started all of this work. Trying again won't help. Ask the owner to run the skill in a new chat at their computer.";
 
 const BY_KEY: Refusal = {
   type: 'key_level',

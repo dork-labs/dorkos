@@ -207,7 +207,7 @@ export function requireMayGiveAgentWork(actor: {
  * Why a person's request may not pick a folder: it did not carry the owner's own sign-in (a window
  * not signed in, or a held network device), so nothing proves the person sent it.
  */
-const FOLDER_NEEDS_SIGN_IN = 'Sign in as the owner on this device to pick a folder.';
+const FOLDER_NEEDS_SIGN_IN = 'Open DorkOS as the owner on this device to pick a folder.';
 
 /** What a new to-do's folder and brief are checked against: who it is for, and its source's marks. */
 interface NewTodoFields {

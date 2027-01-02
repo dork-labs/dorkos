@@ -26,6 +26,7 @@ export {
 export { useConfigSync } from './model/use-config-sync';
 export { TELEMETRY_SINK_KEY, useTelemetrySinkView } from './model/use-telemetry-sink-view';
 export { useLocalCaller, useTrustedConnection } from './model/use-local-caller';
+export { useComputerWords } from './lib/use-computer-words';
 export { useOnNetwork } from './model/use-on-network';
 export { useIsHub } from './model/use-is-hub';
 export { useOwnOrigins } from './model/use-own-origins';

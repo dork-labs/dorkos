@@ -6,9 +6,9 @@ import { test, expect } from '../../fixtures';
  * Covers the full owner-login flow through the real UI:
  *   1. auth-OFF boots straight into the app with no login screen (zero-config
  *      regression check);
- *   2. enabling login via Settings → Login & security creates the owner and the session
+ *   2. enabling login via Settings → Security creates the owner and the session
  *      survives a full page reload;
- *   3. an API key created in Settings → Login & security lands in the list and is still
+ *   3. an API key created in Settings → Security lands in the list and is still
  *      there after a full reload;
  *   4. signing out returns to the login screen, and signing back in restores
  *      access; the run then disables login again to restore zero-config — and
@@ -66,7 +66,7 @@ test.describe('Auth — local login lifecycle @auth', () => {
     await expect(basePage.page.locator('[data-testid="app-shell"]')).toBeVisible();
     await expect(authPage.loginHeading).toBeHidden();
 
-    // Progressive disclosure: Login & security shows only the (off) "Ask for a password on this computer too" toggle.
+    // Progressive disclosure: Security shows only the (off) "Ask for the computer password on this computer too" toggle.
     await authPage.openLoginSecurityTab();
     await expect(authPage.requireLoginSwitch).not.toBeChecked();
   });
@@ -170,7 +170,7 @@ test.describe('Auth — local login lifecycle @auth', () => {
     // A wrong password is refused and login stays off.
     await authPage.confirmOwnerPassword('not-the-owner-password');
     await expect(authPage.turnOnLoginDialog.getByRole('alert')).toContainText(
-      'Wrong password. Login is still off.'
+      'That isn’t the computer password. It’s the one you set in DorkOS.'
     );
     await authPage.turnOnLoginDialog.getByRole('button', { name: /^cancel$/i }).click();
     await expect(authPage.requireLoginSwitch).not.toBeChecked();

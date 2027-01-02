@@ -77,9 +77,9 @@ describe('SignedInDevicesSection', () => {
     await user.click(await screen.findByRole('button', { name: 'Sign out Safari on iPhone' }));
     await waitFor(() => expect(transport.signOutDevice).toHaveBeenCalledWith('phone'));
 
-    await user.click(screen.getByRole('button', { name: 'Sign out everywhere else' }));
+    await user.click(screen.getByRole('button', { name: 'Sign out other devices' }));
     const dialog = await screen.findByRole('alertdialog');
-    await user.click(within(dialog).getByRole('button', { name: 'Sign out everywhere else' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Sign out other devices' }));
     await waitFor(() => expect(transport.signOutEverywhereElse).toHaveBeenCalledOnce());
   });
 
@@ -111,11 +111,9 @@ describe('SignedInDevicesSection', () => {
     await screen.findByText('Safari on iPhone');
     expect(screen.queryByRole('button', { name: /Sign out Safari/ })).not.toBeInTheDocument();
     expect(
-      screen.queryByRole('button', { name: 'Sign out everywhere else' })
+      screen.queryByRole('button', { name: 'Sign out other devices' })
     ).not.toBeInTheDocument();
-    expect(
-      screen.getByText('Sign out other devices on the computer DorkOS runs on.')
-    ).toBeInTheDocument();
+    expect(screen.getByText('Sign out other devices at your computer.')).toBeInTheDocument();
   });
 
   it('at this computer, lets a network device run agents only after a passkey check', async () => {
@@ -154,7 +152,7 @@ describe('SignedInDevicesSection', () => {
     const { transport } = setup(list);
     const toggle = await screen.findByRole('switch', { name: 'Run agents from Safari on iPhone' });
     expect(toggle).toBeDisabled();
-    expect(screen.getByText('Change this on the computer DorkOS runs on.')).toBeInTheDocument();
+    expect(screen.getByText('Change this at your computer.')).toBeInTheDocument();
     expect(transport.listNetworkSignInRequests).not.toHaveBeenCalled();
   });
 

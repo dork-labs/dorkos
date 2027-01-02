@@ -2,6 +2,7 @@ import { Wifi } from 'lucide-react';
 import type { NetworkSignInRequest } from '@dorkos/shared/signed-in-devices';
 import { Button } from '@/layers/shared/ui';
 import { formatRelativeTime, isDesktopShell, openExternalLink } from '@/layers/shared/lib';
+import { useComputerWords } from '@/layers/entities/config';
 import type { DeviceTrust } from '../model/use-device-trust';
 import { CodeGroups } from './CodeGroups';
 
@@ -27,6 +28,7 @@ function RequestCard({ request, trust }: { request: NetworkSignInRequest; trust:
   const shown = trust.codes[request.id];
   const busy = trust.pendingId === request.id;
   const inMacApp = isDesktopShell();
+  const computer = useComputerWords();
   // Known once Approve was tried: there is no passkey here to approve with.
   const noPasskey = trust.lastId === request.id && trust.needsPasskey;
   return (
@@ -35,7 +37,7 @@ function RequestCard({ request, trust }: { request: NetworkSignInRequest; trust:
         <div className="min-w-0">
           <div className="flex items-center gap-2">
             <Wifi className="text-muted-foreground size-3.5 shrink-0" />
-            <p className="text-sm font-medium">Sign-in request</p>
+            <p className="text-sm font-medium">Approve a device</p>
           </div>
           <p className="text-muted-foreground text-xs [overflow-wrap:anywhere]">
             {request.deviceName} · {request.address} · {formatRelativeTime(request.requestedAt)}
@@ -58,7 +60,7 @@ function RequestCard({ request, trust }: { request: NetworkSignInRequest; trust:
           </div>
           {noPasskey ? (
             <p className="text-muted-foreground text-xs" role="status">
-              Add a passkey on this computer first (Safari or Chrome), then approve here.
+              Add a passkey on {computer.phrase} first (Safari or Chrome), then approve here.
             </p>
           ) : (
             <p className="text-muted-foreground text-xs">
@@ -72,7 +74,7 @@ function RequestCard({ request, trust }: { request: NetworkSignInRequest; trust:
           </div>
           {inMacApp && (
             <p className="text-muted-foreground text-xs">
-              Open DorkOS in your browser on this computer to approve.
+              Open DorkOS in your browser on {computer.phrase} to approve.
             </p>
           )}
           <div className="flex flex-wrap gap-2">
@@ -132,10 +134,11 @@ function requestsPageUrl(): string {
  * @param props.trust - The device trust state.
  */
 export function TrustNote({ trust }: { trust: DeviceTrust }) {
+  const computer = useComputerWords();
   if (trust.needsPasskey) {
     return (
       <p className="text-muted-foreground text-xs" role="status">
-        Add a passkey on this computer first (Safari or Chrome), then try again.
+        Add a passkey on {computer.phrase} first (Safari or Chrome), then try again.
       </p>
     );
   }

@@ -617,7 +617,7 @@ describe('the task form Runs-on controls', () => {
 
       await waitFor(() =>
         expect(screen.getByTestId('task-runtime-warning')).toHaveTextContent(
-          /is not connected on this machine/
+          /is not connected on your computer/
         )
       );
       // Still the select's value, because it is the one thing a person has to
@@ -716,7 +716,7 @@ describe('the task form Runs-on controls', () => {
         // connected — and still offered back, because it is the one value a
         // person has to see in order to change it.
         expect(await screen.findByTestId('task-runtime-warning')).toHaveTextContent(
-          `${runtime} is not connected on this machine.`
+          `${runtime} is not connected on your computer.`
         );
         expect(screen.getByTestId('task-runtime-select')).toHaveTextContent(runtime);
       }

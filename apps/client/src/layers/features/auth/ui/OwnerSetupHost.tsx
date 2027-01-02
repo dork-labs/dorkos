@@ -32,7 +32,7 @@ export function OwnerSetupHost() {
 
   const enableAndComplete = useCallback(async () => {
     // The owner now exists, which is all exposure needs: other devices always
-    // sign in as it. "Ask for a password on this computer too" stays as the
+    // sign in as it. "Ask for the computer password on this computer too" stays as the
     // person set it (ADR 261015-125850). Refresh, then retry the action.
     await queryClient.invalidateQueries({ queryKey: configKeys.current() });
     const onComplete = request?.onComplete;
@@ -61,19 +61,21 @@ export function OwnerSetupHost() {
     <Dialog open onOpenChange={(open) => !open && cancel()}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{signInEmail ? 'Sign in' : 'Create an owner account'}</DialogTitle>
+          <DialogTitle>
+            {signInEmail ? 'Enter the computer password' : 'Set a computer password'}
+          </DialogTitle>
           <DialogDescription>{request.message}</DialogDescription>
         </DialogHeader>
         {signInEmail ? (
           <OwnerSignInScreen
             ownerEmail={signInEmail}
-            submitLabel="Sign in & continue"
+            submitLabel="Continue"
             onVerified={enableAndComplete}
             onCancel={cancel}
           />
         ) : (
           <OwnerSetupScreen
-            submitLabel="Create account & continue"
+            submitLabel="Set password & continue"
             onCreated={enableAndComplete}
             onOwnerExists={signInInstead}
             onCancel={cancel}

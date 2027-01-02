@@ -337,7 +337,7 @@ describe('ExecutionExceptionsStrip', () => {
   it('says only that an unconnected runtime is missing, not what its effort would do', async () => {
     renderStrip({ '/a': agent('alpha', { runtime: 'opencode', effort: 'high' }) });
     const row = await screen.findByTestId('execution-exception-broken');
-    expect(row).toHaveTextContent('OpenCode is not connected on this machine.');
+    expect(row).toHaveTextContent('OpenCode is not connected on your computer.');
     expect(row).not.toHaveTextContent('has no effort setting');
   });
 

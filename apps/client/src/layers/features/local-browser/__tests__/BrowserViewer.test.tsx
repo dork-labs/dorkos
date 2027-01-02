@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import { createMockTransport } from '@dorkos/test-utils';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { TransportProvider } from '@/layers/shared/model';
 import { BrowserViewer } from '../ui/BrowserViewer';
 
@@ -43,10 +44,13 @@ function fixture() {
     nextBrowserViewerFrame: vi.fn().mockImplementation(() => new Promise(() => undefined)),
     closeBrowserViewer: vi.fn().mockResolvedValue(undefined),
   });
+  const client = new QueryClient();
   const tree = (changes = {}) => (
-    <TransportProvider transport={transport}>
-      <BrowserViewer {...props} {...changes} />
-    </TransportProvider>
+    <QueryClientProvider client={client}>
+      <TransportProvider transport={transport}>
+        <BrowserViewer {...props} {...changes} />
+      </TransportProvider>
+    </QueryClientProvider>
   );
   return { transport, tree };
 }
@@ -160,8 +164,8 @@ describe('watch-only browser viewer', () => {
   });
 
   it.each([
-    ['person_only', 'Sign in to DorkOS as its owner to watch.'],
-    ['owner_only', 'Sign in to DorkOS as its owner to watch.'],
+    ['person_only', 'Open DorkOS as its owner to watch.'],
+    ['owner_only', 'Open DorkOS as its owner to watch.'],
     ['operator_only', 'Open DorkOS on your computer to watch.'],
     ['not_from_network', 'Open DorkOS on your computer to watch.'],
     ['temporarily_unavailable', 'The live view stopped.'],

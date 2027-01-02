@@ -167,13 +167,13 @@ describe('StepUpConfirmation', () => {
           title: 'x',
           status: 403,
           code: 'wrong_password',
-          detail: 'That’s not your DorkOS password. Try again.',
+          detail: 'That’s not the computer password. Try again.',
         },
       ],
     });
     expect(await confirmation.submit({ kind: 'password', password: 'no' })).toEqual({
       kind: 'retry',
-      message: 'That’s not your DorkOS password. Try again.',
+      message: 'That’s not the computer password. Try again.',
     });
   });
 
@@ -265,7 +265,7 @@ describe('StepUpConfirmation', () => {
     expect((drop.init.headers as Record<string, string>).Origin).toBe(ORIGIN);
   });
 
-  it('"Sign in again": drops this held action, and the page signs in and asks afresh', async () => {
+  it('"Open again": drops this held action, and the page signs in and asks afresh', async () => {
     const { confirmation, calls } = server({ 'DELETE /': [204, null] });
     confirmation.signInAgain();
     expect(await confirmation.finish()).toEqual({ kind: 'sign-in-again' });

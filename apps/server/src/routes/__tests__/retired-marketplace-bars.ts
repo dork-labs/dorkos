@@ -23,19 +23,19 @@ const PERSON_WRITES = [
     'DELETE',
     '/dev-links/:name',
     'Only you can unlink a dev link, not an agent.',
-    'DorkOS requires sign-in. Unlink this in the app.',
+    'Open DorkOS first. Unlink this in the app.',
   ],
   [
     'POST',
     '/held-back/:name/decision',
     'Only you can decide whether a held-back package runs, not an agent.',
-    'DorkOS requires sign-in. In the app, open Marketplace, Installed, and press Review.',
+    'Open DorkOS first. In the app, open Marketplace, Installed, and press Review.',
   ],
   [
     'POST',
     '/packages/:name/keep-files',
     'Only you can keep these files as yours, not an agent.',
-    'DorkOS requires sign-in. In the app, open Marketplace, Installed, then press Keep these as mine.',
+    'Open DorkOS first. In the app, open Marketplace, Installed, then press Keep these as mine.',
   ],
 ] as const;
 

@@ -5646,7 +5646,7 @@ export const ServerConfigSchema = z
       .object({
         enabled: z.boolean().openapi({
           description:
-            '"Ask for a password on this computer too": whether a request from this computer needs a sign-in. Another device always needs one, whatever this says',
+            '"Ask for the computer password on this computer too": whether a request from this computer needs a sign-in. Another device always needs one, whatever this says',
         }),
         ownerEmail: z.string().nullable().optional().openapi({
           description:

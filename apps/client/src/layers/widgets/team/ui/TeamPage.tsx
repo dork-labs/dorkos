@@ -6,6 +6,7 @@ import {
   useTeamRoster,
   type TeamRosterFilters,
 } from '@/layers/entities/team';
+import { useComputerWords } from '@/layers/entities/config';
 import { usePendingRead, useProfileDeepLink } from '@/layers/shared/model';
 import { AgentGhostRows } from '@/layers/features/agents-list';
 import { TodoPromiseList, rosterNameLookup } from '@/layers/features/todos';
@@ -84,6 +85,7 @@ export function TeamPage({ filters, onFiltersChange }: TeamPageProps) {
   // The roster rows this page draws ARE the drawer's own id space, so a card
   // hands its `member.id` straight over with nothing to map.
   const { open: openProfile } = useProfileDeepLink();
+  const computer = useComputerWords();
   // Owned here rather than inside the card: a card that could mutate the roster
   // is a card that has opinions about it, which is the same reason `owner` and
   // `ownedAgentCount` are resolved by the caller.
@@ -149,6 +151,7 @@ export function TeamPage({ filters, onFiltersChange }: TeamPageProps) {
           members={visible}
           roster={roster}
           grouped={activeFilters.group === 'manager'}
+          computerPhrase={computer.phrase}
           onSelectOwner={(ownerId) => patchFilters({ owner: ownerId })}
           onOpenProfile={openProfile}
           onSetLinkedToMe={(memberId, linked) => setLinkedToMe.mutate({ memberId, linked })}

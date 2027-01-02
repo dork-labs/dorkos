@@ -25,6 +25,7 @@ import {
   subscribeActionStepUp,
   type ActionStepUpOutcome,
 } from '@/layers/shared/lib';
+import { useIsHub } from '@/layers/entities/config';
 import {
   cancelHeldAction,
   changePasswordAndConfirm,
@@ -37,9 +38,9 @@ import {
   EndedBody,
   ExtensionRiskBody,
   NoPasswordBody,
-  RESET_PASSWORD_COMMAND,
   StalePageBody,
   StaleSignInBody,
+  useNoPasswordLine,
 } from './StepUpRefusalBodies';
 
 /** How long "Updating this page…" shows before the page reloads by itself (DOR-5086). */
@@ -163,6 +164,9 @@ function ActionStepUpSheet({
   const [waitUntil, setWaitUntil] = useState<number | null>(null);
   const [secondsLeft, setSecondsLeft] = useState(0);
   const passwordRef = useRef<HTMLInputElement>(null);
+  const noPasswordLine = useNoPasswordLine();
+  // A DorkOS on the web has no computer password; its label shows while loading.
+  const passwordLabel = useIsHub() ? 'Password' : 'Computer password';
   const afterExpiry = useSyncExternalStore(subscribeActionStepUp, getActionStepUpAfterExpiry);
   const afterDifferent = useSyncExternalStore(subscribeActionStepUp, getActionStepUpAfterDifferent);
 
@@ -296,7 +300,7 @@ function ActionStepUpSheet({
     const ended = endedBy(
       result,
       stage.view.kind.startsWith('approval.'),
-      stage.view.answeringRemotely
+      noPasswordLine(stage.view.answeringRemotely)
     );
     if (ended) {
       setStage(ended);
@@ -368,7 +372,7 @@ function ActionStepUpSheet({
         {stage.kind === 'reloading' ? null : stage.kind === 'ended' ? (
           <EndedBody message={stage.message} onClose={cancel} />
         ) : unavailable === 'insecure-connection' ? (
-          <EndedBody message="Confirm this on the computer running DorkOS." onClose={cancel} />
+          <EndedBody message="Confirm this at your computer." onClose={cancel} />
         ) : unavailable === 'extension-risk' ? (
           <ExtensionRiskBody risks={view?.blockedBy ?? []} onClose={cancel} />
         ) : unavailable === 'stale-sign-in' ? (
@@ -387,12 +391,13 @@ function ActionStepUpSheet({
           <form onSubmit={handleSubmit} className="space-y-4">
             {stage.kind === 'change' && (
               <p className="text-sm">
-                Your password is too short. Choose one of at least {stage.minLength} characters.
+                Your computer password is too short. Choose one of at least {stage.minLength}{' '}
+                characters.
               </p>
             )}
             <div className="space-y-1.5">
               <Label htmlFor={passwordId}>
-                {stage.kind === 'change' ? 'Current password' : 'DorkOS password'}
+                {stage.kind === 'change' ? 'Current password' : passwordLabel}
               </Label>
               <PasswordInput
                 ref={passwordRef}
@@ -458,7 +463,7 @@ function ActionStepUpSheet({
 function endedBy(
   failure: ConfirmActionFailure,
   approval = false,
-  remote = false
+  noPassword?: string
 ): Extract<Stage, { kind: 'ended' }> | null {
   switch (failure.reason) {
     case 'too_many_tries':
@@ -471,7 +476,7 @@ function endedBy(
     case 'insecure_connection':
       return {
         kind: 'ended',
-        message: 'Confirm this on the computer running DorkOS.',
+        message: 'Confirm this at your computer.',
       };
     case 'held_by_another_browser':
     case 'person_only':
@@ -481,12 +486,7 @@ function endedBy(
     case 'offline':
       return { kind: 'ended', message: failure.message };
     case 'no_password':
-      return {
-        kind: 'ended',
-        message: remote
-          ? 'Set a DorkOS password on the computer running DorkOS.'
-          : `Set a DorkOS password first: run ${RESET_PASSWORD_COMMAND} on this computer.`,
-      };
+      return { kind: 'ended', message: noPassword ?? failure.message };
     default:
       return null;
   }
@@ -506,7 +506,7 @@ function FailureLine({
     failure.reason === 'rate_limited'
       ? `Too many tries. Try again in ${Math.max(1, secondsLeft)} sec.`
       : failure.reason === 'wrong_password'
-        ? 'That’s not your DorkOS password.'
+        ? 'That isn’t the computer password. It’s the one you set in DorkOS.'
         : failure.message;
   return (
     <p id={id} role="alert" className="text-destructive text-sm">

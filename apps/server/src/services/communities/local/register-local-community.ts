@@ -29,7 +29,7 @@ import { LocalCommunityAdapter } from './local-community-adapter.js';
  * community that is not a place you joined, the honest name is the machine you
  * are sitting at.
  */
-export const LOCAL_COMMUNITY_LABEL = 'This machine';
+export const LOCAL_COMMUNITY_LABEL = 'This computer';
 
 /**
  * The label on a hub, a person's own DorkOS in the cloud (spec A6): there it is

@@ -73,7 +73,7 @@ describe('LoadGateQueueCard', () => {
   });
 
   it('shows no card on a device the server refuses', async () => {
-    const refused = Object.assign(new Error('Do this at the computer running DorkOS.'), {
+    const refused = Object.assign(new Error('Do this at your computer.'), {
       status: 403,
       code: 'operator_only',
     });

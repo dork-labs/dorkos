@@ -142,14 +142,14 @@ export interface OperatorCookieRefusal {
 
 /**
  * The cookie bar's sentence for one subject, without its full stop: "Only a
- * person signed in to DorkOS can change {subject}". One definition, so the bar
+ * person in DorkOS can change {subject}". One definition, so the bar
  * and the first-Send bar's refusal ({@link firstSendBarRefusal} in
  * `lib/http/person-bar.ts`) say the same words.
  *
  * @param subject - What the caller tried to change.
  */
 export function operatorCookieRefusalError(subject: string): string {
-  return `Only a person signed in to DorkOS can change ${subject}`;
+  return `Only a person in DorkOS can change ${subject}`;
 }
 
 /**
@@ -185,7 +185,7 @@ export function operatorCookieRefusalError(subject: string): string {
  * @param caller - The request's facts, for the session gate's resolved user.
  * @param subject - What the caller tried to change, as the refusal names it, so
  *   one bar can serve several surfaces without any of them inheriting another's
- *   wording. Reads as "Only a person signed in to DorkOS can change {subject}".
+ *   wording. Reads as "Only a person in DorkOS can change {subject}".
  *   A surface whose effect is not a CHANGE to something (deciding an approval) may
  *   keep the status and code and answer with its own sentence, the way
  *   `routes/config.ts` already does.
@@ -507,7 +507,7 @@ export function refuseFrontDoorChange(
     code: NEEDS_PERSON_AT_THIS_COMPUTER,
     error:
       refusal === 'not-at-this-computer'
-        ? `Change ${subject} on the computer DorkOS runs on.`
+        ? `Change ${subject} at your computer.`
         : `Only the owner can change ${subject}, in the app.`,
   };
 }

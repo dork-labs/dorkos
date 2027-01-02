@@ -426,7 +426,7 @@ export function registerOwnerManagementTests(harness: OwnerManagementHarness): v
         // Turning an account back on waits for the owner to confirm it's them (DOR-4355).
         const sheet = page.getByRole('alertdialog', { name: 'Confirm it’s you' });
         await expect(sheet).toContainText('Turn this connected account back on for your agents.');
-        await sheet.getByLabel('DorkOS password').fill(PROGRAM_KEY_OWNER.password);
+        await sheet.getByLabel('Computer password').fill(PROGRAM_KEY_OWNER.password);
         await sheet.getByRole('button', { name: 'Allow', exact: true }).click();
         await expect(sheet).toBeHidden();
         await expect(fix).toHaveCount(0);

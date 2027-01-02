@@ -29,6 +29,14 @@ export function settingsTabForAction(action: string): SettingsTab | null {
 }
 
 /**
+ * The words a tab answered to before its name changed, so typing an old name
+ * still finds it. Searched only, never shown.
+ */
+const OLD_TAB_WORDS: Readonly<Record<string, readonly string[]>> = {
+  security: ['login', 'password'],
+};
+
+/**
  * One searchable row per built-in Settings tab (extension tabs are not listed), straight to that tab by its deep link
  * (DOR-2629). It matters most for the five behind the Advanced fold — typing
  * "danger" or "room limits" should not depend on knowing where they are filed.
@@ -47,7 +55,7 @@ const PALETTE_SETTINGS_TABS: CommandPaletteContribution[] = SETTINGS_TAB_DIRECTO
     priority: 20 + index,
     // The group's name, so "advanced" lists everything behind the fold. Not
     // "settings": that word belongs to the plain Settings row.
-    keywords: [tab.group.toLowerCase()],
+    keywords: [tab.group.toLowerCase(), ...(OLD_TAB_WORDS[tab.id] ?? [])],
   })
 );
 

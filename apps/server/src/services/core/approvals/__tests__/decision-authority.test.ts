@@ -24,7 +24,7 @@ describe('resolveDecisionAuthority', () => {
         allowed: false,
         status: 401,
         code: 'AUTH_REQUIRED',
-        error: 'Sign in to DorkOS to decide an approval',
+        error: 'Open DorkOS to decide this',
       });
     });
 

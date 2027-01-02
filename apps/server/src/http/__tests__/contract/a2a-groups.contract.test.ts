@@ -82,7 +82,7 @@ const NEEDS_LOCAL_TOKEN = z
 const NEEDS_PERSONAL_KEY = rpcError(
   -32001,
   'Unauthorized. Send a personal API key as "Authorization: Bearer <key>". ' +
-    'Create one in DorkOS: Settings → Login & security → Programs.'
+    'Create one in DorkOS: Settings → Security → Programs.'
 );
 /** The 401 where MCP_API_KEY replaces the local token: it names that key and no page. */
 const NEEDS_SERVER_KEY = rpcError(

@@ -305,7 +305,7 @@ describe('divergence', () => {
     // disk and writes to the temporary folders as well as the project
     // (codex-rs `protocol.rs`), so copy that stopped at "inside this project"
     // was describing something more contained than what a person is choosing.
-    expect(workspaceWrite!.promise).toContain('read anything on this machine');
+    expect(workspaceWrite!.promise).toContain('read anything on your computer');
     expect(workspaceWrite!.promise).toContain('temporary folders');
     // And it keeps the clause the caption exists to carry: running commands
     // unprompted is THE divergence at this stop (spec `trust-dial`, decision 2).

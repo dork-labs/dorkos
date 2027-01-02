@@ -245,7 +245,7 @@ describe('ExternalMcpCard', () => {
   it('shows personal-API-key guidance for login-on none (no keys minted yet)', async () => {
     // Purpose: login ON with authSource 'none' just means no personal API key
     // exists yet — a reachable state. The "couldn't generate a local token"
-    // alarm would be false there; the card points at Settings → Login & security instead.
+    // alarm would be false there; the card points at Settings → Security instead.
     const user = userEvent.setup();
     const { Wrapper } = createWrapper();
     render(<ExternalMcpCard mcp={DEFAULT_MCP} authEnabled={true} />, { wrapper: Wrapper });
@@ -289,10 +289,10 @@ describe('ExternalMcpCard', () => {
     await expandCard(user);
     expect(screen.getByText(/Other devices need a personal API key\./)).toBeInTheDocument();
     expect(
-      screen.queryByText('Turn on "Ask for a password" in Login & security, then make a program.')
+      screen.queryByText('Set a computer password first, then make a program.')
     ).not.toBeInTheDocument();
     await user.click(
-      screen.getByRole('button', { name: 'Make one in Login & security → Programs.' })
+      screen.getByRole('button', { name: 'Make one in Settings → Security → Programs.' })
     );
     expect(setTabSpy).toHaveBeenCalledWith('security');
   });
@@ -305,7 +305,7 @@ describe('ExternalMcpCard', () => {
     });
     await expandCard(user);
     await user.click(
-      screen.getByRole('button', { name: 'Make one in Login & security → Programs.' })
+      screen.getByRole('button', { name: 'Make one in Settings → Security → Programs.' })
     );
     expect(setTabSpy).toHaveBeenCalledWith('security');
   });
@@ -316,10 +316,12 @@ describe('ExternalMcpCard', () => {
     render(<ExternalMcpCard mcp={LOCAL_TOKEN_MCP} authEnabled={false} />, { wrapper: Wrapper });
     await expandCard(user);
     expect(screen.getByText(/Other devices need a personal API key\./)).toBeInTheDocument();
-    expect(screen.queryByText('Make one in Login & security → Programs.')).not.toBeInTheDocument();
+    expect(
+      screen.queryByText('Make one in Settings → Security → Programs.')
+    ).not.toBeInTheDocument();
     await user.click(
       screen.getByRole('button', {
-        name: 'Turn on "Ask for a password" in Login & security, then make a program.',
+        name: 'Set a computer password first, then make a program.',
       })
     );
     expect(setTabSpy).toHaveBeenCalledWith('security');
