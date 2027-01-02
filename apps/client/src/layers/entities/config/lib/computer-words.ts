@@ -12,7 +12,7 @@
 import type { ServerConfig } from '@dorkos/shared/types';
 
 /** What the config says about the computer, either of which may be unread. */
-export interface ComputerFacts {
+interface ComputerFacts {
   /** `ServerConfig.platform`, e.g. `darwin-arm64`. */
   platform: ServerConfig['platform'] | undefined;
   /** `ServerConfig.isLocalCaller`: whether this request came from that computer. */

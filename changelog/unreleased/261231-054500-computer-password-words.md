@@ -1,6 +1,7 @@
 ---
 covers:
   - 'feat(auth): say computer password and your devices across the app'
+  - 'fix(auth): follow the new words in two tests and keep the computer words private'
 ---
 
 ### Changed

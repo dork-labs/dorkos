@@ -176,7 +176,7 @@ describe('POST /api/runtimes/claude-code/accounts/found/dismiss', () => {
     // The more specific answer: sign in first (the cookie bar runs before the agent bar).
     expect(res.status).toBe(403);
     expect(res.body.code).toBe('person_only');
-    expect(res.body.detail).toMatch(/signed in to DorkOS/);
+    expect(res.body.detail).toMatch(/Only a person in DorkOS/);
     expect(configManager.get('runtimes').claudeCode.dismissedFolders).toEqual([]);
   });
 
