@@ -6,12 +6,13 @@ permissions:
   contents: read
 env:
   DO_NOT_TRACK: '1'
+  FAST: '1'
 jobs:
   probe:
     strategy:
       fail-fast: false
       matrix:
-        how: [node, nonposix, posix, replacefile]
+        how: [node, posix]
     runs-on: windows-latest
     timeout-minutes: 10
     defaults:
@@ -25,5 +26,6 @@ jobs:
         with:
           node-version: 24
       - run: npm install --prefix .probe --no-save --no-package-lock koffi@2
-      - run: node .probe/hunt.cjs 1 6 60 ${{ matrix.how }}
-      - run: node .probe/hunt.cjs 3 6 60 ${{ matrix.how }}
+      - run: node .probe/hunt.cjs 2 4 60 ${{ matrix.how }}
+      - run: node .probe/hunt.cjs 4 4 60 ${{ matrix.how }}
+      - run: node .probe/hunt.cjs 6 8 60 ${{ matrix.how }}

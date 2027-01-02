@@ -20,7 +20,8 @@ function reader(target, stop, out) {
   let samples = 0;
   for (let i = 1; ; i++) {
     try {
-      fs.readFileSync(target);
+      if (process.env.FAST) fs.statSync(target);
+      else fs.readFileSync(target);
       samples++;
       gap = undefined;
     } catch (e) {
@@ -78,8 +79,8 @@ function writer(seconds, how) {
   const target = path.join(dir, 'hooks.json');
   const stop = path.join(dir, 'stop');
   const out = path.join(dir, 'out');
-  const A = 'A'.repeat(256 * 1024);
-  const B = 'B'.repeat(260 * 1024);
+  const A = 'A'.repeat(process.env.FAST ? 64 : 256 * 1024);
+  const B = 'B'.repeat(process.env.FAST ? 80 : 260 * 1024);
   fs.writeFileSync(target, A);
   const child = spawn(process.execPath, [__filename, 'reader', target, stop, out], {
     stdio: 'inherit',
@@ -93,7 +94,6 @@ function writer(seconds, how) {
       return e.code;
     }
   };
-  os.setPriority(0, os.constants.priority.PRIORITY_LOW); // get paused mid-call, on purpose
   const episodes = [];
   let writes = 0;
   let retries = 0;
@@ -135,7 +135,7 @@ function writer(seconds, how) {
       }
     }
     // Keep only the writes a reader gap could line up with.
-    episodes.push(ep);
+    if (ep.took > 2 || ep.attempts.length || modeCode !== 'ok') episodes.push(ep);
     if (episodes.length > 200000) episodes.shift();
     if (ep.gaveUp && ep.targetAfterCleanup !== 'ok') fs.writeFileSync(target, A);
   }
