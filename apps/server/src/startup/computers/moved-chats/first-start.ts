@@ -9,18 +9,30 @@
 import { eq, isNull, sessionBirthAllocations, sessionMetadata, type Db } from '@dorkos/db';
 import type { TaskRun } from '@dorkos/shared/types';
 import type { TurnStartRequest } from '@dorkos/shared/turn-port';
+import { chatBirthSources } from '@dorkos/shared/turn-start-hooks';
 import { logger } from '../../../lib/logger.js';
+import { assertBindingSource } from '../../../services/core/runtime-seam/bind-session-write.js';
+import {
+  withSessionBirthWrite,
+  type RoomSeatBirthWriteContext,
+} from '../../../services/core/runtime-seam/session-birth-write.js';
 import {
   keepRecordedAgent,
   launchColumns,
 } from '../../../services/core/runtime-seam/session-metadata-columns.js';
 import { resolveAgentIdForPath } from '../../../services/mesh/agent-path-lookup.js';
 import type { FirstStarts } from '../../../services/runs/effects/handlers/start-remote.js';
+import { roomSeatOf } from '../../../services/session/launch/resolve-chat-place.js';
+import { chatBoxLaunchOf } from '../../../services/session/turn-port/chat-box-launch.js';
+import { chatMessageLaunchOf } from '../../../services/session/turn-port/chat-message-launch.js';
+import type { RoomSessionPlacePort } from '../../../services/workspace/room-session-place.js';
 
 /** Where a first start finds its agent and its task run. */
 export interface FirstStartSources {
   /** The agent list, or `undefined` until it is loaded after a restart. */
   agents(): { getProjectPath(agentId: string): string | undefined } | undefined;
+  /** The home's room ledger, read inside the binding transaction. */
+  roomPlace?(): RoomSessionPlacePort | undefined;
   /** The task run a scheduled start is for, or `undefined` when it cannot be read. */
   taskRunOf(request: TurnStartRequest): Pick<TaskRun, 'cappedAt'> | undefined;
 }
@@ -50,7 +62,8 @@ export function firstStarts(db: Db, sources: FirstStartSources): FirstStarts {
       const onChat = !scheduled || (run !== undefined && !run.cappedAt);
       return { agentId, path, onChat };
     },
-    saveFirstStart({ sessionId, runtime, origin, agent }) {
+    saveFirstStart({ request, runtime, agent }) {
+      const { sessionId, origin } = request;
       const chat = eq(sessionMetadata.sessionId, sessionId);
       const saved = db
         .select({ agentPath: sessionMetadata.agentPath })
@@ -66,35 +79,96 @@ export function firstStarts(db: Db, sources: FirstStartSources): FirstStarts {
         return false;
       }
       const agentPath = agent.onChat ? agent.path : undefined;
-      const savedChat = db
-        .insert(sessionMetadata)
-        .values({
-          sessionId,
-          runtime,
-          agentPath: agentPath ?? null,
-          ...launchColumns(origin),
-          createdAt: new Date().toISOString(),
-        })
-        .onConflictDoUpdate({
-          target: sessionMetadata.sessionId,
-          set: { runtime, ...keepRecordedAgent(agentPath), ...launchColumns(origin, 'claim') },
-          setWhere: isNull(sessionMetadata.runtime),
-        })
-        .run();
-      // A retry with a binding bypasses this writer. A runtime without its binding
-      // cannot authorize a new destination. Roll back as for any failed save.
-      if (savedChat.changes !== 1) throw new Error('Could not save the first remote chat runtime');
-      useReservation(db, sessionId);
+      // Replacing a seat retires the old reservation. Its absence cannot tell
+      // a waiting turn on the old seat from an ordinary pre-allocation chat.
+      const room = request.room;
+      if (room?.bound) {
+        const ledger = chatBirthSources<Db>();
+        const current = ledger.roomSeat(db, room.roomId, room.authorId);
+        const author = ledger.author(db, room.authorId);
+        if (
+          current?.sessionId !== sessionId ||
+          author?.kind !== 'agent' ||
+          author.retiredAt !== null ||
+          author.naturalKey !== agentPath ||
+          room.agentPath !== agentPath
+        )
+          throw new Error('Room seat changed before the first remote start');
+      }
+      const write = (tx: Pick<Db, 'insert'>, fields: { modelLaunchState?: 'pending-v1' }) => {
+        const savedChat = tx
+          .insert(sessionMetadata)
+          .values({
+            sessionId,
+            runtime,
+            agentPath: agentPath ?? null,
+            ...launchColumns(origin),
+            ...fields,
+            createdAt: new Date().toISOString(),
+          })
+          .onConflictDoUpdate({
+            target: sessionMetadata.sessionId,
+            set: { runtime, ...keepRecordedAgent(agentPath), ...launchColumns(origin, 'claim') },
+            setWhere: isNull(sessionMetadata.runtime),
+          })
+          .run();
+        // A retry with a binding bypasses this writer. A runtime without its binding
+        // cannot authorize a new destination. Roll back as for any failed save.
+        if (savedChat.changes !== 1)
+          throw new Error('Could not save the first remote chat runtime');
+      };
+      const reserved = eq(sessionBirthAllocations.sessionId, sessionId);
+      const row = db.select().from(sessionBirthAllocations).where(reserved).get();
+      const claimed = roomSeatOf(request.chatBox?.personSource);
+      if (row?.internalSource?.kind === 'room-seat' || claimed) {
+        // The admitted request, the live seat and its reservation must still agree.
+        // Only a fresh insert gets a marker. A settings-first claim keeps its own.
+        const seat = firstSeat(request, agent.path, sources.roomPlace?.());
+        if (!seat || sources.agents()?.getProjectPath(agent.agentId) !== agent.path)
+          throw new Error('Room seat changed before the first remote start');
+        assertBindingSource(runtime, origin, agentPath, seat);
+        withSessionBirthWrite(db, sessionId, seat, write);
+      } else {
+        write(db, {});
+        // A room's required recovery uses its own reservation.
+        if (row && row.internalSource?.kind !== 'required-recovery') {
+          const consumed = db.delete(sessionBirthAllocations).where(reserved).run();
+          if (consumed.changes !== 1)
+            throw new Error('Could not consume the remote chat reservation');
+        }
+      }
       return true;
     },
   };
 }
 
-/** The chat has started, so the reservation that kept its id is over. A room's recovery keeps its own. */
-function useReservation(db: Db, sessionId: string): void {
-  const reserved = eq(sessionBirthAllocations.sessionId, sessionId);
-  const row = db.select().from(sessionBirthAllocations).where(reserved).get();
-  if (!row || row.internalSource?.kind === 'required-recovery') return;
-  const consumed = db.delete(sessionBirthAllocations).where(reserved).run();
-  if (consumed.changes !== 1) throw new Error('Could not consume the remote chat reservation');
+/** Use the same source as local dispatch. A chat id alone cannot identify a fresh room turn. */
+function firstSeat(
+  request: TurnStartRequest,
+  path: string,
+  place: RoomSessionPlacePort | undefined
+): RoomSeatBirthWriteContext | undefined {
+  const birth = place?.pendingSeatBirth?.(request.sessionId);
+  if (!birth || birth.agentPath !== path) return;
+  if (request.room) {
+    const { bound, roomId, authorId } = request.room;
+    if (bound && roomId === birth.roomId && authorId === birth.authorId) {
+      const { delivery: _person, directTodo: _todo, ...seat } = birth;
+      return seat;
+    }
+    return;
+  }
+  if (request.chatBox) {
+    const person = roomSeatOf(chatBoxLaunchOf(request)?.launch.chatBirthSource);
+    if (
+      person?.delivery === 'person-http' &&
+      person.roomId === birth.roomId &&
+      person.authorId === birth.authorId &&
+      person.agentPath === path
+    )
+      return person;
+    return;
+  }
+  const todo = roomSeatOf(chatMessageLaunchOf(request, path, place)?.chatBirthSource);
+  if (todo?.directTodo) return todo;
 }

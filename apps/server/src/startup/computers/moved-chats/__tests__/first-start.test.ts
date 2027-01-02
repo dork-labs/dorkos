@@ -118,7 +118,6 @@ it.each([
   ['a heartbeat', 'heartbeat', { kind: 'heartbeat', chatDate: '2026-12-31' }],
   ['a to-do', 'chat-message', { kind: 'server-mint', owner: 'todo-turn' }],
   ['a mini app', 'extension-message', { kind: 'server-mint', owner: 'agent-send' }],
-  ['a Direct seat', 'chat-message', { kind: 'room-seat', roomId: 'r', seatCreatedAt: NOW }],
 ] as const)(
   'saves the origin and agent of a chat %s opened, and uses up its reservation',
   async (_name, kind, source) => {
@@ -127,10 +126,7 @@ it.each([
       const turn = { sessionId: chat, startedAt: NOW } as never;
       home.db.transaction((tx) => localTodoStarts(home.db)!.reserveChat(tx, turn));
     } else {
-      const own =
-        source.kind === 'room-seat'
-          ? { authorId: 'a', boundSessionId: chat }
-          : { mintedSessionId: chat };
+      const own = { mintedSessionId: chat };
       const agent = source.kind === 'heartbeat' ? { agentId: two.agentId } : {};
       reserve(chat, { ...source, ...own, ...agent } as InternalBirthSource);
     }
@@ -144,6 +140,22 @@ it.each([
     expect(reserved(chat)).toBe(0);
   }
 );
+
+it('never spends an orphan Direct reservation on a chat message', async () => {
+  const chat = randomUUID();
+  reserve(chat, {
+    kind: 'room-seat',
+    roomId: 'r',
+    authorId: 'a',
+    boundSessionId: chat,
+    seatCreatedAt: NOW,
+  });
+  const { runId } = start({ kind: 'chat-message' }, chat);
+  await home.pass(3_000);
+  expect(two.a.ran(runId)).toBe(false);
+  expect([boundThere(chat), reserved(chat)]).toEqual([0, 1]);
+  expect(rowOf(chat)).toBeUndefined();
+});
 
 it('keeps the origin a chat already has', async () => {
   const chat = randomUUID();

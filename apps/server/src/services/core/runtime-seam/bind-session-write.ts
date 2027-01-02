@@ -26,7 +26,7 @@ import type { ExtensionStartBindingBirth } from './extension-start/receipt.js';
 import { reportChatOpened } from '../../../lib/telemetry-events/product-events.js';
 
 /** Compare only the origin and owner facts the actual source describes. */
-function assertBindingSource(
+export function assertBindingSource(
   runtime: string,
   origin: TurnOrigin,
   agentPath: string | undefined,
