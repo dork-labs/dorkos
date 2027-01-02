@@ -3,7 +3,7 @@
  "id": "270101-210706",
  "verdict": "pending",
  "reason": "The after-window runs to 2027-01-15T22:19:26Z; the verdict is computed on 2027-01-16.",
- "computed_at": "2027-01-01T22:32:04.046Z",
+ "computed_at": "2027-01-02T03:04:24.812Z",
  "hypothesis_hash": "ee56114d79df1061",
  "metric": "gate.wf.test.test-shard.duration_p90@merge_group",
  "anchor": "2027-01-01T22:19:26Z",
@@ -11,22 +11,22 @@
   6709
  ],
  "baseline": {
-  "value": 30.9,
-  "source": "ledger"
+  "value": 29.9,
+  "source": "before-window"
  },
  "target": 27,
  "min_n": 10,
  "before": {
   "from": "2026-12-25T22:19:26Z",
   "to": "2027-01-01T22:19:26Z",
-  "n": 2664,
-  "value": 30.1
+  "n": 2963,
+  "value": 29.9
  },
  "after": {
   "from": "2027-01-01T22:19:26Z",
   "to": "2027-01-15T22:19:26Z",
-  "n": 0,
-  "value": null
+  "n": 32,
+  "value": 27.6
  },
  "confounders": [],
  "slo": null

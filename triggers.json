@@ -1,7 +1,7 @@
 {
  "schema": 1,
- "date": "2026-12-31",
- "computed_at": "2027-01-01T22:32:04.046Z",
+ "date": "2027-01-01",
+ "computed_at": "2027-01-02T03:04:24.812Z",
  "constraint": "collector-health",
  "canary_since": "2026-09-21T05:17:15Z",
  "open": [
@@ -10,33 +10,44 @@
    "rule": "collector-health",
    "severity": "red",
    "scope": "",
-   "what": "Collector unhealthy 3 of 3 days (2026-12-29, 2026-12-30, 2026-12-31): Ruleset 19893973 has drifted from ci/: required in ci/required-checks.json but not in the ruleset: policy. Either the ruleset was edited by hand (put it back) or ci/required-checks.json and ci/config.yaml need a ledgered PR that matches it.",
+   "what": "Collector unhealthy 3 of 3 days (2026-12-30, 2026-12-31, 2027-01-01): Ruleset 19893973 has drifted from ci/: required in ci/required-checks.json but not in the ruleset: policy. Either the ruleset was edited by hand (put it back) or ci/required-checks.json and ci/config.yaml need a ledgered PR that matches it.",
    "action": "Fix this first. Every other number comes from the same run.",
    "ledger_entry": null,
    "first_fired": "2026-11-20",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
+  },
+  {
+   "id": "main-canary:6169261059f4",
+   "rule": "main-canary",
+   "severity": "red",
+   "scope": "main-green",
+   "what": "main canary red on 6169261 since 2027-01-01 08:00Z: browser-test.yml ×1.",
+   "action": "Fix main first. Everything merging behind it inherits the red, and the queue will eject PRs that did nothing wrong.",
+   "ledger_entry": "260919-175509",
+   "first_fired": "2027-01-01",
+   "last_fired": "2027-01-01"
   },
   {
    "id": "machine-saturated",
    "rule": "machine-saturated",
    "severity": "red",
    "scope": "",
-   "what": "The machine running the hooks is saturated — RAM: 323 MB free p10; swap: 5993 MB in use p50.",
+   "what": "The machine running the hooks is saturated — RAM: 333 MB free p10; swap: 6636 MB in use p50.",
    "action": "Run fewer suites at once (ci/config.yaml local.heavy_run_slots), or close what is holding the memory. No pipeline change helps.",
    "ledger_entry": null,
    "first_fired": "2026-12-21",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "slo-floor:main-green",
    "rule": "slo-floor",
    "severity": "red",
    "scope": "main-green",
-   "what": "main-green under floor: red_episodes 66, restore_p90 128.9 (n=1001, 2026-12-04 to 2026-12-31).",
+   "what": "main-green under floor: red_episodes 63, restore_p90 140.9 (n=1005, 2026-12-05 to 2027-01-01).",
    "action": "Take its path from ci/slos.yaml.",
    "ledger_entry": "260919-175509",
    "first_fired": "2026-09-20",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "verdict:260923-220553",
@@ -47,7 +58,7 @@
    "action": "Revert it (status: reverted, name the PR), or re-state the hypothesis.",
    "ledger_entry": null,
    "first_fired": "2026-10-08",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "verdict:261005-201839",
@@ -58,7 +69,7 @@
    "action": "Revert it (status: reverted, name the PR), or re-state the hypothesis.",
    "ledger_entry": null,
    "first_fired": "2026-11-02",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "verdict:261016-194918",
@@ -69,7 +80,7 @@
    "action": "Revert it (status: reverted, name the PR), or re-state the hypothesis.",
    "ledger_entry": null,
    "first_fired": "2026-11-21",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "verdict:261031-091500",
@@ -80,7 +91,7 @@
    "action": "Revert it (status: reverted, name the PR), or re-state the hypothesis.",
    "ledger_entry": null,
    "first_fired": "2026-11-21",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "verdict:261115-173750",
@@ -91,7 +102,7 @@
    "action": "Revert it (status: reverted, name the PR), or re-state the hypothesis.",
    "ledger_entry": null,
    "first_fired": "2026-11-23",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "verdict:261116-024324",
@@ -102,7 +113,7 @@
    "action": "Revert it (status: reverted, name the PR), or re-state the hypothesis.",
    "ledger_entry": null,
    "first_fired": "2026-12-17",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "verdict:261123-010539",
@@ -113,7 +124,7 @@
    "action": "Revert it (status: reverted, name the PR), or re-state the hypothesis.",
    "ledger_entry": null,
    "first_fired": "2026-12-17",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "verdict:261130-230317",
@@ -124,7 +135,7 @@
    "action": "Revert it (status: reverted, name the PR), or re-state the hypothesis.",
    "ledger_entry": null,
    "first_fired": "2026-12-23",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "verdict:261201-140129",
@@ -135,7 +146,7 @@
    "action": "Revert it (status: reverted, name the PR), or re-state the hypothesis.",
    "ledger_entry": null,
    "first_fired": "2026-12-23",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "verdict:261201-161111",
@@ -146,7 +157,7 @@
    "action": "Revert it (status: reverted, name the PR), or re-state the hypothesis.",
    "ledger_entry": null,
    "first_fired": "2026-12-23",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "verdict:261216-123440",
@@ -157,7 +168,7 @@
    "action": "Revert it (status: reverted, name the PR), or re-state the hypothesis.",
    "ledger_entry": null,
    "first_fired": "2026-12-19",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "verdict:261216-130117",
@@ -168,7 +179,7 @@
    "action": "Revert it (status: reverted, name the PR), or re-state the hypothesis.",
    "ledger_entry": null,
    "first_fired": "2026-12-23",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "main-red:021975c736e5",
@@ -179,7 +190,7 @@
    "action": "Why did the queue miss it? If nothing did, this one is history.",
    "ledger_entry": "260919-175509",
    "first_fired": "2026-12-30",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "main-red:20506b64c9da",
@@ -190,7 +201,7 @@
    "action": "Why did the queue miss it? If nothing did, this one is history.",
    "ledger_entry": "260919-175509",
    "first_fired": "2026-12-31",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "main-red:25167160c9ab",
@@ -201,7 +212,7 @@
    "action": "Why did the queue miss it? If nothing did, this one is history.",
    "ledger_entry": "260919-175509",
    "first_fired": "2026-12-29",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "main-red:27e30acf7a82",
@@ -212,7 +223,7 @@
    "action": "Why did the queue miss it? If nothing did, this one is history.",
    "ledger_entry": "260919-175509",
    "first_fired": "2026-12-30",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "main-red:2ce8bc597d67",
@@ -223,7 +234,7 @@
    "action": "Why did the queue miss it? If nothing did, this one is history.",
    "ledger_entry": "260919-175509",
    "first_fired": "2026-12-30",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "main-red:60d328b419f8",
@@ -234,7 +245,7 @@
    "action": "Why did the queue miss it? If nothing did, this one is history.",
    "ledger_entry": "260919-175509",
    "first_fired": "2026-12-29",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "main-red:6bd30790ce01",
@@ -245,7 +256,7 @@
    "action": "Why did the queue miss it? If nothing did, this one is history.",
    "ledger_entry": "260919-175509",
    "first_fired": "2026-12-26",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "main-red:74cc70a14c23",
@@ -256,7 +267,7 @@
    "action": "Why did the queue miss it? If nothing did, this one is history.",
    "ledger_entry": "260919-175509",
    "first_fired": "2026-12-27",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "main-red:79f4ddd76a7f",
@@ -267,7 +278,7 @@
    "action": "Why did the queue miss it? If nothing did, this one is history.",
    "ledger_entry": "260919-175509",
    "first_fired": "2026-12-26",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "main-red:7bff35adbea3",
@@ -278,7 +289,7 @@
    "action": "Why did the queue miss it? If nothing did, this one is history.",
    "ledger_entry": "260919-175509",
    "first_fired": "2026-12-30",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "main-red:b4c5695adddc",
@@ -289,7 +300,7 @@
    "action": "Why did the queue miss it? If nothing did, this one is history.",
    "ledger_entry": "260919-175509",
    "first_fired": "2026-12-27",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "main-red:bd34437e26cc",
@@ -300,7 +311,7 @@
    "action": "Why did the queue miss it? If nothing did, this one is history.",
    "ledger_entry": "260919-175509",
    "first_fired": "2026-12-28",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "main-red:c622b0cdb236",
@@ -311,7 +322,18 @@
    "action": "Why did the queue miss it? If nothing did, this one is history.",
    "ledger_entry": "260919-175509",
    "first_fired": "2026-12-26",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
+  },
+  {
+   "id": "main-red:d2f9fd943849",
+   "rule": "main-red",
+   "severity": "amber",
+   "scope": "main-green",
+   "what": "main red 965 min (d2f9fd9).",
+   "action": "Why did the queue miss it? If nothing did, this one is history.",
+   "ledger_entry": "260919-175509",
+   "first_fired": "2027-01-01",
+   "last_fired": "2027-01-01"
   },
   {
    "id": "main-red:ea63d30b0b63",
@@ -322,7 +344,7 @@
    "action": "Why did the queue miss it? If nothing did, this one is history.",
    "ledger_entry": "260919-175509",
    "first_fired": "2026-12-26",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "main-red:f61e5c46d8f3",
@@ -333,7 +355,7 @@
    "action": "Why did the queue miss it? If nothing did, this one is history.",
    "ledger_entry": "260919-175509",
    "first_fired": "2026-12-30",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "main-red:fe2a04a09637",
@@ -344,29 +366,29 @@
    "action": "Why did the queue miss it? If nothing did, this one is history.",
    "ledger_entry": "260919-175509",
    "first_fired": "2026-12-27",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "slo-floor:lead-time",
    "rule": "slo-floor",
    "severity": "amber",
    "scope": "lead-time",
-   "what": "lead-time under floor: p50 62.1, p90 267.4 (n=366, 2026-12-25 to 2026-12-31).",
+   "what": "lead-time under floor: p50 62.1, p90 229.6 (n=356, 2026-12-26 to 2027-01-01).",
    "action": "Take its path from ci/slos.yaml.",
    "ledger_entry": "261030-233825",
    "first_fired": "2026-09-20",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "slo-floor:queue-build",
    "rule": "slo-floor",
    "severity": "amber",
    "scope": "queue-build",
-   "what": "queue-build under floor: p50 30, p90 39.6 (n=343, 2026-12-25 to 2026-12-31).",
+   "what": "queue-build under floor: p50 30.4, p90 40.4 (n=333, 2026-12-26 to 2027-01-01).",
    "action": "Take its path from ci/slos.yaml.",
    "ledger_entry": "260921-011949",
    "first_fired": "2026-12-28",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "verdict:260919-175501",
@@ -377,7 +399,7 @@
    "action": "Worth another change? If not, close it with a follow-up entry.",
    "ledger_entry": null,
    "first_fired": "2026-09-30",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "verdict:260919-175503",
@@ -388,7 +410,7 @@
    "action": "Worth another change? If not, close it with a follow-up entry.",
    "ledger_entry": null,
    "first_fired": "2026-10-04",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "verdict:261201-123633",
@@ -399,73 +421,95 @@
    "action": "Worth another change? If not, close it with a follow-up entry.",
    "ledger_entry": null,
    "first_fired": "2026-12-31",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "gate-failure-spike:wf.desktop-smoke.packaged-runtime",
    "rule": "gate-failure-spike",
    "severity": "amber",
    "scope": "wf.desktop-smoke.packaged-runtime",
-   "what": "wf.desktop-smoke.packaged-runtime failed 3.8%, was 1.1% (3.38x). 7d vs 7d, n=266/180.",
+   "what": "wf.desktop-smoke.packaged-runtime failed 4%, was 1.1% (3.77x). 7d vs 7d, n=252/190.",
    "action": "What changed for it in 7 days? Usually one flaky test or one new step.",
    "ledger_entry": "261002-161720",
    "first_fired": "2026-12-29",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "gate-failure-spike:wf.pr-gates.pr-gates",
    "rule": "gate-failure-spike",
    "severity": "amber",
    "scope": "wf.pr-gates.pr-gates",
-   "what": "wf.pr-gates.pr-gates failed 37.1%, was 39.7% (0.94x). 7d vs 7d, n=1478/1810.",
+   "what": "wf.pr-gates.pr-gates failed 36.7%, was 39.5% (0.93x). 7d vs 7d, n=1434/1755.",
    "action": "What changed for it in 7 days? Usually one flaky test or one new step.",
    "ledger_entry": "261201-134200",
    "first_fired": "2026-12-02",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
+  },
+  {
+   "id": "gate-failure-spike:wf.test.community-pg",
+   "rule": "gate-failure-spike",
+   "severity": "amber",
+   "scope": "wf.test.community-pg",
+   "what": "wf.test.community-pg failed 2%, was 0.9% (2.21x). 7d vs 7d, n=253/224.",
+   "action": "What changed for it in 7 days? Usually one flaky test or one new step.",
+   "ledger_entry": null,
+   "first_fired": "2027-01-01",
+   "last_fired": "2027-01-01"
   },
   {
    "id": "gate-failure-spike:wf.test.test",
    "rule": "gate-failure-spike",
    "severity": "amber",
    "scope": "wf.test.test",
-   "what": "wf.test.test failed 12.8%, was 27.6% (0.46x). 7d vs 7d, n=1171/1314.",
+   "what": "wf.test.test failed 12.7%, was 25.5% (0.5x). 7d vs 7d, n=1138/1283.",
    "action": "What changed for it in 7 days? Usually one flaky test or one new step.",
    "ledger_entry": null,
    "first_fired": "2026-09-23",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "repeat-ejection:unattributed",
    "rule": "repeat-ejection",
    "severity": "amber",
    "scope": "",
-   "what": "Checks the collector could not identify failed on 3 of 12 queue ejections in 7d; 1 real.",
+   "what": "Checks the collector could not identify failed on 4 of 14 queue ejections in 7d; 1 real.",
    "action": "Find which job fails these. An ejection with nothing to blame cannot be fixed.",
    "ledger_entry": null,
    "first_fired": "2026-12-28",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "repeat-ejection:wf.browser-test.browser-test",
    "rule": "repeat-ejection",
    "severity": "amber",
    "scope": "wf.browser-test.browser-test",
-   "what": "wf.browser-test.browser-test (with wf.browser-test.browser-smoke) failed on 3 of 12 queue ejections in 7d; 0 real.",
+   "what": "wf.browser-test.browser-test (with wf.browser-test.browser-smoke) failed on 4 of 14 queue ejections in 7d; 0 real.",
    "action": "Quarantine or fix what fails without the code being wrong. The rest are wasted builds.",
    "ledger_entry": "261107-203000",
    "first_fired": "2026-12-31",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "repeat-ejection:wf.test.test",
    "rule": "repeat-ejection",
    "severity": "amber",
    "scope": "wf.test.test",
-   "what": "wf.test.test (with wf.test.test-shard) failed on 8 of 12 queue ejections in 7d; 1 real.",
+   "what": "wf.test.test (with wf.test.test-shard) failed on 9 of 14 queue ejections in 7d; 1 real.",
    "action": "Quarantine or fix what fails without the code being wrong. The rest are wasted builds.",
    "ledger_entry": null,
    "first_fired": "2026-09-20",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
+  },
+  {
+   "id": "gate-cost:wf.ci-rolling-bisect.find",
+   "rule": "gate-cost",
+   "severity": "amber",
+   "scope": "wf.ci-rolling-bisect.find",
+   "what": "wf.ci-rolling-bisect.find p90 0.2 min, was 0.1 (+25%). 7d vs 7d.",
+   "action": "Find the step that grew. Cheaper now than a timeout raise later.",
+   "ledger_entry": null,
+   "first_fired": "2027-01-01",
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:260919-175500",
@@ -476,7 +520,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": "260919-175500",
    "first_fired": "2026-10-20",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:260919-175502",
@@ -487,7 +531,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": "260919-175502",
    "first_fired": "2026-10-20",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:260919-175504",
@@ -498,7 +542,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": "260919-175502",
    "first_fired": "2026-10-20",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:260919-175507",
@@ -509,7 +553,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": "260919-175507",
    "first_fired": "2026-10-20",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:260919-175508",
@@ -520,7 +564,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": "260919-175508",
    "first_fired": "2026-10-20",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:260919-175509",
@@ -531,7 +575,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": "260919-175509",
    "first_fired": "2026-10-20",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:260919-175510",
@@ -542,7 +586,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": "260919-175510",
    "first_fired": "2026-10-20",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:260919-175511",
@@ -553,7 +597,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": "260919-175511",
    "first_fired": "2026-10-20",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:260919-175512",
@@ -564,7 +608,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": "260919-175512",
    "first_fired": "2026-10-20",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:260919-175513",
@@ -575,7 +619,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": "260919-175512",
    "first_fired": "2026-10-20",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:260920-175925",
@@ -586,7 +630,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": "260920-175925",
    "first_fired": "2026-10-21",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:260920-180654",
@@ -597,7 +641,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-10-21",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:260921-011949",
@@ -608,7 +652,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": "260921-011949",
    "first_fired": "2026-10-22",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:260921-023128",
@@ -619,7 +663,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-10-22",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:260925-225053",
@@ -630,7 +674,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-10-26",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:260926-165100",
@@ -641,7 +685,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-10-27",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:260928-162613",
@@ -652,7 +696,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-10-29",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:260929-130905",
@@ -663,7 +707,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-10-30",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261001-083006",
@@ -674,7 +718,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-11-01",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261001-130114",
@@ -685,7 +729,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-11-01",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261002-161720",
@@ -696,7 +740,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": "261002-161720",
    "first_fired": "2026-11-02",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261003-181424",
@@ -707,7 +751,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-11-03",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261004-203003",
@@ -718,7 +762,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": "261004-203003",
    "first_fired": "2026-11-04",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261005-010857",
@@ -729,7 +773,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-11-05",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261005-151421",
@@ -740,7 +784,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-11-05",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261005-194801",
@@ -751,7 +795,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-11-05",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261005-233000",
@@ -762,7 +806,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-11-05",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261005-235000",
@@ -773,7 +817,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-11-05",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261010-125652",
@@ -784,7 +828,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": "261010-125652",
    "first_fired": "2026-11-10",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261011-050222",
@@ -795,7 +839,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": "260919-175508",
    "first_fired": "2026-11-11",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261012-212337",
@@ -806,7 +850,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": "261012-212337",
    "first_fired": "2026-11-12",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261013-144138",
@@ -817,7 +861,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": "261013-144138",
    "first_fired": "2026-11-13",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261015-131044",
@@ -828,7 +872,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-11-15",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261016-192347",
@@ -839,7 +883,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": "261013-144138",
    "first_fired": "2026-11-16",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261016-194918",
@@ -850,7 +894,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": "261016-194918",
    "first_fired": "2026-11-16",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261018-131608",
@@ -861,7 +905,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": "261018-131608",
    "first_fired": "2026-11-18",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261018-141736",
@@ -872,7 +916,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-11-18",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261018-161426",
@@ -883,7 +927,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-11-18",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261018-175703",
@@ -894,7 +938,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-11-18",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261019-110109",
@@ -905,7 +949,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-11-19",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261019-123526",
@@ -916,7 +960,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-11-19",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261019-135749",
@@ -927,7 +971,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-11-19",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261020-185026",
@@ -938,7 +982,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-11-20",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261022-080201",
@@ -949,7 +993,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-11-22",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261022-083317",
@@ -960,7 +1004,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-11-22",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261022-084338",
@@ -971,7 +1015,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-11-22",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261024-185346",
@@ -982,7 +1026,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-11-26",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261028-231741",
@@ -993,7 +1037,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": "261028-231741",
    "first_fired": "2026-11-28",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261029-011938",
@@ -1004,7 +1048,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": "261029-011938",
    "first_fired": "2026-12-02",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261030-001500",
@@ -1015,7 +1059,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": "261030-001500",
    "first_fired": "2026-12-02",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261030-180408",
@@ -1026,7 +1070,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-02",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261030-180518",
@@ -1037,7 +1081,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-02",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261030-221104",
@@ -1048,7 +1092,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": "260919-175500",
    "first_fired": "2026-12-02",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261030-230941",
@@ -1059,7 +1103,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": "260929-131703",
    "first_fired": "2026-12-02",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261030-233825",
@@ -1070,7 +1114,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": "261030-233825",
    "first_fired": "2026-12-02",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261031-003729",
@@ -1081,7 +1125,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-02",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261031-010716",
@@ -1092,7 +1136,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-02",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261031-012000",
@@ -1103,7 +1147,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": "261031-012000",
    "first_fired": "2026-12-02",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261031-020633",
@@ -1114,7 +1158,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": "261031-020633",
    "first_fired": "2026-12-02",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261031-071000",
@@ -1125,7 +1169,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": "261031-012000",
    "first_fired": "2026-12-02",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261031-072224",
@@ -1136,7 +1180,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-02",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261031-090000",
@@ -1147,7 +1191,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": "260921-011949",
    "first_fired": "2026-12-02",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261031-091500",
@@ -1158,7 +1202,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": "261031-091500",
    "first_fired": "2026-12-02",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261031-091600",
@@ -1169,7 +1213,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-02",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261031-121500",
@@ -1180,7 +1224,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": "261013-144138",
    "first_fired": "2026-12-02",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261031-122045",
@@ -1191,7 +1235,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-02",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261031-132058",
@@ -1202,7 +1246,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-02",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261031-150702",
@@ -1213,7 +1257,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": "260919-175502",
    "first_fired": "2026-12-02",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261031-163500",
@@ -1224,7 +1268,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-02",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261031-164008",
@@ -1235,7 +1279,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": "260919-175502",
    "first_fired": "2026-12-02",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261031-170302",
@@ -1246,7 +1290,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": "261031-170302",
    "first_fired": "2026-12-02",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261031-184500",
@@ -1257,7 +1301,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-02",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261101-063000",
@@ -1268,7 +1312,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-02",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261101-144629",
@@ -1279,7 +1323,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-02",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261101-180834",
@@ -1290,7 +1334,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-02",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261101-191731",
@@ -1301,7 +1345,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": "261101-191731",
    "first_fired": "2026-12-02",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261101-195139",
@@ -1312,7 +1356,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": "260925-230012",
    "first_fired": "2026-12-02",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261101-210815",
@@ -1323,7 +1367,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-02",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261101-232823",
@@ -1334,7 +1378,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-02",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261102-020445",
@@ -1345,7 +1389,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-03",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261102-072625",
@@ -1356,7 +1400,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-03",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261102-172123",
@@ -1367,7 +1411,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-03",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261102-204900",
@@ -1378,7 +1422,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-03",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261103-103045",
@@ -1389,7 +1433,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-04",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261103-142230",
@@ -1400,7 +1444,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-04",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261104-040000",
@@ -1411,7 +1455,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": "261013-144138",
    "first_fired": "2026-12-05",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261104-060500",
@@ -1422,7 +1466,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-05",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261104-091350",
@@ -1433,7 +1477,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-05",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261107-203000",
@@ -1444,7 +1488,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": "261107-203000",
    "first_fired": "2026-12-08",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261108-081234",
@@ -1455,7 +1499,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-09",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261108-090213",
@@ -1466,7 +1510,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-09",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261108-095540",
@@ -1477,7 +1521,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-09",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261108-105818",
@@ -1488,7 +1532,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-09",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261108-111800",
@@ -1499,7 +1543,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-09",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261108-170022",
@@ -1510,7 +1554,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-09",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261109-060757",
@@ -1521,7 +1565,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": "261109-060757",
    "first_fired": "2026-12-10",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261109-095000",
@@ -1532,7 +1576,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": "260919-175500",
    "first_fired": "2026-12-10",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261109-150820",
@@ -1543,7 +1587,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-10",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261111-080500",
@@ -1554,7 +1598,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-12",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261111-084457",
@@ -1565,7 +1609,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": "261111-084457",
    "first_fired": "2026-12-12",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261111-085826",
@@ -1576,7 +1620,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-12",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261111-181542",
@@ -1587,7 +1631,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": "260919-175502",
    "first_fired": "2026-12-12",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261111-184639",
@@ -1598,7 +1642,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": "260921-011949",
    "first_fired": "2026-12-12",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261111-193622",
@@ -1609,7 +1653,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": "261013-144138",
    "first_fired": "2026-12-12",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261112-184845",
@@ -1620,7 +1664,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": "261002-161720",
    "first_fired": "2026-12-13",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261112-185148",
@@ -1631,7 +1675,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": "260919-175509",
    "first_fired": "2026-12-13",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261112-190000",
@@ -1642,7 +1686,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": "261112-190000",
    "first_fired": "2026-12-13",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261112-215525",
@@ -1653,7 +1697,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-13",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261113-004733",
@@ -1664,7 +1708,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": "260921-011949",
    "first_fired": "2026-12-15",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261113-010636",
@@ -1675,7 +1719,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-15",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261113-011220",
@@ -1686,7 +1730,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": "260921-011949",
    "first_fired": "2026-12-15",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261113-012626",
@@ -1697,7 +1741,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-15",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261113-194550",
@@ -1708,7 +1752,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": "261109-060757",
    "first_fired": "2026-12-15",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261114-001242",
@@ -1719,7 +1763,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-15",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261115-083454",
@@ -1730,7 +1774,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-16",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261115-111519",
@@ -1741,7 +1785,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-16",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261115-143124",
@@ -1752,7 +1796,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-16",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261115-151842",
@@ -1763,7 +1807,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-16",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261115-164021",
@@ -1774,7 +1818,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-16",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261115-173444",
@@ -1785,7 +1829,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": "261101-191731",
    "first_fired": "2026-12-16",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261115-173750",
@@ -1796,7 +1840,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": "261115-173750",
    "first_fired": "2026-12-16",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261115-174645",
@@ -1807,7 +1851,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-16",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261115-200656",
@@ -1818,7 +1862,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-16",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261115-203006",
@@ -1829,7 +1873,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": "260921-011949",
    "first_fired": "2026-12-16",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261115-205154",
@@ -1840,7 +1884,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": "261028-231741",
    "first_fired": "2026-12-16",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261115-230512",
@@ -1851,7 +1895,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-16",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261115-232537",
@@ -1862,7 +1906,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-16",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261115-232712",
@@ -1873,7 +1917,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-16",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261116-024006",
@@ -1884,7 +1928,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-17",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261116-024324",
@@ -1895,7 +1939,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": "261116-024324",
    "first_fired": "2026-12-17",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261116-024325",
@@ -1906,7 +1950,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": "261116-024325",
    "first_fired": "2026-12-17",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261116-035326",
@@ -1917,7 +1961,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-17",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261116-043911",
@@ -1928,7 +1972,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-17",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261116-045943",
@@ -1939,7 +1983,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-17",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261116-053724",
@@ -1950,7 +1994,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-17",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261116-084733",
@@ -1961,7 +2005,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-17",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261116-114302",
@@ -1972,7 +2016,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": "260919-175507",
    "first_fired": "2026-12-17",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261116-214202",
@@ -1983,7 +2027,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": "261028-231741",
    "first_fired": "2026-12-17",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261117-141554",
@@ -1994,7 +2038,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": "260919-175507",
    "first_fired": "2026-12-18",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261117-142230",
@@ -2005,7 +2049,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": "260921-011949",
    "first_fired": "2026-12-18",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261117-143945",
@@ -2016,7 +2060,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": "261117-143945",
    "first_fired": "2026-12-18",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261117-170155",
@@ -2027,7 +2071,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": "260919-175507",
    "first_fired": "2026-12-18",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261117-173045",
@@ -2038,7 +2082,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": "261028-231741",
    "first_fired": "2026-12-18",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261117-175500",
@@ -2049,7 +2093,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": "260919-175507",
    "first_fired": "2026-12-18",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261117-184500",
@@ -2060,7 +2104,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": "260919-175507",
    "first_fired": "2026-12-18",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261117-194143",
@@ -2071,7 +2115,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": "261116-024324",
    "first_fired": "2026-12-18",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261117-211123",
@@ -2082,7 +2126,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-18",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261117-233253",
@@ -2093,7 +2137,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-18",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261118-065705",
@@ -2104,7 +2148,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": "261118-065705",
    "first_fired": "2026-12-19",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261118-130941",
@@ -2115,7 +2159,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-19",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261118-140000",
@@ -2126,7 +2170,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": "260919-175507",
    "first_fired": "2026-12-19",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261118-141016",
@@ -2137,7 +2181,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": "260929-131703",
    "first_fired": "2026-12-19",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261118-142611",
@@ -2148,7 +2192,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-19",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261119-002145",
@@ -2159,7 +2203,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": "261119-002145",
    "first_fired": "2026-12-20",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261119-003412",
@@ -2170,7 +2214,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-20",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261119-011400",
@@ -2181,7 +2225,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-20",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261119-063706",
@@ -2192,7 +2236,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": "261116-024324",
    "first_fired": "2026-12-20",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261119-095530",
@@ -2203,7 +2247,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": "260919-175507",
    "first_fired": "2026-12-20",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261119-131000",
@@ -2214,7 +2258,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": "261030-233825",
    "first_fired": "2026-12-20",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261119-140000",
@@ -2225,7 +2269,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-20",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261119-163437",
@@ -2236,7 +2280,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": "260919-175509",
    "first_fired": "2026-12-20",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261119-165508",
@@ -2247,7 +2291,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-20",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261120-043306",
@@ -2258,7 +2302,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": "261115-173750",
    "first_fired": "2026-12-21",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261120-090000",
@@ -2269,7 +2313,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-21",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261120-111426",
@@ -2280,7 +2324,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": "260919-175509",
    "first_fired": "2026-12-21",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261120-111849",
@@ -2291,7 +2335,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": "261120-111849",
    "first_fired": "2026-12-21",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261120-144920",
@@ -2302,7 +2346,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-21",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261120-174504",
@@ -2313,7 +2357,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-21",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261120-182110",
@@ -2324,7 +2368,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": "261120-182110",
    "first_fired": "2026-12-21",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261120-201356",
@@ -2335,7 +2379,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": "261120-201356",
    "first_fired": "2026-12-21",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261120-223425",
@@ -2346,7 +2390,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": "260923-234648",
    "first_fired": "2026-12-21",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261121-181823",
@@ -2357,7 +2401,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": "261116-024324",
    "first_fired": "2026-12-23",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261122-032540",
@@ -2368,7 +2412,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": "261122-032540",
    "first_fired": "2026-12-23",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261122-034215",
@@ -2379,7 +2423,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-23",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261122-043021",
@@ -2390,7 +2434,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": "261001-004758",
    "first_fired": "2026-12-23",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261122-043318",
@@ -2401,7 +2445,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": "261010-125652",
    "first_fired": "2026-12-23",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261122-133015",
@@ -2412,7 +2456,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-23",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261122-175223",
@@ -2423,7 +2467,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-23",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261122-215702",
@@ -2434,7 +2478,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-23",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261122-233124",
@@ -2445,7 +2489,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-23",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261123-015032",
@@ -2456,7 +2500,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-24",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261123-200000",
@@ -2467,7 +2511,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-24",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261123-210000",
@@ -2478,7 +2522,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-24",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261123-214759",
@@ -2489,7 +2533,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-24",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261123-215243",
@@ -2500,7 +2544,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-24",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261123-220000",
@@ -2511,7 +2555,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-24",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261123-224438",
@@ -2522,7 +2566,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-24",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261123-224453",
@@ -2533,7 +2577,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-24",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261123-224801",
@@ -2544,7 +2588,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-24",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261123-230000",
@@ -2555,7 +2599,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-24",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261123-232545",
@@ -2566,7 +2610,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-24",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261123-232937",
@@ -2577,7 +2621,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-24",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261123-235000",
@@ -2588,7 +2632,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-24",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261123-235500",
@@ -2599,7 +2643,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-24",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261124-000500",
@@ -2610,7 +2654,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-25",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261124-001240",
@@ -2621,7 +2665,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-25",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261124-001500",
@@ -2632,7 +2676,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-25",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261124-003000",
@@ -2643,7 +2687,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-25",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261124-003500",
@@ -2654,7 +2698,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-25",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261124-004043",
@@ -2665,7 +2709,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-25",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261124-010000",
@@ -2676,7 +2720,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-25",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261124-011443",
@@ -2687,7 +2731,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-25",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261124-012610",
@@ -2698,7 +2742,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-25",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261124-013000",
@@ -2709,7 +2753,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-25",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261124-013953",
@@ -2720,7 +2764,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-25",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261124-014413",
@@ -2731,7 +2775,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-25",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261124-015041",
@@ -2742,7 +2786,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-25",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261124-025336",
@@ -2753,7 +2797,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-25",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261124-073000",
@@ -2764,7 +2808,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-25",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261124-114633",
@@ -2775,7 +2819,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-25",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261124-115201",
@@ -2786,7 +2830,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-25",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261124-115930",
@@ -2797,7 +2841,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-25",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261124-121336",
@@ -2808,7 +2852,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-25",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261124-121715",
@@ -2819,7 +2863,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-25",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261124-122630",
@@ -2830,7 +2874,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-25",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261124-124712",
@@ -2841,7 +2885,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-25",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261124-125219",
@@ -2852,7 +2896,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-25",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261124-125357",
@@ -2863,7 +2907,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-25",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261124-131739",
@@ -2874,7 +2918,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-25",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261124-131757",
@@ -2885,7 +2929,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-25",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261124-132333",
@@ -2896,7 +2940,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": "261124-132333",
    "first_fired": "2026-12-25",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261124-132541",
@@ -2907,7 +2951,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-25",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261124-133558",
@@ -2918,7 +2962,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-25",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261124-140450",
@@ -2929,7 +2973,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-25",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261124-151529",
@@ -2940,7 +2984,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-25",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261124-153955",
@@ -2951,7 +2995,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-25",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261124-161046",
@@ -2962,7 +3006,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-25",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261124-172725",
@@ -2973,7 +3017,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-25",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261124-173653",
@@ -2984,7 +3028,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-25",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261124-191338",
@@ -2995,7 +3039,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-25",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261124-210558",
@@ -3006,7 +3050,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-25",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261125-005206",
@@ -3017,7 +3061,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-26",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261125-010058",
@@ -3028,7 +3072,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-26",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261125-010123",
@@ -3039,7 +3083,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-26",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261125-011342",
@@ -3050,7 +3094,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-26",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261125-024810",
@@ -3061,7 +3105,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-26",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261125-025648",
@@ -3072,7 +3116,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": "261122-032540",
    "first_fired": "2026-12-26",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261125-030338",
@@ -3083,7 +3127,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-26",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261125-040533",
@@ -3094,7 +3138,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-26",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261125-053159",
@@ -3105,7 +3149,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": "261125-053159",
    "first_fired": "2026-12-26",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261125-063713",
@@ -3116,7 +3160,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": "261125-063713",
    "first_fired": "2026-12-26",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261125-065516",
@@ -3127,7 +3171,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": "261125-065516",
    "first_fired": "2026-12-26",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261125-095912",
@@ -3138,7 +3182,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-26",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261125-110419",
@@ -3149,7 +3193,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-26",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261125-112928",
@@ -3160,7 +3204,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-26",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261125-120250",
@@ -3171,7 +3215,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-26",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261125-120637",
@@ -3182,7 +3226,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": "261124-132333",
    "first_fired": "2026-12-26",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261125-144759",
@@ -3193,7 +3237,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": "261125-144759",
    "first_fired": "2026-12-26",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261125-145439",
@@ -3204,7 +3248,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": "261125-144759",
    "first_fired": "2026-12-26",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261125-145904",
@@ -3215,7 +3259,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-26",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261125-150319",
@@ -3226,7 +3270,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": "261125-144759",
    "first_fired": "2026-12-26",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261125-150523",
@@ -3237,7 +3281,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": "261125-144759",
    "first_fired": "2026-12-26",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261125-154551",
@@ -3248,7 +3292,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-26",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261125-164641",
@@ -3259,7 +3303,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-26",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261125-170411",
@@ -3270,7 +3314,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": "261125-170411",
    "first_fired": "2026-12-26",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261125-170842",
@@ -3281,7 +3325,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-26",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261125-170843",
@@ -3292,7 +3336,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-26",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261125-171136",
@@ -3303,7 +3347,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-26",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261125-171409",
@@ -3314,7 +3358,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-26",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261125-171506",
@@ -3325,7 +3369,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-26",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261125-175705",
@@ -3336,7 +3380,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-26",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261125-180057",
@@ -3347,7 +3391,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-26",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261125-181836",
@@ -3358,7 +3402,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-26",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261125-184106",
@@ -3369,7 +3413,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": "261124-132333",
    "first_fired": "2026-12-26",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261125-184450",
@@ -3380,7 +3424,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-26",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261125-191359",
@@ -3391,7 +3435,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": "261125-191359",
    "first_fired": "2026-12-26",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261125-192030",
@@ -3402,7 +3446,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-26",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261125-212923",
@@ -3413,7 +3457,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-26",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261125-214317",
@@ -3424,7 +3468,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-26",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261125-214520",
@@ -3435,7 +3479,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-26",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261125-224135",
@@ -3446,7 +3490,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-26",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261125-233242",
@@ -3457,7 +3501,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": "261125-233242",
    "first_fired": "2026-12-26",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261126-001517",
@@ -3468,7 +3512,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-27",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261126-010304",
@@ -3479,7 +3523,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-27",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261126-013138",
@@ -3490,7 +3534,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-27",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261126-014225",
@@ -3501,7 +3545,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-27",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261126-024020",
@@ -3512,7 +3556,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": "260919-175500",
    "first_fired": "2026-12-27",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261126-030815",
@@ -3523,7 +3567,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-27",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261126-031557",
@@ -3534,7 +3578,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-27",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261126-032354",
@@ -3545,7 +3589,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-27",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261126-033340",
@@ -3556,7 +3600,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-27",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261126-034410",
@@ -3567,7 +3611,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-27",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261126-040413",
@@ -3578,7 +3622,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-27",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261126-040759",
@@ -3589,7 +3633,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-27",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261126-043951",
@@ -3600,7 +3644,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-27",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261126-045353",
@@ -3611,7 +3655,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-27",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261126-050102",
@@ -3622,7 +3666,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-27",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261126-050459",
@@ -3633,7 +3677,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-27",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261126-060955",
@@ -3644,7 +3688,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-27",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261126-062200",
@@ -3655,7 +3699,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-27",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261126-062608",
@@ -3666,7 +3710,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-27",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261126-072144",
@@ -3677,7 +3721,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-27",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261126-081553",
@@ -3688,7 +3732,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-27",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261126-090338",
@@ -3699,7 +3743,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": "261126-090338",
    "first_fired": "2026-12-27",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261126-092714",
@@ -3710,7 +3754,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-27",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261126-123204",
@@ -3721,7 +3765,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-27",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261126-170500",
@@ -3732,7 +3776,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-27",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261126-181513",
@@ -3743,7 +3787,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-27",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261126-202655",
@@ -3754,7 +3798,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-27",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261126-215836",
@@ -3765,7 +3809,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-27",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261126-224716",
@@ -3776,7 +3820,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-27",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261126-231130",
@@ -3787,7 +3831,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-27",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261127-012037",
@@ -3798,7 +3842,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": "261127-012037",
    "first_fired": "2026-12-28",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261127-031500",
@@ -3809,7 +3853,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-28",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261127-070426",
@@ -3820,7 +3864,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-28",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261127-151756",
@@ -3831,7 +3875,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-28",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261127-194421",
@@ -3842,7 +3886,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-28",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261127-215629",
@@ -3853,7 +3897,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-28",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261127-232116",
@@ -3864,7 +3908,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-28",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261127-232656",
@@ -3875,7 +3919,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-28",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261128-012239",
@@ -3886,7 +3930,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-29",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261128-023428",
@@ -3897,7 +3941,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-29",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261128-034215",
@@ -3908,7 +3952,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-29",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261128-060109",
@@ -3919,7 +3963,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-29",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261128-105321",
@@ -3930,7 +3974,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-29",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261128-172835",
@@ -3941,7 +3985,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-29",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261128-184355",
@@ -3952,7 +3996,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": "261128-184355",
    "first_fired": "2026-12-29",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261128-193544",
@@ -3963,7 +4007,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-29",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261128-204840",
@@ -3974,7 +4018,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-29",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261128-210522",
@@ -3985,7 +4029,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-29",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261128-212001",
@@ -3996,7 +4040,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-29",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261128-212711",
@@ -4007,7 +4051,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-29",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261128-224500",
@@ -4018,7 +4062,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-29",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261129-000801",
@@ -4029,7 +4073,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-30",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261129-002040",
@@ -4040,7 +4084,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-30",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261129-014902",
@@ -4051,7 +4095,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-30",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261129-022245",
@@ -4062,7 +4106,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-30",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261129-052551",
@@ -4073,7 +4117,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-30",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261129-071044",
@@ -4084,7 +4128,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-30",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261129-092237",
@@ -4095,7 +4139,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-30",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261129-100839",
@@ -4106,7 +4150,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-30",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261129-123033",
@@ -4117,7 +4161,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-30",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261129-142400",
@@ -4128,7 +4172,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-30",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261129-142928",
@@ -4139,7 +4183,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": "260919-175509",
    "first_fired": "2026-12-30",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261129-205423",
@@ -4150,7 +4194,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-30",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261130-004926",
@@ -4161,7 +4205,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-31",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261130-054636",
@@ -4172,7 +4216,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-31",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261130-080059",
@@ -4183,7 +4227,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-31",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261130-091907",
@@ -4194,7 +4238,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-31",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261130-115947",
@@ -4205,7 +4249,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-31",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261130-120247",
@@ -4216,7 +4260,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-31",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261130-120620",
@@ -4227,7 +4271,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-31",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261130-122821",
@@ -4238,7 +4282,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-31",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261130-125821",
@@ -4249,7 +4293,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-31",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261130-131142",
@@ -4260,7 +4304,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-31",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261130-131732",
@@ -4271,7 +4315,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-31",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261130-135321",
@@ -4282,7 +4326,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-31",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261130-143717",
@@ -4293,7 +4337,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-31",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261130-153352",
@@ -4304,7 +4348,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-31",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261130-200151",
@@ -4315,7 +4359,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-31",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261130-200616",
@@ -4326,7 +4370,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-31",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261130-202446",
@@ -4337,7 +4381,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-31",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261130-202508",
@@ -4348,7 +4392,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": "261130-202508",
    "first_fired": "2026-12-31",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261130-212813",
@@ -4359,7 +4403,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": "261130-212813",
    "first_fired": "2026-12-31",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261130-230317",
@@ -4370,7 +4414,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": "261030-221104",
    "first_fired": "2026-12-31",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261130-231311",
@@ -4381,7 +4425,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": "261130-231311",
    "first_fired": "2026-12-31",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261130-232628",
@@ -4392,7 +4436,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-31",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261130-232800",
@@ -4403,7 +4447,7 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": null,
    "first_fired": "2026-12-31",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
   },
   {
    "id": "stale-ledger:261130-233306",
@@ -4414,7 +4458,447 @@
    "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
    "ledger_entry": "261130-233306",
    "first_fired": "2026-12-31",
-   "last_fired": "2026-12-31"
+   "last_fired": "2027-01-01"
+  },
+  {
+   "id": "stale-ledger:261201-003214",
+   "rule": "stale-ledger",
+   "severity": "amber",
+   "scope": "gate.wf.typecheck.typecheck.ejections_caused",
+   "what": "261201-003214 proposed 30+ days ago, untouched: The test budget fails a package past both parts only when it added test lines since the base",
+   "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
+   "ledger_entry": "261201-003214",
+   "first_fired": "2027-01-01",
+   "last_fired": "2027-01-01"
+  },
+  {
+   "id": "stale-ledger:261201-003814",
+   "rule": "stale-ledger",
+   "severity": "amber",
+   "scope": "",
+   "what": "261201-003814 proposed 30+ days ago, untouched: A stopped first review's Security details are kept aside and sent when the retry saves none",
+   "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
+   "ledger_entry": null,
+   "first_fired": "2027-01-01",
+   "last_fired": "2027-01-01"
+  },
+  {
+   "id": "stale-ledger:261201-005716",
+   "rule": "stale-ledger",
+   "severity": "amber",
+   "scope": "",
+   "what": "261201-005716 proposed 30+ days ago, untouched: Security's main path list gains the files that decide which account an agent may be put on",
+   "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
+   "ledger_entry": null,
+   "first_fired": "2027-01-01",
+   "last_fired": "2027-01-01"
+  },
+  {
+   "id": "stale-ledger:261201-010932",
+   "rule": "stale-ledger",
+   "severity": "amber",
+   "scope": "",
+   "what": "261201-010932 proposed 30+ days ago, untouched: Security's main path list gains the files that make or pick a room viewer (member checks G8a)",
+   "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
+   "ledger_entry": null,
+   "first_fired": "2027-01-01",
+   "last_fired": "2027-01-01"
+  },
+  {
+   "id": "stale-ledger:261201-014451",
+   "rule": "stale-ledger",
+   "severity": "amber",
+   "scope": "",
+   "what": "261201-014451 proposed 30+ days ago, untouched: A retry's Security pass also discards the stopped first attempt's set-aside details",
+   "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
+   "ledger_entry": null,
+   "first_fired": "2027-01-01",
+   "last_fired": "2027-01-01"
+  },
+  {
+   "id": "stale-ledger:261201-015520",
+   "rule": "stale-ledger",
+   "severity": "amber",
+   "scope": "tracked.unflagged-red-budget-breaches",
+   "what": "261201-015520 proposed 30+ days ago, untouched: The red-budget check measures main's red time from the main-red issues and flags a breach",
+   "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
+   "ledger_entry": "261201-015520",
+   "first_fired": "2027-01-01",
+   "last_fired": "2027-01-01"
+  },
+  {
+   "id": "stale-ledger:261201-024639",
+   "rule": "stale-ledger",
+   "severity": "amber",
+   "scope": "",
+   "what": "261201-024639 proposed 30+ days ago, untouched: The daily release can be rehearsed, a read-only replay of the steps after npm",
+   "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
+   "ledger_entry": null,
+   "first_fired": "2027-01-01",
+   "last_fired": "2027-01-01"
+  },
+  {
+   "id": "stale-ledger:261201-031027",
+   "rule": "stale-ledger",
+   "severity": "amber",
+   "scope": "queue.batch_wasted_share",
+   "what": "261201-031027 proposed 30+ days ago, untouched: Queue builds are not blamed for a test main already fails the same way",
+   "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
+   "ledger_entry": "261201-031027",
+   "first_fired": "2027-01-01",
+   "last_fired": "2027-01-01"
+  },
+  {
+   "id": "stale-ledger:261201-034525",
+   "rule": "stale-ledger",
+   "severity": "amber",
+   "scope": "gate.wf.typecheck.typecheck.ejections_caused",
+   "what": "261201-034525 proposed 30+ days ago, untouched: Going past the test budget is a report, not a failing check; the weekly prune lowers it",
+   "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
+   "ledger_entry": "261201-003214",
+   "first_fired": "2027-01-01",
+   "last_fired": "2027-01-01"
+  },
+  {
+   "id": "stale-ledger:261201-045516",
+   "rule": "stale-ledger",
+   "severity": "amber",
+   "scope": "",
+   "what": "261201-045516 proposed 30+ days ago, untouched: The known-failures list needs every shard's report from main's run; Security's follow-up rows",
+   "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
+   "ledger_entry": null,
+   "first_fired": "2027-01-01",
+   "last_fired": "2027-01-01"
+  },
+  {
+   "id": "stale-ledger:261201-053002",
+   "rule": "stale-ledger",
+   "severity": "amber",
+   "scope": "",
+   "what": "261201-053002 proposed 30+ days ago, untouched: A branch behind the review workflow's last change is told to merge main, not that it edits the reviewer",
+   "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
+   "ledger_entry": null,
+   "first_fired": "2027-01-01",
+   "last_fired": "2027-01-01"
+  },
+  {
+   "id": "stale-ledger:261201-055409",
+   "rule": "stale-ledger",
+   "severity": "amber",
+   "scope": "",
+   "what": "261201-055409 proposed 30+ days ago, untouched: The known-failures list reads the queue's grouping at run time and needs a first-attempt source run",
+   "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
+   "ledger_entry": null,
+   "first_fired": "2027-01-01",
+   "last_fired": "2027-01-01"
+  },
+  {
+   "id": "stale-ledger:261201-062250",
+   "rule": "stale-ledger",
+   "severity": "amber",
+   "scope": "",
+   "what": "261201-062250 proposed 30+ days ago, untouched: Security's main path list gains the computer record",
+   "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
+   "ledger_entry": null,
+   "first_fired": "2027-01-01",
+   "last_fired": "2027-01-01"
+  },
+  {
+   "id": "stale-ledger:261201-082846",
+   "rule": "stale-ledger",
+   "severity": "amber",
+   "scope": "",
+   "what": "261201-082846 proposed 30+ days ago, untouched: The rehearsal census matches secrets in any case; the known-failures note names the HTTP status",
+   "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
+   "ledger_entry": null,
+   "first_fired": "2027-01-01",
+   "last_fired": "2027-01-01"
+  },
+  {
+   "id": "stale-ledger:261201-084753",
+   "rule": "stale-ledger",
+   "severity": "amber",
+   "scope": "",
+   "what": "261201-084753 proposed 30+ days ago, untouched: Security's main path list gains the files that pick the owner's room viewer (member checks G8a, the writes)",
+   "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
+   "ledger_entry": null,
+   "first_fired": "2027-01-01",
+   "last_fired": "2027-01-01"
+  },
+  {
+   "id": "stale-ledger:261201-121013",
+   "rule": "stale-ledger",
+   "severity": "amber",
+   "scope": "tracked.merged-to-released",
+   "what": "261201-121013 proposed 30+ days ago, untouched: A back-merge PR that conflicts with main is closed and redone, not left to stall the release",
+   "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
+   "ledger_entry": "261124-132333",
+   "first_fired": "2027-01-01",
+   "last_fired": "2027-01-01"
+  },
+  {
+   "id": "stale-ledger:261201-123359",
+   "rule": "stale-ledger",
+   "severity": "amber",
+   "scope": "",
+   "what": "261201-123359 proposed 30+ days ago, untouched: Release Publish leaves one closed release-record issue per publish",
+   "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
+   "ledger_entry": null,
+   "first_fired": "2027-01-01",
+   "last_fired": "2027-01-01"
+  },
+  {
+   "id": "stale-ledger:261201-123633",
+   "rule": "stale-ledger",
+   "severity": "amber",
+   "scope": "tracked.merged-to-released",
+   "what": "261201-123633 proposed 30+ days ago, untouched: Release Publish checks no person's approval; publish needs prove, gate and smoke",
+   "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
+   "ledger_entry": "261124-132333",
+   "first_fired": "2027-01-01",
+   "last_fired": "2027-01-01"
+  },
+  {
+   "id": "stale-ledger:261201-130133",
+   "rule": "stale-ledger",
+   "severity": "amber",
+   "scope": "",
+   "what": "261201-130133 proposed 30+ days ago, untouched: services/conversations is a Security path",
+   "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
+   "ledger_entry": null,
+   "first_fired": "2027-01-01",
+   "last_fired": "2027-01-01"
+  },
+  {
+   "id": "stale-ledger:261201-134200",
+   "rule": "stale-ledger",
+   "severity": "amber",
+   "scope": "gate.wf.pr-gates.pr-gates.failure_rate@pull_request",
+   "what": "261201-134200 proposed 30+ days ago, untouched: Runs of pr-gates, not-held and release-window are found by workflow id, the ruleset's copy included",
+   "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
+   "ledger_entry": "261201-134200",
+   "first_fired": "2027-01-01",
+   "last_fired": "2027-01-01"
+  },
+  {
+   "id": "stale-ledger:261201-140129",
+   "rule": "stale-ledger",
+   "severity": "amber",
+   "scope": "tracked.time-to-detect",
+   "what": "261201-140129 proposed 30+ days ago, untouched: The first live auto-revert's two failures, a missing label and a report that could not comment, are fixed",
+   "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
+   "ledger_entry": "261201-140129",
+   "first_fired": "2027-01-01",
+   "last_fired": "2027-01-01"
+  },
+  {
+   "id": "stale-ledger:261201-140255",
+   "rule": "stale-ledger",
+   "severity": "amber",
+   "scope": "",
+   "what": "261201-140255 proposed 30+ days ago, untouched: the services import boundary reads a declared folder move as a relabel",
+   "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
+   "ledger_entry": null,
+   "first_fired": "2027-01-01",
+   "last_fired": "2027-01-01"
+  },
+  {
+   "id": "stale-ledger:261201-141429",
+   "rule": "stale-ledger",
+   "severity": "amber",
+   "scope": "",
+   "what": "261201-141429 proposed 30+ days ago, untouched: Security's main path list gains the tools port contract and computer records",
+   "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
+   "ledger_entry": null,
+   "first_fired": "2027-01-01",
+   "last_fired": "2027-01-01"
+  },
+  {
+   "id": "stale-ledger:261201-143513",
+   "rule": "stale-ledger",
+   "severity": "amber",
+   "scope": "",
+   "what": "261201-143513 proposed 30+ days ago, untouched: Security's main path list gains the run fact that links a tool binding to its run",
+   "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
+   "ledger_entry": null,
+   "first_fired": "2027-01-01",
+   "last_fired": "2027-01-01"
+  },
+  {
+   "id": "stale-ledger:261201-150500",
+   "rule": "stale-ledger",
+   "severity": "amber",
+   "scope": "",
+   "what": "261201-150500 proposed 30+ days ago, untouched: Security's main path list gains the shell guard's audit line and the OpenCode call folder",
+   "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
+   "ledger_entry": null,
+   "first_fired": "2027-01-01",
+   "last_fired": "2027-01-01"
+  },
+  {
+   "id": "stale-ledger:261201-155411",
+   "rule": "stale-ledger",
+   "severity": "amber",
+   "scope": "tracked.escaped",
+   "what": "261201-155411 proposed 30+ days ago, untouched: The packaged Community proof runs on PRs that change the restart recovery",
+   "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
+   "ledger_entry": "260919-175512",
+   "first_fired": "2027-01-01",
+   "last_fired": "2027-01-01"
+  },
+  {
+   "id": "stale-ledger:261201-161111",
+   "rule": "stale-ledger",
+   "severity": "amber",
+   "scope": "gate.wf.pr-gates.pr-gates.failure_rate@pull_request",
+   "what": "261201-161111 proposed 30+ days ago, untouched: The re-run helpers re-run an org ruleset's copy of pr-gates and release-window through the REST endpoint",
+   "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
+   "ledger_entry": "261201-134200",
+   "first_fired": "2027-01-01",
+   "last_fired": "2027-01-01"
+  },
+  {
+   "id": "stale-ledger:261201-161726",
+   "rule": "stale-ledger",
+   "severity": "amber",
+   "scope": "",
+   "what": "261201-161726 proposed 30+ days ago, untouched: Security's main path list gains installed package commands",
+   "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
+   "ledger_entry": null,
+   "first_fired": "2027-01-01",
+   "last_fired": "2027-01-01"
+  },
+  {
+   "id": "stale-ledger:261201-170000",
+   "rule": "stale-ledger",
+   "severity": "amber",
+   "scope": "tracked.bisect-stalled-probes",
+   "what": "261201-170000 proposed 30+ days ago, untouched: rolling-bisect resumes on a schedule, because a bisect run's completion wakes nothing",
+   "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
+   "ledger_entry": "261201-170000",
+   "first_fired": "2027-01-01",
+   "last_fired": "2027-01-01"
+  },
+  {
+   "id": "stale-ledger:261201-172038",
+   "rule": "stale-ledger",
+   "severity": "amber",
+   "scope": "",
+   "what": "261201-172038 proposed 30+ days ago, untouched: A local Playwright run uses 2 workers by default",
+   "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
+   "ledger_entry": null,
+   "first_fired": "2027-01-01",
+   "last_fired": "2027-01-01"
+  },
+  {
+   "id": "stale-ledger:261201-172215",
+   "rule": "stale-ledger",
+   "severity": "amber",
+   "scope": "",
+   "what": "261201-172215 proposed 30+ days ago, untouched: Security's main path list gains the tools port",
+   "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
+   "ledger_entry": null,
+   "first_fired": "2027-01-01",
+   "last_fired": "2027-01-01"
+  },
+  {
+   "id": "stale-ledger:261201-173045",
+   "rule": "stale-ledger",
+   "severity": "amber",
+   "scope": "",
+   "what": "261201-173045 proposed 30+ days ago, untouched: Security's main path list gains a Mac as the home, the request classifier and the server role",
+   "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
+   "ledger_entry": null,
+   "first_fired": "2027-01-01",
+   "last_fired": "2027-01-01"
+  },
+  {
+   "id": "stale-ledger:261201-181355",
+   "rule": "stale-ledger",
+   "severity": "amber",
+   "scope": "",
+   "what": "261201-181355 proposed 30+ days ago, untouched: release-gate and queue-reentry check every required-workflow id and read every check-run attempt",
+   "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
+   "ledger_entry": null,
+   "first_fired": "2027-01-01",
+   "last_fired": "2027-01-01"
+  },
+  {
+   "id": "stale-ledger:261201-184455",
+   "rule": "stale-ledger",
+   "severity": "amber",
+   "scope": "tracked.bisect-probe-to-next",
+   "what": "261201-184455 proposed 30+ days ago, untouched: rolling-bisect's next job waits for the bisect run it started and decides again",
+   "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
+   "ledger_entry": "261201-184455",
+   "first_fired": "2027-01-01",
+   "last_fired": "2027-01-01"
+  },
+  {
+   "id": "stale-ledger:261201-202339",
+   "rule": "stale-ledger",
+   "severity": "amber",
+   "scope": "",
+   "what": "261201-202339 proposed 30+ days ago, untouched: Security's main path list gains the loopback listener for Codex, OpenCode and Doe",
+   "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
+   "ledger_entry": null,
+   "first_fired": "2027-01-01",
+   "last_fired": "2027-01-01"
+  },
+  {
+   "id": "stale-ledger:261201-213600",
+   "rule": "stale-ledger",
+   "severity": "amber",
+   "scope": "",
+   "what": "261201-213600 proposed 30+ days ago, untouched: Security's main path list gains the five places each runtime is handed the DorkOS tool server",
+   "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
+   "ledger_entry": null,
+   "first_fired": "2027-01-01",
+   "last_fired": "2027-01-01"
+  },
+  {
+   "id": "stale-ledger:261201-215200",
+   "rule": "stale-ledger",
+   "severity": "amber",
+   "scope": "",
+   "what": "261201-215200 proposed 30+ days ago, untouched: A cut that stops part way recovers, the Chromium age check runs in the daily plan, and PREVIOUS comes from npm and its tag",
+   "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
+   "ledger_entry": null,
+   "first_fired": "2027-01-01",
+   "last_fired": "2027-01-01"
+  },
+  {
+   "id": "stale-ledger:261201-220000",
+   "rule": "stale-ledger",
+   "severity": "amber",
+   "scope": "tracked.escaped",
+   "what": "261201-220000 proposed 30+ days ago, untouched: A new worktree's heavy job waits in the app's line through the main checkout's tsx",
+   "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
+   "ledger_entry": "260919-175512",
+   "first_fired": "2027-01-01",
+   "last_fired": "2027-01-01"
+  },
+  {
+   "id": "stale-ledger:261201-232200",
+   "rule": "stale-ledger",
+   "severity": "amber",
+   "scope": "",
+   "what": "261201-232200 proposed 30+ days ago, untouched: A Chromium exit 1 without STOP. is its own refusal, and a rollback that stopped after its branch resumes",
+   "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
+   "ledger_entry": null,
+   "first_fired": "2027-01-01",
+   "last_fired": "2027-01-01"
+  },
+  {
+   "id": "stale-ledger:261201-234005",
+   "rule": "stale-ledger",
+   "severity": "amber",
+   "scope": "",
+   "what": "261201-234005 proposed 30+ days ago, untouched: A manual release is a dispatch of the daily release, with checked version, p and confirm inputs",
+   "action": "Do it, or withdraw it. A proposal nobody will do is noise in every report.",
+   "ledger_entry": null,
+   "first_fired": "2027-01-01",
+   "last_fired": "2027-01-01"
   }
  ],
  "cleared": []
