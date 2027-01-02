@@ -1,11 +1,9 @@
 import { useEffect, useRef } from 'react';
 import { toast } from 'sonner';
-import { CREDITS_ACCOUNT_ID } from '@dorkos/shared/account-usage';
 import type { ErrorEvent, QueuedMessage } from '@dorkos/shared/schemas';
 import { useLatest, useStableCallback } from '@/layers/shared/lib';
 import {
   useAgentBirthRecord,
-  useAppStore,
   useTransport,
   type ChatMessage,
   type ChatStatus,
@@ -129,11 +127,6 @@ export function useSessionRetry(options: RetryOptions) {
   })!;
   const handleSigninComplete = useStableCallback(() => {
     const sid = options.sessionId ?? '';
-    // Signing in is the newer choice, so DorkOS credits held from a send that
-    // never arrived are not asked for again (DOR-5849). A held sign-in stays.
-    const { retryAccount, setRetryAccount } = useAppStore.getState();
-    if (retryAccount?.sessionId === sid && retryAccount.id === CREDITS_ACCOUNT_ID)
-      setRetryAccount(null);
     if (claim.claimedElsewhere(sid)) return false;
     const text = resumeText(options);
     if (text === null) return false;

@@ -306,6 +306,18 @@ describe('a chat started on a picked account that is not the default', () => {
     await waitFor(() => expect(useAppStore.getState().retryAccount).toBeNull());
   });
 
+  it('never asks for DorkOS credits again on a later send, when that one failed', async () => {
+    await sendOnPicked([DEFAULT, PICKED]);
+    act(() => useAppStore.getState().setRetryAccount({ id: CREDITS_ACCOUNT_ID, sessionId: DRAFT }));
+    postMessage.mockRejectedValueOnce(new Error('offline'));
+    await userEvent.click(screen.getByRole('button', { name: 'Send' }));
+    await waitFor(() => expect(postMessage).toHaveBeenCalledTimes(2));
+    expect(postMessage.mock.calls[1]![3]).toMatchObject({ account: CREDITS_ACCOUNT_ID });
+    await userEvent.click(screen.getByRole('button', { name: 'Send' }));
+    await waitFor(() => expect(postMessage).toHaveBeenCalledTimes(3));
+    expect(postMessage.mock.calls[2]![3]).not.toMatchObject({ account: CREDITS_ACCOUNT_ID });
+  });
+
   it('keeps the account a started chat is on, whatever a retry asked for', async () => {
     openWindow(
       DRAFT,

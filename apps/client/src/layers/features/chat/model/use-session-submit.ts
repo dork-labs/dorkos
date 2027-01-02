@@ -38,7 +38,6 @@ import { TIMING, buildUiStateSnapshot, prepareUiStateForSend } from '@/layers/sh
 import { streamManager } from '@/layers/shared/lib/transport';
 import {
   insertOptimisticSession,
-  showRetryAccount,
   useSessionListStore,
   useSessionStreamStore,
   useSessionStartMode,
@@ -56,6 +55,7 @@ import {
   prepareInstalledCommandSend,
 } from '../lib/installed-command-send';
 import { sequenceEnqueue } from '../lib/enqueue-sequencer';
+import { settleRetryAccount, takeRetryAccount } from './messaging/retry-account';
 import { usePrepareSessionSend } from './messaging/use-prepare-session-send';
 import type { SessionStoreActions } from './use-session-store-actions';
 import type { NativeCommandResult } from './native-commands';
@@ -488,9 +488,8 @@ export function useSessionSubmit({
           postOptions.account = launchAccountRef.current;
         }
         // A one-shot account for this send: "Use your own sign-in" on a turn
-        // refused for want of DorkOS credits. Spent once the server takes the send.
-        const held = useAppStore.getState().retryAccount;
-        const retryAccount = held?.sessionId === targetSessionId ? held : null;
+        // refused for want of DorkOS credits.
+        const retryAccount = takeRetryAccount(targetSessionId);
         if (retryAccount) postOptions.account = retryAccount.id;
 
         // Background a surface attached to this turn (Ask DorkBot, BC-48). Asked
@@ -509,9 +508,7 @@ export function useSessionSubmit({
         );
         selected?.accepted(ready.clearInput);
         unacceptedCreates.delete(targetSessionId);
-        if (retryAccount) showRetryAccount(queryClient, cwd, retryAccount);
-        if (retryAccount && useAppStore.getState().retryAccount === retryAccount)
-          useAppStore.getState().setRetryAccount(null);
+        settleRetryAccount(queryClient, cwd, retryAccount);
         if (routeContext) {
           const confirmed = { ...routeContext, draft: false };
           setSessionRouteContext(targetSessionId, confirmed);

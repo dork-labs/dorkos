@@ -4,6 +4,7 @@ covers:
   - 'fix(chat): "Use your own sign-in" shows the right account and is not forgotten (DOR-5849)'
   - 'fix(chat): signing in clears an account held for a retry (DOR-5849)'
   - 'fix(chat): sign in to the account the chat is on (DOR-5849)'
+  - 'fix(chat): never hold DorkOS credits for a later send (DOR-5849)'
 ---
 
 ### Fixed
