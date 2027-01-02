@@ -1,6 +1,6 @@
 import { expect, request as apiRequest } from '@playwright/test';
 import { test } from '../fixtures/base';
-import type { Page } from '@playwright/test';
+import type { APIRequestContext, Page } from '@playwright/test';
 import fs from 'fs/promises';
 import path from 'path';
 import { BasePage } from '../pages/BasePage.js';
@@ -574,9 +574,11 @@ test.describe('Extensions — live remount on agent/cwd switch (DOR-363)', () =>
     const search = page.getByTestId('command-palette-input');
     await search.waitFor({ state: 'visible', timeout: 10_000 });
     await search.fill(agentName);
+    // The agent's own row, by its cmdk value. Once a switch has opened a direct message with the
+    // agent, that row has the same name and comes first, so a retry of this test picked it.
     await page
-      .getByRole('option', { name: new RegExp(agentName, 'i') })
-      .first()
+      .getByRole('option')
+      .and(page.locator(`[data-value="${agentName}"]`))
       .click();
     // The sub-menu clears the search and auto-selects "Open Here".
     await page.getByRole('option', { name: /open here/i }).click();
@@ -619,6 +621,22 @@ test.describe('Extensions — live remount on agent/cwd switch (DOR-363)', () =>
     expect(marker, 'window marker was wiped — the page did a full reload').toBe('alive');
   }
 
+  /** The folder of the chat the page is on, as the server has it; null until there is one. */
+  async function openChatCwd(page: Page, request: APIRequestContext): Promise<string | null> {
+    const { searchParams } = new URL(page.url());
+    const launchRef = searchParams.get('launchRef');
+    const sessionId = searchParams.get('session');
+    if (!sessionId) return null;
+    const response = await request.get(
+      launchRef
+        ? `${API_URL}/api/session-locations/${launchRef}`
+        : `${API_URL}/api/sessions/${sessionId}`,
+      // A poll stops at the first throw, and the server may close an idle connection.
+      { maxRetries: 2 }
+    );
+    return response.ok() ? (await response.json()).cwd : null;
+  }
+
   /** Type an unsent draft, then plant the in-memory reload marker. */
   async function primeComposerAndMarker(chatPage: ChatPage, page: Page): Promise<void> {
     await chatPage.input.fill('SENTINEL-unsent-draft');
@@ -646,24 +664,7 @@ test.describe('Extensions — live remount on agent/cwd switch (DOR-363)', () =>
     await switchAgentViaPalette(page, 'Alpha Remount Agent');
 
     // The app switched to the target agent's working directory.
-    await expect
-      .poll(
-        async () => {
-          const url = new URL(page.url());
-          const launchRef = url.searchParams.get('launchRef');
-          const sessionId = url.searchParams.get('session');
-          if (!sessionId) return null;
-          const response = await request.get(
-            launchRef
-              ? `${API_URL}/api/session-locations/${launchRef}`
-              : `${API_URL}/api/sessions/${sessionId}`
-          );
-          if (!response.ok()) return null;
-          return (await response.json()).cwd;
-        },
-        { timeout: 10_000 }
-      )
-      .toBe(dirA);
+    await expect.poll(() => openChatCwd(page, request), { timeout: 10_000 }).toBe(dirA);
     expect(new URL(page.url()).searchParams.has('dir')).toBe(false);
     expect(new URL(page.url()).searchParams.has('agentPath')).toBe(false);
 
@@ -711,24 +712,7 @@ test.describe('Extensions — live remount on agent/cwd switch (DOR-363)', () =>
 
     // The scoped set changed → the remount branch runs: a quiet toast, no reload.
     await expect(page.getByText('Project extensions updated')).toBeVisible({ timeout: 15_000 });
-    await expect
-      .poll(
-        async () => {
-          const url = new URL(page.url());
-          const launchRef = url.searchParams.get('launchRef');
-          const sessionId = url.searchParams.get('session');
-          if (!sessionId) return null;
-          const response = await request.get(
-            launchRef
-              ? `${API_URL}/api/session-locations/${launchRef}`
-              : `${API_URL}/api/sessions/${sessionId}`
-          );
-          if (!response.ok()) return null;
-          return (await response.json()).cwd;
-        },
-        { timeout: 10_000 }
-      )
-      .toBe(dirC);
+    await expect.poll(() => openChatCwd(page, request), { timeout: 10_000 }).toBe(dirC);
 
     await expectNoReload(page);
   });
