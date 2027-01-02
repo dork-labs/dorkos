@@ -188,6 +188,10 @@ const NOT_GATES: Record<string, string> = {
     'keeps a remote turn’s marks on its chat’s row, and the key limit beside them',
   'startup/computers/remote-clean-turn.ts':
     'whether a clean start on another computer ends the chat’s read mark',
+  'startup/computers/renames/rename-remote.ts':
+    'carries a chat’s marks to the new id its computer gave it; no agent’s call is refused',
+  'services/core/session-relay/wire-clients/live-rules.ts':
+    'tells a running turn’s chat whether its rules copy is marked; an added mark stops nothing',
   'startup/records/task-run-holds.ts':
     'whether a schedule run’s own turns ended marked; reads mark',
   'services/session/message-dispatcher.ts':
