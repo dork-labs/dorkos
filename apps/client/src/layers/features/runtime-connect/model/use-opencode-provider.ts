@@ -17,7 +17,7 @@ import type {
   OllamaStatus,
   OpenCodeDirectSetup,
 } from '@dorkos/shared/runtime-connect';
-import { REQUIREMENTS_KEY } from '@/layers/entities/runtime';
+import { REQUIREMENTS_KEY, runtimeKeyStatusKey } from '@/layers/entities/runtime';
 import { MODELS_KEY } from '@/layers/shared/lib';
 import { useTransport } from '@/layers/shared/model';
 
@@ -263,6 +263,8 @@ export function useConnectDirectProvider(): UseConnectDirectProvider {
       // now offered, and the old ones may not be (DOR-1660).
       void queryClient.invalidateQueries({ queryKey: [...MODELS_KEY] });
       void queryClient.invalidateQueries({ queryKey: [...OPENCODE_DIRECT_SETUP_KEY] });
+      // An Anthropic key saved here is the one Claude Code uses too.
+      void queryClient.invalidateQueries({ queryKey: [...runtimeKeyStatusKey('claude-code')] });
     },
   });
 

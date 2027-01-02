@@ -10,7 +10,8 @@
  * that worked only because every use was lazy. A single audited persist path is
  * worth keeping; a cycle guarding it is not.
  *
- * Nothing here validates its input — callers validate first — and nothing here
+ * Nothing here validates its input — callers validate first, and a save ends a
+ * standing sign-in warning on the strength of that check — and nothing here
  * returns or logs the secret.
  *
  * @module services/runtimes/connect/persist-provider-credential
@@ -20,6 +21,7 @@ import type { StoreCredentialResult } from '@dorkos/shared/runtime-connect';
 import { credentialStore, type CredentialStore } from '../../core/credential-provider.js';
 import { configReadWriter, type ConfigSectionWriter } from '../../core/config-port.js';
 import { openCodeServerManager } from '../opencode/server-manager.js';
+import { noteOpenCodeKeySaved } from './delegated-login.js';
 
 /** Minimal read surface of the config port, beside its writer of `runtimes` and `providers` (injectable for tests). */
 export interface ConfigReadWrite extends ConfigSectionWriter {
@@ -38,6 +40,8 @@ export interface PersistProviderDeps {
    * without spawning a process.
    */
   recycleSidecar?: () => Promise<void> | void;
+  /** Whether OpenCode runs on DorkOS credits (defaults to its recorded choice). */
+  runsOnCredits?: () => boolean;
 }
 
 /** A provider id + secret (+ optional base URL) to persist for OpenCode. */
@@ -108,5 +112,8 @@ export async function persistProviderCredential(
   // fails on a teardown hiccup.
   const recycle = deps.recycleSidecar ?? (() => openCodeServerManager.recycle());
   void Promise.resolve(recycle()).catch(() => {});
+  // The recycle drops the old sidecar at once, so the next chat starts with this
+  // key. Callers check it first, at the address passed here.
+  if (ref !== null) noteOpenCodeKeySaved(input.providerId, input.baseURL, deps.runsOnCredits);
   return { ref };
 }

@@ -70,6 +70,19 @@ export function runsOnCredits(credits: CloudCreditsStatus | undefined, type: str
 }
 
 /**
+ * Whether DorkOS credits are turned on for a runtime: a chat can pick them, or
+ * they are its default. Wider than {@link runsOnCredits}, and the same rule the
+ * server uses for the Inbox line about a saved key. A chat left on credits after
+ * they were switched off is not counted; it is refused instead.
+ *
+ * @param credits - `GET /api/cloud/credits`, or `undefined` while it loads.
+ * @param type - The runtime type.
+ */
+export function creditsTurnedOnFor(credits: CloudCreditsStatus | undefined, type: string): boolean {
+  return credits?.enabled === true || credits?.defaults?.[type]?.runsOn === 'credits';
+}
+
+/**
  * Where a runtime's own sign-in stands, read off the requirements every
  * runtime surface already holds, or `undefined` while they load or when the
  * server does not report the runtime at all.

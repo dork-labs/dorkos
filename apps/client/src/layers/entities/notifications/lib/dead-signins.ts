@@ -11,15 +11,30 @@ import type { NotificationDTO } from '@dorkos/shared/notification-schemas';
  * @param notifications - Notification rows in any arrival order.
  */
 export function deadSigninRuntimes(notifications: readonly NotificationDTO[]): string[] {
+  return subjectsWhere(notifications, (row) => row.outcome !== 'cleared');
+}
+
+/**
+ * Return subjects whose newest row says a saved API key ended the warning. Their
+ * chats run again, but the accounts are still signed out.
+ * @param notifications - Notification rows in any arrival order.
+ */
+export function signinsEndedByKey(notifications: readonly NotificationDTO[]): string[] {
+  return subjectsWhere(notifications, (row) => row.clearedBy === 'key');
+}
+
+/** The sign-in subjects whose newest row passes a test. */
+function subjectsWhere(
+  notifications: readonly NotificationDTO[],
+  test: (newest: NotificationDTO) => boolean
+): string[] {
   const latest = new Map<string, NotificationDTO>();
   for (const row of notifications) {
     if (row.kind !== 'signin.required') continue;
     const held = latest.get(row.subject.id);
     if (held === undefined || isNewer(row, held)) latest.set(row.subject.id, row);
   }
-  return [...latest.entries()]
-    .filter(([, row]) => row.outcome !== 'cleared')
-    .map(([runtime]) => runtime);
+  return [...latest.entries()].filter(([, row]) => test(row)).map(([subject]) => subject);
 }
 
 /**

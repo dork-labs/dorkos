@@ -6,6 +6,8 @@ import { useAccountWaits } from '@/layers/entities/runtime';
 import { useAccountUsage, useClaudeAccounts } from '@/layers/shared/model';
 import { recoveryToastCopy } from '../lib/recovery-toast';
 
+const NONE: readonly string[] = [];
+
 /**
  * Says "Work is signed in again. 4 agents picked up where they stopped." once,
  * when an account this window saw signed out is signed in again (DOR-3115).
@@ -13,11 +15,16 @@ import { recoveryToastCopy } from '../lib/recovery-toast';
  * The count is who waited on the account, read while it was out. The same
  * recovery wakes their runs on the server (`wakeAccountWaits`), so they start
  * at once and stop waiting. Nothing is said on first load, for
- * an account never seen signed out here, or when nobody waited on it.
+ * an account never seen signed out here, when nobody waited on it, or when a
+ * saved API key ended the warning: that account is still signed out.
  *
  * @param dead - The sign-in subjects signed out now, as the banner reads them.
+ * @param endedByKey - The subjects whose warning a saved API key ended.
  */
-export function useSigninRecoveryToast(dead: readonly string[]): void {
+export function useSigninRecoveryToast(
+  dead: readonly string[],
+  endedByKey: readonly string[] = NONE
+): void {
   const { nameFor } = useClaudeAccounts();
   // Only while an account is out: that is when its id is needed.
   const usage = useAccountUsage('claude-code', { fetch: dead.length > 0 });
@@ -51,9 +58,10 @@ export function useSigninRecoveryToast(dead: readonly string[]): void {
       if (dead.includes(subject)) continue;
       const count = waiting.current.get(subject) ?? 0;
       waiting.current.delete(subject);
+      if (endedByKey.includes(subject)) continue;
       const root = signinTarget(subject).accountRoot;
       const copy = root ? recoveryToastCopy(nameFor(root), count) : null;
       if (copy) toast.success(copy.title, { description: copy.description });
     }
-  }, [dead, nameFor]);
+  }, [dead, endedByKey, nameFor]);
 }
