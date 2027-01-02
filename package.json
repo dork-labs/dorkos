@@ -1,7 +1,7 @@
 {
   "name": "@dorkos/monorepo",
   "private": true,
-  "version": "0.169.2",
+  "version": "0.170.0",
   "type": "module",
   "packageManager": "pnpm@10.34.9",
   "scripts": {

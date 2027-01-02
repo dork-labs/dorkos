@@ -1,11 +1,24 @@
 ---
 title: Changelog archive
-description: Older DorkOS releases (v0.1.0 – v0.162.0), aged out of the main changelog.
+description: Older DorkOS releases (v0.1.0 – v0.162.1), aged out of the main changelog.
 ---
 
 Older DorkOS releases, following [Semantic Versioning](https://semver.org/spec/v2.0.0.html). For recent releases see the [Changelog](/changelog).
 
 Backup names below describe those releases. Newer backups start with `dork-auto-` instead of `dork-`; both forms work with the restore steps. See [database snapshots](/docs/self-hosting/docker#database-snapshots) for both filename forms and how to restore them.
+
+## [0.162.1] - 2026-12-25
+
+### Changed
+
+- Turning a chat connection back on, and "Don't use credits in this project" on a refused credits turn, now go through the same door as DorkOS's other actions. Turning a connection on still waits for "Confirm it's you", and both still refuse agents.
+
+### Fixed
+
+- Some older rooms list DorkOS itself as a member. Agents posting there after reading outside words no longer ask you each time, when everyone else in the room is you or an agent you made.
+- A request card no longer offers Always allow for something that can't be set to Allowed, like a room post after outside words. Before, the button failed with "DorkOS couldn't save that".
+- More hardening for Codex at Full access on Linux.
+- On Linux, when Codex can't start at Full access, the chat now says why and what to pick instead, and the audit log names the access level the start was refused at.
 
 ## [0.162.0] - 2026-12-24
 

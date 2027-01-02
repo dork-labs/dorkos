@@ -1,7 +1,20 @@
-# Changelog archive: v0.1.0 – v0.162.0
+# Changelog archive: v0.1.0 – v0.162.1
 
 Released versions aged out of the top-level [CHANGELOG.md](../../CHANGELOG.md).
 See [changelog/README.md](../README.md) for the fragment workflow.
+
+## [0.162.1] - 2026-12-25
+
+### Changed
+
+- Turning a chat connection back on, and "Don't use credits in this project" on a refused credits turn, now go through the same door as DorkOS's other actions. Turning a connection on still waits for "Confirm it's you", and both still refuse agents.
+
+### Fixed
+
+- Some older rooms list DorkOS itself as a member. Agents posting there after reading outside words no longer ask you each time, when everyone else in the room is you or an agent you made.
+- A request card no longer offers Always allow for something that can't be set to Allowed, like a room post after outside words. Before, the button failed with "DorkOS couldn't save that".
+- More hardening for Codex at Full access on Linux.
+- On Linux, when Codex can't start at Full access, the chat now says why and what to pick instead, and the audit log names the access level the start was refused at.
 
 ## [0.162.0] - 2026-12-24
 
@@ -10549,6 +10562,7 @@ save also made DorkOS reload that file. Now it writes only when something actual
 - Keyboard shortcuts for navigation
 - Directory picker for working directory selection
 
+[0.162.1]: https://github.com/dork-labs/dorkos/compare/v0.162.0...v0.162.1
 [0.162.0]: https://github.com/dork-labs/dorkos/compare/v0.161.0...v0.162.0
 [0.161.0]: https://github.com/dork-labs/dorkos/compare/v0.159.0...v0.161.0
 [0.159.0]: https://github.com/dork-labs/dorkos/compare/v0.158.1...v0.159.0
