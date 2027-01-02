@@ -1,0 +1,27 @@
+{
+  "runtime": "doe",
+  "runtimeVersion": "0.169.2",
+  "revision": "c6301c7c149cfd177ab05cdd079b9d841d2262eb",
+  "versionScope": "DorkOS checkout version. The bundled @dorkos/doe package uses 0.0.0. This is a source checkout, not a release test.",
+  "source": "harness-smoke",
+  "mode": "live",
+  "model": {
+    "name": "qwen2.5-coder:7b",
+    "runner": "Ollama",
+    "runnerVersion": "0.40.26",
+    "digest": "sha256:dae161e27b0e90dd1856c8bb3209201fd6736d8eb66298e75ed87571486f4364"
+  },
+  "scope": "The local Doe engine ran without tools in an isolated workspace. Both turns used SQLite and returned nonempty output. The scheduler tick, agent directory and outbound Relay publisher were fixtures. No hosted account or external delivery.",
+  "cases": [
+    {
+      "id": "RT-TASK-01",
+      "status": "passed",
+      "scope": "The task and agent both named Doe. With Doe disabled, the scheduled run failed with no session or runtime. With Doe enabled, the scheduler recorded a completed Doe run on the selected model and linked the turn to the task run. No message went to the default runtime."
+    },
+    {
+      "id": "RT-RELAY-01",
+      "status": "passed",
+      "scope": "The check delivered a message directly to the built-in Relay adapter. One turn completed on the runtime in the agent manifest. The stored binding named Doe. No message went to the default runtime."
+    }
+  ]
+}

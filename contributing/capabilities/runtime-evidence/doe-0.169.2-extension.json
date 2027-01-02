@@ -1,0 +1,25 @@
+{
+  "runtime": "doe",
+  "runtimeVersion": "0.169.2",
+  "revision": "c6301c7c149cfd177ab05cdd079b9d841d2262eb",
+  "source": "harness-smoke",
+  "mode": "live",
+  "versionScope": "DorkOS checkout version. The bundled @dorkos/doe package uses 0.0.0. This is a source checkout, not a release test.",
+  "cases": [
+    {
+      "id": "RT-EXT-01",
+      "status": "passed",
+      "scope": "The same Doe session used a pre-bound fixture listener for three turns. Each inventory was read from the live engine registry at the local HTTP boundary. The same 12 initial tools were offered each time. Extension tools were deferred. The loopback endpoint deliberately refused each request with HTTP 400. No model ran. This covers inventory only.",
+      "baselineCount": 90,
+      "registeredCount": 93,
+      "removedCount": 90,
+      "added": [
+        "ext_agent_tools_ext__bump_counter",
+        "ext_agent_tools_ext__delete_note",
+        "ext_agent_tools_ext__echo"
+      ],
+      "refused": ["ext_agent_tools_ext__freeform"],
+      "restoredExactBaseline": true
+    }
+  ]
+}

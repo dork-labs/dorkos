@@ -1,0 +1,28 @@
+{
+  "runtime": "claude-code",
+  "runtimeVersion": "2.1.357",
+  "revision": "c6301c7c149cfd177ab05cdd079b9d841d2262eb",
+  "source": "harness-smoke",
+  "mode": "live",
+  "binary": {
+    "platform": "darwin-arm64",
+    "digest": "sha256:c48f67bce7a56f3ee13922cb03cc0e5eaf5ced60bd23b4b367d9c77e6dc9d091"
+  },
+  "cases": [
+    {
+      "id": "RT-EXT-01",
+      "status": "passed",
+      "scope": "Three fresh starts of the bundled CLI with a fixture registry. Each read the connected dorkos server through mcpServerStatus before the first prompt. No model requests or approvals. This covers discovery only. It does not cover installation, invocation or refresh in an existing session.",
+      "baselineCount": 175,
+      "registeredCount": 178,
+      "removedCount": 175,
+      "added": [
+        "ext_agent_tools_ext__bump_counter",
+        "ext_agent_tools_ext__delete_note",
+        "ext_agent_tools_ext__echo"
+      ],
+      "refused": ["ext_agent_tools_ext__dump_headers"],
+      "restoredExactBaseline": true
+    }
+  ]
+}

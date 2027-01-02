@@ -42,6 +42,28 @@ function tested(tier: 'U' | 'E', file: string, ...titles: string[]): MatrixCell 
   };
 }
 
+/** Retain the deterministic test when adding a versioned live receipt. */
+function withLiveCheck(
+  unit: MatrixCell,
+  caseId: string,
+  runtimeVersion: string,
+  receipt: string
+): MatrixCell {
+  return {
+    ...unit,
+    evidence: [...(unit.evidence ?? []), 'L'],
+    references: [
+      ...(unit.references ?? []),
+      {
+        tier: 'L',
+        file: `contributing/capabilities/runtime-evidence/${receipt}.json`,
+        runtimeVersion,
+        caseId,
+      },
+    ],
+  };
+}
+
 const SCRIPTED_CONFORMANCE =
   'apps/server/src/services/runtimes/test-mode/__tests__/conformance.test.ts';
 const SCRIPTED_RESTART = tested(
@@ -282,7 +304,12 @@ export const PRODUCT_RUNTIME_CAPABILITIES: readonly RuntimeCapability[] = [
         SCHEDULED_RUN,
         'runs a scheduled task only on OpenCode or records its absence'
       ),
-      doe: tested('U', SCHEDULED_RUN, 'runs a scheduled task only on Doe or records its absence'),
+      doe: withLiveCheck(
+        tested('U', SCHEDULED_RUN, 'runs a scheduled task only on Doe or records its absence'),
+        'RT-TASK-01',
+        '0.169.2',
+        'doe-0.169.2-ollama'
+      ),
       'test-mode': tested(
         'U',
         SCHEDULED_RUN,
@@ -308,10 +335,11 @@ export const PRODUCT_RUNTIME_CAPABILITIES: readonly RuntimeCapability[] = [
         RELAY_DELIVERY,
         'answers an opencode agent on opencode despite the Claude Code default'
       ),
-      doe: tested(
-        'U',
-        RELAY_DELIVERY,
-        'answers a doe agent on doe despite the Claude Code default'
+      doe: withLiveCheck(
+        tested('U', RELAY_DELIVERY, 'answers a doe agent on doe despite the Claude Code default'),
+        'RT-RELAY-01',
+        '0.169.2',
+        'doe-0.169.2-ollama'
       ),
       'test-mode': {
         status: 'n/a',
@@ -326,25 +354,45 @@ export const PRODUCT_RUNTIME_CAPABILITIES: readonly RuntimeCapability[] = [
     expected:
       'The session tool list includes accepted extension tools alongside built-in tools and drops extension tools when unregistered.',
     cells: {
-      'claude-code': tested(
-        'U',
-        EXTENSION_LIST,
-        'lists every core tool and the accepted extension tools, and never the refused one'
+      'claude-code': withLiveCheck(
+        tested(
+          'U',
+          EXTENSION_LIST,
+          'lists every core tool and the accepted extension tools, and never the refused one'
+        ),
+        'RT-EXT-01',
+        '2.1.357',
+        'claude-code-2.1.357-extension'
       ),
-      codex: tested(
-        'U',
-        CODEX_EXTENSION_LIST,
-        'keeps Codex built-in tools and lists an accepted extension until unregistration'
+      codex: withLiveCheck(
+        tested(
+          'U',
+          CODEX_EXTENSION_LIST,
+          'keeps Codex built-in tools and lists an accepted extension until unregistration'
+        ),
+        'RT-EXT-01',
+        '0.180.0',
+        'codex-0.180.0-extension'
       ),
-      opencode: tested(
-        'U',
-        OPENCODE_EXTENSION_LIST,
-        'keeps OpenCode built-in tools and lists an accepted extension until unregistration'
+      opencode: withLiveCheck(
+        tested(
+          'U',
+          OPENCODE_EXTENSION_LIST,
+          'keeps OpenCode built-in tools and lists an accepted extension until unregistration'
+        ),
+        'RT-EXT-01',
+        '1.19.6',
+        'opencode-1.19.6-extension'
       ),
-      doe: tested(
-        'U',
-        DOE_EXTENSION_LIST,
-        'keeps Doe built-ins and discovers only accepted extension tools until unregistration'
+      doe: withLiveCheck(
+        tested(
+          'U',
+          DOE_EXTENSION_LIST,
+          'keeps Doe built-ins and discovers only accepted extension tools until unregistration'
+        ),
+        'RT-EXT-01',
+        '0.169.2',
+        'doe-0.169.2-extension'
       ),
       'test-mode': { status: 'n/a', reason: 'The script has no extension tool list.' },
     },

@@ -1,0 +1,23 @@
+{
+  "runtime": "opencode",
+  "runtimeVersion": "1.19.6",
+  "revision": "c6301c7c149cfd177ab05cdd079b9d841d2262eb",
+  "source": "harness-smoke",
+  "mode": "live",
+  "binary": {
+    "platform": "darwin-arm64",
+    "digest": "sha256:caf965f08f58574a79a9b5b579856d1cf443e8ed55d310e3529ddd5ae8cf5698"
+  },
+  "cases": [
+    {
+      "id": "RT-EXT-01",
+      "status": "passed",
+      "scope": "A real sidecar made four requests across three turns with a fixture listener. It listed tools once per turn. All ten native tools stayed present alongside the DorkOS tools counted below. The local endpoint deliberately returned HTTP 400. All three turns ended in error. This covers discovery on outgoing requests only.",
+      "baselineCount": 55,
+      "registeredCount": 56,
+      "removedCount": 55,
+      "added": ["ext_agent_tools_ext__echo"],
+      "restoredExactBaseline": true
+    }
+  ]
+}
