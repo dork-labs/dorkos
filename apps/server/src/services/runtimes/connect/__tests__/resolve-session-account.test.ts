@@ -103,4 +103,22 @@ describe('resolveAccountRootForSession', () => {
 
     expect(await resolveAccountRootForSession('session-1')).toBeUndefined();
   });
+
+  // DOR-5849: a first turn that failed left no transcript, so only the pick says
+  // which account the next send goes on, and so which one to sign in to.
+  it('names the account the person picked for a chat that never launched', async () => {
+    const runtime = {
+      ...accountAwareRuntime('/Users/x/.claude'),
+      checkLaunchAccount: vi.fn().mockResolvedValue({ ok: true, root: '/Users/x/.claude2' }),
+    };
+    vi.mocked(runtimeRegistry.resolveForSession).mockResolvedValue(runtime as never);
+    vi.mocked(runtimeRegistry.getSessionAgentPath).mockResolvedValue('/repo/agent');
+
+    expect(await resolveAccountRootForSession('session-1', 'work')).toBe('/Users/x/.claude2');
+    expect(runtime.checkLaunchAccount).toHaveBeenCalledWith('session-1', '/repo/agent', 'work');
+    // Credits have no sign-in of their own, so the chat's other account answers.
+    expect(await resolveAccountRootForSession('session-1', 'dorkos-credits')).toBe(
+      '/Users/x/.claude'
+    );
+  });
 });

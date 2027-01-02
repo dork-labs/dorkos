@@ -333,16 +333,16 @@ describe('ChatPanel — signing in re-sends the turn that failed (DOR-1650)', ()
     expect(postMessage.mock.calls[0][1]).toBe(FAILED_PROMPT);
   });
 
-  it('re-sends on the account just signed in to, not one an earlier failed send asked for', async () => {
-    // DorkOS credits were chosen, that send never arrived, then the person signed in (DOR-5849).
+  it.each(['dorkos-credits', 'default'])('never re-sends on held credits (%s)', async (held) => {
+    // That account was chosen, its send never arrived, then the person signed in (DOR-5849).
     const { transport, postMessage } = recordingTransport();
-    useAppStore.getState().setRetryAccount({ id: 'dorkos-credits', sessionId: SESSION_ID });
+    useAppStore.getState().setRetryAccount({ id: held, sessionId: SESSION_ID });
     await mountFailedSession(transport, { inline: true });
 
     await clickSignIn();
 
     await waitFor(() => expect(postMessage).toHaveBeenCalledTimes(1));
-    expect(postMessage.mock.calls[0][3]).not.toHaveProperty('account');
+    expect(postMessage.mock.calls[0][3].account).toBe(held === 'default' ? held : undefined);
   });
 
   it('sends nothing when another client has a message waiting on the queue', async () => {

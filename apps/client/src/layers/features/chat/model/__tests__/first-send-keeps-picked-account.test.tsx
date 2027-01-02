@@ -298,6 +298,8 @@ describe('a chat started on a picked account that is not the default', () => {
     postMessage.mockRejectedValueOnce(new Error('offline'));
     await userEvent.click(screen.getByRole('button', { name: 'Send' }));
     await waitFor(() => expect(postMessage).toHaveBeenCalledTimes(2));
+    // Nothing runs on it yet, so the label has not moved.
+    expect(await screen.findByRole('group', { name: 'Acct 2' })).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Send' }));
     await waitFor(() => expect(postMessage).toHaveBeenCalledTimes(3));
     expect(postMessage.mock.calls[2]![3]).toMatchObject({ account: 'acct-1' });

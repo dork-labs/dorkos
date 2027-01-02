@@ -492,7 +492,6 @@ export function useSessionSubmit({
         const held = useAppStore.getState().retryAccount;
         const retryAccount = held?.sessionId === targetSessionId ? held : null;
         if (retryAccount) postOptions.account = retryAccount.id;
-        if (retryAccount) showRetryAccount(queryClient, cwd, retryAccount);
 
         // Background a surface attached to this turn (Ask DorkBot, BC-48). Asked
         // on every send and answered at most once per conversation — the latch is
@@ -510,6 +509,7 @@ export function useSessionSubmit({
         );
         selected?.accepted(ready.clearInput);
         unacceptedCreates.delete(targetSessionId);
+        if (retryAccount) showRetryAccount(queryClient, cwd, retryAccount);
         if (retryAccount && useAppStore.getState().retryAccount === retryAccount)
           useAppStore.getState().setRetryAccount(null);
         if (routeContext) {

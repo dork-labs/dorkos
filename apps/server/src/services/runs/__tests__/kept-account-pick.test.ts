@@ -8,6 +8,7 @@ import { createTestDb } from '@dorkos/test-utils/db';
 import type { RunEnding, StartTurnInput, TurnStartRequest } from '@dorkos/shared/turn-port';
 import type { TurnAccountFactsQuestion } from '@dorkos/shared/turn-account';
 import type { ComputerTurnPort } from '../../session/turn-port/index.js';
+import { keptPickOf } from '../effects/start-payload.js';
 import { getRunRecord, installRunRecord, turnPort, uninstallRunRecord } from '../index.js';
 
 const CHAT = '5f0c1d2e-3b4a-4c5d-8e6f-7a8b9c0d1e2f';
@@ -160,6 +161,22 @@ describe('a send that names no account', () => {
     await getRunRecord()!.worker.runOnce();
     expect(handed.find((request) => request.runId === first.runId)).toBeDefined();
     expect(handed.find((request) => request.runId === first.runId)!.accountRef).toBeUndefined();
+  });
+});
+
+describe('the account a sign-in from the chat is for', () => {
+  const kept = () => keptPickOf(getRunRecord()!.store, CHAT);
+
+  it('is the one the person’s next send goes on', () => {
+    earlier('failed');
+    earlier('failed', { kind: 'agent-launch' }, 'orchard');
+    expect(kept()).toBe('meadow');
+  });
+
+  it('is not the pick once a turn finished', () => {
+    earlier('failed');
+    earlier('completed');
+    expect(kept()).toBeUndefined();
   });
 });
 

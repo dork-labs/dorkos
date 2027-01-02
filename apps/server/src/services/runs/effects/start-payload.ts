@@ -130,11 +130,31 @@ function pickedAccountOf(runs: Pick<RunStore, 'listForChat'>, run: PickRun): str
   const resumes = run.origin.kind === 'account-resume';
   if (!resumes && !personTyped(run.origin)) return undefined;
   const earlier = runs.listForChat(run.sessionId).filter((other) => other.chatSeq < run.chatSeq);
-  if (earlier.some((other) => other.ending === 'completed')) return undefined;
   // A resume goes on from the turn just before it, whoever sent that one.
-  const pick = (resumes ? earlier.slice(-1) : earlier).filter(carriesPick).at(-1)?.accountRef;
+  return lastPickIn(earlier, resumes ? earlier.slice(-1) : earlier);
+}
+
+/** The last pick in `from`, unless a turn of `turns` has finished. */
+function lastPickIn(turns: readonly TurnRun[], from = turns): string | undefined {
+  if (turns.some((turn) => turn.ending === 'completed')) return undefined;
+  const pick = from.filter(carriesPick).at(-1)?.accountRef;
   // A `doe:` account is a profile its runtime already keeps for the chat.
   return pick && !pick.startsWith('doe:') ? pick : undefined;
+}
+
+/**
+ * The account a person's next send in a chat goes on when it names none, so a
+ * sign-in started there is for that same account (DOR-5849). `undefined` once a
+ * turn has finished: the chat's own transcript answers from then on.
+ *
+ * @param runs - The run record.
+ * @param chatId - The chat.
+ */
+export function keptPickOf(
+  runs: Pick<RunStore, 'listForChat'>,
+  chatId: string
+): string | undefined {
+  return lastPickIn(runs.listForChat(chatId));
 }
 
 /** Whether a run's account may stand as the chat's pick: a person sent it, or the chat was moved or resumed there. */
