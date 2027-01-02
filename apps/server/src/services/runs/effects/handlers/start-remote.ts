@@ -85,9 +85,8 @@ export interface FirstStarts {
    * @returns `false`, with nothing written, when the chat has a different agent.
    */
   saveFirstStart(start: {
-    readonly sessionId: string;
+    readonly request: TurnStartRequest;
     readonly runtime: string;
-    readonly origin: TurnStartRequest['origin'];
     readonly agent: FirstStartAgent;
   }): boolean;
 }
@@ -232,9 +231,9 @@ export async function remoteHandTo(
     }
     // The chat's binding and records, written once, in the transaction that writes `starting` (§6.3).
     if (agent) {
-      const { sessionId, origin } = request;
+      const { sessionId } = request;
       const runtime = `${FORWARDING_RUNTIME_PREFIX}${hostIdOfRef(placement.hostId) ?? placement.hostId}:${runtimeType}`;
-      if (!remote.saveFirstStart({ sessionId, runtime, origin, agent })) return 'other_agent';
+      if (!remote.saveFirstStart({ request, runtime, agent })) return 'other_agent';
       remote.bindings.bind({
         sessionId,
         hostId: placement.hostId,

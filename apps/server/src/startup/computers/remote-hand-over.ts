@@ -267,16 +267,12 @@ function composeRules(
   return { home, kept, marks };
 }
 
-/**
- * The remote hand-over for this home, or `undefined` on an agent computer.
- *
- * @param db - The machine store.
- * @param refs - The server's live references, for Mesh and the task store, read at call time.
- * @param role - This server's role.
- */
+type StartRefs = Pick<ServerRefs, 'meshCore' | 'taskStore' | 'roomSessionPlacePort'>;
+
+/** The remote hand-over for this home, or `undefined` on an agent computer. */
 function remoteHandOver(
   db: Db,
-  refs: Pick<ServerRefs, 'meshCore' | 'taskStore'>,
+  refs: StartRefs,
   role: ServerRole = serverRolePolicy().role
 ): RemoteStartDeps | undefined {
   if (role === 'agent-computer') return undefined;
@@ -397,6 +393,7 @@ function remoteHandOver(
     agentOfChat,
     ...firstStarts(db, {
       agents: () => refs.meshCore,
+      roomPlace: () => refs.roomSessionPlacePort,
       taskRunOf: (request) => taskOfStart(refs.taskStore, request)?.run,
     }),
     // The agent's own runtime, when the computer's latest status says it runs it there.
@@ -470,9 +467,9 @@ function remoteHandOver(
  * counts the turns that ran there.
  *
  * @param db - The machine store.
- * @param refs - The server's live references, for Mesh and the task store.
+ * @param refs - Live references for Mesh, room seats and scheduled tasks.
  */
-export function runStartSources(db: Db, refs: Pick<ServerRefs, 'meshCore' | 'taskStore'>) {
+export function runStartSources(db: Db, refs: StartRefs) {
   const remote = remoteHandOver(db, refs);
   targets = remote;
   return { extensionStarts: localExtensionSource(db), remote, heard: countRemoteTurn };

@@ -6,7 +6,14 @@
  * hand-written face that records what it was sent.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { agents, eq, sessionBirthAllocations, sessionMetadata, type Db } from '@dorkos/db';
+import {
+  agents,
+  eq,
+  roomSessions,
+  sessionBirthAllocations,
+  sessionMetadata,
+  type Db,
+} from '@dorkos/db';
 import { createTestDb } from '@dorkos/test-utils/db';
 import { REMOTE_COMPUTER_MIN_FEATURES } from '@dorkos/shared/wire/features';
 import { TurnStartRequestSchema, type TurnStartRequest } from '@dorkos/shared/turn-port';
@@ -18,6 +25,8 @@ import { ChatComputerBindings } from '../../runs/remote-runs/chat-bindings.js';
 import { RemoteChatQueue } from '../../runs/remote-runs/remote-chat-queue.js';
 import { RemoteLeases } from '../../runs/remote-runs/remote-lease.js';
 import { createRoomSubsystem } from '../index.js';
+import { roomSessionPlace } from '../repo/room-turn-place.js';
+import { wireDirectChats } from '../direct-chat/index.js';
 import { scriptedRunner, settleUntil, viewerOf } from './room-test-harness.js';
 import { testTurnLine } from './room-test-record.js';
 
@@ -30,6 +39,7 @@ const HOST = 'dork:host:01KJXYKJYW4N8QGQ5W4GB6YH01';
 const agentOfChat = () => undefined;
 
 let db: Db;
+let place: ReturnType<typeof roomSessionPlace>;
 beforeEach(() => {
   db = createTestDb();
   const now = new Date().toISOString();
@@ -91,6 +101,7 @@ function anasComputer() {
     agentOfChat,
     bindings,
     ...firstStarts(db, {
+      roomPlace: () => place,
       agents: () => ({ getProjectPath: (id) => (id === ANA.id ? ANA.home : undefined) }),
       taskRunOf: () => undefined,
     }),
@@ -134,7 +145,13 @@ function newRoom(remote?: RemoteStartDeps) {
     scriptedRunner(() => null),
     remote
   );
-  const { service, authors } = createRoomSubsystem({ db, turns: line.turns });
+  const { service, authors, store } = createRoomSubsystem({ db, turns: line.turns });
+  place = roomSessionPlace({
+    bindings: store.sessionLedger,
+    authors,
+    seatBirth: store.roomSeatBirth.bind(store),
+    worktrees: () => null,
+  });
   const { record, computer } = line.connect(service);
   const person = authors.localHuman().id;
   const viewer = viewerOf(service, person);
@@ -145,10 +162,64 @@ function newRoom(remote?: RemoteStartDeps) {
   const say = (text: string) => service.post(room.id, viewer, { authorId: person, text });
   const runOf = (agent: typeof ANA) =>
     record.line.latestFor(room.id, authors.resolveAgent(agent.home, agent.name).id);
-  return { record, computer, say, runOf };
+  return { record, computer, say, runOf, service, authors, store };
 }
 
 describe('an agent’s first turn in a room', () => {
+  it.each(['person', 'to-do'] as const)(
+    'checks a Direct seat for a %s at the home writer after placement',
+    (sender) => {
+      const { remote } = anasComputer();
+      const { record, store, authors, service } = newRoom(remote);
+      record.worker.stop();
+      const chats = wireDirectChats({ store, authors, rooms: service, turns: record.port });
+      const { sessionId } = chats.ensureForAgent(ANA.home, 'Ana');
+      const seat = place.pendingSeatBirth!(sessionId)!;
+      const request: TurnStartRequest = {
+        runId: '01KJXYKJYW4N8QGQ5W4GB6YA05',
+        sessionId,
+        ...(sender === 'to-do' ? { agentId: ANA.id } : {}),
+        attempt: 1,
+        tier: 'owner',
+        wireOrigin: 'chat',
+        content: 'Review the notes.',
+        ...(sender === 'person'
+          ? ({
+              origin: { kind: 'interactive' },
+              chatBox: {
+                window: 'window-northwind',
+                personSource: { roomSeat: { ...seat, delivery: 'person-http' } },
+              },
+            } as const)
+          : ({
+              origin: { kind: 'chat-message' },
+              unattended: true,
+              permissionCeiling: 'runtime-default',
+              askedByRef: 'dork:todo:01KJXYKJYW4N8QGQ5W4GB6YA06',
+            } as const)),
+      };
+      const agent = remote.agentOfStart(request, ANA.id);
+      if (typeof agent === 'string') throw new Error('Missing agent');
+      const save = (input: TurnStartRequest) =>
+        db.transaction(() =>
+          remote.saveFirstStart({ request: input, agent, runtime: 'remote:fixture:test-mode' })
+        );
+      const before = allocationFor(sessionId);
+      expect(before?.internalSource?.kind).toBe('room-seat');
+      expect(() => save({ ...request, attempt: 2 })).toThrow();
+      expect(metadataFor(sessionId)).toBeUndefined();
+      expect(allocationFor(sessionId)).toEqual(before);
+      expect(save(request)).toBe(true);
+      expect(metadataFor(sessionId)).toMatchObject({
+        modelLaunchState: 'pending-v1',
+        permissionMode: null,
+        agentPath: ANA.home,
+        launchOrigin: request.origin.kind,
+      });
+      expect(allocationFor(sessionId)).toBeUndefined();
+    }
+  );
+
   it('goes to the computer its agent is placed on, and never to this one', async () => {
     const { remote, sent, atDispatch } = anasComputer();
     const { computer, say, runOf } = newRoom(remote);
@@ -168,8 +239,113 @@ describe('an agent’s first turn in a room', () => {
       runtime: `remote:${HOST.slice('dork:host:'.length)}:test-mode`,
       agentPath: ANA.home,
       permissionMode: null,
+      modelLaunchState: 'pending-v1',
       launchOrigin: 'room',
     });
+  });
+
+  it('keeps an earlier model and permission choice on a pending seat', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    const { remote, atDispatch } = anasComputer();
+    const { record, say, runOf } = newRoom(remote);
+    record.worker.stop();
+    say('@ana what is left here?');
+    const { sessionId } = runOf(ANA)!;
+    const settings = {
+      model: 'fixture/one',
+      permissionMode: 'plan',
+      permissionModeByPerson: true,
+      modelLaunchState: 'pending-v1',
+    } as const;
+    db.insert(sessionMetadata)
+      .values({ sessionId, createdAt: new Date().toISOString(), ...settings })
+      .run();
+    vi.setSystemTime(Date.now() + 2_000);
+    await record.worker.runOnce();
+    expect(atDispatch).toHaveLength(1);
+    expect(atDispatch[0].metadata).toMatchObject({
+      ...settings,
+      agentPath: ANA.home,
+      launchOrigin: 'room',
+    });
+    expect(atDispatch[0].allocation).toBeUndefined();
+  });
+
+  it.each(['before build', 'after build', 'legacy'] as const)(
+    'rechecks a seat without a reservation (%s)',
+    async (mode) => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      const { remote, sent, bindings } = anasComputer();
+      // The computer's path is read after the turn is built and before the binding transaction.
+      let onLookup: (() => void) | undefined;
+      const { record, computer, say, runOf, store } = newRoom({
+        ...remote,
+        homeOnComputer(...args) {
+          onLookup?.();
+          onLookup = undefined;
+          return remote.homeOnComputer(...args);
+        },
+      });
+      record.worker.stop();
+      say('@ana what is left here?');
+      const { sessionId } = runOf(ANA)!;
+      const seat = place.pendingSeatBirth!(sessionId)!;
+      const move = () => store.rebindRoomSession(seat.roomId, seat.authorId, 'replacement-session');
+      if (mode === 'before build') move();
+      else if (mode === 'after build') onLookup = move;
+      else {
+        // Older seats can still be current, but were never reserved as fresh.
+        db.delete(sessionBirthAllocations)
+          .where(eq(sessionBirthAllocations.sessionId, sessionId))
+          .run();
+      }
+      vi.setSystemTime(Date.now() + 2_000);
+      await record.worker.runOnce();
+      expect(computer.requests).toHaveLength(0);
+      expect(allocationFor(sessionId)).toBeUndefined();
+      const current = mode === 'legacy' ? sessionId : 'replacement-session';
+      expect(store.getRoomSession(seat.roomId, seat.authorId)).toBe(current);
+      if (mode !== 'legacy') {
+        expect(bindings.get(sessionId)).toBeUndefined();
+        expect(metadataFor(sessionId)).toBeUndefined();
+      }
+      if (mode === 'after build') {
+        expect(sent).toHaveLength(0);
+        expect(metadataFor(current)).toBeUndefined();
+      } else {
+        expect(sent.map((r) => r.sessionId)).toEqual([current]);
+        expect(metadataFor(current)).toMatchObject({
+          modelLaunchState: null,
+          permissionMode: null,
+        });
+      }
+    }
+  );
+
+  it('keeps the reservation and sends nothing when the seat generation changed', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    const { remote, sent, bindings } = anasComputer();
+    const { record, computer, say, runOf } = newRoom(remote);
+    record.worker.stop();
+    say('@ana what is left here?');
+    const { sessionId } = runOf(ANA)!;
+    const before = allocationFor(sessionId);
+    expect(before?.internalSource?.kind).toBe('room-seat');
+    expect(
+      db
+        .update(roomSessions)
+        .set({ createdAt: '2024-01-01T00:00:00.000Z' })
+        .where(eq(roomSessions.sessionId, sessionId))
+        .run().changes
+    ).toBe(1);
+    vi.setSystemTime(Date.now() + 2_000);
+    await record.worker.runOnce();
+    expect(sent).toHaveLength(0);
+    expect(computer.requests).toHaveLength(0);
+    expect(bindings.get(sessionId)).toBeUndefined();
+    expect(metadataFor(sessionId)).toBeUndefined();
+    expect(allocationFor(sessionId)).toEqual(before);
+    expect(runOf(ANA)?.status).toBe('queued');
   });
 
   it('keeps a reserved seat when a forwarding runtime already owns the chat without a binding', async () => {
@@ -202,7 +378,7 @@ describe('an agent’s first turn in a room', () => {
     ).toMatchObject({
       state: 'pending',
       outcome: {
-        error: expect.stringContaining('Could not save the first remote chat runtime'),
+        error: expect.stringContaining('Session birth write refused: metadata'),
         failures: 1,
       },
     });
@@ -215,7 +391,7 @@ describe('an agent’s first turn in a room', () => {
     {
       step: 'reservation deletion',
       trigger: `BEFORE DELETE ON session_birth_allocations BEGIN SELECT RAISE(IGNORE); END`,
-      error: 'Could not consume the remote chat reservation',
+      error: 'Session birth write refused: write',
     },
     {
       step: 'ignored computer binding',

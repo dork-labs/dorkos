@@ -85,9 +85,17 @@ function startedOn(sessionId: string | null, host: string) {
     const starts = firstStarts(db, { agents: () => undefined, taskRunOf: () => undefined });
     expect(
       starts.saveFirstStart({
-        sessionId,
+        request: {
+          sessionId,
+          agentId: AGENT,
+          runId: '01KJXYKJYW4N8QGQ5W4GB6YA05',
+          attempt: 1,
+          origin: { kind: 'schedule' },
+          wireOrigin: 'task',
+          tier: 'owner',
+          content: 'Daily notes',
+        },
         runtime,
-        origin: { kind: 'schedule' },
         agent: { agentId: AGENT, path: home, onChat: true },
       })
     ).toBe(true);
