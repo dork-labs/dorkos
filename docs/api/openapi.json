@@ -18525,6 +18525,12 @@
           },
           "meta": {
             "type": "string"
+          },
+          "clearedBy": {
+            "type": "string",
+            "enum": [
+              "key"
+            ]
           }
         },
         "required": [

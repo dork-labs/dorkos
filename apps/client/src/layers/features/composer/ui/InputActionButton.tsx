@@ -1,7 +1,7 @@
 import { AnimatePresence, motion } from 'motion/react';
 import { ArrowUp, CornerDownLeft, Square, Clock, Check, X } from 'lucide-react';
 import { cn } from '@/layers/shared/lib';
-import { Spinner } from '@/layers/shared/ui';
+import { Spinner, TOUCH_HIT_AREA } from '@/layers/shared/ui';
 import { DispositionMenu } from './DispositionMenu';
 
 type ButtonState =
@@ -277,7 +277,10 @@ export function InputActionButton({
             whileTap={{ scale: 0.97 }}
             onClick={onStop}
             type="button"
-            className="bg-dui-destructive-fill text-destructive-foreground hover:bg-dui-destructive-fill-hover shrink-0 rounded-lg p-1.5 transition-colors max-md:p-2"
+            className={cn(
+              TOUCH_HIT_AREA,
+              'focus-ring bg-dui-destructive-fill text-destructive-foreground hover:bg-dui-destructive-fill-hover shrink-0 rounded-lg p-1.5 transition-colors max-md:p-2'
+            )}
             aria-label={stopLabel}
           >
             <Square className="size-(--size-icon-sm)" />
@@ -333,6 +336,7 @@ export function InputActionButton({
             disabled={sendBlocked}
             type="button"
             className={cn(
+              TOUCH_HIT_AREA,
               'focus-ring rounded-lg p-1.5 transition-colors max-md:p-2',
               BUTTON_CONFIG[buttonState].className,
               sendBlocked && 'pointer-events-none'

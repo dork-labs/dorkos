@@ -8,6 +8,7 @@ import type { ReactNode } from 'react';
 // — the whole point of hidden-not-disabled — is answerable without opening
 // anything. (Same approach as EntryRunWithMenu's test.)
 vi.mock('@/layers/shared/ui', () => ({
+  TOUCH_HIT_AREA: '',
   ResponsiveDropdownMenu: ({ children }: { children: ReactNode }) => <div>{children}</div>,
   ResponsiveDropdownMenuTrigger: ({ children }: { children: ReactNode }) => <>{children}</>,
   ResponsiveDropdownMenuContent: ({ children }: { children: ReactNode }) => <div>{children}</div>,

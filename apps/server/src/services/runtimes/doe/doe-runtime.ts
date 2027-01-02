@@ -63,7 +63,7 @@ import {
   chooseDoeCreditsInference,
   doeCreditsReady,
   listDoeCreditsModels,
-  peekDoeCreditsPick,
+  peekDoeMenuProtocol,
 } from './auto-model.js';
 import { doeSkillCommands } from './skill-menu.js';
 import {
@@ -452,7 +452,7 @@ export class DoeRuntime extends DoeSessionRuntime implements AgentRuntime {
     const frozen = id ? this.sessions.get(id)?.inference : undefined;
     if (frozen) return DoeInferenceConfigSchema.parse(frozen).protocol;
     const config = this.inference();
-    return config ? config.protocol : peekDoeCreditsPick()?.protocol;
+    return config ? config.protocol : peekDoeMenuProtocol();
   }
 
   /** The model gate reads the same frozen payer the next turn will use. */

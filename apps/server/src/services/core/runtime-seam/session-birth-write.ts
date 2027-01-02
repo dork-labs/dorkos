@@ -7,6 +7,7 @@ import {
   and,
   chatLinks,
   eq,
+  inArray,
   sessionBirthAllocations,
   sessionLocations,
   sessionMessageQueue,
@@ -20,7 +21,7 @@ import { chatClientId } from '@dorkos/shared/chat-client-id';
 import type { RoomSeatSource } from '@dorkos/shared/turn-chat-box';
 import { chatBirthSources, type DraftSourceRow } from '@dorkos/shared/turn-start-hooks';
 import type { ChatStartBirth } from '../../session/origin/chat-start-birth.js';
-import { primaryOf, queueKeyOf } from '../../session/resolution/session-key-registry.js';
+import { everyIdOf, primaryOf, queueKeyOf } from '../../session/resolution/session-key-registry.js';
 
 /** The seat's exact receipt. Only the launch path adds `directTodo`, never the wire. */
 export type RoomSeatBirthWriteContext = RoomSeatSource & { readonly directTodo?: true };
@@ -99,6 +100,33 @@ export function assertFreshSessionBirthKey(tx: DbTransaction, sessionId: string)
       .get()
   )
     throw new SessionBirthWriteError('metadata');
+}
+
+/**
+ * The mark a continuing chat's settings row carries beside its mode: set when a person chose the
+ * mode of the chat it continues, and nothing otherwise, so a mode nobody chose goes on following
+ * the agent's level. Every move that writes a new chat's settings spreads it into that same write.
+ *
+ * The mode's id is not compared: a move to another runtime names the choice in that runtime's
+ * words. So a move reads the old chat's mode last, with nothing slow between that and this write.
+ *
+ * @param tx - The transaction that writes the new chat's row.
+ * @param fromSessionId - The chat being continued.
+ * @param carriedMode - The mode the new chat starts with, if any.
+ */
+export function carriedModeMark(
+  tx: DbTransaction,
+  fromSessionId: string,
+  carriedMode: string | null | undefined
+): { permissionModeByPerson?: true } {
+  if (carriedMode == null) return {};
+  const chosen = tx
+    .select({ byPerson: sessionMetadata.permissionModeByPerson })
+    .from(sessionMetadata)
+    .where(inArray(sessionMetadata.sessionId, everyIdOf(fromSessionId)))
+    .all()
+    .some((row) => row.byPerson === true);
+  return chosen ? { permissionModeByPerson: true } : {};
 }
 
 /** Copy prepared facts before an await, retaining trusted synchronous owner readers. */

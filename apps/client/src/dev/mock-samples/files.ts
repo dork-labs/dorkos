@@ -36,6 +36,13 @@ export const SAMPLE_FILES: PendingFile[] = [
     progress: 12,
     error: 'File too large (max 10 MB)',
   }),
+  // A long name with a long reason: the chip that used to run past a phone's edge.
+  createPendingFile({
+    file: new File(['err'], 'customer-interviews-final-cut.mov', { type: 'video/quicktime' }),
+    status: 'error',
+    progress: 0,
+    error: 'The connection dropped before this file finished uploading',
+  }),
   createPendingFile({
     file: new File(['img'], 'screenshot.png', { type: 'image/png' }),
     status: 'pending',

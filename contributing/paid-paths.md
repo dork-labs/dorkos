@@ -25,6 +25,26 @@ Every one of them reads its flag at MODULE scope, so no other file's `vi.stubEnv
 
 The gate follows the **money**, not the tier name, and it answers WHICH bill a run reaches so the refusal names the right key. `--tier claude-code-cheap --runtime opencode --model openrouter/…` spends on OpenRouter, so it demands `DORKOS_EVALS_PAID_PROVIDER` exactly as `--tier real-provider` does; `--runtime codex` on any tier spends at OpenAI, so it demands `DORKOS_EVALS_PAID_CODEX` instead (`paidPathFor` in `packages/evals/src/runner/credentials.ts`).
 
+## Preparing OpenCode child-process evals on Windows
+
+The default Windows launcher verifies a prepared guardian before starting the eval server. The guardian keeps the server and its children in one Windows Job. A missing or stale build stops the launch. Preparing it grants no permission to spend.
+
+1. From a reviewed checkout, use x64 Node on Windows with Visual Studio 2022 Build Tools, the x86/x64 and ARM64 C++ tools (14.44) and Windows SDK 10.0.26100.0. Run `pnpm heavy pnpm --filter @dorkos/test-utils build:run-custody:windows`.
+2. Keep the command's output. With the Node executable that will run the eval, check `node -p process.arch`. Use the matching `manifestSha256` from the build output for this run only. Never copy a digest from a failed validation, the eval case or the sandbox.
+3. To check the launcher without a model call, build the eval workspace and run the following in PowerShell from the repository root. Use a fresh shell and close it after the check.
+
+```powershell
+pnpm heavy pnpm --recursive --filter '@dorkos/evals...' run build
+if ($LASTEXITCODE -ne 0) { throw 'Eval build failed' }
+$env:DORKOS_TEST_CUSTODY_WINDOWS_MANIFEST_SHA256 = Read-Host 'Matching build manifest SHA-256'
+pnpm heavy node packages/evals/src/runner/isolation/__tests__/fixtures/check-prepared-windows-eval.mjs
+if ($LASTEXITCODE -ne 0) { throw 'Windows eval check failed' }
+```
+
+Require separate `prepared` results for the source and emitted layouts. Each uses a simulated host install and checks that the sandbox receives the selected native path. Only an inert HTTP server and its child run under the guardian. The separate x64 checkout builder test uses a different launcher.
+
+**OpenCode on the host.** Connect OpenCode in Settings → Runtimes first. Use the host's absolute `DORK_HOME` or its default. The eval runner checks the managed install for the pinned version and a native `opencode.exe` matching x64 or ARM64 Node. The npm `opencode.cmd` file alone is insufficient. The check never installs or launches OpenCode. A passing check leaves native startup and a live model turn unverified. Keep the paid checks above in place.
+
 ## Preparing OpenCode checks on macOS
 
 For live conformance on macOS or Linux, use the OpenCode CLI installed by DorkOS or set `DORKOS_OPENCODE_BINARY` to the absolute path of your installed CLI.

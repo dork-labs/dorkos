@@ -23,6 +23,7 @@ import {
 } from '@dorkos/shared/runtime-connect';
 import { validateOpenRouterKey } from '../opencode/providers/openrouter.js';
 import { ConnectError } from './connect-error.js';
+import { ANTHROPIC_BASE_URL, normalizeBaseURL } from './provider-address.js';
 
 /** Injectable `fetch` seam (defaults to global `fetch`); tests pass a mock. */
 export type FetchFn = typeof fetch;
@@ -67,7 +68,7 @@ const CHECK_SPECS: Record<string, CheckSpec> = {
     headers: (secret) => ({ Authorization: `Bearer ${secret}` }),
   },
   anthropic: {
-    defaultBaseURL: 'https://api.anthropic.com',
+    defaultBaseURL: ANTHROPIC_BASE_URL,
     probePath: '/v1/models',
     headers: (secret) => ({ 'x-api-key': secret, 'anthropic-version': '2023-06-01' }),
   },
@@ -96,17 +97,6 @@ export interface ProviderKeyCheckInput {
 export interface CheckCredentialDeps {
   /** Replacement for global `fetch`; tests inject a stub so nothing leaves the machine. */
   fetchImpl?: FetchFn;
-}
-
-/**
- * Trim a base URL and drop any trailing slashes, so `https://host/v1/` and
- * `https://host/v1` probe the same address. Nothing else is rewritten: the
- * address a person entered is the address DorkOS talks to.
- *
- * @param baseURL - The raw base URL as entered.
- */
-function normalizeBaseURL(baseURL: string): string {
-  return baseURL.trim().replace(/\/+$/, '');
 }
 
 /**

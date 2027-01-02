@@ -27,13 +27,15 @@ import type { DelegatedLoginResult } from '@dorkos/shared/runtime-connect';
 import { runtimeDisplayName } from '@dorkos/shared/agent-runtime';
 import { logger } from '../../../lib/logger.js';
 import { mayReadOsKeychain } from '../../../lib/keychain/os-keychain-policy.js';
-import { noteSigninRepaired } from '../../telemetry/index.js';
+import { endSigninWarnings, noteSigninRepaired } from '../../telemetry/index.js';
 import { resolveCodexBinaryPath } from '../codex/check-dependencies.js';
 import { resolveClaudeCliPath } from '../claude-code/sdk/sdk-utils.js';
 import { claudeConfigDirEnv, resolveActiveClaudeRoot } from '../claude-code/claude-config-dir.js';
 import { isCreditsClaudeRoot } from '../claude-code/credits-root.js';
 import { readAccountLoginMetadata } from '../claude-code/accounts/account-login-metadata.js';
 import { accountSigninPolicy, isNeverUseClaudeFolder } from '../../health/account-signin-policy.js';
+import { openCodeRunsOnCredits } from '../opencode/credits-sidecar.js';
+import { isAnthropicAddress } from './provider-address.js';
 import { signinAccounts } from './signin-accounts.js';
 import {
   StderrSample,
@@ -388,6 +390,45 @@ export async function delegateRuntimeLogin(
  */
 export function noteLoginLanded(type: string, accountRoot?: string): void {
   noteSigninRepaired(type, signedInAccount(type, accountRoot), 'login');
+}
+
+/**
+ * End Claude's warnings once a key Anthropic accepted is saved: every account's
+ * next chat uses it. The accounts stay marked signed out, because their plans
+ * still are.
+ *
+ * Two warnings stay. Chats on DorkOS credits never get the key, and a failure
+ * that names no account may have been one of those.
+ */
+export function noteClaudeKeySaved(): void {
+  endSigninWarnings(
+    'claude-code',
+    'key',
+    (accountRoot) => accountRoot === undefined || isCreditsClaudeRoot(accountRoot)
+  );
+}
+
+/**
+ * End the warnings a key saved for OpenCode answers, once its service accepted
+ * it: OpenCode's own, and Claude's too when it is an Anthropic key, because both
+ * read the same one.
+ *
+ * An Anthropic key checked at a custom address ends neither: no runtime is
+ * given that address, so nothing shows Anthropic itself accepts the key.
+ *
+ * @param providerId - The service the key is for.
+ * @param checkedAt - The address it was checked at, if not the service's own.
+ * @param onCredits - Whether OpenCode runs on DorkOS credits, which never use the key.
+ */
+export function noteOpenCodeKeySaved(
+  providerId: string,
+  checkedAt: string | null | undefined,
+  onCredits: () => boolean = openCodeRunsOnCredits
+): void {
+  const isAnthropic = providerId === 'anthropic';
+  if (isAnthropic && !isAnthropicAddress(checkedAt)) return;
+  if (!onCredits()) noteSigninRepaired('opencode', undefined, 'key');
+  if (isAnthropic) noteClaudeKeySaved();
 }
 
 /**

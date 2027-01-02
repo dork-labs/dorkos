@@ -17,7 +17,13 @@ import {
   type SystemRequirements,
 } from '@dorkos/shared/agent-runtime';
 import type { CloudCreditsStatus } from '@dorkos/shared/cloud-schemas';
+import { runtimeLabel } from '../config/runtime-descriptors';
 import { selectRuntimeReadiness } from '../model/use-runtime-requirements';
+
+/** Name the runtime that keeps the work when only the paying account changes. */
+export function creditsContinuationLabel(runtime: string): string {
+  return `Continue ${runtimeLabel(runtime)} with DorkOS credits`;
+}
 
 /**
  * What a surface shows for one runtime:
@@ -61,6 +67,19 @@ export function runsOnCredits(credits: CloudCreditsStatus | undefined, type: str
     credits?.enabled === true &&
     credits.defaults?.[type]?.runsOn === 'credits'
   );
+}
+
+/**
+ * Whether DorkOS credits are turned on for a runtime: a chat can pick them, or
+ * they are its default. Wider than {@link runsOnCredits}, and the same rule the
+ * server uses for the Inbox line about a saved key. A chat left on credits after
+ * they were switched off is not counted; it is refused instead.
+ *
+ * @param credits - `GET /api/cloud/credits`, or `undefined` while it loads.
+ * @param type - The runtime type.
+ */
+export function creditsTurnedOnFor(credits: CloudCreditsStatus | undefined, type: string): boolean {
+  return credits?.enabled === true || credits?.defaults?.[type]?.runsOn === 'credits';
 }
 
 /**

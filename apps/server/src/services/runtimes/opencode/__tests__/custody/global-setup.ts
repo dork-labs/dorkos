@@ -83,6 +83,21 @@ export function createCustodySetup(
 
 /** Register the backend in the actual server project. Endpoint work stays lazy. */
 export default async function setup(project: Project) {
+  if (
+    process.platform === 'win32' &&
+    process.env.DORKOS_TEST_WINDOWS_GUARDIAN_PROOF !== undefined
+  ) {
+    const { guardianProofSelection } = await import('./fixtures/windows-guardian-selection.js');
+    const { windowsMainEndpoint } = await import('./windows-endpoint.js');
+    const selection = guardianProofSelection(process.env);
+    if (!selection) throw new Error('Missing Windows guardian proof selection');
+    return createCustodySetup(
+      windowsMainEndpoint(),
+      tmpdir(),
+      undefined,
+      await selection.loadInboxes()
+    )(project);
+  }
   const proof = process.env.DORKOS_TEST_WINDOWS_VITEST_CUSTODY_PROOF;
   if (process.platform === 'win32' && proof !== undefined) {
     const { windowsVitestProofSelection, createWindowsVitestProofSetup } =

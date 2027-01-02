@@ -56,6 +56,9 @@ function readContainerState(
   target: DockerContainerTarget,
   key: string
 ): DockerContainerState | null {
+  // A disconnected relay can end a response without confirming its boundary.
+  // Require the same framing for a stopped container and an exact 404 as for wait.
+  if (!reply.framed) throw unavailable();
   const object = asRecord(reply.data);
   if (reply.status === 404 && object?.message === 'No such container: ' + key) return null;
   if (reply.status !== 200 || !object) throw unavailable();

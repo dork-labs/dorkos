@@ -40,47 +40,12 @@ import {
   SAMPLE_COMMANDS_LONG,
   TOOL_CALL_APPROVAL,
 } from '../mock-chat-data';
+import { MULTI_QUESTION, SINGLE_QUESTION } from '../mock-samples/composer-questions';
 import { createPlaygroundTransport } from '../playground-transport';
 import { EMPTY_ROOM } from './rooms-showcase-data';
 import type { PendingFile } from '@/layers/features/composer';
-import type { QuestionItem } from '@dorkos/shared/types';
 
 const playgroundTransport = createPlaygroundTransport();
-
-const SINGLE_QUESTION: QuestionItem[] = [
-  {
-    header: 'Auth method',
-    question: 'Which authentication method should we use?',
-    options: [
-      { label: 'JWT tokens', description: 'Stateless, good for microservices' },
-      { label: 'Session cookies', description: 'Traditional, server-side state' },
-      { label: 'OAuth 2.0', description: 'Third-party provider delegation' },
-    ],
-    multiSelect: false,
-  },
-];
-
-const MULTI_QUESTION: QuestionItem[] = [
-  {
-    header: 'Runtime',
-    question: 'Which runtime should the agent use?',
-    options: [
-      { label: 'Claude Code', description: 'Primary runtime' },
-      { label: 'Codex', description: 'OpenAI alternative' },
-    ],
-    multiSelect: false,
-  },
-  {
-    header: 'Features',
-    question: 'Which features do you want to enable?',
-    options: [
-      { label: 'Extended thinking', description: 'Chain-of-thought reasoning' },
-      { label: 'Tool approval', description: 'Require user confirmation' },
-      { label: 'Auto-commit', description: 'Commit changes automatically' },
-    ],
-    multiSelect: true,
-  },
-];
 
 /** A staged-files port a demo can drive from local state — the same shape `ChannelComposer` and `SessionComposer` each build over their own upload hook. */
 function useFixtureAttachments(initial: PendingFile[] = []): ConversationAttachmentPort {
@@ -446,16 +411,19 @@ export function ComposerShowcases() {
             isStreaming
           />
           <ComposerDemo
+            label="Typing while a turn runs — Stop and Queue side by side"
+            surface="session"
+            capabilities={SESSION_CAPABILITIES}
+            target={buildSessionTarget()}
+            initialValue="Also check the failing tests"
+            isStreaming
+          />
+          <ComposerDemo
             label="Stopping — the click landed; a second press is a no-op until the turn settles"
             surface="session"
             capabilities={SESSION_CAPABILITIES}
             target={buildSessionTarget()}
-            // Text in the box is what makes the coordination visible: with
-            // none, the dedicated red-square Stop was never drawn to begin
-            // with (it only shows `isStreaming && hasText`), so this demo
-            // would look identical to the one above it. With text, it shows
-            // the actual handoff — the square is gone, not merely dimmed, and
-            // the main button alone carries the "Stopping…" state.
+            // With text, unlike the demo above: the square is gone, not dimmed.
             initialValue="Also check the failing tests"
             isStreaming
             stopPending

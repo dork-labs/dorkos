@@ -320,6 +320,25 @@ describe('carryOverSession (defence in depth)', () => {
     expect(dispatchSessionMessage).toHaveBeenCalledTimes(1);
   });
 
+  it('starts at a level picked while the summary is written', async () => {
+    await limitedSession('src-1');
+    await runtimeRegistry.saveSessionSettings('src-1', { permissionMode: 'default' });
+    const runtime = new FakeAgentRuntime('claude-code');
+    runtimeRegistry.register(runtime as never);
+    runtime.getMessageHistory.mockImplementation(async () => {
+      await runtimeRegistry.saveSessionSettings('src-1', { permissionMode: 'acceptEdits' });
+      return [{ id: 'm1', role: 'user', content: 'Ship the invoice page' }];
+    });
+    await carryOverSession({
+      source: readStoredLimit('src-1')!,
+      targetAccountId: 'spare',
+      by: 'person',
+      launch: deps,
+    });
+    const moved = db.select().from(sessionMetadata).all();
+    expect(moved.find((row) => row.sessionId !== 'src-1')?.permissionMode).toBe('acceptEdits');
+  });
+
   it.each(['withdrawn', 'uncertain', 'bound', 'changed', 'cleanup failed'])(
     'cleans up an empty account move only while the launch and row are its own (%s)',
     async (outcome) => {

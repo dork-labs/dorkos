@@ -19,6 +19,7 @@ import { pickSettings } from './session-metadata-columns.js';
 import { PreparedSettingsWriteError, preparedSettingsWrite } from './prepared-settings-write.js';
 import {
   assertFreshSessionBirthKey,
+  carriedModeMark,
   SessionBirthWriteError,
   withSessionBirthWrite,
   type SessionBirthWriteContext,
@@ -45,7 +46,7 @@ export async function runPersonModeUpdate(
 }
 
 /** A limit move owns a fresh UUID, but points the source at it only after launch. */
-export interface LimitMoveBirth {
+interface LimitMoveBirth {
   kind: 'limit-move-birth';
   sessionId: string;
   source: Pick<SessionLimitRow, 'sessionId' | 'since' | 'accountId' | 'plan' | 'claimedBy'>;
@@ -54,9 +55,31 @@ export interface LimitMoveBirth {
    * Throws when they cannot be read, and then no row is kept.
    */
   records(): MovedChatRecord;
+  /** See {@link ContinuedChat}. */
+  fullCapped?: boolean;
   /** Inherit any starter on this same local database connection. */
   reserveStarter(discardPending: () => boolean): undefined;
 }
+
+/** The chat a new one continues. */
+export interface ContinuedChat {
+  sessionId: string;
+  /**
+   * It was at Full autonomy, which a move to another runtime starts lower (`capsFullAutonomy`). The
+   * lower mode is the move's, not a person's choice, so the new chat follows its agent's level.
+   */
+  fullCapped?: boolean;
+}
+
+/** A room seat's fresh chat starts with the settings of the chat it replaces. */
+interface MovedSeatSettings {
+  kind: 'moved-seat';
+  /** The chat the seat held. */
+  fromSessionId: string;
+}
+
+/** What a settings write knows about the chat it writes, beside the settings themselves. */
+export type SettingsWriteSource = SessionBirthWriteContext | LimitMoveBirth | MovedSeatSettings;
 
 function writeSettingsRow(
   tx: DbTransaction,
@@ -79,15 +102,38 @@ function writeSettingsRow(
   return insert.onConflictDoUpdate({ target: sessionMetadata.sessionId, set: patch }).run();
 }
 
-/** Write the settings the owner carried into a fresh destination under its link transaction. */
+/**
+ * Write the settings the owner carried into a fresh destination under its link transaction.
+ *
+ * @param tx - The transaction that also writes the link.
+ * @param sessionId - The new chat.
+ * @param settings - The settings it starts with.
+ * @param from - The chat it continues.
+ */
 export function writeContinuationSettings(
   tx: DbTransaction,
   sessionId: string,
-  settings: SessionSettings
+  settings: SessionSettings,
+  from: ContinuedChat
 ): void {
   const patch = pickSettings(settings);
   if (Object.keys(patch).length === 0) return;
-  writeSettingsRow(tx, sessionId, patch, { modelLaunchState: 'pending-v1' });
+  const mark = from.fullCapped ? {} : carriedModeMark(tx, from.sessionId, patch.permissionMode);
+  writeSettingsRow(tx, sessionId, { ...patch, ...mark }, { modelLaunchState: 'pending-v1' });
+}
+
+/** Write the settings a moved room seat's fresh chat starts with. */
+function writeMovedSeatSettings(
+  db: Db,
+  sessionId: string,
+  patch: ReturnType<typeof pickSettings>,
+  move: MovedSeatSettings
+): void {
+  if (Object.keys(patch).length === 0) return;
+  withSessionBirthWrite(db, sessionId, undefined, (tx, insertBirth) => {
+    const mark = carriedModeMark(tx, move.fromSessionId, patch.permissionMode);
+    return writeSettingsRow(tx, sessionId, { ...patch, ...mark }, insertBirth);
+  });
 }
 
 /** Only the unchanged insert can be taken back. Never follow a rekey or undo a later claim. */
@@ -155,7 +201,10 @@ function writeLimitMoveSettings(
     const result = writeSettingsRow(
       tx,
       sessionId,
-      patch,
+      {
+        ...patch,
+        ...(birth.fullCapped ? {} : carriedModeMark(tx, source.sessionId, patch.permissionMode)),
+      },
       { modelLaunchState: 'pending-v1', ...birth.records() },
       'reject'
     );
@@ -176,11 +225,12 @@ export function writeSessionSettings(
   db: Db,
   sessionId: string,
   settings: SessionSettings,
-  birth?: SessionBirthWriteContext | LimitMoveBirth
+  birth?: SettingsWriteSource
 ): void {
   const patch = pickSettings(settings);
   if (birth?.kind === 'limit-move-birth')
     return writeLimitMoveSettings(db, sessionId, patch, birth);
+  if (birth?.kind === 'moved-seat') return writeMovedSeatSettings(db, sessionId, patch, birth);
   if (Object.keys(patch).length === 0) return;
   const prepared = preparedSettingsWrite(sessionId, birth);
   // An admitted explicit mode and its stop marker survive publication failure together.

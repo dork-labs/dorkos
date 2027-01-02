@@ -29,7 +29,11 @@ const windowsProof =
 it('provides only cloneable custody metadata to the actual server project worker', async () => {
   const provided = inject('openCodeCustody');
   expect(provided).toEqual(structuredClone(provided));
-  if (process.platform === 'win32' && windowsProof === undefined) {
+  if (
+    process.platform === 'win32' &&
+    windowsProof === undefined &&
+    process.env.DORKOS_TEST_WINDOWS_GUARDIAN_PROOF === undefined
+  ) {
     expect(provided).toEqual({ kind: 'unavailable', reason: 'windows-acl-unverified' });
   } else {
     expect(provided.kind).toBe('available');

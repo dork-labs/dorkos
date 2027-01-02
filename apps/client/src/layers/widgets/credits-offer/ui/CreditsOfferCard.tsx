@@ -13,6 +13,7 @@ import {
   useOpenBillingPage,
 } from '@/layers/features/cloud-plan';
 import {
+  creditsContinuationLabel,
   creditsWiredFor,
   getRuntimeDescriptor,
   useCreditsCaveats,
@@ -105,7 +106,7 @@ export function CreditsOfferCard({
       : verb === 'Buy'
         ? 'Buy DorkOS credits'
         : intent === 'keep-going'
-          ? 'Keep going on DorkOS credits'
+          ? creditsContinuationLabel(runtime)
           : `${verb} DorkOS credits`;
   const wired = credits
     ? Object.keys(credits.runtimes).filter((type) => creditsWiredFor(credits, type))

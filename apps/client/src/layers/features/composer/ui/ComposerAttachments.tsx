@@ -2,7 +2,7 @@ import { useEffect, useMemo } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { X, File as FileIcon, AlertCircle } from 'lucide-react';
 import { cn } from '@/layers/shared/lib';
-import { Spinner } from '@/layers/shared/ui';
+import { Spinner, TOUCH_HIT_AREA } from '@/layers/shared/ui';
 import type { PendingFile } from '../model/pending-file';
 
 /** Check if a File is an image by MIME type. */
@@ -36,6 +36,10 @@ interface ComposerAttachmentsProps {
  * While a chip is uploading its X cancels the request instead of removing the
  * row. Removing the row was the honest-looking option and the wrong one: the
  * chip vanished while the bytes kept flowing (DOR-494).
+ *
+ * A chip never grows past the bar: its words give way first. On a phone the
+ * reason sits under the name and wraps, because there is no hover to read a
+ * cut-off one.
  */
 export function ComposerAttachments({
   files,
@@ -75,7 +79,7 @@ export function ComposerAttachments({
   }, [thumbnailUrls]);
 
   return (
-    <div className="flex flex-wrap gap-1.5 px-1 pb-1.5">
+    <div className="flex flex-wrap gap-1.5 px-1 pb-1.5 max-md:gap-2">
       <AnimatePresence>
         {files.map((file) => {
           const thumbUrl = thumbnailUrls.get(file.id);
@@ -90,7 +94,7 @@ export function ComposerAttachments({
               exit={{ opacity: 0, scale: 0.9 }}
               transition={{ duration: 0.15 }}
               className={cn(
-                'flex items-center gap-1 rounded-md px-2 py-1 text-xs',
+                'flex max-w-full min-w-0 items-center gap-1 rounded-md px-2 py-1 text-xs max-md:min-h-9',
                 failed ? 'bg-destructive/10 border-destructive/40 border' : 'bg-muted'
               )}
             >
@@ -104,42 +108,52 @@ export function ComposerAttachments({
                 <FileIcon className="text-muted-foreground size-(--size-icon-xs)" />
               )}
 
-              <span className="max-w-32 truncate">{file.file.name}</span>
+              <span className="flex min-w-0 flex-col md:flex-row md:items-center md:gap-1">
+                <span className={cn('truncate md:max-w-32', !failed && 'max-md:max-w-32')}>
+                  {file.file.name}
+                </span>
+                {failed && (
+                  <span
+                    className="text-destructive max-md:line-clamp-4 max-md:break-words md:max-w-44 md:truncate"
+                    title={file.error ?? GENERIC_UPLOAD_ERROR}
+                  >
+                    {file.error ?? GENERIC_UPLOAD_ERROR}
+                  </span>
+                )}
+              </span>
 
               {file.status === 'uploading' && (
                 <span className="text-muted-foreground tabular-nums">{file.progress}%</span>
               )}
 
-              {failed && (
-                <>
-                  <span
-                    className="text-destructive max-w-44 truncate"
-                    title={file.error ?? GENERIC_UPLOAD_ERROR}
-                  >
-                    {file.error ?? GENERIC_UPLOAD_ERROR}
-                  </span>
-                  {onRetry && (
-                    <button
-                      type="button"
-                      onClick={() => onRetry(file.id)}
-                      className="text-foreground ml-0.5 shrink-0 rounded-sm font-medium underline decoration-dotted underline-offset-2"
-                      aria-label={`Try uploading ${file.file.name} again`}
-                    >
-                      Try again
-                    </button>
+              {failed && onRetry && (
+                <button
+                  type="button"
+                  onClick={() => onRetry(file.id)}
+                  className={cn(
+                    TOUCH_HIT_AREA,
+                    'focus-ring text-foreground ml-0.5 shrink-0 rounded-sm font-medium underline decoration-dotted underline-offset-2'
                   )}
-                </>
+                  aria-label={`Try uploading ${file.file.name} again`}
+                >
+                  Try again
+                </button>
               )}
 
               <button
                 type="button"
                 onClick={cancelable ? onCancel : () => onRemove(file.id)}
-                className="text-muted-foreground hover:text-foreground -mr-0.5 ml-0.5 shrink-0 rounded-sm p-0.5"
+                // The wider phone gap keeps this 44px tap area off "Try again".
+                className={cn(
+                  TOUCH_HIT_AREA,
+                  'focus-ring text-muted-foreground hover:text-foreground -mr-0.5 ml-0.5 shrink-0 rounded-sm p-0.5',
+                  failed && onRetry && 'max-md:ml-2'
+                )}
                 aria-label={
                   cancelable ? `Cancel upload of ${file.file.name}` : `Remove ${file.file.name}`
                 }
               >
-                <X className="size-3" />
+                <X className="size-3 max-md:size-5" />
               </button>
             </motion.div>
           );

@@ -1,9 +1,10 @@
-/** Cold checkout-owner witness. The actual eval entry and its ordinary EOF shutdown run unchanged. */
+/** Prepared and checkout owners share the inert server and ordinary EOF shutdown. */
 import assert from 'node:assert/strict';
+import { fork } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import { existsSync, readdirSync } from 'node:fs';
-import { lstat, realpath } from 'node:fs/promises';
+import { lstat, readFile, realpath } from 'node:fs/promises';
 import { createConnection } from 'node:net';
 import { join } from 'node:path';
 import { performance } from 'node:perf_hooks';
@@ -18,7 +19,9 @@ import {
 } from '../../../../../../../scripts/windows-opencode-owner.mjs';
 
 const { arch, env } = process;
-const names = windowsOwnerFileNames(arch);
+const prepared = env.FIXTURE_PREPARED === 'true';
+const pin = 'DORKOS_TEST_CUSTODY_WINDOWS_MANIFEST_SHA256';
+const names = prepared ? undefined : windowsOwnerFileNames(arch);
 const cache = (home) => join(home, 'runtime-child-bundles', 'opencode-owner-win32-' + arch);
 const elapsed = (start) => Math.round(performance.now() - start);
 const hash = (bytes) => createHash('sha256').update(bytes).digest('hex');
@@ -38,21 +41,44 @@ async function checkedPair(home) {
   return { image: hash(artifact), receipt: hash(receipt) };
 }
 
-/** Run inside the inert HTTP child. Build its sibling owner, without starting a sidecar. */
+/** The inert child builds a sibling owner only in the checkout-builder witness. */
 export async function prepareWindowsChild() {
   assert.equal(process.platform, 'win32');
   const { EVAL_SHUTDOWN_ARGUMENT } = await import('@dorkos/server/eval-shutdown');
   assert.equal(process.argv[2], EVAL_SHUTDOWN_ARGUMENT);
-  const { windowsHostOwnerResolver } = await import('@dorkos/server/windows-owner');
+  for (const key of [pin, 'OPENCODE_DB', 'DORKOS_TEST_RUNTIME', 'DORKOS_TEST_RUNTIME_SECONDARY']) {
+    assert.equal(env[key], undefined);
+  }
   const { registerProcessShutdown } = await import(
     new URL('startup/shutdown/process.ts', import.meta.resolve('@dorkos/server'))
   );
-  const started = performance.now();
-  const owner = await windowsHostOwnerResolver(env.DORK_HOME)();
-  const prepareMs = elapsed(started);
-  assert.equal(owner, join(cache(env.DORK_HOME), names.image));
-  registerProcessShutdown(async (stopped) => stopped());
-  return { token: env.FIXTURE_TOKEN, pid: process.pid, parent: process.ppid, prepareMs };
+  let prepareMs = 0;
+  if (!prepared) {
+    const { windowsHostOwnerResolver } = await import('@dorkos/server/windows-owner');
+    const started = performance.now();
+    const owner = await windowsHostOwnerResolver(env.DORK_HOME)();
+    prepareMs = elapsed(started);
+    assert.equal(owner, join(cache(env.DORK_HOME), names.image));
+  }
+  const token = env.FIXTURE_TOKEN;
+  assert.ok(token && env.DORK_HOME);
+  const member = fork(new URL('./eval-windows-member.mjs', import.meta.url), {
+    cwd: env.DORK_HOME,
+    env: { FIXTURE_TOKEN: token, SystemRoot: env.SystemRoot },
+    // Node 24.19.0's libuv otherwise adds its own kill-on-parent-exit Job.
+    // Detached does not request breakaway from the guardian's outer Job.
+    detached: true,
+    windowsHide: true,
+    execArgv: [],
+    stdio: ['ignore', 'ignore', 'ignore', 'ipc'],
+  });
+  const [ready] = await once(member, 'message', { signal: globalThis.AbortSignal.timeout(5_000) });
+  assert.deepEqual(ready, { pid: member.pid, parent: process.pid, token });
+  registerProcessShutdown(async (stopped) => {
+    assert.ok(member.connected);
+    stopped();
+  });
+  return { token, pid: process.pid, parent: process.ppid, prepareMs, member: member.pid };
 }
 
 /** Check only physical layout files. A missing emitted .js must never resolve to source via tsx. */
@@ -66,6 +92,7 @@ async function layoutFiles(layout) {
   const files = [
     'harness-server',
     'isolation/child-process-launcher',
+    'opencode-sandbox',
     'isolation/owned-server-windows',
     'isolation/windows-eval-artifact-home',
   ];
@@ -78,6 +105,7 @@ async function layoutFiles(layout) {
   for (const [entry, name] of [
     ['harness-boot', 'harness-boot.ts'],
     ['windows-owner', 'startup/runtimes/opencode-sidecar.ts'],
+    ['opencode-host', 'startup/runtimes/opencode-host.ts'],
     ['eval-shutdown', 'startup/shutdown/eval-contract.ts'],
   ]) {
     const resolved = new URL(import.meta.resolve('@dorkos/server/' + entry));
@@ -99,16 +127,30 @@ export async function checkWindows(fixture, layout) {
     process.send(report);
   };
   phase('layout');
-  const [harness, launcher] = await layoutFiles(layout);
+  const [harness, launcher, sandbox] = await layoutFiles(layout);
   await import('tsx');
+  const { resolveHostOpenCodeBinary } = await import(sandbox);
+  const { OPENCODE_PACKAGE_VERSION } = await import('@dorkos/server/opencode-host');
+  const { managedOpenCodeFixture } =
+    await import('../../../__tests__/fixtures/managed-opencode.ts');
+  const host = join(home, 'host');
+  assert.ok(arch === 'x64' || arch === 'arm64');
+  const { exe, install } = await managedOpenCodeFixture(host, arch);
+  await install(OPENCODE_PACKAGE_VERSION);
+  const openCodeBinaryPath = await resolveHostOpenCodeBinary({ dorkHome: host });
+  assert.equal(openCodeBinaryPath, exe);
   const { startChildProcessServer } = await import(harness);
-  const { windowsOwnedChildLauncher } = await import(launcher);
+  const { defaultChildLauncher, windowsOwnedChildLauncher } = await import(launcher);
   const { EVAL_SHUTDOWN_CONFIRMED } = await import('@dorkos/server/eval-shutdown');
-  const owned = windowsOwnedChildLauncher(undefined, {
+  const options = {
     serverEntry: fixture,
     execArgv: ['--import', 'tsx'],
     managedShutdown: true,
-  });
+  };
+  const owned = prepared
+    ? defaultChildLauncher(true, undefined, options)
+    : windowsOwnedChildLauncher(undefined, options);
+  if (prepared) report.launcher = 'prepared';
   const token = randomUUID();
   let launched;
   let privateHome;
@@ -119,18 +161,32 @@ export async function checkWindows(fixture, layout) {
     runtime: 'opencode',
     provider: 'fixture',
     model: 'fixture/example',
-    openCodeBinaryPath: join(home, 'unused'),
-    env: { FIXTURE_MODE: 'windows', FIXTURE_TOKEN: token, FIXTURE_OWNER: String(process.pid) },
+    openCodeBinaryPath,
+    env: {
+      FIXTURE_MODE: 'windows',
+      FIXTURE_TOKEN: token,
+      FIXTURE_OWNER: String(process.pid),
+      ...(prepared
+        ? {
+            [pin.toLowerCase()]: 'ignored',
+            OpenCode_DB: 'ignored',
+            dorkos_test_runtime: 'true',
+            Dorkos_Test_Runtime_Secondary: 'true',
+          }
+        : {}),
+    },
     readyTimeoutMs: 10_000,
     launcher: {
       id: owned.id,
       async launch(spec) {
-        phase('owner-build');
+        const config = JSON.parse(await readFile(join(data, 'config.json'), 'utf8'));
+        assert.equal(config.runtimes.opencode.binaryPath, exe);
+        phase(prepared ? 'verify-prepared' : 'owner-build');
         start = performance.now();
         // First sight of the final receipt rename is an upper bound on publication time.
         // A sample never authorizes the launch. The real selector validates both files.
         const sample = () => {
-          if (privateHome) return;
+          if (prepared || privateHome) return;
           const entries = readdirSync(data).filter((entry) => entry.startsWith('.eval-owner-'));
           if (entries.length !== 1) return;
           const candidate = join(data, entries[0]);
@@ -169,30 +225,50 @@ export async function checkWindows(fixture, layout) {
     });
     const child = await result.json();
     assert.equal(child.token, token);
-    assert.ok([child.pid, child.parent].every((pid) => Number.isSafeInteger(pid) && pid > 0));
-    assert.equal(new Set([process.pid, child.pid, child.parent]).size, 3);
+    const pids = [process.pid, child.pid, child.parent, child.member];
+    assert.ok(pids.every((pid) => Number.isSafeInteger(pid) && pid > 1));
+    assert.equal(new Set(pids).size, pids.length);
     assert.ok(Number.isSafeInteger(child.prepareMs) && child.prepareMs >= 0);
-    report.childBuildMs = child.prepareMs;
-    phase('cache-pairs');
-    assert.ok(privateHome);
-    assert.notEqual(cache(privateHome), cache(data));
-    report.runnerOwner = await checkedPair(privateHome);
-    report.serverOwner = await checkedPair(data);
+    if (prepared) {
+      assert.equal(child.prepareMs, 0);
+      assert.ok(!readdirSync(data).some((entry) => entry.startsWith('.eval-owner-')));
+      await assert.rejects(lstat(cache(data)), { code: 'ENOENT' });
+    } else {
+      report.childBuildMs = child.prepareMs;
+      phase('cache-pairs');
+      assert.ok(privateHome);
+      assert.notEqual(cache(privateHome), cache(data));
+      report.runnerOwner = await checkedPair(privateHome);
+      report.serverOwner = await checkedPair(data);
+    }
     report.childPid = child.pid;
     report.parentPid = child.parent;
+    report.memberPid = child.member;
+    await assert.rejects(lstat(join(data, 'member-finished.json')), { code: 'ENOENT' });
+    process.kill(child.member, 0);
     phase('disposal');
   } finally {
     const stopped = ready.dispose();
     assert.equal(ready.dispose(), stopped);
     await stopped;
   }
+  // Sample at disposal, before any other waits. A late cleanup cannot pass.
+  assert.throws(() => process.kill(report.memberPid, 0), { code: 'ESRCH' });
+  assert.deepEqual(JSON.parse(await readFile(join(data, 'member-finished.json'), 'utf8')), {
+    pid: report.memberPid,
+    parent: report.childPid,
+    token,
+  });
+  report.memberFinishedAfterServer = true;
   phase('retired');
   const exit = await launched.exited;
   assert.equal(exit.code, EVAL_SHUTDOWN_CONFIRMED);
   assert.equal(exit.code, 72);
   assert.equal(exit.signal, null);
-  await assert.rejects(lstat(privateHome), { code: 'ENOENT' });
-  assert.deepEqual(await checkedPair(data), report.serverOwner);
+  if (!prepared) {
+    await assert.rejects(lstat(privateHome), { code: 'ENOENT' });
+    assert.deepEqual(await checkedPair(data), report.serverOwner);
+  }
   const socket = createConnection({ host: hostname, port: Number(port) });
   try {
     await assert.rejects(

@@ -83,9 +83,27 @@ function buildDecision(
 }
 
 /**
+ * What ended a `signin.required` row, when a saved API key did, so the app
+ * never says an account is signed in again. Nothing for any other kind, or a
+ * payload it cannot read.
+ */
+function buildClearedBy(
+  kind: NotificationKind,
+  dataJson: string | null
+): { clearedBy: NonNullable<NotificationDTO['clearedBy']> } | undefined {
+  if (kind !== 'signin.required' || !dataJson) return undefined;
+  try {
+    const { clearedBy } = JSON.parse(dataJson) as NotificationPayload<'signin.required'>;
+    return clearedBy === 'key' ? { clearedBy } : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
  * Every read-only fact a stored row's payload adds to its DTO — who decided, a
- * failing run's mark, the files a secret-files notice names — as one
- * spreadable fragment. Each part is absent unless its kind has it.
+ * failing run's mark, the files a secret-files notice names, what ended a
+ * sign-in warning — as one spreadable fragment. Each part is absent unless its kind has it.
  *
  * @param kind - The row's notification kind.
  * @param dataJson - The row's stored payload.
@@ -93,11 +111,12 @@ function buildDecision(
 function buildPayloadFacts(
   kind: NotificationKind,
   dataJson: string | null
-): Pick<NotificationDTO, 'decision' | 'mark' | 'meta'> {
+): Pick<NotificationDTO, 'decision' | 'mark' | 'meta' | 'clearedBy'> {
   return {
     ...(buildDecision(kind, dataJson) ?? {}),
     ...(buildRunMark(kind, dataJson) ?? {}),
     ...(buildSecretFilesMeta(kind, dataJson) ?? {}),
+    ...(buildClearedBy(kind, dataJson) ?? {}),
   };
 }
 

@@ -33,6 +33,7 @@ export {
   setRuntimeSigninSink,
   noteSigninProven,
   noteSigninRepaired,
+  endSigninWarnings,
   isSigninFailing,
   resetSigninEpisodes,
   setSigninRecheck,

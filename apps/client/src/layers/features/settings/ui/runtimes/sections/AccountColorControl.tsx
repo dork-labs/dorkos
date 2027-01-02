@@ -108,7 +108,7 @@ export function AccountColorControl({
         <div
           role="radiogroup"
           aria-label={`Color for ${name}`}
-          className="flex flex-wrap items-center gap-1.5"
+          className="flex flex-wrap items-center gap-1.5 max-md:gap-2"
           onKeyDown={onKeyDown}
         >
           {CHOICES.map((choice, i) => {
@@ -127,10 +127,11 @@ export function AccountColorControl({
                 tabIndex={i === tabStop ? 0 : -1}
                 onClick={() => choose(choice.hex)}
                 className={cn(
+                  TOUCH_HIT_AREA,
                   'focus-visible:ring-ring inline-flex items-center justify-center rounded-full focus-visible:ring-2 focus-visible:outline-none',
                   choice.hex === null
-                    ? 'text-foreground hover:bg-muted h-6 gap-1 border px-2 text-xs'
-                    : 'size-6 bg-(--swatch) text-white',
+                    ? 'text-foreground hover:bg-muted h-6 gap-1 border px-2 text-xs max-md:h-9 max-md:px-3'
+                    : 'size-6 bg-(--swatch) text-white max-md:size-9',
                   checked && choice.hex !== null && 'ring-foreground ring-2 ring-offset-2'
                 )}
                 // Palette colors are data, not design tokens, as on the dot.

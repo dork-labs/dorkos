@@ -5,7 +5,7 @@
  *
  * @vitest-environment node
  */
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   connectionAccessLevels,
   connectorManagedAuthorityOutbox,
@@ -117,6 +117,8 @@ describe('DorkOS’s own checks on a DorkOS account', () => {
       { gapMs: 0, retryWaitsMs: [] }
     );
   });
+  // One still waiting would call the next test’s `live`, and change that test’s access too early.
+  afterEach(() => quiet.stop());
 
   const store = () => syncResultStore(h.db);
   const rows = () => store().read(LINEAR_A);

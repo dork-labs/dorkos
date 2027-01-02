@@ -5,11 +5,12 @@
  * service, run record, admission and remote hand-over; the other computer is a
  * hand-written face that records what it was sent.
  */
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { agents, type Db } from '@dorkos/db';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { agents, eq, sessionBirthAllocations, sessionMetadata, type Db } from '@dorkos/db';
 import { createTestDb } from '@dorkos/test-utils/db';
 import { REMOTE_COMPUTER_MIN_FEATURES } from '@dorkos/shared/wire/features';
 import { TurnStartRequestSchema, type TurnStartRequest } from '@dorkos/shared/turn-port';
+import { firstStarts } from '../../../startup/computers/moved-chats/first-start.js';
 import type { RemoteComputerFace } from '../../core/hub-relay/remote-face/remote-face.js';
 import type { RemoteStartDeps } from '../../runs/effects/handlers/start-remote.js';
 import { AgentWork } from '../../runs/remote-runs/agent-work.js';
@@ -48,12 +49,31 @@ beforeEach(() => {
 });
 afterEach(() => db.$client.close());
 
+function metadataFor(sessionId: string) {
+  return db.select().from(sessionMetadata).where(eq(sessionMetadata.sessionId, sessionId)).get();
+}
+
+function allocationFor(sessionId: string) {
+  return db
+    .select()
+    .from(sessionBirthAllocations)
+    .where(eq(sessionBirthAllocations.sessionId, sessionId))
+    .get();
+}
+
 /** Another computer, ready, that Ana is placed on and Bo is not. */
 function anasComputer() {
   const sent: TurnStartRequest[] = [];
   const bindings = new ChatComputerBindings(db);
+  const snapshot = (sessionId: string) => ({
+    metadata: metadataFor(sessionId),
+    allocation: allocationFor(sessionId),
+    binding: bindings.get(sessionId),
+  });
+  const atDispatch: ReturnType<typeof snapshot>[] = [];
   const face = {
     start: async (start: { request: TurnStartRequest }) => {
+      atDispatch.push(snapshot(start.request.sessionId));
       sent.push(start.request);
       return { kind: 'answered', answer: { accepted: true } };
     },
@@ -67,8 +87,10 @@ function anasComputer() {
     computerOfHost: () => 'c1',
     agentOfChat,
     bindings,
-    agentOfStart: (_request: unknown, agentId: string) => ({ agentId, path: '/a', onChat: true }),
-    saveFirstStart: () => true,
+    ...firstStarts(db, {
+      agents: () => ({ getProjectPath: (id) => (id === ANA.id ? ANA.home : undefined) }),
+      taskRunOf: () => undefined,
+    }),
     refusalOf: () => null,
     runtimeTypeOf: () => 'test-mode',
     homeOnComputer: () => '/computer/agents/ana',
@@ -99,7 +121,7 @@ function anasComputer() {
     untoldAnswers: { spendUnused: () => false, record: () => {} },
     sendLateStop: async () => {},
   };
-  return { remote, sent, bindings };
+  return { remote, sent, bindings, atDispatch };
 }
 
 /** The real room service with a new channel of both agents, and what a person says in it. */
@@ -125,13 +147,68 @@ function newRoom(remote?: RemoteStartDeps) {
 
 describe('an agent’s first turn in a room', () => {
   it('goes to the computer its agent is placed on, and never to this one', async () => {
-    const { remote, sent, bindings } = anasComputer();
+    const { remote, sent, atDispatch } = anasComputer();
     const { computer, say, runOf } = newRoom(remote);
     say('@ana what is left here?');
     await settleUntil(() => sent.length + computer.requests.length === 1, 'the turn to be sent');
     expect(computer.requests).toHaveLength(0);
     expect(sent[0]).toMatchObject({ agentId: ANA.id, cwd: '/computer/agents/ana' });
-    expect(bindings.get(runOf(ANA)!.sessionId)).toMatchObject({ hostId: HOST, agentId: ANA.id });
+    const { sessionId } = runOf(ANA)!;
+    expect(atDispatch[0].binding).toMatchObject({
+      hostId: HOST,
+      agentId: ANA.id,
+      runtimeType: 'test-mode',
+    });
+    expect(atDispatch[0].allocation).toBeUndefined();
+    expect(atDispatch[0].metadata).toMatchObject({
+      sessionId,
+      runtime: `remote:${HOST.slice('dork:host:'.length)}:test-mode`,
+      agentPath: ANA.home,
+      permissionMode: null,
+      launchOrigin: 'room',
+    });
+  });
+
+  it('keeps the seat queued and unbound when the computer binding fails', async ({
+    onTestFinished,
+  }) => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    const { remote, sent, bindings } = anasComputer();
+    const { computer, record, say, runOf } = newRoom(remote);
+    record.worker.stop();
+    // Fail only after both the forwarding write and the reservation deletion took place.
+    db.$client.exec(`CREATE TEMP TRIGGER refuse_forwarding AFTER INSERT ON chat_computer_bindings
+      WHEN EXISTS (SELECT 1 FROM session_metadata WHERE session_id = NEW.session_id AND runtime LIKE 'remote:%')
+       AND NOT EXISTS (SELECT 1 FROM session_birth_allocations WHERE session_id = NEW.session_id)
+      BEGIN SELECT RAISE(ABORT, 'fixture refused forwarding'); END`);
+    say('@ana what is left here?');
+    const { id, sessionId } = runOf(ANA)!;
+    const before = allocationFor(sessionId);
+    expect(before?.internalSource).toMatchObject({ kind: 'room-seat', boundSessionId: sessionId });
+    // Advance past room admission, then past the worker's retry delay after the failure.
+    vi.setSystemTime(Date.now() + 2_000);
+    await record.worker.runOnce();
+    const start = record.effects.listForRun(id).find((e) => e.kind === 'start_turn');
+    expect(start).toMatchObject({
+      state: 'pending',
+      outcome: { error: expect.stringContaining('fixture refused forwarding'), failures: 1 },
+    });
+    expect(sent).toHaveLength(0);
+    expect(computer.requests).toHaveLength(0);
+    expect(runOf(ANA)?.status).toBe('queued');
+    expect(bindings.get(sessionId)).toBeUndefined();
+    expect(metadataFor(sessionId)).toBeUndefined();
+    expect(allocationFor(sessionId)).toEqual(before);
+    db.$client.exec('DROP TRIGGER refuse_forwarding');
+    vi.setSystemTime(Date.now() + 5_000);
+    await record.worker.runOnce();
+    expect(sent.map((request) => request.sessionId)).toEqual([sessionId]);
+    expect(computer.requests).toHaveLength(0);
+    expect(bindings.get(sessionId)).toMatchObject({ hostId: HOST, agentId: ANA.id });
+    expect(allocationFor(sessionId)).toBeUndefined();
   });
 
   it('stays here for an agent placed on no other computer', async () => {

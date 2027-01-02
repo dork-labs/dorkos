@@ -1,5 +1,5 @@
 import { once } from 'node:events';
-import { mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import type { Socket } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -22,10 +22,20 @@ const http = require('node:http');
 const [host, ...args] = process.argv.slice(2);
 const root = process.cwd();
 if (args.join(' ') === 'version --format {{.Client.Os}}/{{.Client.Arch}}') { if (host !== '--context=fixture') process.exit(1); process.stdout.write('darwin/arm64\n'); process.exit(0); }
-if (!host.startsWith('--host=unix:///') || process.env.HOME !== root ||
+if (process.env.HOME !== root ||
     process.env.DOCKER_CONFIG !== root || process.env.PATH !== root ||
     process.env.FIXTURE_WORKLOAD || process.env.DOCKER_HOST) process.exit(1);
-const socketPath = host.slice('--host=unix://'.length);
+const remote = JSON.parse(fs.readFileSync(root + '/fixture.json', 'utf8')).remote;
+if (remote) {
+  if (host !== '--host=' + remote || args.join(' ') !== 'system dial-stdio' ||
+      process.env.DOCKER_API_VERSION !== '1.44') process.exit(1);
+  if (remote.startsWith('ssh:')) {
+    if (process.env.SSH_AUTH_SOCK !== root + '/agent' || process.env.DOCKER_CERT_PATH) process.exit(1);
+  } else if (process.env.DOCKER_TLS_VERIFY !== '1' || process.env.SSH_AUTH_SOCK ||
+      process.env.DOCKER_CERT_PATH !== root + '/tls/docker') process.exit(1);
+} else if (!host.startsWith('--host=unix:///')) process.exit(1);
+// Even a remote selector only reaches the private fixture socket.
+const socketPath = remote ? root + '/e' : host.slice('--host=unix://'.length);
 if (args.join(' ') === 'system dial-stdio' && socketPath === root + '/e') {
   if (process.env.PASSWORD_STORE_DIR) process.exit(1);
   const s = require('node:net').createConnection(socketPath);
@@ -71,7 +81,7 @@ if (args.join(' ') === 'system dial-stdio' && socketPath === root + '/e') {
 `;
 
 async function fixture(
-  mode: string,
+  scenario: string | { transport: 'ssh' | 'tls'; reply: 'framed' | 'eof' | 'changed' },
   ref = image,
   requested = query,
   platform?: string,
@@ -79,7 +89,13 @@ async function fixture(
 ) {
   const root = await realpath(await mkdtemp(join(tmpdir(), 'dkr-')));
   const address = join(root, 'e');
-  const host = 'unix://' + address;
+  const remote = typeof scenario === 'string' ? undefined : scenario;
+  const mode = typeof scenario === 'string' ? scenario : 'cached';
+  const host = remote
+    ? remote.transport === 'ssh'
+      ? 'ssh://fixture.invalid'
+      : 'tcp://fixture.invalid:2376'
+    : 'unix://' + address;
   const expectedApi = apiVersion ?? (mode === 'local' ? undefined : '1.44');
   const main = new AbortController();
   const scope = new AbortController();
@@ -89,6 +105,9 @@ async function fixture(
   const cliVersionRequests: string[] = [];
   let daemon = 'fixture';
   let status = '';
+  let closing = false;
+  let cleanupIdentityChecks = 0;
+  const cleanup: string[] = [];
   const server = createServer((req, res) => {
     const url = new URL(req.url!, 'http://fixture');
     const prefix = expectedApi ? '/v' + expectedApi : '';
@@ -103,6 +122,7 @@ async function fixture(
     if (url.pathname === prefix + '/images/dorkos-eval%3Alatest/json')
       return json(200, { Id: digest });
     if (url.pathname === prefix + '/info') {
+      if (closing) cleanupIdentityChecks++;
       checks.add(req.socket);
       return json(200, { ID: daemon });
     }
@@ -144,6 +164,18 @@ async function fixture(
     const target = prefix + '/containers/' + containerId;
     if (!url.pathname.startsWith(target)) return json(404, {});
     const action = url.pathname.slice(target.length);
+    if (closing)
+      cleanup.push(
+        action === '/json' ? status || 'absent' : req.method === 'DELETE' ? 'delete' : action
+      );
+    if (
+      remote?.reply === 'eof' &&
+      action === '/json' &&
+      (remote.transport === 'tls' ? status === 'exited' : !status)
+    ) {
+      res.useChunkedEncodingByDefault = false;
+      res.setHeader('Connection', 'close');
+    }
     if (action === '/json' && status)
       return json(200, {
         Id: containerId,
@@ -173,10 +205,16 @@ async function fixture(
   server.listen(address);
   await once(server, 'listening');
   await writeFile(join(root, 'docker'), '#!' + process.execPath + '\n' + cli, { mode: 0o700 });
+  if (remote?.transport === 'ssh') await writeFile(join(root, 'ssh'), 'unused', { mode: 0o700 });
+  if (remote?.transport === 'tls') {
+    await mkdir(join(root, 'tls', 'docker'), { recursive: true });
+    await writeFile(join(root, 'tls', 'docker', 'ca.pem'), 'fixture only');
+  }
   await writeFile(
     join(root, 'fixture.json'),
     JSON.stringify({
       mode,
+      remote: remote && host,
       image: ref,
       query: requested,
       auth: 'opaque-fixture',
@@ -191,11 +229,17 @@ async function fixture(
       PATH: root,
       DOCKER_CONFIG: root,
       PASSWORD_STORE_DIR: join(root, 'fixture-vault'),
+      ...(remote ? { SSH_AUTH_SOCK: join(root, 'agent'), DOCKER_API_VERSION: '1.44' } : {}),
       ...(platform === undefined ? {} : { DOCKER_DEFAULT_PLATFORM: platform }),
       ...(apiVersion === undefined ? {} : { DOCKER_API_VERSION: apiVersion }),
     },
     signal: main.signal,
-    inspect: async () => JSON.stringify(['fixture', host, false]),
+    inspect: async (_invocation, args) =>
+      JSON.stringify(
+        args.at(-1)?.includes('TLSPath')
+          ? ['fixture', host, false, join(root, 'tls'), ['ca.pem']]
+          : ['fixture', host, false]
+      ),
   });
   const resolver =
     mode === 'resolver'
@@ -226,13 +270,23 @@ async function fixture(
         host: '127.0.0.1',
         port: 0,
       });
-      await launched.kill();
+      closing = true;
+      if (remote?.reply === 'changed') daemon = 'replacement';
+      if (remote?.transport === 'ssh') scope.abort();
+      await launched.kill({ failed: remote?.transport === 'tls' });
       return launched.containerId;
     } finally {
       resolver?.close();
     }
   }
-  return { creates, pulls, launch, cliVersionRequests };
+  return {
+    creates,
+    pulls,
+    launch,
+    cliVersionRequests,
+    cleanup,
+    cleanupIdentityChecks: () => cleanupIdentityChecks,
+  };
 }
 
 function delayedLane() {
@@ -277,6 +331,24 @@ it('joins an accepted stream handed over during close without an owner abort', a
 });
 
 describe.skipIf(process.platform === 'win32')('selected CLI image acquisition', () => {
+  // Exercise scope loss on SSH and retention after a failed case on TLS.
+  for (const transport of ['ssh', 'tls'] as const) {
+    it.each(['framed', 'eof', 'changed'] as const)(
+      'checks %s cleanup evidence through the ' + transport + ' selector',
+      async (reply) => {
+        const f = await fixture({ transport, reply });
+        if (reply === 'framed') expect(await f.launch()).toBe(containerId);
+        else await expect(f.launch()).rejects.toThrow('Docker eval cleanup failed');
+        const expected =
+          transport === 'ssh'
+            ? ['running', '/stop', 'exited', 'delete', 'absent']
+            : ['running', '/stop', 'exited'];
+        expect(f.cleanupIdentityChecks()).toBeGreaterThan(0);
+        expect(f.cleanup).toEqual(reply === 'changed' ? [] : expected);
+      }
+    );
+  }
+
   it('uses the selected API version for custody and forwards the CLI pull version once', async () => {
     const f = await fixture('missing', image, query, undefined, '1.44');
     expect(await f.launch()).toBe(containerId);

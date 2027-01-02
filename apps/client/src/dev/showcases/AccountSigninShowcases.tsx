@@ -1,7 +1,10 @@
 import { useState, type ReactNode } from 'react';
+import type { NotificationDTO } from '@dorkos/shared/notification-schemas';
 import type { Transport } from '@dorkos/shared/transport';
 import { RuntimeSigninBanner, useSigninRecoveryToast } from '@/layers/widgets/app-banner';
 import { TransportProvider, useTransport } from '@/layers/shared/model';
+import { InboxRow } from '@/layers/features/inbox';
+import { LoginConnect } from '@/layers/features/runtime-connect';
 import { ClaudeAccountsSection, MainSignInCard } from '@/layers/features/settings';
 import { Button } from '@/layers/shared/ui';
 import { MockedQueryProvider } from './settings-showcase-helpers';
@@ -143,12 +146,65 @@ function SameLoginTransport({ children }: { children: ReactNode }) {
   return <TransportProvider transport={transport}>{children}</TransportProvider>;
 }
 
+/** The ambient transport with a Claude API key saved, and Claude on DorkOS credits if asked. */
+function SavedKeyTransport({
+  onCredits = false,
+  children,
+}: {
+  onCredits?: boolean;
+  children: ReactNode;
+}) {
+  const outer = useTransport();
+  const [transport] = useState<Transport>(
+    () =>
+      new Proxy(outer, {
+        get(target, prop, receiver) {
+          if (prop === 'getRuntimeKeyStatus') {
+            return async () => ({ key: { saved: true, last4: 'demo' } });
+          }
+          if (prop === 'getCloudCredits' && onCredits) {
+            return async () => ({
+              enabled: true,
+              killed: false,
+              runtimes: { 'claude-code': 'wired' },
+              defaults: { 'claude-code': { runsOn: 'credits', chosenBy: 'user' } },
+              notices: [],
+            });
+          }
+          return Reflect.get(target, prop, receiver);
+        },
+      })
+  );
+  return <TransportProvider transport={transport}>{children}</TransportProvider>;
+}
+
+/** The Inbox row a saved key writes when it ends a sign-in warning. */
+const ENDED_BY_KEY: NotificationDTO = {
+  id: '01JZB0000000000000000090',
+  kind: 'signin.required',
+  tier: 'blocking',
+  subject: { type: 'system', id: `claude-code:${accounts[0].path}` },
+  title: 'Claude chats now use your API key, billed per use.',
+  createdAt: new Date(Date.now() - 2 * 60_000).toISOString(),
+  readAt: new Date(Date.now() - 2 * 60_000).toISOString(),
+  resolvedAt: new Date(Date.now() - 2 * 60_000).toISOString(),
+  outcome: 'cleared',
+  clearedBy: 'key',
+};
+
+/** The same row where some chats can be on DorkOS credits. */
+const ENDED_BY_KEY_EXCEPT_CREDITS: NotificationDTO = {
+  ...ENDED_BY_KEY,
+  id: '01JZB0000000000000000091',
+  title: 'Claude chats now use your API key, billed per use, except chats on credits.',
+};
+
 /** Real recovery components over mock account records; no login or account probe. */
 export function AccountSigninShowcases() {
   return (
     <PlaygroundSection
       title="Account sign-in recovery"
-      description="Mock accounts needing a sign-in, one with agents waiting on it, the toast when it is back, and two folders on one login."
+      description="Mock accounts needing a sign-in, one with agents waiting on it, the toast when it is back, two folders on one login, and what changes once an API key is saved."
     >
       <MockedQueryProvider config={config} usage={usage}>
         <WaitingAgentsTransport>
@@ -179,6 +235,40 @@ export function AccountSigninShowcases() {
             <ClaudeAccountsSection />
           </div>
         </SameLoginTransport>
+      </MockedQueryProvider>
+      <MockedQueryProvider config={config} usage={usage}>
+        <WaitingAgentsTransport>
+          <SavedKeyTransport>
+            <div className="mt-6 w-full space-y-6">
+              <div data-testid="signin-shot-key-rows" className="rounded-lg border p-4">
+                <ClaudeAccountsSection />
+              </div>
+              <div data-testid="signin-shot-key-inbox" className="rounded-lg border p-2">
+                <InboxRow notification={ENDED_BY_KEY} agent={undefined} onOpen={() => {}} />
+              </div>
+              <div data-testid="signin-shot-key-inbox-credits" className="rounded-lg border p-2">
+                <InboxRow
+                  notification={ENDED_BY_KEY_EXCEPT_CREDITS}
+                  agent={undefined}
+                  onOpen={() => {}}
+                />
+              </div>
+              <div data-testid="signin-shot-key-form" className="rounded-lg border p-4">
+                <LoginConnect type="claude-code" />
+              </div>
+            </div>
+          </SavedKeyTransport>
+        </WaitingAgentsTransport>
+      </MockedQueryProvider>
+      <MockedQueryProvider config={config} usage={usage}>
+        <SavedKeyTransport onCredits>
+          <div
+            data-testid="signin-shot-key-form-credits"
+            className="mt-6 w-full rounded-lg border p-4"
+          >
+            <LoginConnect type="claude-code" />
+          </div>
+        </SavedKeyTransport>
       </MockedQueryProvider>
     </PlaygroundSection>
   );

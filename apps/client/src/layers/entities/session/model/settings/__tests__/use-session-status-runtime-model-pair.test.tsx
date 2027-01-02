@@ -10,12 +10,13 @@
  * said "Codex · Opus" though nobody had changed runtime or model.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { renderHook, waitFor } from '@testing-library/react';
+import { act, renderHook, waitFor } from '@testing-library/react';
 import React from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { TransportProvider } from '@/layers/shared/model';
 import { createMockSession, createMockTransport } from '@dorkos/test-utils/mock-factories';
 import { useSessionStatus } from '../use-session-status';
+import { useSessionSettingsOverridesStore } from '../session-settings-overrides';
 import { sessionKeys } from '../../../api/query-keys';
 
 vi.mock('@/layers/shared/model', async (importOriginal) => {
@@ -51,6 +52,38 @@ function createWrapper(
 describe('useSessionStatus — runtime and model go together (DOR-2712)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    useSessionSettingsOverridesStore.setState({ bySession: {} });
+  });
+
+  it('leaves the only Doe credits model unchecked until it is saved', async () => {
+    const session = createMockSession({ id: SESSION_ID, runtime: 'doe' });
+    const transport = createMockTransport({
+      getSession: vi.fn().mockResolvedValue(session),
+      getModels: vi
+        .fn()
+        .mockResolvedValue([
+          { value: 'garden', displayName: 'Garden', description: '', paidFromCredits: true },
+        ]),
+      updateSession: vi.fn().mockResolvedValue({ ...session, model: 'garden' }),
+    });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
+    const { result } = renderHook(() => useSessionStatus(SESSION_ID, null, false, 'doe'), {
+      wrapper: createWrapper(transport, client),
+    });
+    await waitFor(() => {
+      expect(transport.getModels).toHaveBeenCalled();
+      expect(client.isFetching()).toBe(0);
+    });
+    expect(result.current.model).toBe('');
+    await act(async () => {
+      await result.current.updateSession({ model: 'garden' });
+    });
+    expect(transport.updateSession).toHaveBeenCalledWith(
+      SESSION_ID,
+      expect.objectContaining({ model: 'garden' }),
+      '/test/cwd'
+    );
+    expect(result.current.model).toBe('garden');
   });
 
   it("never shows another runtime's model under the runtime it shows", async () => {

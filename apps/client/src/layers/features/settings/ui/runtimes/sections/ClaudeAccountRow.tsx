@@ -81,7 +81,11 @@ export function ClaudeAccountRow({
       </p>
       {signedOut ? (
         <>
-          <AccountSignedOutLine accountId={rule?.accountId} name={name} />
+          <AccountSignedOutLine
+            accountId={rule?.accountId}
+            accountRoot={account.path}
+            name={name}
+          />
           {isMobile && <div className="mt-2">{signIn}</div>}
         </>
       ) : (

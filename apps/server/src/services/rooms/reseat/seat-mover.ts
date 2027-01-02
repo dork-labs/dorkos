@@ -218,8 +218,8 @@ export interface SeatMoverDeps {
   newSeatRuntime(agentPath: string): Promise<string>;
   /** A session's stored settings row, or `null` for none. */
   settingsOf(sessionId: string): Promise<SessionSettings | null>;
-  /** Write a session's settings row. */
-  saveSettings(sessionId: string, settings: SessionSettings): Promise<void>;
+  /** Write a moved seat's settings row, as the one that continues `from`'s. */
+  saveSettings(sessionId: string, settings: SessionSettings, from: string | null): Promise<void>;
   /** A runtime's declared permission modes. */
   declaredModes(runtime: string): DeclaredPermissionModes | undefined;
   /**

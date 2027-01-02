@@ -101,6 +101,24 @@ export function creditsIsDefaultFor(
 }
 
 /**
+ * Whether credits are turned on for this runtime: a chat can pick them, or they
+ * are its default. The same rule that lists credits in Settings. A chat left on
+ * credits after they were switched off is not counted; it is refused instead.
+ *
+ * @param runtime - The runtime type.
+ * @param canBeHad - Whether credits can be chosen on this server now. Passed in, because a
+ *   linked computer loads this module and never reads that itself.
+ * @param config - Config reader.
+ */
+export function creditsTurnedOnFor(
+  runtime: string,
+  canBeHad: () => boolean,
+  config: Pick<CreditsConfigPort, 'get'> = configManager
+): boolean {
+  return canBeHad() || creditsIsDefaultFor(runtime, config);
+}
+
+/**
  * Whether a person allowed this agent onto credits in the app. An agent's
  * file naming credits counts only then.
  *

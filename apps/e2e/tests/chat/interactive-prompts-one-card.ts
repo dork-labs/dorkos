@@ -6,7 +6,7 @@
  *
  * @module tests/chat/interactive-prompts-one-card
  */
-import { expect } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import { test } from '../../fixtures/base';
 import { pressAnswer } from '../../fixtures/press-answer';
 import { ChatPage } from '../../pages/ChatPage.js';
@@ -20,6 +20,10 @@ const WINDOWS = [
   { width: 1280, height: 720 },
   { width: 390, height: 844 },
 ];
+
+/** The card that takes answers. One that was just answered is `inert` while it leaves. */
+const answeringCard = (page: Page) =>
+  page.locator('[data-prompt-keys-for]:not([inert])').getByTestId('tool-approval');
 
 /**
  * Register the one-card suite onto the calling spec file's worker.
@@ -65,7 +69,7 @@ export function registerOneApprovalCardTests({ apiUrl, agentDir }: InteractivePr
         await expect(page.getByText('1 of 3')).toBeVisible();
         await inView(/^Allow(?!\s+all)/, /^Don’t allow(?!\s+any)/, /^See all$/);
 
-        const allow = card.getByRole('button', { name: /^Allow(?!\s+all)/ });
+        const allow = answeringCard(page).getByRole('button', { name: /^Allow(?!\s+all)/ });
         await pressAnswer(allow);
         await expect(page.getByText('1 of 2')).toBeVisible({ timeout: SERVER_ROUND_TRIP_MS });
         await inView(/^Allow(?!\s+all)/, /^Don’t allow(?!\s+any)/, /^See all$/);
@@ -124,7 +128,7 @@ export function registerOneApprovalCardTests({ apiUrl, agentDir }: InteractivePr
       expect(sent.status(), await sent.text()).toBe(202);
 
       const all = page.getByRole('button', { name: 'Allow all 3' });
-      const allow = page.getByTestId('tool-approval').getByRole('button', { name: /^Allow/ });
+      const allow = answeringCard(page).getByRole('button', { name: /^Allow/ });
       await expect(all).toBeEnabled({ timeout: SERVER_ROUND_TRIP_MS });
       expect(await top(), 'moved when the card appeared').toBe(before);
 

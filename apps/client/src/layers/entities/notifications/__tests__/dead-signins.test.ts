@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import type { NotificationDTO } from '@dorkos/shared/notification-schemas';
 
-import { deadSigninRuntimes } from '../lib/dead-signins';
+import { deadSigninRuntimes, signinsEndedByKey } from '../lib/dead-signins';
 
 /** One `signin.required` row, as the server writes it. */
 function signinRow(
@@ -55,5 +55,30 @@ describe('deadSigninRuntimes', () => {
         recoveryRow('claude-code:/accounts/four', '2026-09-01T10:05:00.000Z'),
       ])
     ).toEqual(['claude-code:/accounts/five']);
+  });
+});
+
+describe('signinsEndedByKey', () => {
+  const ended = (at: string): NotificationDTO => ({
+    ...recoveryRow('claude-code:/accounts/work', at),
+    clearedBy: 'key',
+  });
+
+  it('names a sign-in whose newest row a saved key ended, and not one that came back', () => {
+    expect(
+      signinsEndedByKey([
+        ended('2026-09-01T10:05:00.000Z'),
+        recoveryRow('claude-code:/accounts/spare', '2026-09-01T10:05:00.000Z'),
+      ])
+    ).toEqual(['claude-code:/accounts/work']);
+  });
+
+  it('forgets it once the account signs in again', () => {
+    expect(
+      signinsEndedByKey([
+        ended('2026-09-01T10:05:00.000Z'),
+        recoveryRow('claude-code:/accounts/work', '2026-09-01T11:00:00.000Z'),
+      ])
+    ).toEqual([]);
   });
 });

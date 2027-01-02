@@ -38,6 +38,7 @@ import { describeServiceAction } from './approval-card/service-action.js';
 import { grantRefusal } from './grant-refusal.js';
 import { managedAgentAccess } from './managed-agent-access.js';
 import { preflightResultOf } from './reaches-outside.js';
+import { withheldActionRefusal } from './withheld-actions.js';
 import {
   PRINCIPAL_REQUIRED,
   assertRowExecutable,
@@ -284,6 +285,9 @@ export class ConnectorExecutionAuthorizationService implements ConnectorExecutio
         'The operation does not belong to this connection.'
       );
     }
+    // Before the grant check, so an agent is never told to ask for an action nobody can run.
+    const withheld = withheldActionRefusal(row.operationSlug);
+    if (withheld) return refuse('CONNECTOR_ACTION_WITHHELD', withheld);
     const granted = matchingGrants(this.db, actor.agentId, actor.sessionId, input.target);
     if (granted.denied === 'detached') {
       return refuseNotReady(this.wayHealth, 'CONNECTOR_GRANT_REQUIRED', row, {
