@@ -278,6 +278,19 @@ function classSwaps(diff: readonly DomDiffEntry[]): ClassSwap[] {
   }));
 }
 
+/** The shared 44px phone tap area; nothing is drawn, and `md` and up is unchanged. */
+const TAP_AREA = [
+  'max-md:after:-translate-1/2',
+  'max-md:after:absolute',
+  'max-md:after:left-1/2',
+  'max-md:after:min-w-full',
+  'max-md:after:size-11',
+  'max-md:after:top-1/2',
+];
+
+/** Send's swap, in the states that have a draft and so draw it. */
+const SEND_TAP_AREA = { added: [...TAP_AREA, 'relative'], removed: [] };
+
 /**
  * The whole reviewed delta, asserted against one state's diff.
  *
@@ -292,10 +305,12 @@ function classSwaps(diff: readonly DomDiffEntry[]): ClassSwap[] {
  *   tokens rather than a path, in DOM order and ahead of the attach swap every
  *   state carries. A state that grows one silently is a state that changed
  *   without anyone reading the change.
+ * @param lastSwaps - The same, for swaps that come after the shared ones.
  */
 function expectIntendedChromeDelta(
   diff: readonly DomDiffEntry[],
-  extraSwaps: readonly { added: string[]; removed: string[] }[] = []
+  extraSwaps: readonly { added: string[]; removed: string[] }[] = [],
+  lastSwaps: readonly { added: string[]; removed: string[] }[] = []
 ) {
   const notChrome = diff.filter(
     (entry) => entry.kind !== 'class-added' && entry.kind !== 'class-removed'
@@ -309,9 +324,10 @@ function expectIntendedChromeDelta(
     { path: LANE_PATH, added: LANE_CLASSES_ADDED, removed: LANE_CLASSES_REMOVED },
   ]);
 
-  // Everything outside the card and its lane. Two ride on every state, in DOM
+  // Everything outside the card and its lane. Three ride on every state, in DOM
   // order. Attach's: the action row drops `pl-3` because the paperclip now
-  // supplies that edge. And the field's outline is off in every state rather
+  // supplies that edge, and on a phone it spaces its buttons so their tap areas
+  // never overlap. Clear's: that phone tap area. And the field's outline is off in every state rather
   // than on focus only, which draws the same, since an outline only ever shows
   // on a focused field (DOR-4939 bans the bare `focus:` variant). Matched by
   // tokens rather than by a path — the row sits one child further down when the
@@ -319,8 +335,10 @@ function expectIntendedChromeDelta(
   const elsewhere = swaps.filter((swap) => swap.path !== ROOT_PATH && swap.path !== LANE_PATH);
   expect(elsewhere.map(({ added, removed }) => ({ added, removed }))).toEqual([
     ...extraSwaps,
-    { added: [], removed: ['pl-3'] },
+    { added: ['max-md:gap-2'], removed: ['pl-3'] },
     { added: ['outline-none'], removed: ['focus:outline-none'] },
+    { added: [...TAP_AREA, 'max-md:p-2', 'relative'], removed: [] },
+    ...lastSwaps,
   ]);
 }
 
@@ -367,7 +385,8 @@ describe('ChannelComposer — serialized-DOM delta against the pre-migration bas
       // `text-[11px]` became the `text-2xs` token (DOR-1750). Same 11px on a
       // desktop; on a phone it now rides the mobile type scale like every other
       // label, which is the whole reason the token exists.
-      [{ added: ['text-2xs'], removed: ['text-[11px]'] }]
+      [{ added: ['text-2xs'], removed: ['text-[11px]'] }],
+      [SEND_TAP_AREA]
     );
   });
 
@@ -390,7 +409,9 @@ describe('ChannelComposer — serialized-DOM delta against the pre-migration bas
         import.meta.url,
         'room-composer.clear-armed',
         serializeWithoutAttach(container)
-      )
+      ),
+      [],
+      [SEND_TAP_AREA]
     );
   });
 });
