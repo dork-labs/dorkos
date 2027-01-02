@@ -51,6 +51,24 @@ function newerReading(
 }
 
 /**
+ * Whether a usage reading is about the account a session is known to run on,
+ * by registry id, else by folder. The session's row may name only one of them.
+ */
+function isReadingOf(
+  usage: AccountUsage,
+  account: { accountId: string | null; path: string | null },
+  accounts: readonly { id: string | null; path: string }[]
+): boolean {
+  const registered = accounts.find((entry) =>
+    account.accountId !== null ? entry.id === account.accountId : entry.path === account.path
+  );
+  const id = account.accountId ?? registered?.id ?? null;
+  const path = account.path ?? registered?.path ?? null;
+  if (id !== null && usage.accountId !== null) return id === usage.accountId;
+  return path !== null && usage.path === path;
+}
+
+/**
  * One flow work item a session works on, as `Session.trackerItems` carries it
  * (spec `flow-multiproject` §6.8): `via: 'own-chat'` for work this chat
  * started that runs in a chat of its own.
@@ -97,6 +115,14 @@ export interface SessionAccount {
    * is the account picker rather than a readout.
    */
   pending: boolean;
+  /**
+   * True while the session's held status is about another account. The server
+   * fills a new chat's status with the default account before it knows the
+   * person's pick, and tells an open window nothing when the launch settles it
+   * (DOR-5849), so that status's usage must not be shown as this session's.
+   * Absent reads as false.
+   */
+  statusIsOtherAccount?: boolean;
 }
 
 /**
@@ -150,8 +176,11 @@ export function useSessionAccount(
   const supportsAccounts = useCapabilitiesForRuntime(runtime)?.supportsAccounts ?? true;
 
   // `canSelect` is true exactly until the session has a row, which is the same
-  // signal the first send spends the pre-launch hint on.
-  const pending = runtime !== null && resolved.canSelect;
+  // signal the first send spends the pre-launch hint on. A turn already running
+  // has spent it too: after a reload the row can still be missing, and the pick
+  // is gone from this window, so the status names the account, not the default.
+  const running = streamStatus?.lifecycle === 'streaming' || streamStatus?.lifecycle === 'blocked';
+  const pending = runtime !== null && resolved.canSelect && !running;
 
   let accountId: string | null;
   let path: string | null;
@@ -180,8 +209,15 @@ export function useSessionAccount(
   // status (spec `claude-account-ui` §6.8), so its numbers show before the list
   // or an `account_usage` event has reached the shared cache. Only for a
   // started session: before launch the account is a hint the status is not
-  // about.
-  const statusUsage = pending ? null : (streamStatus?.accountUsage ?? null);
+  // about. And never another account's: a row that names an account outranks a
+  // status still carrying the server's guess at the default.
+  const heldUsage = streamStatus?.accountUsage ?? null;
+  const statusIsOtherAccount =
+    supportsAccounts &&
+    heldUsage !== null &&
+    (accountId !== null || path !== null) &&
+    !isReadingOf(heldUsage, { accountId, path }, accounts);
+  const statusUsage = pending || statusIsOtherAccount ? null : heldUsage;
   // Expiry is read once, here, on a one-minute clock: a window past its reset
   // reads "reset" on the chip's words and bars, its popover, and the usage
   // item alike, even before the server marks it (spec `claude-account-ui` §6.8).
@@ -224,5 +260,6 @@ export function useSessionAccount(
       accountId === CREDITS_ACCOUNT_ID ||
       (credits !== null && path !== null && path === credits.path),
     pending,
+    statusIsOtherAccount,
   };
 }

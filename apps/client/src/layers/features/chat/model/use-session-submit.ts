@@ -424,10 +424,10 @@ export function useSessionSubmit({
               ?.permissionMode ??
             startModeRef.current ??
             'default',
-          // Placeholder until the server's session_upserted event replaces this
-          // row: the launch selection when one exists, otherwise the server
-          // default runtime, so the row's runtime mark is right from first paint.
+          // Placeholders until session_upserted replaces this row: the launch
+          // picks, so its runtime and account (DOR-5849) are right at once.
           runtime: launchRuntimeRef.current ?? defaultRuntimeRef.current ?? 'claude-code',
+          accountId: launchAccountRef.current ?? undefined,
         });
       }
 

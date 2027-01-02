@@ -54,8 +54,11 @@ export function useStatusUsage(
   const now = new Date(tick);
   // Expiry is already read in `useSessionAccount`, once for every surface.
   const accountUsage = account.pending ? null : account.usage;
+  // A snapshot's usage is derived from the account its status names; when that
+  // is another account (DOR-5849) only a live frame is this session's own.
+  const ownTurnUsage = account.statusIsOtherAccount && liveTurnAt === null ? null : turnUsage;
   const picked = pickUsage({
-    liveTurnUsage: turnUsage,
+    liveTurnUsage: ownTurnUsage,
     liveTurnAt,
     accountStatus: accountUsageToStatus(accountUsage, now),
     accountObservedAt: newestObservedAt(readableWindows(accountUsage)),
