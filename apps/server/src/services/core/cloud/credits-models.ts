@@ -4,9 +4,9 @@
  *
  * The list is the service's own: `GET /v1/inference/models` names every model
  * the account may route to, with the protocols each one is offered on and the
- * one the service suggests starting with. Nothing here invents a model, names
- * one, or keeps a local list: once the service says which protocols its
- * models are on, a model credits do not serve there is never offered.
+ * one the service suggests starting with. When the display name repeats a
+ * recognizable id, we format it for the menu. The original id and the
+ * service's protocol list still decide what the account may run.
  *
  * ## Filtered by protocol, never by runtime
  *
@@ -44,6 +44,7 @@ import type { ModelOption, StreamEvent } from '@dorkos/shared/types';
 import { resolveDorkHome } from '../../../lib/dork-home.js';
 import { logger } from '../../../lib/logger.js';
 import { creditsKilled } from './credits-availability.js';
+import { withCreditsModelLabels } from '../../../lib/credits/model-labels.js';
 import { baseModelId } from '../../../lib/credits/model-match.js';
 import { CreditsUnavailableError, creditsFormatOf } from './credits-protocols.js';
 import {
@@ -220,9 +221,10 @@ export async function readCreditsCatalogWithContext(
       // A list read under a link that changed while it was in flight belongs
       // to nobody, so it is neither kept nor answered.
       if (!context.isCurrent()) return null;
-      cached = { models: body.models, readAt: now(), isCurrent: context.isCurrent };
+      const models = withCreditsModelLabels(body.models);
+      cached = { models, readAt: now(), isCurrent: context.isCurrent };
       keepLastGood(linkKey, body.models);
-      return { models: body.models, fresh: true };
+      return { models, fresh: true };
     } catch (error) {
       // Status and code only: a schema error can quote what the service sent.
       logger.warn('[Cloud] Could not read the models DorkOS credits serve', {
@@ -233,7 +235,7 @@ export async function readCreditsCatalogWithContext(
       });
       if (!context.isCurrent()) return null;
       const kept = lastGoodFor(linkKey);
-      return kept ? { models: kept, fresh: false } : null;
+      return kept ? { models: withCreditsModelLabels(kept), fresh: false } : null;
     } finally {
       clearTimeout(timer);
     }
@@ -270,12 +272,10 @@ export function readCreditsCatalog(): Promise<CreditsCatalogRead | null> {
  * protocol it speaks, the recommended one first and marked as the default.
  * Pure, so the filter is testable without a service.
  *
- * Names and context sizes are the service's own. A model the service says
- * cannot use tools keeps `supportsToolUse: false`, so the menu warns before
- * the pick. Effort and fast mode are left unclaimed: the list says nothing
- * about either, and a control for a setting nobody confirmed is worse than
- * none. The description stays short (`Recommended`, or nothing), because the
- * menu's own heading already says these are the models credits cover.
+ * Use the catalog's display labels, with the original id as the value.
+ * Keep tool support explicit so the menu can warn before the pick. Leave
+ * effort and fast mode unclaimed because the list says nothing about them.
+ * The menu heading already says credits cover these models.
  *
  * @param models - The service's list.
  * @param protocol - The protocol the runtime speaks to the credits endpoint.
