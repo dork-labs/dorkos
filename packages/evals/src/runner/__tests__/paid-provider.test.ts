@@ -251,16 +251,12 @@ describe('the OpenCode sandbox config', () => {
 });
 
 describe('resolveHostOpenCodeBinary', () => {
-  // MIRRORS `resolveProvisionedOpenCodePath()` in
-  // `apps/server/src/services/runtimes/opencode/providers/provision.ts`. The
-  // runner cannot call that function — it resolves against whatever DORK_HOME the
-  // process has, and the eval sandbox's is empty by construction — so the layout
-  // is repeated and pinned here instead.
+  // Non-Windows hosts use npm's bin entry.
   const expectedSuffix = path.join('runtimes', 'opencode', 'node_modules', '.bin');
 
-  it('looks under the given host home, at the provisioned layout', () => {
+  it('looks under the given host home, at the provisioned layout', async () => {
     const seen: string[] = [];
-    const found = resolveHostOpenCodeBinary({
+    const found = await resolveHostOpenCodeBinary({
       dorkHome: '/host/.dork',
       platform: 'darwin',
       exists: (candidate) => {
@@ -272,21 +268,12 @@ describe('resolveHostOpenCodeBinary', () => {
     expect(seen).toHaveLength(1);
   });
 
-  it('asks for the npm `.cmd` shim on Windows', () => {
-    const found = resolveHostOpenCodeBinary({
-      dorkHome: '/host/.dork',
-      platform: 'win32',
-      exists: () => true,
-    });
-    expect(found).toBe(path.join('/host/.dork', expectedSuffix, 'opencode.cmd'));
-  });
-
-  it('reports nothing rather than a path that does not exist', () => {
+  it('reports nothing rather than a path that does not exist', async () => {
     // The caller turns this into a refusal with an install hint. Handing back a
     // non-existent path would boot a server that registers OpenCode and then
     // fails every turn — a red about the harness dressed as a red about DorkOS.
     expect(
-      resolveHostOpenCodeBinary({
+      await resolveHostOpenCodeBinary({
         dorkHome: '/host/.dork',
         platform: 'darwin',
         exists: () => false,

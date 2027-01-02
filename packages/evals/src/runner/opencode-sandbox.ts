@@ -40,24 +40,6 @@ import path from 'node:path';
 import { USER_CONFIG_DEFAULTS, type UserConfig } from '@dorkos/shared/config-schema';
 import { OPENROUTER_API_KEY_VAR } from '../types.js';
 
-/**
- * Where a DorkOS-provisioned `opencode` lives, relative to a DorkOS data
- * directory.
- *
- * MIRRORS `resolveProvisionedOpenCodePath()` in
- * `apps/server/src/services/runtimes/opencode/providers/provision.ts`, which is
- * the source of truth. It is repeated rather than imported because importing it
- * would resolve the path against the SANDBOX `DORK_HOME` inside the launched
- * server — the exact thing this tier has to avoid — and would drag the server's
- * logger into the runner process for one string. A test pins the two together.
- */
-const PROVISIONED_OPENCODE_SEGMENTS = ['runtimes', 'opencode', 'node_modules', '.bin'] as const;
-
-/** The provisioned binary's file name, per platform (npm's bin shim). */
-function provisionedBinaryName(platform: string = process.platform): string {
-  return platform === 'win32' ? 'opencode.cmd' : 'opencode';
-}
-
 /** Options for {@link resolveHostOpenCodeBinary}. */
 export interface ResolveHostOpenCodeBinaryOptions {
   /**
@@ -65,8 +47,10 @@ export interface ResolveHostOpenCodeBinaryOptions {
    * an eval sandbox. Defaults to `$DORK_HOME`, else `~/.dork`.
    */
   dorkHome?: string;
-  /** Existence probe seam, for tests. Defaults to `fs.existsSync`. */
+  /** Non-Windows existence probe. Windows always validates the managed executable. */
   exists?: (candidate: string) => boolean;
+  /** Windows host architecture. Defaults to the runner's architecture. */
+  arch?: NodeJS.Architecture;
   /** Platform seam, for tests. Defaults to `process.platform`. */
   platform?: string;
 }
@@ -86,20 +70,24 @@ export interface ResolveHostOpenCodeBinaryOptions {
  *   {@link ResolveHostOpenCodeBinaryOptions}.
  * @returns The absolute binary path, or undefined when it is not installed.
  */
-export function resolveHostOpenCodeBinary(
+export async function resolveHostOpenCodeBinary(
   opts: ResolveHostOpenCodeBinaryOptions = {}
-): string | undefined {
+): Promise<string | undefined> {
   const exists = opts.exists ?? existsSync;
   const home =
     opts.dorkHome ??
     // eslint-disable-next-line no-restricted-syntax -- the runner must find the OPERATOR's data directory to locate their provisioned binary; the sandbox home is the one place this must NOT read.
     process.env.DORK_HOME ??
     path.join(homedir(), '.dork');
-  const candidate = path.join(
-    home,
-    ...PROVISIONED_OPENCODE_SEGMENTS,
-    provisionedBinaryName(opts.platform)
-  );
+  const provisionDir = path.join(home, 'runtimes', 'opencode');
+  if ((opts.platform ?? process.platform) === 'win32') {
+    // The sandbox treats the configured path as authoritative. Never give it
+    // a command shim or skip the managed server's pin and image checks.
+    if (!path.isAbsolute(home)) return undefined;
+    const { windowsHostOpenCode } = await import('@dorkos/server/opencode-host');
+    return windowsHostOpenCode(path.resolve(provisionDir), opts.arch ?? process.arch) ?? undefined;
+  }
+  const candidate = path.join(provisionDir, 'node_modules', '.bin', 'opencode');
   return exists(candidate) ? candidate : undefined;
 }
 
@@ -109,13 +97,7 @@ export function resolveHostOpenCodeBinary(
  * @returns The runner-error message.
  */
 export function noOpenCodeBinaryMessage(): string {
-  return (
-    'No `opencode` binary was found to point the eval sandbox at. DorkOS provisions one on ' +
-    'demand — open Settings → Runtimes → OpenCode and connect it once, or install it yourself ' +
-    '(`npm i -g opencode-ai`) and set DORK_HOME to the data directory holding the provisioned ' +
-    'copy. A sandbox `DORK_HOME` is empty, so the server cannot find its own provisioned install ' +
-    'without being told where the real one lives.'
-  );
+  return 'No usable OpenCode install was found in the host DORK_HOME. Connect OpenCode in Settings → Runtimes on the host, then retry with that data directory.';
 }
 
 /** Options for {@link buildOpenCodeSandboxConfig}. */
