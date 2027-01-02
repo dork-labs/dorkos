@@ -18,7 +18,12 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ServerConfig } from '@dorkos/shared/types';
 import type { AccountUsage } from '@dorkos/shared/account-usage';
 import { createMockAccountUsage, createMockTransport } from '@dorkos/test-utils/mock-factories';
-import { TransportProvider, seedAccountUsage, useExtensionRegistry } from '@/layers/shared/model';
+import {
+  EventStreamProvider,
+  TransportProvider,
+  seedAccountUsage,
+  useExtensionRegistry,
+} from '@/layers/shared/model';
 import { TooltipProvider } from '@/layers/shared/ui';
 import { ClaudeAccountsSection } from '../sections/ClaudeAccountsSection';
 
@@ -54,21 +59,12 @@ beforeAll(() => {
   if (!proto.hasPointerCapture) proto.hasPointerCapture = vi.fn();
   if (!proto.releasePointerCapture) proto.releasePointerCapture = vi.fn();
   if (!proto.scrollIntoView) proto.scrollIntoView = vi.fn();
-  global.ResizeObserver = class ResizeObserver {
-    observe() {}
-    unobserve() {}
-    disconnect() {}
-  };
 });
 
 const HOME = '/Users/dev/.claude';
 const WORK = '/Users/dev/.claude2';
 
 type ClaudeCodeBlock = NonNullable<ServerConfig['claudeCode']>;
-
-function serverConfig(claudeCode: ClaudeCodeBlock): Partial<ServerConfig> {
-  return { claudeCode };
-}
 
 let updateConfigResult: () => Promise<void> = () => Promise.resolve();
 
@@ -84,7 +80,7 @@ function renderSection(
   } = {}
 ) {
   const transport = createMockTransport({
-    getConfig: vi.fn().mockResolvedValue(serverConfig(claudeCode)),
+    getConfig: vi.fn().mockResolvedValue({ claudeCode }),
     updateConfig: vi.fn(() => updateConfigResult()),
     getAccountUsage: vi.fn(async () => ({ accounts: routeUsage() })),
   });
@@ -95,7 +91,9 @@ function renderSection(
     wrapper: ({ children }: { children: React.ReactNode }) => (
       <QueryClientProvider client={queryClient}>
         <TransportProvider transport={transport}>
-          <TooltipProvider>{children}</TooltipProvider>
+          <EventStreamProvider>
+            <TooltipProvider>{children}</TooltipProvider>
+          </EventStreamProvider>
         </TransportProvider>
       </QueryClientProvider>
     ),

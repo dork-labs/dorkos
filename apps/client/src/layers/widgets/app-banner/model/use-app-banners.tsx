@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useMemoryProviderStatus } from '@/layers/entities/memory-provider-status';
 import { useTransport } from '@/layers/shared/model';
-import { useDeadSignins } from '@/layers/entities/notifications';
+import { useDeadSignins, useSigninsEndedByKey } from '@/layers/entities/notifications';
 
 import { MemoryProviderBenchedBanner } from '../ui/MemoryProviderBenchedBanner';
 import { RuntimeSigninBanner } from '../ui/RuntimeSigninBanner';
@@ -56,8 +56,9 @@ function useMemoryProviderBenchedDescriptor(): BannerDescriptor | null {
  */
 function useRuntimeSigninDescriptor(): BannerDescriptor | null {
   const runtimes = useDeadSignins();
+  const endedByKey = useSigninsEndedByKey();
   // The same rows say when an account is back: a toast names who picked up (DOR-3115).
-  useSigninRecoveryToast(runtimes);
+  useSigninRecoveryToast(runtimes, endedByKey);
   if (runtimes.length === 0) return null;
   return {
     id: 'runtime-signin',

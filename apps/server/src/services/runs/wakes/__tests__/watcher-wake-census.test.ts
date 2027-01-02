@@ -27,6 +27,8 @@ const STARTER = 'apps/server/src/services/runs/wakes/wake-delivery.ts';
 const READERS: Record<string, string> = {
   'apps/server/src/services/core/session-relay/relay-serves.ts': 'which origins relay serves',
   'apps/server/src/services/record/audit/session-visibility.ts': 'who may read such a chat',
+  'apps/server/src/services/runs/remote-runs/left-behind.ts':
+    'how it ends when its chat stays behind',
   'apps/server/src/services/session/origin/turn-origin.ts': 'its seed and its wire word',
   'apps/server/src/services/session/turn-port/launch-reads.ts': 'the computer face’s refusals',
   'packages/shared/src/turn-command-intent.ts': 'whether its words wait in the composer',

@@ -1,7 +1,8 @@
 /**
  * Observe every runtime turn for sign-in failures and recovery.
- * Episodes belong to individual accounts. Only proof from that same account
- * clears one; each episode keeps its own timestamp for notification dedupe.
+ * Episodes belong to individual accounts. Proof from that same account clears
+ * one, and so does another way to run its chats (a saved API key), which leaves
+ * the account signed out; each keeps its own timestamp for notification dedupe.
  *
  * A single failure is held for {@link SIGNIN_RECHECK_WINDOW_MS} before anybody
  * is told (DOR-4424): one re-check runs, and a repair inside the window drops
@@ -39,6 +40,8 @@ export interface RuntimeSigninEvent {
    * ping forever (the shape DOR-1387 hit on `session.error`).
    */
   since: string;
+  /** What ended it, on a `recovered` edge only. */
+  cause?: SigninClearCause;
 }
 
 /** Told when a runtime's sign-in stops working, and when it works again. */
@@ -119,8 +122,11 @@ type SigninRecheck = (
   accountRoot: string | undefined
 ) => Promise<SigninRecheckResult>;
 
-/** What proved a sign-in works again, for the one log line a clear writes. */
-type SigninClearCause = 'turn' | 'probe' | 'login' | 'accept';
+/**
+ * What ended a sign-in episode. `key`: a saved API key the service accepted,
+ * which carries the work on but says nothing about an account's own sign-in.
+ */
+type SigninClearCause = 'turn' | 'probe' | 'login' | 'accept' | 'key';
 
 /** The re-check until boot wires one: it learns nothing. */
 const noRecheck: SigninRecheck = async () => 'unknown';
@@ -160,7 +166,7 @@ interface SigninEpisode {
   accounts: Map<string | null, SigninEpisodeEntry>;
 }
 
-/** Live episodes, removed only by proof about that same account. */
+/** Live episodes, removed by proof about that account, or by {@link endSigninWarnings}. */
 const failingSince = new Map<string, SigninEpisode>();
 
 /**
@@ -306,13 +312,51 @@ export function noteSigninRepaired(
   if (entry) forget(runtimeType, key);
   if (!wasSignedOut && !entry) return;
   logger.info('[Runtimes] Sign-in cleared', { runtime: runtimeType, account, cause });
-  if (!entry?.announced) return;
+  if (entry) reportRecovered(runtimeType, entry, cause);
+}
+
+/**
+ * End a runtime's live warnings without calling any account signed in: its
+ * chats have another way to run, and each sign-in is still as it was. Every
+ * signed-out mark stays, so automatic picks keep avoiding those accounts. A
+ * failure still inside its re-check window is dropped unsaid.
+ *
+ * @param runtimeType - The runtime whose chats can run again.
+ * @param cause - What ended them, for the log and the sink.
+ * @param keep - Says which accounts' warnings stay; `undefined` is a failure that named no account.
+ */
+export function endSigninWarnings(
+  runtimeType: string,
+  cause: SigninClearCause,
+  keep: (accountRoot: string | undefined) => boolean
+): void {
+  const live = [...(failingSince.get(runtimeType)?.accounts ?? [])];
+  for (const [key, entry] of live) {
+    if (keep(entry.account)) continue;
+    forget(runtimeType, key);
+    logger.info('[Runtimes] Sign-in warning ended', {
+      runtime: runtimeType,
+      account: entry.account,
+      cause,
+    });
+    reportRecovered(runtimeType, entry, cause);
+  }
+}
+
+/** Tell the sink an episode ended, if it was ever told it began. */
+function reportRecovered(
+  runtimeType: string,
+  entry: SigninEpisodeEntry,
+  cause: SigninClearCause
+): void {
+  if (!entry.announced) return;
   report({
     runtime: runtimeType,
     // The failing edge's spelling, so both edges name one subject.
     ...(entry.account ? { accountRoot: entry.account } : {}),
     edge: 'recovered',
     since: new Date(entry.since).toISOString(),
+    cause,
   });
 }
 

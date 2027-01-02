@@ -297,6 +297,25 @@ describe('a folder rule nobody approved, below Full (DOR-5237)', () => {
     }
   });
 
+  it('lets the owner and a key at Full look up code inside the folders, and no one else', async () => {
+    const at = (filePath?: unknown) => call('LSP', { operation: 'hover', filePath });
+    const inside = at('/agents/ana/src/a.ts');
+    for (const ceiling of [{}, { turnPermissionCeiling: FULL_LEVEL }]) {
+      const session = { permissionMode: 'default' as const, ...ceiling };
+      expect(await decideWith(session, inside, true)).toEqual({});
+      for (const path of [
+        '/etc/hosts',
+        '/agents/ana/../bo/a.ts',
+        '/agents/ana/a.ts ',
+        '',
+        7,
+        undefined,
+      ])
+        expect(await decideWith(session, at(path), true), String(path)).toEqual(FOLDER_ASK);
+    }
+    expect(await decideWith({ permissionMode: 'default', ...HELD }, inside, true)).toEqual(ASK);
+  });
+
   it('keeps a held turn’s own answer, and never asks the folder check there', async () => {
     const { asked, check } = folderCheck(false);
     const hook = createHeldTurnHook(

@@ -137,7 +137,7 @@ let gatePathEntries = #"""
 ^scripts/test-release-window-(check|backmerge|queue)\.sh$
 ^ci/required-checks\.json$
 ^scripts/security-paths-check
-^scripts/(arm-door|qa-real-data|design-ok|queue-repeat-guard|queue-reentry|queue-supersede|pr-gates-check|security-findings)\.sh$
+^scripts/(arm-door|qa-real-data|design-ok|queue-repeat-guard|queue-reentry|queue-supersede|queue-ejection-wait|flake-rerun|pr-gates-check|security-findings)\.sh$
 ^scripts/(daily-release|classify-review-failure|review-gh|review-mode|security-verdict-check)\.sh$
 ^scripts/test-daily-release(-rehearse|-rebackmerge|-cut|-inputs)?\.sh$
 ^scripts/ci/(tag-is-on-main|release-branch-contents|exact-revert-check|review-release-pr-trust|community-pg-green|security-read)\.sh$

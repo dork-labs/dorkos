@@ -6,6 +6,7 @@
  * @module services/conversations/chat-messages/report-back/deliver-report
  */
 import type { TurnPermissionCeiling } from '@dorkos/shared/agent-runtime';
+import { logger, logError } from '../../../../lib/logger.js';
 import type { TurnMarks } from '../../../core/turn-power/turn-marks.js';
 import type { ChatCaller } from '../chat-message-service.js';
 import type { ChatReportBackDeps } from '../chat-report-back.js';
@@ -28,13 +29,35 @@ export interface OutgoingReport {
 }
 
 /**
+ * Where a report's parent stays for good, or `undefined` when it doesn't, or
+ * when that can't be read: such a report keeps its usual tries and its card.
+ *
+ * @param staysOn - Where a chat stays, when something can say.
+ * @param parent - The chat the report goes to.
+ */
+export function parentStaysOn<T extends object>(
+  staysOn: ((sessionId: string) => T | undefined) | undefined,
+  parent: string
+): T | undefined {
+  try {
+    return staysOn?.(parent);
+  } catch (error) {
+    logger.warn('[chat report-back] could not read where a report’s parent stays', {
+      parent,
+      ...logError(error),
+    });
+    return undefined;
+  }
+}
+
+/**
  * Refuse a report to a chat that stays on a computer its agent has left (spec
  * `space-computer-contract` §9): it takes no turn, so the report would wait
  * there unseen.
  *
  * @param deps - Where a chat stays.
  * @param parent - The chat the report goes to.
- * @throws When the chat stays behind.
+ * @throws When the chat stays behind, or where it stays can't be read: this try did not land.
  */
 export function assertParentTakesTurns(
   deps: Pick<ChatReportBackDeps, 'staysOn'>,

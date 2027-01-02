@@ -9,6 +9,7 @@
 import type { SessionStaysOn } from '@dorkos/shared/schemas';
 import type { notify } from '../../notifications/notification-service.js';
 import type { UndeliveredReport } from './chat-report-back.js';
+import { parentStaysOn } from './report-back/deliver-report.js';
 
 /** What raising the card needs, passed in by the wiring. */
 export interface UndeliveredReportDeps {
@@ -44,7 +45,7 @@ export async function notifyUndeliveredReport(
   } catch {
     agentId = undefined;
   }
-  const parentStaysOn = deps.staysOn?.(report.parentSessionId);
+  const stays = parentStaysOn(deps.staysOn, report.parentSessionId);
   const payload = {
     sessionId: report.sessionId,
     parentSessionId: report.parentSessionId,
@@ -52,7 +53,7 @@ export async function notifyUndeliveredReport(
     ...(agentId ? { agentId } : {}),
     reason: report.reason,
     ...(report.reportId ? { reportId: report.reportId } : {}),
-    ...(parentStaysOn ? { parentStaysOn } : {}),
+    ...(stays ? { parentStaysOn: stays } : {}),
     ...(report.recoveryUnavailable ? { recoveryUnavailable: true } : {}),
     ...(report.deliveryUnknown ? { deliveryUnknown: true } : {}),
     at: report.at ?? new Date().toISOString(),

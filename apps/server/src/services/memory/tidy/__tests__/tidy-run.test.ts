@@ -114,6 +114,61 @@ describe('runMemoryTidy', () => {
     expect(model.prompts[1]).toContain('The answer was not one JSON plan.');
   });
 
+  // `mark` as the model may write it back: the character itself, or its JSON escape.
+  it.each([
+    ['the character', '\u200b'],
+    ['its escape', '\\u200b'],
+  ])('saves a plain @ when the model copies the mark before it as %s', async (_name, mark) => {
+    await writeFile(
+      memoryFile(),
+      [
+        '## Notes\n',
+        '- ask ana@example.com about builds (noted in #ops, 2026-12-01)',
+        '- ana@example.com knows builds (noted in #ops, 2026-12-01)',
+        // One character longer than the plan's text, so the mark must go before lengths compare.
+        '- the plan is in @docs/a.md.. (noted in #ops, 2026-12-01)',
+        '- yesterday @acme/kit shipped (noted in #ops, 2026-12-01)',
+        '- release steps are long (noted in #ops, 2026-12-01)\n',
+      ].join('\n')
+    );
+    const plan = JSON.stringify({
+      ops: [
+        { op: 'merge', ids: ['m1', 'm2'], text: 'ana@example.com knows builds' },
+        { op: 'shorten', id: 'm3', text: 'the plan is in @docs/a.md.' },
+        { op: 'redate', id: 'm4', text: 'on 2026-11-30 @acme/kit shipped' },
+        { op: 'move', id: 'm5', note: 'release-steps', description: 'Steps @ana keeps' },
+      ],
+    }).replaceAll('@', `${mark}@`);
+    const run = await runMemoryTidy(agent, 'manual', false, scripted(plan));
+
+    expect(run.outcome, run.summary).toBe('tidied');
+    expect(await readMemory()).toBe(
+      [
+        '## Notes\n',
+        '- ana@example.com knows builds (noted in #ops, 2026-12-01)',
+        '- the plan is in @docs/a.md. (noted in #ops, 2026-12-01)',
+        '- on 2026-11-30 @acme/kit shipped (noted in #ops, 2026-12-01)\n',
+      ].join('\n')
+    );
+    const moved = path.join(agent.path, '.dork', 'memory', 'release-steps.md');
+    expect(await readFile(moved, 'utf8')).toContain('Steps @ana keeps');
+  });
+
+  it.each([
+    ['the mark away from an @', 'builds\u200b take ten minutes'],
+    ['two marks before an @', 'ask \u200b\u200b@ana about builds'],
+    ['another hidden character before an @', 'ask \u202e@ana about builds'],
+  ])('still refuses %s', async (_name, text) => {
+    const plan = {
+      ops: [{ op: 'merge', ids: ['m1', 'm2'], text }, ...JSON.parse(GOOD).ops.slice(1)],
+    };
+    const run = await runMemoryTidy(agent, 'manual', false, scripted(JSON.stringify(plan)));
+
+    expect(run.outcome).toBe('failed');
+    expect(run.summary).toContain('characters nobody can see');
+    expect(await readMemory()).toBe(MEMORY);
+  });
+
   it('in a dry run, keeps the proposal and writes nothing', async () => {
     const run = await runMemoryTidy(agent, 'nightly', true, scripted(GOOD));
 

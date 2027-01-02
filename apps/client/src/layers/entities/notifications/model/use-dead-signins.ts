@@ -5,7 +5,7 @@
  */
 import { useMemo } from 'react';
 import { signinTarget } from '@dorkos/shared/notification-schemas';
-import { deadSigninRuntimes } from '../lib/dead-signins';
+import { deadSigninRuntimes, signinsEndedByKey } from '../lib/dead-signins';
 import type { NotificationLens } from './notification-cache';
 import { useNotifications } from './use-notifications';
 
@@ -34,6 +34,15 @@ const SIGNIN_LENS: NotificationLens = { kinds: ['signin.required'] };
 export function useDeadSignins(): string[] {
   const { notifications } = useNotifications(SIGNIN_LENS);
   return useMemo(() => deadSigninRuntimes(notifications), [notifications]);
+}
+
+/**
+ * Every sign-in whose warning a saved API key ended, as subject ids. Read beside
+ * {@link useDeadSignins} by whatever says an account is back: these are not.
+ */
+export function useSigninsEndedByKey(): string[] {
+  const { notifications } = useNotifications(SIGNIN_LENS);
+  return useMemo(() => signinsEndedByKey(notifications), [notifications]);
 }
 
 /**

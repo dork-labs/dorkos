@@ -15,7 +15,7 @@
  */
 import type { Db } from '@dorkos/db';
 import { parseDorkReference } from '@dorkos/shared/dork-ref';
-import { hostRefOf } from '@dorkos/shared/space-computers';
+import { hostIdOfRef, hostRefOf } from '@dorkos/shared/space-computers';
 import type { AgentFactsPort } from '@dorkos/shared/agent-facts';
 import type { TurnStartRequest } from '@dorkos/shared/turn-port';
 import type { SessionStaysOn } from '@dorkos/shared/schemas';
@@ -48,6 +48,8 @@ import {
   RemoteRunRules,
   installRemoteRunRules,
 } from '../../services/core/hub-relay/rules-copy/remote-run-rules.js';
+import { createUntoldAnswers } from '../../services/core/approvals/retirement/untold-answers.js';
+import { recordAudit } from '../../services/record/audit/audit-trail.js';
 import { resolveAgentHome } from '../../services/core/agent-identity/agent-home.js';
 import { toolsHeldInAMarkedTurn } from '../../services/core/capabilities/catalog/tool-visibility.js';
 import { buildTurnRules } from '../../services/core/turn-power/turn-rules/builder.js';
@@ -96,6 +98,7 @@ import {
 } from '../space-computers.js';
 import { turnToolList } from '../runtimes/turn-tool-list.js';
 import { localExtensionSource } from './extension-starts.js';
+import { firstStarts } from './moved-chats/first-start.js';
 import { keepChatMarks, keepRunMarksOnChat, withChatMark } from './remote-chat-marks.js';
 import { awaitsCleanStart, noteRemoteStart } from './remote-clean-turn.js';
 import { agentRuntimeOf, homeLevelOf, type HomeLevelSources } from './remote-level.js';
@@ -389,9 +392,13 @@ function remoteHandOver(
       return !!runtime && !runtime.startsWith(FORWARDING_RUNTIME_PREFIX);
     },
     placementOf,
+    untoldAnswers: createUntoldAnswers(db, (line) => void recordAudit(line)),
     computerOfHost: (hostId) => computers.channelOf(hostId),
     agentOfChat,
-    bindRuntime: (sessionId, runtime) => bindings.bindRuntime(sessionId, runtime),
+    ...firstStarts(db, {
+      agents: () => refs.meshCore,
+      taskRunOf: (request) => taskOfStart(refs.taskStore, request)?.run,
+    }),
     // The agent's own runtime, when the computer's latest status says it runs it there.
     runtimeTypeOf: (computerId, agentId) => {
       const type = refs.meshCore?.get(agentId)?.runtime;
@@ -474,18 +481,24 @@ export function runStartSources(db: Db, refs: Pick<ServerRefs, 'meshCore' | 'tas
 /** What the target rule reads, once the hand-over is composed; none on an agent computer. */
 let targets: RemoteTargetSources | undefined;
 
+/** What the target rule reads now, for a reader that asks it itself. */
+export function remoteTargetsNow(): RemoteTargetSources | undefined {
+  return targets;
+}
+
 /**
  * The computer a chat stays on after its agent moved away, for the chat's read
  * and for every door that takes a message (W18), or `undefined` when it can take
  * a turn. A chat its runtime renamed is found by any id it has answered to.
  *
  * @param sessionId - The chat, by any of its ids.
+ * @param agentId - The agent the message is for, when known; else the chat's own.
  */
-export function chatStaysOnNow(sessionId: string): SessionStaysOn | undefined {
+export function chatStaysOnNow(sessionId: string, agentId?: string): SessionStaysOn | undefined {
   const sources = targets;
   if (!sources) return undefined;
   for (const id of new Set([...everyIdOf(sessionId), followChatRekey(sessionId)])) {
-    const staysOn = chatStaysOn(sources, computerNameOfRef, id);
+    const staysOn = chatStaysOn(sources, computerNameOfRef, id, agentId);
     if (staysOn) return staysOn;
   }
   return undefined;
@@ -498,5 +511,15 @@ export function chatStaysOnNow(sessionId: string): SessionStaysOn | undefined {
  * @param agentId - The agent.
  */
 export function agentRunsElsewhereNow(agentId: string): boolean {
-  return (targets?.placementOf(agentId) ?? null) !== null;
+  return agentComputerNow(agentId) !== null;
+}
+
+/**
+ * The id of the other computer an agent is placed on now, or `null` for this one.
+ *
+ * @param agentId - The agent.
+ */
+export function agentComputerNow(agentId: string): string | null {
+  const hostRef = targets?.placementOf(agentId)?.hostId;
+  return hostRef === undefined ? null : (hostIdOfRef(hostRef) ?? hostRef);
 }

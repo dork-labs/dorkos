@@ -62,8 +62,9 @@ function boot(epoch: string): void {
     agentOfChat: () => AGENT,
     queue,
     bindings,
+    agentOfStart: (_request: unknown, agentId: string) => ({ agentId, path: '/a', onChat: true }),
+    saveFirstStart: () => true,
     refusalOf: () => null,
-    bindRuntime: () => undefined,
     runtimeTypeOf: () => 'claude-code',
     homeOnComputer: () => {
       beforeSend();

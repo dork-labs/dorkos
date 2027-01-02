@@ -38,7 +38,10 @@ interface MessageContextValue {
   onSigninComplete?: () => boolean;
   /** Opens the active session's model picker from a model error card. */
   onChooseModel?: () => void;
-  /** Tool call ID being handled in the input zone, or null. */
+  /**
+   * Tool call ID being handled in the input zone, or null. While there is one, that zone answers
+   * every waiting tool request, so each is a compact row here.
+   */
   inputZoneToolCallId: string | null;
   /** Text animation effect for streaming text. When undefined, StreamingText uses its default. */
   textEffect?: TextEffectConfig;
@@ -51,8 +54,8 @@ interface MessageContextValue {
   /**
    * Whether this session's runtime can deliver a free-text deny reason to the
    * agent (`RuntimeCapabilities.permissionModes.denyReason`). Read by every
-   * `ApprovalPrompt` this transcript renders directly (a parked or batched
-   * approval, not the one card the input zone diverts to `CompactPendingRow`)
+   * `ApprovalPrompt` this transcript renders directly (one on a surface
+   * with no input zone, which diverts them to `CompactPendingRow`)
    * — see `ApprovalPrompt`'s own prop for why (DOR-825). Defaults to `true`
    * when omitted, matching the prop's own default.
    */

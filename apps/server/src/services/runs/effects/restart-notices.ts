@@ -16,7 +16,7 @@ import { z } from 'zod';
 import type { NotificationRegistryEntry } from '../../notifications/notification-registry.js';
 import type { TurnRun } from '../run-store.js';
 import type { EffectStore, NewEffect } from './effect-store.js';
-import { NOTIFY_PERSON_NOT_AFTER_MS } from './handlers/notify-person.js';
+import { NOTIFY_PERSON_NOT_AFTER_MS } from './effect-types.js';
 
 /** The cases a person is told about. */
 const RESTART_NOTICE_CASES = [

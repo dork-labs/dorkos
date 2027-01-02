@@ -140,3 +140,18 @@ it.each([
   // A delivery nobody can confirm keeps its own words.
   expect(entry.body?.({ ...payload, deliveryUnknown: true })).toContain('couldn’t be confirmed');
 });
+
+it('shares a card only between reports of one spin-off to one parent that stays', () => {
+  const { dedupeKey } = REPORT_UNDELIVERED_ENTRIES['report.undelivered'];
+  const report = { ...REPORT, sessionLabel: 'Research', at: '2026-11-13T17:00:00.000Z' };
+  const stays = { ...report, parentStaysOn: {}, reportId: 'one' };
+  expect(dedupeKey({ ...stays, reportId: 'two' })).toBe(dedupeKey(stays));
+  for (const other of [
+    { ...stays, sessionId: 'spin-off-2' },
+    { ...stays, parentSessionId: 'parent-2' },
+    { ...stays, parentStaysOn: undefined },
+    { ...stays, deliveryUnknown: true },
+    { ...stays, recoveryUnavailable: true },
+  ])
+    expect(dedupeKey(other)).not.toBe(dedupeKey(stays));
+});

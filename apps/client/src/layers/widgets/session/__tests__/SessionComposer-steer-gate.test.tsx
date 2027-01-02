@@ -200,6 +200,7 @@ const baseProps = {
   interaction: {
     active: null,
     pendingApprovals: [],
+    oneByOne: { grouped: false, start: () => {}, keep: () => {}, seeAll: () => {} },
     focusedOptionIndex: 0,
     onToolRef: vi.fn(),
     onToolDecided: vi.fn(),

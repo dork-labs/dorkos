@@ -167,3 +167,17 @@ export function watchNotStarted(
 export async function* installedCommandNotStarted(sessionId: string): AsyncGenerator<StreamEvent> {
   yield* turnNotStarted(sessionId, 'package-command-unavailable', PACKAGE_COMMAND_MESSAGE);
 }
+
+/** What the chat says when the sender may not run an installed command. */
+const INSTALLED_COMMAND_HELD_MESSAGE =
+  'This command can’t run from this device. Send it from your computer.';
+
+/**
+ * One failed turn for an installed command whose sender's words go to the model as words only
+ * (`wordsGoAsTyped`), such as a network device not allowed to run agents.
+ *
+ * @param sessionId - The chat.
+ */
+export async function* installedCommandHeld(sessionId: string): AsyncGenerator<StreamEvent> {
+  yield* turnNotStarted(sessionId, 'package-command-unavailable', INSTALLED_COMMAND_HELD_MESSAGE);
+}

@@ -151,6 +151,16 @@ function StillAsksLine({
       ? 'Issues here sync to another app, so agents still ask.'
       : 'Issues here sync to another app, so this stays off.';
   }
+  if (state.check?.waitingFor === 'agent-with-read') {
+    return on
+      ? 'Agents still ask. To check this account, DorkOS needs an agent with Read access.'
+      : 'To check this account, DorkOS needs an agent with Read access.';
+  }
+  if (state.check?.waitingFor === 'agent-use') {
+    return on
+      ? 'Agents still ask. DorkOS checks this account as they use it.'
+      : 'DorkOS checks this account as agents use it.';
+  }
   return on
     ? 'DorkOS is still checking this account, so agents still ask.'
     : 'DorkOS is still checking this account.';

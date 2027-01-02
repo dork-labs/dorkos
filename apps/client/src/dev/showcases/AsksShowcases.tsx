@@ -265,12 +265,14 @@ function AskBurst() {
     toolName: 'Read',
     input: JSON.stringify({ file_path: `/projects/meeting-notes/notes/${index}.md` }),
     inputComplete: true,
+    clock: { timeoutMs: 600_000, remainingMs: 300_000 + index * 30_000 },
   }));
   return (
     <>
       <Subhead>Ask burst — five reads from one agent are one decision</Subhead>
       <ShowcaseLabel>
-        Five same-tool prompts from one agent — one card, each request numbered, one Allow all
+        Five same-tool prompts from one agent — one card, each request numbered, the soonest
+        countdown
       </ShowcaseLabel>
       <ShowcaseDemo>
         <AskStack

@@ -28,7 +28,7 @@ import {
   type CreditsOfferSlot,
 } from '@/layers/shared/model';
 import { TooltipProvider } from '@/layers/shared/ui';
-import { useSessionStreamStore } from '@/layers/entities/session';
+import { sessionKeys, useSessionStreamStore } from '@/layers/entities/session';
 
 let mockSessions: Session[] = [];
 const mockSetSessionId = vi.fn();
@@ -655,30 +655,25 @@ describe('the composer', () => {
 });
 
 describe('out of usage leads with DorkOS credits where they reach the runtime', () => {
-  /** A stand-in for the app shell's offer: its words and one button that makes the choice. */
-  const stubOffer: CreditsOfferSlot = ({ intent, onChoose }) => (
+  const stubOffer: CreditsOfferSlot = ({ intent, confirmAfterLink, onChoose }) => (
     <button type="button" onClick={() => void onChoose?.()}>
-      Stand-in offer: {intent}
+      {intent}: {confirmAfterLink?.prompt}
     </button>
   );
 
-  const wired = (runtime: 'wired' | 'follow-up' = 'wired', killed = false) =>
+  const wired = () =>
     vi.fn().mockResolvedValue({
       enabled: true,
-      killed,
+      killed: false,
       linked: true,
       ready: true,
-      runtimes: {
-        'claude-code': runtime,
-        codex: 'follow-up',
-        opencode: 'follow-up',
-        doe: 'follow-up',
-      },
+      runtimes: { 'claude-code': 'wired' },
     });
 
   async function renderWithOffer(setup: Setup) {
     setSession(setup);
-    const transport = transportFor(setup);
+    const getSession = vi.fn().mockResolvedValue(mockSessions[0]);
+    const transport = transportFor({ ...setup, transport: { getSession, ...setup.transport } });
     const queryClient = createTestQueryClient();
     render(
       <CreditsOfferProvider slot={stubOffer}>
@@ -688,6 +683,7 @@ describe('out of usage leads with DorkOS credits where they reach the runtime', 
     );
     await waitFor(() => {
       expect(queryClient.getQueryData(['capabilities'])).toBeDefined();
+      expect(queryClient.getQueryState(sessionKeys.detail(SID, null))?.status).toBe('success');
       expect(queryClient.getQueryState(['cloud', 'plan-aware', 'credits'])?.status).toBe('success');
     });
     return { transport };
@@ -698,8 +694,10 @@ describe('out of usage leads with DorkOS credits where they reach the runtime', 
       limit: limitOf('ask'),
       transport: { getCloudCredits: wired() },
     });
-    const offer = await screen.findByRole('button', { name: 'Stand-in offer: keep-going' });
-    expect(buttons()[0]).toBe('Stand-in offer: keep-going');
+    const name = 'keep-going: Linked. Continue Claude Code with DorkOS credits?';
+    const offer = await screen.findByRole('button', { name });
+    expect(buttons()[0]).toBe(name);
+    expect(transport.continueSession).not.toHaveBeenCalled();
     await userEvent.click(offer);
     expect(transport.continueSession).toHaveBeenCalledWith(SID, { account: 'dorkos-credits' });
   });
@@ -710,15 +708,16 @@ describe('out of usage leads with DorkOS credits where they reach the runtime', 
       accountId: 'dorkos-credits',
       transport: { getCloudCredits: wired() },
     });
-    expect(screen.queryByRole('button', { name: /Stand-in offer/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /keep-going/ })).not.toBeInTheDocument();
   });
 
-  it('never moves the work by itself: nothing is posted until the person chooses', async () => {
+  it('does not offer a paid continuation when the saved runtime disagrees', async () => {
+    const getSession = vi.fn().mockResolvedValue(createMockSession({ id: SID, runtime: 'doe' }));
     const { transport } = await renderWithOffer({
       limit: limitOf('ask'),
-      transport: { getCloudCredits: wired() },
+      transport: { getCloudCredits: wired(), getSession },
     });
-    await screen.findByRole('button', { name: 'Stand-in offer: keep-going' });
+    expect(screen.queryByRole('button', { name: /keep-going/ })).not.toBeInTheDocument();
     expect(transport.continueSession).not.toHaveBeenCalled();
   });
 });

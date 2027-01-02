@@ -165,6 +165,14 @@
         "'Nobody answers' is unreachable by clicking, so the question-expires scenario emits interaction_cancelled/timeout on a step barrier: the exact event the ten-minute handler fires, through the same normalizer (\u2192 interaction_resolved/expired) and the same projector kind backfill. No clock to wait out."
       ]
     },
+    "interactive-prompts-one-card": {
+      "relatedCode": [
+        "apps/client/src/layers/widgets/session/ui/SessionAsks.tsx",
+        "apps/client/src/layers/widgets/session/ui/AskSlot.tsx",
+        "apps/client/src/layers/widgets/session/model/use-shown-ask.ts",
+        "apps/client/src/layers/features/ask/ui/AskStack.tsx"
+      ]
+    },
     "lane-no-shift": {
       "relatedCode": [
         "apps/client/src/layers/features/conversation/ui/LiveLane.tsx",

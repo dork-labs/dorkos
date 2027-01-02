@@ -9,7 +9,7 @@
 | The contract      | The one set of operations between the two sides: start, stream and stop a turn, answer an ask, call a DorkOS tool, sync an agent, report status.                                                        |
 | Entry             | A way to start the program with one side, or both, switched on.                                                                                                                                         |
 | Role              | Today's word for which kind of server this is (a person's computer, a hub, an agent computer). It becomes "which entries are on".                                                                       |
-| Headless DorkOS   | The computer side run alone, with no screen and no space data: what an agent computer runs.                                                                                                             |
+| Headless DorkOS   | The computer side run alone, with no screen and no space data: what an agent computer runs. Not the full server without its web app.                                                                    |
 | Turn port         | The one door every space-side caller uses to start and watch a turn (DOR-5157). Built.                                                                                                                  |
 | Run record        | A small record DorkOS keeps per turn: status, attempt, the runtime chat it maps to (DOR-5159). Built.                                                                                                   |
 | Outbox            | Follow-up work saved in the same write as the turn, then carried out by a worker (DOR-5160). Built.                                                                                                     |
@@ -253,14 +253,16 @@ Beside the order: the gates G1 to G4 (one wire schema, table placement, conforma
 
 ## 7. Ways in
 
-**Today.** The HTTP API has two authoring paths: hand-registered routes (`services/core/openapi-registry.ts`) and capabilities with an `http` surface. The document carries `operationId`s and tracks the product version (`docs/api/openapi.json`; DOR-4980, done). The API lint gate exists (DOR-4996). The capability registry already projects to MCP and to `dorkos call` (`packages/cli/src/commands/call.ts`). A program that wants one agent's answer has three partial paths: A2A (off by default, this computer only, a two-minute limit, missing from the API document), the sessions route (needs a chat first, refuses a script once an owner exists), and a raw Relay publish. No CLI verb or outside MCP tool does it. A program already has its own identity and level: an API key is a program caller, and the owner makes, lists, changes and revokes programs in Settings (step D1 of `specs/send-to-an-agent/`, DOR-5313). `dork:` references and addresses parse (`packages/shared/src/dork-ref.ts`, `dork-address.ts`); nothing sends to one yet.
+**Today.** The HTTP API has two authoring paths: hand-registered routes (`services/core/openapi-registry.ts`) and capabilities with an `http` surface. A `stable` operation's id cannot change without a changelog note that names both ids (#6460). `packages/api-client` is generated from the published and internal operations together, for DorkOS's own app. The document carries `operationId`s and tracks the product version (`docs/api/openapi.json`; DOR-4980, done). The API lint gate exists (DOR-4996). The capability registry already projects to MCP and to `dorkos call` (`packages/cli/src/commands/call.ts`). A program can send to one agent: `agent.send` (`POST /api/messages`), `dorkos ask` and its MCP tool are built (DOR-5322, DOR-5323), a run is read, watched and stopped by its id (DOR-5319 to DOR-5321), and A2A runs on the same send (DOR-5324). Two gaps: the API document leaves the approval answer out of `agent.send`'s `202`, and `dorkos ask` does not expect it. A program already has its own identity and level: an API key is a program caller, and the owner makes, lists, changes and revokes programs in Settings (step D1 of `specs/send-to-an-agent/`, DOR-5313). `dork:` references and addresses parse (`packages/shared/src/dork-ref.ts`, `dork-address.ts`); a send takes an agent's id or `dork:agent:` reference, and refuses an address for now.
 
 **Target.**
 
 - **The capability registry is the one definition.** REST, MCP, the CLI and A2A are projections of it. One generic mount serves every capability's route; the hand registry shrinks to zero, except an allowlist for shapes a capability cannot express (uploads, raw files, streams).
 - **One error shape:** RFC 9457 problem+json, aligned with `packages/cloud-api`, sent only through `packages/http-kit`.
 - **One event contract:** a `DorkOsEvent` envelope with `seq` and replay on every stateful stream; duplicate streams removed; every `202` names the event that reports its outcome.
-- **Every operation is stable, preview or internal.** Before 1.0 there are no deprecation periods: a breaking change lands at once with every caller in the repo fixed and a changelog line. The computer-to-computer wire is the exception and negotiates ([the contract](#2-the-contract-between-the-two-sides)).
+- **Every answer a caller can get is in the document.** A `202` says which kind it is, accepted or waiting for a person, for every operation that can give both.
+- **An outside client is built from the published document only.** It never holds an `internal` operation.
+- **Every operation is stable, preview or internal.** Before 1.0 there are no deprecation periods: a breaking change lands at once with every caller in the repo fixed and a changelog line. Six actions that outside programs use will be promised: once their check is built, breaking one needs the owner's yes (ADR `270101-232707`). The computer-to-computer wire is the exception and negotiates ([the contract](#2-the-contract-between-the-two-sides)).
 - **Every agent is addressable.** One "send to an agent" capability, projected to a REST route, `dorkos ask`, an MCP tool and A2A. Its target is the agent, named by its `dork:` reference or address, never a chat. An optional conversation key keeps a thread. The reply comes as a stream or later by id, with no fixed time limit. A program is its own kind of caller with its own level, and its words are marked as outside words. A server can run a single agent.
 - **One `dork:` reference for every thing**: ids for machines, addresses for people.
 
@@ -270,12 +272,12 @@ Beside the order: the gates G1 to G4 (one wire schema, table placement, conforma
 2. One error contract on the HTTP kit (A2, DOR-4979, in progress).
 3. Stability on every operation (A6, DOR-4983) and one event contract (A7, DOR-4986).
 4. A generated TypeScript client (A4, DOR-4981) and normalised resources, one path per action (A5, DOR-4982, with no aliases).
-5. The send capability (epic DOR-5155, spec `specs/send-to-an-agent/`): its shapes are specified (one capability with four doors, the seat rule that picks the chat, the caller set by the server, a program's identity, the reply by id or as a stream, a send policy on each agent, limits). D1, a program's identity, is built; D2 to D13 build the rest and its four projections. The A2A executor, the sessions route used as a send and the Relay message route converge on it or go.
+5. The send capability (epic DOR-5155, spec `specs/send-to-an-agent/`): its shapes are specified (one capability with four doors, the seat rule that picks the chat, the caller set by the server, a program's identity, the reply by id or as a stream, a send policy on each agent, limits). A program's identity, the send, runs by id and as a stream, stopping a run, `dorkos ask`, the MCP tool and A2A on the send are built; the rest of D2 to D13 is left. The sessions route used as a send and the Relay message route converge on it or go.
 6. A read-only GraphQL projection last, and only when an outside SDK needs it (work graph W7, DOR-4973).
 
 **Open:** the send spec's nine picks (its §22, such as whether A2A is on by default and what a caller with no identity gets once an owner exists). The spec's author proposed each; the operator confirms them.
 
-**Decided by.** ADRs `261123-170830` (the API is a projection), `261123-170831` (one error contract), `261123-170832` (stability, no deprecation periods), `261123-170833` (one event contract), `261124-150518` (send to an agent; it supersedes archived ADR 0175, so A2A is a projection and Relay is not the transport inside, and amends `261004-235818`, so an outside program's fixed level becomes its own level once the send is built), `261122-124821` (`dork:` references).
+**Decided by.** ADRs `261123-170830` (the API is a projection), `261123-170831` (one error contract), `261123-170832` (stability, no deprecation periods), `270101-232707` (amends it: six promised actions), `261123-170833` (one event contract), `261124-150518` (send to an agent; it supersedes archived ADR 0175, so A2A is a projection and Relay is not the transport inside, and amends `261004-235818`, so an outside program's fixed level becomes its own level once the send is built), `261122-124821` (`dork:` references).
 
 ## 8. Mini apps and the core test
 
@@ -361,7 +363,7 @@ A new process is allowed only for a **different lifetime** or a **different trus
 
 ## 12. Build order
 
-One ordered list, by what each step needs and unlocks. No dates. Steps 1 to 20 are the product order in `meta/ROADMAP.md`; the engineering tracks that run around them follow. Roadmap numbers never change, so step 20 is written under 13, where it runs. The architecture spine inside it (turn port, tool server, computer entry, own-process test, wire, wake, send) is the one in the [evidence report](../research/20261124_architecture-direction-review.md#build-order-no-dates).
+One ordered list, by what each step needs and unlocks. No dates. Steps 1 to 21 are the product order in `meta/ROADMAP.md`; the engineering tracks that run around them follow. Roadmap numbers never change, so step 20 is written under 13 and step 21 under 10, where they run. The architecture spine inside it (turn port, tool server, computer entry, own-process test, wire, wake, send) is the one in the [evidence report](../research/20261124_architecture-direction-review.md#build-order-no-dates).
 
 **Now (in flight).**
 
@@ -377,7 +379,8 @@ One ordered list, by what each step needs and unlocks. No dates. Steps 1 to 20 a
 7. **The own-process test**, runtime by runtime. Needs 6. If it holds, updating the rest of DorkOS stops ending turns.
 8. **The contract over the wire**: the wire operations, the computer record and adding a machine; `computer-local` converges (DOR-2935, DOR-2939, DOR-2940, DOR-5167). Built so far: agent sync, status, chat reads, the computer record and a Mac as a home ([the contract](#2-the-contract-between-the-two-sides)); the permission gate is decided (ADR `261207-140706`). Needs 6. Unlocks 13 and 14.
 9. **One wake, and watchers as mini apps**: the author-API gaps, the wake (DOR-3563), then a first-party pull request watcher. Needs 5. Beside 6 to 8.
-10. **Send to an agent**: one capability and its projections (epic DOR-5155; spec `specs/send-to-an-agent/`). D1, a program's own identity and level, is built. Needs 1 and 2. Beside 6 to 9.
+10. **Send to an agent**: one capability and its projections (epic DOR-5155; spec `specs/send-to-an-agent/`). A program's own identity, the send, `dorkos ask`, the MCP tool and A2A on it are built. Needs 1 and 2. Beside 6 to 9.
+    - **Step 21, a program can run an agent end to end** (epic DOR-5831): an outside program sends to an agent, sees why a run waits, follows it through a restart, stops it, and asks what it may do. Every way in gives the same facts. The proof is a small terminal app built only on the public API, which still works after the next release. Needs 1 and 10; runs beside the others. A client library is made for that proof and is not published. Not built.
 11. **The Community Space opens**, in two steps, each when its checks pass: current members by invite, then everyone. Its own track, beside 5 to 10. Opening it to everyone ends the freeze on the space code.
 12. **Member checks replace the Mac's owner checks** (DOR-5150; spec `specs/member-checks/`). Half built: G1 to G8a and G10 are done; G8b, G9, G11 and G12 are left, and G13 waits for the Community Space to open. Needs nothing above. Unlocks 13, 15 and 16.
 13. **Your DorkOS on the web**: your devices, your private space in the cloud, one sidebar grouped by computer (DOR-2949, DOR-2950, DOR-2951, DOR-2961). Needs 8 and DorkOS Cloud's half, contracts first.
@@ -459,13 +462,16 @@ If you see one of these stated as the plan, it is out of date.
 
 ## Open questions
 
-| Question                                                                        | Who decides                                                                   |
-| ------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| Whether the computer side runs as its own process on a Mac                      | The own-process spike                                                         |
-| The send capability's shapes                                                    | Specified in `specs/send-to-an-agent/`; the operator confirms its §22 picks   |
-| Internal folder names: "space" or "community"                                   | The operator (DOR-4957)                                                       |
-| Server domains as packages, or a lint ratchet only                              | The operator, once the ratchet shows the cost                                 |
-| Recovery cap values                                                             | The turns owner, from real use                                                |
-| The playbook's rule kinds, and how space, room and agent levels combine         | Specified in `specs/playbooks/` (§4, §6); the operator confirms its §22 picks |
-| The target names and kernels for the server's domains under the two sides       | DOR-4921, then the operator                                                   |
-| Who owns a published page, and what a published mini app's sealed box may reach | A spec, then the operator (ADR `261125-183122`)                               |
+| Question                                                                                                                                                              | Who decides                                                                   |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| Whether the computer side runs as its own process on a Mac                                                                                                            | The own-process spike                                                         |
+| The send capability's shapes                                                                                                                                          | Specified in `specs/send-to-an-agent/`; the operator confirms its §22 picks   |
+| Internal folder names: "space" or "community"                                                                                                                         | The operator (DOR-4957)                                                       |
+| Server domains as packages, or a lint ratchet only                                                                                                                    | The operator, once the ratchet shows the cost                                 |
+| Recovery cap values                                                                                                                                                   | The turns owner, from real use                                                |
+| The playbook's rule kinds, and how space, room and agent levels combine                                                                                               | Specified in `specs/playbooks/` (§4, §6); the operator confirms its §22 picks |
+| The target names and kernels for the server's domains under the two sides                                                                                             | DOR-4921, then the operator                                                   |
+| Who owns a published page, and what a published mini app's sealed box may reach                                                                                       | A spec, then the operator (ADR `261125-183122`)                               |
+| Whether the full server without its web app, with a public client library, is a supported product, and its place in the order                                         | The operator, after step 21's proof passes                                    |
+| Whether an outside app may act as a signed-in person, and how it signs in (beside ADR `261231-025237`)                                                                | The operator, after Security's threat model                                   |
+| Whether the canvas leaves the turn port (`CanvasSeat` in `packages/shared/src/space-turn-port.ts`), with saved documents apart from commands that need an open window | The turns owner proposes; an ADR decides                                      |

@@ -31,7 +31,7 @@ set -uo pipefail
 GH=${GH:-gh}
 REPO=${REPO:-${GITHUB_REPOSITORY:-dork-labs/dorkos}}
 # 90 reads, 30 seconds apart: 45 minutes. A check that fails early waits for
-# the build ahead, and a queue build's longest job is stopped at 45 minutes.
+# the build ahead, and a queue build's longest job is stopped at 38 minutes.
 INTERVAL=${EJECTION_INTERVAL:-30}
 POLLS=${EJECTION_POLLS:-90}
 

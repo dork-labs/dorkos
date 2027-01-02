@@ -1,4 +1,5 @@
 /** Private per-command context consumed only by the managed connector provider. */
+import type { ManagedConnectorCheckedQueryAttribution } from '@dork-labs/connector-providers/connector-managed-checked-query-schemas';
 import type { ManagedConnectorExecutionAttribution } from '@dorkos/shared/connector-managed-schemas';
 import type { ConnectorProviderExecuteCommand } from '@dorkos/shared/connector-schemas';
 import type { ManagedCheckedQueryMaterial } from './authorization-service.js';
@@ -16,7 +17,8 @@ export interface ManagedConnectorExecutionContext {
   /** Private hosted revision identity from the granted immutable local revision. */
   readonly hostedRevisionId: string;
   /** Verified local caller attribution retained by hosted usage evidence. */
-  readonly attribution: ManagedConnectorExecutionAttribution;
+  readonly attribution:
+    ManagedConnectorExecutionAttribution | ManagedConnectorCheckedQueryAttribution;
   /**
    * A checked read-only Linear query (DOR-5645): sent as the hosted checked-query request, with
    * `hostedRevisionId` as its read revision. Absent on every exact-action execution.

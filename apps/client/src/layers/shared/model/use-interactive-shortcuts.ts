@@ -25,7 +25,7 @@ interface UseInteractiveShortcutsOptions {
  * How long the keyboard has to be quiet before a prompt takes page-wide keys. The prompt takes the
  * message box's place, so it waits for a pause in typing first.
  */
-const QUIET_MS = 1000;
+export const QUIET_MS = 1000;
 
 /** The attribute on the wrapper of the one prompt these keys answer: its tool call id. */
 const PROMPT_ATTRIBUTE = 'data-prompt-keys-for';

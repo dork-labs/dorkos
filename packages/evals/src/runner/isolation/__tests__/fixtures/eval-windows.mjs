@@ -1,9 +1,10 @@
 /** Cold checkout-owner witness. The actual eval entry and its ordinary EOF shutdown run unchanged. */
 import assert from 'node:assert/strict';
+import { fork } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import { existsSync, readdirSync } from 'node:fs';
-import { lstat, realpath } from 'node:fs/promises';
+import { lstat, readFile, realpath } from 'node:fs/promises';
 import { createConnection } from 'node:net';
 import { join } from 'node:path';
 import { performance } from 'node:perf_hooks';
@@ -51,8 +52,25 @@ export async function prepareWindowsChild() {
   const owner = await windowsHostOwnerResolver(env.DORK_HOME)();
   const prepareMs = elapsed(started);
   assert.equal(owner, join(cache(env.DORK_HOME), names.image));
-  registerProcessShutdown(async (stopped) => stopped());
-  return { token: env.FIXTURE_TOKEN, pid: process.pid, parent: process.ppid, prepareMs };
+  const token = env.FIXTURE_TOKEN;
+  assert.ok(token && env.DORK_HOME);
+  const member = fork(new URL('./eval-windows-member.mjs', import.meta.url), {
+    cwd: env.DORK_HOME,
+    env: { FIXTURE_TOKEN: token, SystemRoot: env.SystemRoot },
+    // Node 24.19.0's libuv otherwise adds its own kill-on-parent-exit Job.
+    // Detached does not request breakaway from the guardian's outer Job.
+    detached: true,
+    windowsHide: true,
+    execArgv: [],
+    stdio: ['ignore', 'ignore', 'ignore', 'ipc'],
+  });
+  const [ready] = await once(member, 'message', { signal: globalThis.AbortSignal.timeout(5_000) });
+  assert.deepEqual(ready, { pid: member.pid, parent: process.pid, token });
+  registerProcessShutdown(async (stopped) => {
+    assert.ok(member.connected);
+    stopped();
+  });
+  return { token, pid: process.pid, parent: process.ppid, prepareMs, member: member.pid };
 }
 
 /** Check only physical layout files. A missing emitted .js must never resolve to source via tsx. */
@@ -169,8 +187,9 @@ export async function checkWindows(fixture, layout) {
     });
     const child = await result.json();
     assert.equal(child.token, token);
-    assert.ok([child.pid, child.parent].every((pid) => Number.isSafeInteger(pid) && pid > 0));
-    assert.equal(new Set([process.pid, child.pid, child.parent]).size, 3);
+    const pids = [process.pid, child.pid, child.parent, child.member];
+    assert.ok(pids.every((pid) => Number.isSafeInteger(pid) && pid > 1));
+    assert.equal(new Set(pids).size, pids.length);
     assert.ok(Number.isSafeInteger(child.prepareMs) && child.prepareMs >= 0);
     report.childBuildMs = child.prepareMs;
     phase('cache-pairs');
@@ -180,12 +199,23 @@ export async function checkWindows(fixture, layout) {
     report.serverOwner = await checkedPair(data);
     report.childPid = child.pid;
     report.parentPid = child.parent;
+    report.memberPid = child.member;
+    await assert.rejects(lstat(join(data, 'member-finished.json')), { code: 'ENOENT' });
+    process.kill(child.member, 0);
     phase('disposal');
   } finally {
     const stopped = ready.dispose();
     assert.equal(ready.dispose(), stopped);
     await stopped;
   }
+  // Sample at disposal, before any other waits. A late cleanup cannot pass.
+  assert.throws(() => process.kill(report.memberPid, 0), { code: 'ESRCH' });
+  assert.deepEqual(JSON.parse(await readFile(join(data, 'member-finished.json'), 'utf8')), {
+    pid: report.memberPid,
+    parent: report.childPid,
+    token,
+  });
+  report.memberFinishedAfterServer = true;
   phase('retired');
   const exit = await launched.exited;
   assert.equal(exit.code, EVAL_SHUTDOWN_CONFIRMED);

@@ -347,6 +347,27 @@ export function fileReadStaysInside(
 }
 
 /**
+ * Whether a call is a code lookup (`LSP`) on a file inside the folders. Kept out of
+ * {@link fileReadStaysInside}, whose reads a held turn makes with no card: a lookup there asks.
+ *
+ * @param toolName - The tool.
+ * @param input - Its arguments.
+ * @param folders - The agent's folders, and where a relative path resolves from.
+ */
+export function codeLookupStaysInside(
+  toolName: string,
+  input: Record<string, unknown>,
+  folders: ReadFolders
+): boolean {
+  const file = input.filePath;
+  if (toolName !== 'LSP' || typeof file !== 'string') return false;
+  if (file === '' || file !== file.trim()) return false;
+  const named = expandTilde(file);
+  if (folders.shellCwd === undefined && !path.isAbsolute(named)) return false;
+  return staysInside(named, folders);
+}
+
+/**
  * Whether a shell command is one plain read-only command that reads only inside the folders. Every
  * word is read as a path and must resolve inside them, links followed, from every folder the
  * command may run in. A word that starts with `-` must also be an option on the command's own list,

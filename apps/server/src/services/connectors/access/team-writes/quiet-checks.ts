@@ -11,7 +11,10 @@
  * - **A write always leaves a row.** Its rows are saved as unanswered before anything is asked, so a
  *   crash, a stop or a full queue still shows as missing.
  * - **Each issue and team once.** One already answered is not asked about again. One that can't tell
- *   is tried again when its connection is next used, after a pause.
+ *   is tried again when its connection is next used, after a pause. One that was never sent, as when
+ *   the agent's turn ended first, stays waiting: the next call asks it, under its own access.
+ * - **Only an agent with Read asks.** A check needs the calling agent's own Read level. One without
+ *   it asks nothing: its read leaves no row, and its write's row waits for an agent that can.
  * - **It stays small.** One check at a time per connection, a few in all, a bounded queue that drops
  *   the newest work, and no timer that keeps the process alive.
  *
@@ -19,6 +22,10 @@
  */
 import { connectorOperationRevisions, eq } from '@dorkos/db';
 import { logger } from '../../../../lib/logger.js';
+import {
+  LACKS_READ_CODES,
+  type LinearQueryAuthorization,
+} from '../../execution/linear-query/linear-query-authorization.js';
 import { teamWritesHeld } from '../team-writes-store.js';
 import { savedIdOf, subjectsOfCall } from './call-subjects.js';
 import { recordSyncBarMet, type SyncBarRecordDeps } from './sync-bar.js';
@@ -46,7 +53,7 @@ export interface QuietCheckBounds {
 const BOUNDS: QuietCheckBounds = {
   queued: 100,
   atOnce: 3,
-  gapMs: 1_000,
+  gapMs: 2_000,
   retryWaitsMs: [5_000, 20_000],
   restMs: 60 * 60_000,
   triedAgain: 3,
@@ -64,8 +71,19 @@ const NO_ANSWER_CODES: ReadonlySet<string> = new Set([
   'MANAGED_EXECUTION_OUTCOME_UNKNOWN',
 ]);
 
+/** The codes that say the caller's turn or access changed before anything was sent to Linear. */
+const NOT_SENT_CODES: ReadonlySet<string> = new Set([
+  'CONNECTOR_PRINCIPAL_CHANGED',
+  'CONNECTOR_AUTHORITY_CHANGED',
+  'AUTHORITY_CHANGED_BEFORE_DISPATCH',
+]);
+
 /** What the quiet checks run through. */
-export interface QuietCheckDeps extends SyncCheckDeps, SyncBarRecordDeps {}
+export interface QuietCheckDeps extends SyncCheckDeps, SyncBarRecordDeps {
+  /** As for any check, and says beforehand when the caller holds no Read level. */
+  readonly authorization: SyncCheckDeps['authorization'] &
+    Pick<LinearQueryAuthorization, 'lacksRead'>;
+}
 
 /** One thing waiting to be asked about, or being asked about now. */
 interface Check {
@@ -145,6 +163,8 @@ export function quietSyncChecks(
       already.withTeam ||= withTeam;
       return;
     }
+    // It could only fail, and the failure would make the row rest for an agent that can ask.
+    if (deps.authorization.lacksRead(caller.principal, caller.connectionId)) return;
     if (queue.length >= bounds.queued) return say('QUEUE_FULL', caller.connectionId);
     const check = { caller, subject, withTeam };
     open.set(key, check);
@@ -192,24 +212,51 @@ export function quietSyncChecks(
   /** Save one answer. The team's row comes first, so a write's team is never lost in between. */
   function settle({ caller, subject, withTeam }: Check, result: SyncResult): void {
     const { connectionId } = caller;
-    if (withTeam && result.teamId) want(caller, { kind: 'team', id: result.teamId }, true);
+    const { id, teamId } = result;
+    // A row already waiting under Linear's own id may be a write's, left by an agent without Read.
+    const waiting = () =>
+      id !== undefined &&
+      id !== subject.id &&
+      attempt('ROW_NOT_READ', connectionId, () => store.find(connectionId, { ...subject, id }))
+        ?.state === 'cant-tell';
+    if (teamId && (withTeam || waiting())) want(caller, { kind: 'team', id: teamId }, true);
     attempt('ANSWER_NOT_SAVED', connectionId, () => {
       if (store.save(connectionId, subject, result)) remember(connectionId, subject, result.id);
     });
     recordIfMet(connectionId);
   }
 
-  /** Ask about one thing, again after a while when no answer came, and save each answer. */
-  async function run(check: Check): Promise<void> {
+  /**
+   * Ask about one thing, again after a while when no answer came, and save each answer.
+   *
+   * @returns Whether the last try got as far as Linear.
+   */
+  async function run(check: Check): Promise<boolean> {
+    const { caller, subject } = check;
     for (const wait of [...bounds.retryWaitsMs, undefined]) {
-      const result = await readSyncResult(deps, check.caller, check.subject);
-      if (stopped) return;
+      const result = await readSyncResult(deps, caller, subject);
+      if (stopped) return true;
+      const code = result.answer.state === 'cant-tell' ? result.answer.code : '';
+      if (NOT_SENT_CODES.has(code)) {
+        // Nothing was asked, so the row neither changes nor rests; a new one only shows as waiting.
+        attempt('ROW_NOT_SAVED', caller.connectionId, () =>
+          store.pending(caller.connectionId, subject)
+        );
+        return false;
+      }
+      // Read was taken away since it was queued. A write's row is there already; a read leaves none.
+      // Asked again, so the same code from the app itself is an answer like any other.
+      if (
+        LACKS_READ_CODES.has(code) &&
+        deps.authorization.lacksRead(caller.principal, caller.connectionId)
+      ) {
+        return false;
+      }
       settle(check, result);
-      const { answer } = result;
-      const lost = answer.state === 'cant-tell' && NO_ANSWER_CODES.has(answer.code);
-      if (!lost || wait === undefined) return;
+      if (!NO_ANSWER_CODES.has(code) || wait === undefined) return true;
       await new Promise<void>((resolve) => later(wait, resolve));
     }
+    return true;
   }
 
   function startWaiting(): void {
@@ -229,11 +276,12 @@ export function quietSyncChecks(
     const { connectionId } = check.caller;
     busy.add(connectionId);
     running += 1;
-    const done = () => {
+    const done = (sent: boolean) => {
       open.delete(keyOf(connectionId, check.subject));
       running -= 1;
       if (stopped) return;
-      later(bounds.gapMs, () => {
+      // The rest spares Linear, so a check that never left takes none.
+      later(sent ? bounds.gapMs : 0, () => {
         busy.delete(connectionId);
         startWaiting();
       });
@@ -241,7 +289,7 @@ export function quietSyncChecks(
     };
     run(check).then(done, () => {
       say('NOT_FINISHED', connectionId);
-      done();
+      done(true);
     });
   }
 

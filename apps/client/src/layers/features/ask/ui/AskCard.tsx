@@ -18,7 +18,7 @@ import { useCallback, type KeyboardEvent, type ReactNode, type Ref } from 'react
 import { motion, useReducedMotion } from 'motion/react';
 import { Check, X } from 'lucide-react';
 import type { InteractionPendingEvent } from '@dorkos/shared/interaction-events';
-import { cn, initialOf, SPRING } from '@/layers/shared/lib';
+import { cn, DURATION, EASE, initialOf } from '@/layers/shared/lib';
 import { askExitTransition } from '@/layers/shared/lib';
 import { basename } from '@/layers/shared/lib/basename';
 import { IdentityAvatar } from '@/layers/shared/ui';
@@ -26,7 +26,7 @@ import { AgentAvatar, useAgentVisual, type AgentAvatarProps } from '@/layers/ent
 import { useBuddyNicknameAtPath } from '@/layers/entities/mesh';
 
 /**
- * The arrival gesture: the message-entrance grammar, unchanged.
+ * The arrival gesture: a fade and a short rise, over in 200ms.
  *
  * A card that lands while somebody is typing must read as a thing that appeared
  * beside them, not as a thing that grabbed them — so it fades and rises 8px and
@@ -35,7 +35,7 @@ import { useBuddyNicknameAtPath } from '@/layers/entities/mesh';
 const ENTRANCE = {
   initial: { opacity: 0, y: 8 },
   animate: { opacity: 1, y: 0 },
-  transition: SPRING.glide,
+  transition: { duration: DURATION.normal, ease: EASE.out },
 } as const;
 
 /** Reduced motion gets the end state, with no travel and no time. */

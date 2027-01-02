@@ -60,6 +60,7 @@ import {
   withOperationSpending,
 } from '../spending/spend-tool-fields.js';
 import { isOneWord, structuralSchema } from './operations-list/structural-schema.js';
+import { withheldActionsNote } from './withheld-actions.js';
 
 /** Service handles required by the connector execution capability domain. */
 export interface ConnectorExecutionCapabilityDeps {
@@ -402,13 +403,14 @@ const listGrantedOperations = defineCapability({
           await connectorDeps.access.listRuntimeOperations(principal, input.connectionId)
         )
       );
-      // An empty list is refused above, so the first action names the app.
+      // The first action names the app; a list left empty by withheld actions has no note.
       const toolkit = listed.operations[0]?.toolkit;
       if (!toolkit) return listed;
       const note =
         connectorDeps.operationsNote?.(principal.claims.agentId, input.connectionId, toolkit) ??
         outsideLevelsListNote(toolkit, false);
-      return { ...listed, note };
+      const safeSteps = withheldActionsNote(listed.operations);
+      return { ...listed, note: safeSteps ? `${safeSteps} ${note}` : note };
     } catch (error) {
       // DorkOS's own error text: never marks (fewer-asks §6).
       return accessError(error);

@@ -135,6 +135,12 @@ export interface RunEndingDetail {
 export const CALLER_REVOKED = 'caller_revoked';
 
 /**
+ * {@link RunEndingDetail.cancelledBecause} for a run whose chat stays on the
+ * computer its agent left (`remote-runs/left-behind.ts`, W20).
+ */
+export const LEFT_BEHIND = 'chat_left_behind';
+
+/**
  * What recovery decided follows a run a restart ended (§7.3, step 4), which
  * is also the line a person sees about it (§7.4):
  *

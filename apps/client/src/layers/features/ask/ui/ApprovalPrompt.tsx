@@ -1,14 +1,6 @@
 import { STEP_UP_REQUIRED_CODE } from '@dorkos/shared/step-up';
 import { approvalRequestParts, canAllowRequest } from '@dorkos/shared/approval-request';
-import {
-  useState,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useMemo,
-  useImperativeHandle,
-  useCallback,
-} from 'react';
+import { useState, useEffect, useRef, useMemo, useImperativeHandle, useCallback } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 import { Check, Lock, X, Shield, ShieldCheck } from 'lucide-react';
 import { useTransport } from '@/layers/shared/model';
@@ -36,13 +28,15 @@ import {
   RequestCode,
   TOUCH_TARGET_MIN_H,
 } from '@/layers/shared/ui';
-import { AskCard, WARN_AT_S, URGENT_AT_S } from './AskCard';
+import { AskCard } from './AskCard';
+import { AskTimeAnnouncer, AskTimeLeft } from './AskTimeLeft';
 import { AlwaysAllowAdds, AlwaysAllowChoice } from './AlwaysAllowChoice';
 import { DenyReasonField } from './DenyReasonField';
 import { StartedByProgramLine } from './StartedByProgramLine';
-import { ASK_PARKED_LABEL, formatCountdown } from '../lib/format-time-left';
 import { alwaysAllowScopeLabel } from '../lib/always-allow-scope-label';
 import { WRAPPING_ACTION_CLASS } from '../lib/wrapping-action';
+import { useAskCountdown } from '../model/use-ask-countdown';
+import { useSettledYes } from '../model/use-settled-yes';
 
 /** Every answer button on the card: it wraps a long tool name rather than overflow (DOR-4247). */
 const ACTION_CLASS = cn('transition-opacity duration-150', WRAPPING_ACTION_CLASS);
@@ -243,126 +237,27 @@ export function ApprovalPrompt({
   const [reason, setReason] = useState('');
   const reasonRef = useRef('');
 
-  // The clock this card anchors its deadline to, read once when the card mounts
-  // and again only when the inputs that DEFINE the deadline change. Reading the
-  // clock while rendering would re-anchor a countdown already running, since a
-  // render can run more than once for the same state.
-  const [anchor, setAnchor] = useState(() => Date.now());
-  const anchored = useRef(false);
-  useLayoutEffect(() => {
-    if (!anchored.current) {
-      // The mount's anchor is the `useState` initializer above.
-      anchored.current = true;
-      return;
-    }
-    setAnchor(Date.now());
-  }, [timeoutMs, approvalStartedAt, approvalRemainingMs]);
-
-  // What the interval below has counted down to, stamped with the deadline it
-  // was counting to. The first value is derived rather than set from the effect,
-  // so the card never paints a blank clock for a frame.
-  const [tick, setTick] = useState<{ expiresAt: number; seconds: number } | null>(null);
-
-  // ONE deadline for the whole card — the ticking text and the draining bar
-  // both read it, so they cannot disagree. Priority:
-  //   1. Recovery offset — `Date.now() + approvalRemainingMs` (server-authoritative
-  //      remaining time on reconnect, so the countdown resumes without resetting).
-  //   2. Drift-free start — `approvalStartedAt + timeoutMs` (live foreground turn).
-  //   3. Local fallback — `Date.now() + timeoutMs`.
-  //
-  // Recomputed only when its inputs change, never per tick: the bar's anchor is
-  // derived from it, and re-writing an animation's delay mid-flight restarts it.
-  const deadline = useMemo(() => {
-    // A parked prompt has no deadline left to draw: its remainder belongs to the
-    // ceiling, not to the countdown, and the card says the agent is waiting.
-    if (!timeoutMs || approvalParked === true) return null;
-    const expiresAt =
-      approvalRemainingMs !== undefined
-        ? anchor + approvalRemainingMs
-        : approvalStartedAt
-          ? approvalStartedAt + timeoutMs
-          : anchor + timeoutMs;
-    // How much of the budget is already gone. The bar is a CSS animation over
-    // the FULL budget, so a card mounted mid-wait — a reload, a second window,
-    // a card scrolled back into view — has to seek the animation forward by
-    // this much or it draws a nearly-full bar over an ask with a minute left.
-    const elapsedMs = Math.min(timeoutMs, Math.max(0, timeoutMs - (expiresAt - anchor)));
-    return { expiresAt, elapsedMs };
-  }, [anchor, timeoutMs, approvalStartedAt, approvalRemainingMs, approvalParked]);
-
-  // The countdown itself: derived from the deadline, and re-derived every second
-  // by the interval below. A tick stamped with a different deadline is stale, so
-  // a re-anchored card falls straight back to the derived value.
-  const secondsRemaining =
-    decided || !timeoutMs || !deadline
-      ? null
-      : tick !== null && tick.expiresAt === deadline.expiresAt
-        ? tick.seconds
-        : Math.max(0, Math.ceil((deadline.expiresAt - anchor) / 1000));
-
-  useEffect(() => {
-    if (decided || !timeoutMs || !deadline) return;
-    const { expiresAt } = deadline;
-
-    const interval = setInterval(() => {
-      const remaining = Math.max(0, Math.ceil((expiresAt - Date.now()) / 1000));
-      setTick({ expiresAt, seconds: remaining });
-
-      if (remaining <= 0) {
-        clearInterval(interval);
-      }
-    }, 1000);
-
-    return () => clearInterval(interval);
-  }, [timeoutMs, deadline, decided]);
-
-  // Parked: the agent is holding the tool call and waiting, either because the
-  // server already said so or because this card's own countdown ran out.
-  const parked = approvalParked === true || secondsRemaining === 0;
-
-  // A countdown that reaches zero is a WAIT, not a death. The agent holds the
+  // A countdown that reaches zero is a WAIT, not a death: the agent holds the
   // tool call until somebody answers or its four-hour ceiling fires, and only
-  // then does the server withdraw the card and write the receipt (spec
-  // `ask-parks-on-timeout`). So this card keeps its Approve and Deny, and says
-  // it is waiting where the clock was. Deciding for the agent here is what made
-  // the transcript claim a refusal nobody gave.
-
-  // Screen reader announcements at threshold crossings. An answered card has
-  // nothing left to warn about, so the region empties the moment it settles —
-  // which also keeps it empty at rest, the state a live region has to be in for
-  // its next change to be heard as news.
-  //
-  // Written as BANDS rather than exact seconds, which is what makes the sentence
-  // persist between crossings the way the latched state it replaces did: a
-  // region that emptied itself a second after speaking would leave a reader who
-  // asked to re-read it with nothing there. Bands also survive a skipped second
-  // — a backgrounded tab that jumps 121 → 119 still gets the warning, where an
-  // exact match got silence.
-  //
-  // All three sentences speak in one voice: plain, an actor, no "tool approval"
-  // (a phrase the visible card never uses) and no telegraphic "Urgent:"
-  // (DOR-1756 finding 10.5). A screen-reader user used to get the LEAST plain
-  // sentence at the moment they had the most time to act.
-  const announcement =
-    decided || secondsRemaining === null
-      ? ''
-      : secondsRemaining <= 0
-        ? 'Nobody answered. The agent is waiting for you.'
-        : secondsRemaining <= URGENT_AT_S
-          ? 'One minute left to answer.'
-          : secondsRemaining <= WARN_AT_S
-            ? 'Two minutes left to answer.'
-            : '';
-
-  // NOTE: the RESOLUTION is deliberately not announced from here. Answering
-  // resolves the interaction, which clears the input zone and unmounts this
-  // component, so anything written to a region it owns is removed in the same
-  // commit and never read. That announcement lives with the transcript, which
-  // outlives the card — `model/stream/use-approval-announcer`.
+  // then does the server withdraw the card (spec `ask-parks-on-timeout`). So the
+  // card keeps both answers, and says it is waiting where the clock was.
+  const countdown = useAskCountdown(
+    [
+      {
+        id: toolCallId,
+        timeoutMs,
+        startedAt: approvalStartedAt,
+        remainingMs: approvalRemainingMs,
+        parked: approvalParked,
+      },
+    ],
+    decided !== null
+  );
+  const { cardRef, mayAllow, settled } = useSettledYes(toolCallId);
 
   const sendYes = useCallback(
     async (...always: [] | [AlwaysAllowBreadth | true]) => {
-      if (!allowable || responding || decided) return;
+      if (!allowable || responding || decided || !mayAllow()) return;
       setResponding(true);
       setError(null);
       try {
@@ -388,17 +283,17 @@ export function ApprovalPrompt({
         setResponding(false);
       }
     },
-    [allowable, responding, decided, transport, sessionId, toolCallId, onDecided]
+    [allowable, responding, decided, mayAllow, transport, sessionId, toolCallId, onDecided]
   );
   const handleApprove = useCallback(() => sendYes(), [sendYes]);
 
   const handleAlwaysAllow = useCallback(
     async (breadth?: AlwaysAllowBreadth) => {
-      if (!allowable || !offersAlways || responding || decided) return;
+      if (!allowable || !offersAlways || responding || decided || !mayAllow()) return;
       if (asksBreadth && breadth === undefined) setChoosing(true);
       else await sendYes(breadth ?? true);
     },
-    [allowable, offersAlways, responding, decided, asksBreadth, sendYes]
+    [allowable, offersAlways, responding, decided, mayAllow, asksBreadth, sendYes]
   );
 
   // Sending switches the card's controls off, so they lose focus. A refusal that didn't go through
@@ -455,17 +350,8 @@ export function ApprovalPrompt({
     [handleApprove, handleAlwaysAllow, handleDeny, onNetwork, choosing]
   );
 
-  /**
-   * The countdown-phase warnings. Rendered OUTSIDE the decided/undecided branch
-   * so the region is one continuous node for as long as the card exists —
-   * inside the branch, a warning issued as the card settles was written to a
-   * node React removed in the same paint.
-   */
-  const liveRegion = (
-    <span role="status" aria-live="assertive" aria-atomic="true" className="sr-only">
-      {announcement}
-    </span>
-  );
+  // Outside the answered branch below, so it is one node for as long as the card is.
+  const liveRegion = <AskTimeAnnouncer countdown={countdown} />;
 
   if (decided) {
     const isApproved = decided === 'approved';
@@ -512,6 +398,7 @@ export function ApprovalPrompt({
   return (
     <>
       <AskCard.Root
+        ref={cardRef}
         isActive={isActive}
         isResolved={!!decided}
         // `A` allows and `D` denies, and ONLY while focus is inside this card.
@@ -539,7 +426,10 @@ export function ApprovalPrompt({
         {/* The request leads; the notes that came with it sit below, with a label. */}
         <div className="mb-2 space-y-1.5">
           {allowable ? (
-            <ApprovalRequestBox label="Request">
+            <ApprovalRequestBox
+              label="Request"
+              className="max-h-[clamp(4.75rem,20dvh,16rem)] md:max-h-[clamp(4.75rem,25dvh,16rem)]"
+            >
               <ApprovalRequest request={request} />
             </ApprovalRequestBox>
           ) : (
@@ -550,30 +440,9 @@ export function ApprovalPrompt({
           {approvalStartedByProgram && <StartedByProgramLine />}
         </div>
 
-        {/* The draining bar and the words beside it. The bar is decoration and
-            says so; the accessible countdown is the text, which is why the text
-            is present from the start rather than fading in at two minutes — a
-            reader who cannot see the bar had nothing until then. */}
-        {(timeoutMs || parked) && !decided && (
-          <div className="mb-2">
-            <AskCard.Countdown
-              // Parked either way it can be known — the server said so on a card
-              // recovered mid-park, or this card's own clock ran out while
-              // somebody watched. Both read identically: no bar, and the words
-              // say the agent is waiting rather than counting anything down.
-              secondsLeft={parked ? null : secondsRemaining}
-              {...(parked ? {} : { timeoutMs })}
-              elapsedMs={deadline?.elapsedMs ?? 0}
-              label={
-                parked
-                  ? ASK_PARKED_LABEL
-                  : secondsRemaining === null
-                    ? ''
-                    : `${formatCountdown(secondsRemaining)} remaining`
-              }
-            />
-          </div>
-        )}
+        <div className="mb-2 empty:hidden">
+          <AskTimeLeft countdown={countdown} />
+        </div>
 
         {answerContext?.answerNeedsStepUp && approvalRequestCode && (
           <RequestCode code={approvalRequestCode} />
@@ -631,6 +500,7 @@ export function ApprovalPrompt({
               variant="primary"
               onClick={handleApprove}
               disabled={responding}
+              aria-disabled={!settled || undefined}
               className={ACTION_CLASS}
             >
               <Check className="size-(--size-icon-xs)" /> Allow
@@ -643,6 +513,7 @@ export function ApprovalPrompt({
               variant="secondary"
               onClick={() => void handleAlwaysAllow()}
               disabled={responding}
+              aria-disabled={!settled || undefined}
               // Spelled out rather than assembled from the children, and this
               // is the one button on the card that gets an explicit name. The
               // reach is half of what pressing it does, so what a screen reader

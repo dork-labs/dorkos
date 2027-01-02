@@ -211,7 +211,7 @@ describe('executeSdkQuery command dispatch', () => {
     const prompt = await dispatchAndCapturePrompt(
       content,
       makeOpts({ getKnownCommands: vi.fn().mockResolvedValue(known) }),
-      { additionalContext: GIT_BAG }
+      { additionalContext: GIT_BAG, asTyped: true }
     );
 
     expect(prompt).toBe(expected);
@@ -222,7 +222,7 @@ describe('executeSdkQuery command dispatch', () => {
     const prompt = await dispatchAndCapturePrompt(
       '/etc/hosts is broken',
       makeOpts({ getKnownCommands }),
-      { additionalContext: GIT_BAG }
+      { additionalContext: GIT_BAG, asTyped: true }
     );
 
     expect(prompt).toBe('<git_status>mock</git_status>\n\n/etc/hosts is broken');
@@ -279,8 +279,12 @@ describe('executeSdkQuery: how a message’s words are read', () => {
     ['somebody else in a room', { roomTurn: { ...room, untrustedText: true } }, false],
   ])('%s', async (_who, sender, asTyped) => {
     const known = makeOpts({ getKnownCommands: vi.fn().mockResolvedValue(['/echo']) });
-    for (const words of ['see @notes.md', '/echo @notes.md']) {
-      const read = asTyped ? words : words.replace('@', '\u200B@');
+    for (const [words, marked] of [
+      ['see @notes.md', 'see \u200B@notes.md'],
+      ['/echo @notes.md', '/echo \u200B@\u200Bnotes.md'],
+      ['/echo docs/a.md', '/echo \u200Bdocs\u200B/\u200Ba.md'],
+    ] as const) {
+      const read = asTyped ? words : marked;
       // Somebody else's room post has its leading `/` read as words too (DOR-2955).
       const sent = await dispatchAndCapturePrompt(words, known, sender);
       expect(sent.replace(/^\u200B/, '')).toBe(read);

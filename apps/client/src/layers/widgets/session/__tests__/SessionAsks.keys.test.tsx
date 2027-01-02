@@ -18,6 +18,7 @@ import {
 import type { ToolCallState } from '@/layers/shared/model/chat-message-types';
 import { useToolShortcuts } from '@/layers/features/chat';
 import { SessionAsks } from '../ui/SessionAsks';
+import { useShownAsk } from '../model/use-shown-ask';
 
 const approval = (toolCallId: string, toolName = 'Write'): ToolCallState => ({
   toolCallId,
@@ -34,12 +35,14 @@ const approval = (toolCallId: string, toolName = 'Write'): ToolCallState => ({
 let transport: ReturnType<typeof createMockTransport>;
 
 function Harness({ pending }: { pending: ToolCallState[] }) {
-  const keys = useToolShortcuts({ ...pending[0]!, interactiveType: 'approval' });
+  const { active, forKeys, pendingApprovals, oneByOne } = useShownAsk('session-1', pending);
+  const keys = useToolShortcuts(forKeys);
   return (
     <SessionAsks
       sessionId="session-1"
-      activeInteraction={pending[0]!}
-      pendingApprovals={pending}
+      activeInteraction={active!}
+      pendingApprovals={pendingApprovals}
+      oneByOne={oneByOne}
       focusedOptionIndex={keys.focusedOptionIndex}
       keysReady={keys.keysReady}
       onToolRef={keys.handleToolRef}
@@ -97,15 +100,17 @@ describe('keys on the card', () => {
   });
 
   it.each([
-    [/^Don’t allow(Esc)?$/, { denyTool: 1 }],
-    [/^Add a reason/, {}],
-    [/^Stop$/, {}],
-    [/^Allow(Enter)?$/, { approveTool: 1 }],
+    [/^Don’t allow(Esc)?$/, { denyTool: 1 }, 1],
+    [/^Add a reason/, {}, 1],
+    [/^Stop$/, {}, 1],
+    [/^Allow(Enter)?$/, { approveTool: 1 }, 1],
     // The mock app is on a remote address, where a burst is allowed one request at a time.
-    [/^Allow all 2$/, { approveTool: 2 }],
-    [/^Don’t allow any$/, { batchDeny: 1 }],
-  ])('Enter on %s does only what that button does', async (name, sent) => {
-    const user = await draw(approval('tc-1'), approval('tc-2'));
+    [/^Allow all 2$/, { approveTool: 2 }, 2],
+    [/^Don’t allow any$/, { batchDeny: 1 }, 2],
+    [/^One by one$/, {}, 2],
+    [/^Stop$/, {}, 2],
+  ])('Enter on %s does only what that button does', async (name, sent, waiting) => {
+    const user = await draw(...[approval('tc-1'), approval('tc-2')].slice(0, waiting));
     focus(name);
     await user.keyboard('{Enter}');
     await act(() => vi.advanceTimersByTimeAsync(0));

@@ -15,8 +15,9 @@
  * virtualized, and TanStack Virtual's `anchorTo: 'end'` + `followOnAppend` are
  * what keep a pinned reader pinned while messages land and stream — writing
  * `scrollTop` from here as well would fight it, one frame apart, on every
- * token. So this owns the two things the virtualizer cannot answer: where the
- * reader is, and whether anything arrived while they were away.
+ * token. So this owns the things the virtualizer cannot answer: where the
+ * reader is, whether anything arrived while they were away, and keeping a
+ * reader at the end there when the list itself gets shorter.
  *
  * **Nor does it put a returning reader back.** That needs a ROW rather than an
  * offset, and therefore the list's own row model — see
@@ -104,6 +105,8 @@ export function useTimelineScroll(input: TimelineScrollInput): TimelineScroll {
 
   const elRef = useRef<HTMLDivElement | null>(null);
   const atBottomRef = useRef(true);
+  /** The list's height when it was last observed. */
+  const heightRef = useRef(0);
 
   const [isAtBottom, setIsAtBottom] = useState(true);
   const [hasNewRows, setHasNewRows] = useState(false);
@@ -116,6 +119,9 @@ export function useTimelineScroll(input: TimelineScrollInput): TimelineScroll {
   const onScroll = useCallback(() => {
     const el = elRef.current;
     if (!el) return;
+    // The list just got shorter under a reader at the end, and the observer below has not put them
+    // back yet. They did not scroll, so this is not an answer about where they are.
+    if (atBottomRef.current && el.clientHeight < heightRef.current) return;
     const atBottom = el.scrollHeight - el.scrollTop - el.clientHeight <= AT_BOTTOM_SLACK_PX;
     atBottomRef.current = atBottom;
     // Only on the flip. A wheel tick that stays inside the band renders nothing.
@@ -123,8 +129,21 @@ export function useTimelineScroll(input: TimelineScrollInput): TimelineScroll {
     if (atBottom) setHasNewRows(false);
   }, []);
 
+  const shrinkRef = useRef<ResizeObserver | null>(null);
   const scrollRef = useCallback((el: HTMLDivElement | null) => {
     elRef.current = el;
+    shrinkRef.current?.disconnect();
+    shrinkRef.current = null;
+    if (!el) return;
+    // The virtualizer follows ROWS. When a card or a taller composer takes room from the list
+    // instead, nothing scrolls, and a reader at the end would lose the newest message under it.
+    heightRef.current = el.clientHeight;
+    shrinkRef.current = new ResizeObserver(() => {
+      const shorter = el.clientHeight < heightRef.current;
+      heightRef.current = el.clientHeight;
+      if (shorter && atBottomRef.current) el.scrollTop = el.scrollHeight;
+    });
+    shrinkRef.current.observe(el);
   }, []);
 
   // A conversation SWITCH — never the first render, and never a remount of the

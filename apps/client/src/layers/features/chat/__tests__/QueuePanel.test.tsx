@@ -2,6 +2,7 @@
 import { describe, it, expect, vi, afterEach, beforeAll } from 'vitest';
 import { render, screen, fireEvent, cleanup, act } from '@testing-library/react';
 import { useAppStore } from '@/layers/shared/model';
+import { TOUCH_HIT_AREA } from '@/layers/shared/ui';
 import { QueuePanel } from '../ui/input/QueuePanel';
 import type { QueueItem } from '../model/use-message-queue';
 
@@ -258,7 +259,7 @@ describe('QueuePanel — send next and reorder', () => {
     expect(sendBtn.className).not.toContain('opacity-0');
   });
 
-  it('grows move-up, send-next and remove to a 32px touch target below md, without touching the glyph (DOR-1753)', () => {
+  it('grows move-up, send-next and remove to a 44px tap area with a 20px icon below md, and leaves desktop alone', () => {
     renderPanel({ queue: [makeItem('First', 0), makeItem('Second', 1)] });
 
     for (const name of [
@@ -267,12 +268,9 @@ describe('QueuePanel — send next and reorder', () => {
       /Remove queued message 2/,
     ]) {
       const button = screen.getByRole('button', { name });
-      expect(button.className).toContain('relative');
-      expect(button.className).toContain('after:absolute');
-      expect(button.className).toContain('after:-inset-1');
-      expect(button.className).toContain('md:after:hidden');
-      // The glyph itself never grows — only the invisible reach does.
-      expect(button.querySelector('svg')?.getAttribute('class')).toContain('size-3');
+      // 36px boxes, 8px apart, each with the shared 44px area: none overlap.
+      expect(button).toHaveClass(...TOUCH_HIT_AREA.split(' '), 'size-9', 'md:size-6');
+      expect(button.querySelector('svg')).toHaveClass('size-5', 'md:size-3');
     }
   });
 

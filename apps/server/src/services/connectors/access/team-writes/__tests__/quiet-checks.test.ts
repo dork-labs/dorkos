@@ -5,7 +5,7 @@
  * @vitest-environment node
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { activityEvents, connections, eq } from '@dorkos/db';
+import { activityEvents, connectionAccessLevels, connections, eq } from '@dorkos/db';
 import { readSourcesOf } from '../../../../core/turn-power/live-outsider-turns.js';
 import { ActivityService } from '../../../../record/activity/activity-service.js';
 import {
@@ -267,6 +267,108 @@ describe('what keeps it small', () => {
     await vi.waitFor(() => expect(asked()).toEqual(['GAR-12', 'GAR-13']));
     expect(rows()).toContainEqual(
       expect.objectContaining({ subjectId: 'GAR-14', detail: 'PENDING', attempts: 0 })
+    );
+  });
+});
+
+describe('an agent with no Read level', () => {
+  /** Take the agent's level away, keeping its hand-picked actions; the result gives it back. */
+  function takeLevel(): () => void {
+    const levels = h.db.select().from(connectionAccessLevels).all();
+    h.db.delete(connectionAccessLevels).run();
+    return () => void h.db.insert(connectionAccessLevels).values(levels).run();
+  }
+  /** Long enough for a check that was wrongly queued to show. */
+  const quietly = () => new Promise((resolve) => setTimeout(resolve, 20));
+
+  it('asks and saves nothing after a read, and leaves the rows there alone', async () => {
+    wire({ restMs: 0 });
+    h.linear.result = GRAPHQL_ERROR;
+    await readIssue('GAR-12');
+    await vi.waitFor(() => expect(rows()).toMatchObject([{ detail: 'GRAPHQL_ERROR' }]));
+    const before = rows();
+    takeLevel();
+    await readIssue('GAR-12');
+    await readIssue('GAR-13');
+    await quietly();
+    expect(rows()).toEqual(before);
+    expect(asked()).toEqual(['GAR-12']);
+  });
+
+  it('leaves a write’s row waiting for the next agent that can read', async () => {
+    const giveBack = takeLevel();
+    await comment('GAR-12');
+    await quietly();
+    expect(rows()).toMatchObject([{ subjectId: 'GAR-12', detail: 'PENDING', checkedAt: null }]);
+    expect(asked()).toEqual([]);
+    giveBack();
+    await readIssue('GAR-13');
+    await settled(ISSUE_ID);
+    await settled(TEAM_ID);
+  });
+
+  it('still leaves the team’s row after a write to an issue already answered', async () => {
+    await readIssue('GAR-12');
+    await settled(ISSUE_ID);
+    takeLevel();
+    await comment('GAR-12');
+    await quietly();
+    expect(rows()).toContainEqual(
+      expect.objectContaining({ kind: 'team', subjectId: TEAM_ID, detail: 'PENDING' })
+    );
+    expect(asked()).toEqual(['GAR-12']);
+  });
+
+  it('still has the team asked when its write joins another’s open check', async () => {
+    let release = () => {};
+    const open = new Promise<void>((resolve) => (release = resolve));
+    h.linear.result = async () => {
+      await open;
+      return { status: 'success', data: answerFor(h.linear.sent.at(-1)!) };
+    };
+    await readIssue('GAR-12');
+    await vi.waitFor(() => expect(asked()).toEqual(['GAR-12']));
+    const giveBack = takeLevel();
+    await comment('GAR-12');
+    giveBack();
+    release();
+    await settled(TEAM_ID);
+    expect(asked()).toEqual(['GAR-12', TEAM_ID]);
+  });
+
+  it('has the team asked when another agent reads the issue by its other name', async () => {
+    const giveBack = takeLevel();
+    await comment(ISSUE_ID);
+    await quietly();
+    expect(rows()).toMatchObject([{ subjectId: ISSUE_ID, detail: 'PENDING' }]);
+    giveBack();
+    // Only the read's own check, so bringing old rows back can't hide a lost team.
+    wire({ triedAgain: 0 });
+    await readIssue('GAR-12');
+    await settled(ISSUE_ID);
+    await settled(TEAM_ID);
+    expect(asked()).toEqual(['GAR-12', TEAM_ID]);
+  });
+
+  it('is not what the app’s own refusal is: that one is saved and rests', async () => {
+    const code = 'CONNECTOR_GRANT_REQUIRED';
+    h.linear.result = async () => ({ status: 'error', code, message: 'no', retryable: false });
+    await readIssue('GAR-12');
+    await vi.waitFor(() => expect(rows()).toMatchObject([{ detail: code, attempts: 1 }]));
+  });
+
+  it('is not what a paused account is: a read’s row is still saved', async () => {
+    h.setDuringCall(
+      () =>
+        void h.db
+          .update(connections)
+          .set({ enabled: false })
+          .where(eq(connections.id, TRACKER))
+          .run()
+    );
+    await readIssue('GAR-12');
+    await vi.waitFor(() =>
+      expect(rows()).toMatchObject([{ subjectId: 'GAR-12', detail: 'CONNECTOR_NOT_EXECUTABLE' }])
     );
   });
 });

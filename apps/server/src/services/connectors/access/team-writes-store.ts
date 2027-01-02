@@ -39,6 +39,7 @@ import {
 } from '@dorkos/db';
 import type {
   ConnectorTeamWrites,
+  ConnectorTeamWritesCheck,
   ConnectorTeamWritesChange,
   ConnectorTeamWritesDismiss,
   ConnectorTeamWritesState,
@@ -51,6 +52,7 @@ import {
   serviceName,
   type EveryAgentActivitySink,
 } from '../every-agent-activity.js';
+import { readAccessLevels } from '../execution/access-levels.js';
 import { teamIssueWritesSupported } from './team-writes/write-rules.js';
 import { readSyncBar, type SyncBar } from './team-writes/sync-bar.js';
 import {
@@ -134,6 +136,16 @@ function barOf(db: Db, connectionId: string): SyncBar | undefined {
   }
 }
 
+/** What the check needs next. Only an agent with a Read level can ask, and only as it is used. */
+function waitingFor(
+  db: Db,
+  connectionId: string,
+  bar: SyncBar
+): ConnectorTeamWritesCheck['waitingFor'] {
+  if (readAccessLevels(db, connectionId).length === 0) return 'agent-with-read';
+  return bar.started ? 'answers' : 'agent-use';
+}
+
 /** The owner's live accounts, with their app in lower case. */
 function liveAccounts(db: Db, owner: ConnectorOwnerAuthority) {
   const { ownerKind, ownerId } = ownerColumns(owner);
@@ -189,6 +201,7 @@ function readTeamWritesState(
           cleanTeams: bar.cleanTeams,
           teams: bar.teams,
           unanswered: bar.unanswered,
+          waitingFor: waitingFor(db, connectionId, bar),
           synced: bar.synced,
           syncedWith: [...bar.syncedWith],
         }

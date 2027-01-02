@@ -8,10 +8,9 @@
  * runner's settings and minimal environment, seen through a stand-in `git` on
  * PATH that records them.
  */
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import {
   GitRepoConfigUnsafeError,
@@ -21,52 +20,18 @@ import {
   runSafeGit,
   runSafeGitBuffer,
 } from '../safe-git.js';
-
-const realGit = execFileSync('sh', ['-c', 'command -v git']).toString().trim();
-// A commit starts `git maintenance run --auto --detach`, which can write and
-// delete files under .git/objects after git returns. The tests copy .git
-// folders, so that background job made a copy fail with ENOENT. Setting this
-// on the command line, not in the repository, keeps the audited settings as
-// they were.
-const git = (cwd: string, ...args: string[]) =>
-  execFileSync(realGit, ['-c', 'maintenance.auto=false', ...args], { cwd, stdio: 'pipe' })
-    .toString()
-    .trim();
+import {
+  git,
+  marker,
+  plantFilter,
+  realGit,
+  repo,
+  scratch,
+  useScratch,
+} from './safe-git.fixtures.js';
 
 describe('runSafeGit', () => {
-  let scratch: string;
-  let marker: string;
-
-  /** A repository with one committed file, changed since, so `status` reads it. */
-  function repo(name: string): string {
-    const dir = path.join(scratch, name);
-    fs.rmSync(dir, { recursive: true, force: true });
-    fs.mkdirSync(dir, { recursive: true });
-    git(dir, 'init', '-q', '-b', 'main');
-    fs.writeFileSync(path.join(dir, '.gitattributes'), '* filter=mark\n');
-    fs.writeFileSync(path.join(dir, 'a.txt'), 'one\n');
-    git(dir, 'add', '.');
-    git(dir, '-c', 'user.email=a@example.com', '-c', 'user.name=a', 'commit', '-q', '-m', 'one');
-    fs.writeFileSync(path.join(dir, 'a.txt'), 'two\n');
-    return dir;
-  }
-
-  /** Point the repository's own settings at a clean filter that writes the marker. */
-  function plantFilter(configDir: string): void {
-    const filter = path.join(scratch, 'filter.sh');
-    fs.writeFileSync(filter, `#!/bin/sh\ntouch '${marker}'\ncat\n`, { mode: 0o755 });
-    git(configDir, 'config', 'filter.mark.clean', filter);
-  }
-
-  beforeAll(() => {
-    scratch = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'safe-git-')));
-    marker = path.join(scratch, 'ran');
-  });
-  afterAll(() => fs.rmSync(scratch, { recursive: true, force: true }));
-  afterEach(() => {
-    vi.unstubAllEnvs();
-    fs.rmSync(marker, { force: true });
-  });
+  useScratch();
 
   it('the filter fires with plain git, so the refusals below mean something', () => {
     const dir = repo('control');
@@ -381,33 +346,6 @@ describe('runSafeGit', () => {
     const read = runSafeGit(['status', '--porcelain=v1'], sm, { workTree: sm });
     await expect(read).rejects.toBeInstanceOf(GitRepoConfigUnsafeError);
     expect(fs.existsSync(marker)).toBe(false);
-  });
-
-  it('reads a .git file exactly as git does, odd spacing included', async () => {
-    const main = repo('spacing');
-    for (const [name, pointer] of [
-      ['trailing', (dir: string) => `gitdir: ${dir} \n`],
-      ['leading', (dir: string) => `gitdir:  ${dir}\n`],
-    ] as const) {
-      const real = path.join(scratch, `${name}-gitdir`);
-      const target = name === 'trailing' ? `${real} ` : real;
-      fs.rmSync(target, { recursive: true, force: true });
-      fs.cpSync(path.join(main, '.git'), target, { recursive: true });
-      // A clean decoy where loose parsing would look, so only git's exact reading refuses.
-      if (target !== real) {
-        fs.rmSync(real, { recursive: true, force: true });
-        fs.cpSync(path.join(main, '.git'), real, { recursive: true });
-      }
-      const filter = path.join(scratch, 'filter.sh');
-      fs.writeFileSync(filter, `#!/bin/sh\ntouch '${marker}'\ncat\n`, { mode: 0o755 });
-      git(scratch, `--git-dir=${target}`, 'config', 'filter.mark.clean', filter);
-      const tree = path.join(scratch, `${name}-tree`);
-      fs.rmSync(tree, { recursive: true, force: true });
-      fs.cpSync(main, tree, { recursive: true, filter: (src) => !src.endsWith(`${path.sep}.git`) });
-      fs.writeFileSync(path.join(tree, '.git'), pointer(real));
-      await expect(runSafeGit(['status'], tree)).rejects.toBeInstanceOf(GitRepoConfigUnsafeError);
-      expect(fs.existsSync(marker)).toBe(false);
-    }
   });
 
   it('refuses to run inside a .git folder, and audits a folder shaped like one', async () => {

@@ -1,6 +1,6 @@
 /** Final launch prompt selection shared by the launch resolver's dispatch paths. */
 import type { MessageOpts } from '@dorkos/shared/agent-runtime';
-import { defuseFileReferences } from '@dorkos/shared/untrusted-text';
+import { defuseCommandWords } from '@dorkos/shared/untrusted-text';
 import { enrichContent } from '../../enrich-content.js';
 
 /**
@@ -16,7 +16,7 @@ export function launchPrompt(
   isCommandDispatch: boolean,
   asTyped: boolean
 ): string {
-  const words = asTyped ? content : defuseFileReferences(content);
+  const words = asTyped ? content : defuseCommandWords(content);
   if (isCommandDispatch) {
     // DOR-107: a `/`-prefixed prompt must reach the CLI bare (leading whitespace
     // also breaks command parsing). NO context prepend on command turns. Retained.

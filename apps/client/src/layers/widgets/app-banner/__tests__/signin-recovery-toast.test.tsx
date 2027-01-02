@@ -59,10 +59,10 @@ function mount(agentIds: string[]) {
       <TransportProvider transport={transport}>{children}</TransportProvider>
     </QueryClientProvider>
   );
-  const hook = renderHook(({ dead }: { dead: string[] }) => useSigninRecoveryToast(dead), {
-    wrapper,
-    initialProps: { dead: [] as string[] },
-  });
+  const hook = renderHook(
+    ({ dead, byKey }: { dead: string[]; byKey?: string[] }) => useSigninRecoveryToast(dead, byKey),
+    { wrapper, initialProps: { dead: [] } as { dead: string[]; byKey?: string[] } }
+  );
   return { ...hook, transport };
 }
 
@@ -95,6 +95,16 @@ describe('the recovery toast', () => {
     rerender({ dead: [SUBJECT] });
     await settle(transport);
     rerender({ dead: [] });
+    expect(toast.success).not.toHaveBeenCalled();
+  });
+
+  it('says nothing when a saved API key ended the warning', async () => {
+    const { rerender, transport } = mount(['a-scribe']);
+    rerender({ dead: [SUBJECT] });
+    await settle(transport);
+    await waitFor(() => expect(transport.listMeshAgents).toHaveBeenCalled());
+    await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+    rerender({ dead: [], byKey: [SUBJECT] });
     expect(toast.success).not.toHaveBeenCalled();
   });
 

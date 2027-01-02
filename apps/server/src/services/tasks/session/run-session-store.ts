@@ -14,7 +14,10 @@ import {
   type Db,
   type DbTransaction,
 } from '@dorkos/db';
+import { strictestTrustModeId } from '@dorkos/shared/permission-semantics';
+import type { StartingMode } from '../../core/runtime-seam/run-birth-source.js';
 import type { TaskRunBirthWriteContext } from '../../core/runtime-seam/session-birth-write.js';
+import { capabilitiesForTaskRuntime } from '../scheduled-run-power.js';
 
 type BirthTrigger = 'scheduled' | 'manual';
 
@@ -34,15 +37,109 @@ function taskBirthIsCurrent(
   );
 }
 
+/**
+ * The mode set on the chat a schedule started over from, for its new one: the
+ * same runtime runs both, so the new chat starts exactly as strict. One that
+ * runtime no longer declares becomes the strictest it does. A chat that can't
+ * be read throws, and no run starts.
+ */
+function modeOf(tx: DbTransaction, leftChat: string, runtime: string): StartingMode {
+  const row = tx
+    .select({
+      mode: sessionMetadata.permissionMode,
+      byPerson: sessionMetadata.permissionModeByPerson,
+    })
+    .from(sessionMetadata)
+    .where(eq(sessionMetadata.sessionId, leftChat))
+    .get();
+  if (!row) throw new Error('The chat this schedule goes on from can’t be read.');
+  if (row.mode === null) return {};
+  const values = capabilitiesForTaskRuntime(runtime)?.permissionModes.values ?? [];
+  if (values.some(({ id }) => id === row.mode))
+    return { permissionMode: row.mode, permissionModeByPerson: row.byPerson };
+  return {
+    permissionMode: strictestTrustModeId({ values }) ?? row.mode,
+    permissionModeByPerson: true,
+  };
+}
+
 /** Authoritative ownership, read together from one session metadata row. */
 export interface RunSessionBinding {
   runtime: string | null;
   agentPath: string | null;
 }
 
+/** What a schedule's runs need to know of the other computers agents run on. */
+export interface RunsElsewhere {
+  /**
+   * The id of the other computer an agent runs on now, or `null` for this one.
+   * A throw means nobody knows, and no run starts.
+   */
+  computerOf(agentId: string): string | null;
+  /**
+   * Save what started a chat and its agent, never a runtime, which its first
+   * turn on that computer binds.
+   */
+  recordChat(
+    db: Db,
+    sessionId: string,
+    agentPath: string | undefined,
+    birth: TaskRunBirthWriteContext | undefined
+  ): void;
+}
+
 /** The run and session tables behind sticky-session decisions. */
 export class RunSessionStore {
   constructor(private readonly db: Db) {}
+
+  /** Where agents run now. Startup sets it; until then every agent runs here. */
+  elsewhere: RunsElsewhere = {
+    computerOf: () => null,
+    recordChat: () => {
+      throw new Error('Nothing records a chat on another computer yet.');
+    },
+  };
+
+  /**
+   * Record a fresh chat whose first turn runs on another computer.
+   *
+   * @param sessionId - The chat.
+   * @param agentPath - The run's verified agent; absent for a run its changed file capped.
+   * @param birth - The run's reservation, when it made one.
+   */
+  recordElsewhere(sessionId: string, agentPath?: string, birth?: TaskRunBirthWriteContext): void {
+    this.elsewhere.recordChat(this.db, sessionId, agentPath, birth);
+  }
+
+  /**
+   * A reservation whose chat starts with the mode of the one the schedule left.
+   *
+   * @param birth - The reservation.
+   * @param leftChat - The chat it left.
+   */
+  startingAs(birth: TaskRunBirthWriteContext, leftChat: string): TaskRunBirthWriteContext {
+    return { ...birth, startingMode: (tx) => modeOf(tx, leftChat, birth.runtime) };
+  }
+
+  /**
+   * Give a new chat no reservation made the mode of the one the schedule left.
+   *
+   * @param sessionId - The new chat, already recorded.
+   * @param leftChat - The chat it left.
+   * @param runtime - The runtime both run on.
+   */
+  keepMode(sessionId: string, leftChat: string, runtime: string): void {
+    this.db.transaction((tx) => {
+      const mode = modeOf(tx, leftChat, runtime);
+      if (!mode.permissionMode) return;
+      const kept = tx
+        .update(sessionMetadata)
+        .set(mode)
+        .where(eq(sessionMetadata.sessionId, sessionId))
+        .run();
+      if (kept.changes !== 1) throw new Error('The new chat’s mode could not be saved.');
+    });
+  }
 
   /** Publish the run's first chat and its reservation as one write before binding. */
   reserveFreshSession(

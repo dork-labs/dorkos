@@ -33,6 +33,7 @@ const NOT_STARTED: Readonly<Record<string, string>> = {
   expired: 'The run did not start: it waited too long for a free slot.',
   start_failed: 'The run did not start: DorkOS could not hand it to the agent.',
   agent_paused: 'The run did not start: its agent is paused.',
+  chat_left_behind: 'The run did not start: its agent moved, but its chat stays where it was.',
   desk_not_own: 'The run did not start: its folder belongs to another agent.',
   invalid_agent_path: 'The run did not start: its agent is not registered.',
   account_not_allowed: 'The run did not start: its account may not work in this project.',

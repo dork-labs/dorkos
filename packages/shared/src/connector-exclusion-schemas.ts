@@ -255,6 +255,11 @@ export const ConnectorTeamWritesCheckSchema = z
     teams: z.number().int().nonnegative(),
     /** Issues and teams with no usable answer yet. */
     unanswered: z.number().int().nonnegative(),
+    /**
+     * What the check needs next: an agent with Read on the account, one that has it to use the
+     * account, or more answers from a check that has started.
+     */
+    waitingFor: z.enum(['agent-with-read', 'agent-use', 'answers']),
     /** Issues and teams that are synced elsewhere. Any one keeps the switch off. */
     synced: z.number().int().nonnegative(),
     /** The services those are synced with, each once, such as `jira`. */

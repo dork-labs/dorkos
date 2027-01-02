@@ -25,8 +25,11 @@ export interface ConnectorUsageIntentInput {
   readonly logicalOperationId: string;
   /** One-based attempt order under the logical operation. */
   readonly attemptIndex: number;
-  /** DorkOS surface that initiated the call; `extension` is `ctx.connections` (DOR-3547). */
-  readonly surface: 'mcp' | 'rest' | 'cli' | 'event' | 'extension';
+  /**
+   * DorkOS surface that initiated the call; `extension` is `ctx.connections` (DOR-3547), and
+   * `dorkos-check` a read DorkOS made for itself ({@link OWN_CHECK_KIND}).
+   */
+  readonly surface: 'mcp' | 'rest' | 'cli' | 'event' | 'extension' | 'dorkos-check';
   /** Verified actor category; for `extension`, `actorId` is the extension id and there is no agent. */
   readonly actorKind: 'operator' | 'agent' | 'program' | 'event' | 'runtime' | 'extension';
   /** Stable verified actor identifier. */

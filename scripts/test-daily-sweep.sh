@@ -2,7 +2,7 @@
 # Fixture suite for scripts/daily-sweep.sh (DOR-5120). `render` runs on
 # hand-built sweep folders through the real design-ok.sh, qa-real-data.sh and
 # security gate (.github/scripts/security-gate.mjs and its path lists);
-# `collect` runs against a stubbed `gh` (GH=...) that answers from fixture files
+# `since` and `collect` run against a stubbed `gh` (GH=...) that answers from fixture files
 # and logs every call. Needs bash, jq and node.
 #
 #   bash scripts/test-daily-sweep.sh
@@ -152,6 +152,7 @@ args=("$@")
 for ((i = 0; i < ${#args[@]}; i++)); do [ "${args[$i]}" = --jq ] && filter=${args[$((i + 1))]}; done
 case "$*" in
   *search/issues*) f=${SEARCH:-search} ;;
+  *labels=daily-sweep*) f=${SWEEPS:-sweeps} ;;
   *"/pulls/22"* | *"/pulls/23"* | *"/pulls/24"*)
     n=$*
     n=${n#*/pulls/}
@@ -210,6 +211,32 @@ check 'the count leaves out the one not on main' yes "$(has "$out" '3 PR(s) merg
 
 FAIL_ON='search/issues' "$SCRIPT" collect 2026-11-23T14:03:51Z "$tmp/c3" >/dev/null 2>&1
 check 'a failed search is exit 2' 2 "$?"
+
+# --- since: where the sweep starts ---
+# sweep <title> <updated> [login]: one sweep issue as the API returns it.
+sweep() {
+  jq -n --arg t "$1" --arg u "$2" --arg l "${3:-github-actions[bot]}" '{title: $t, user: {login: $l},
+    body: "- [ ] #9 Updated 2099-01-01T00:00Z by a title\n\nUpdated \($u) by review-daily-sweep.yml. Close this issue when every item is ticked.\n"}'
+}
+start() { SWEEPS=$1 "$SCRIPT" since "$2" "Daily sweep: merged since v2.0.0" 2>/dev/null; }
+old=$(sweep 'Daily sweep: merged since v1.9.0' 2026-12-31T17:55Z)
+older=$(sweep 'Daily sweep: merged since v1.8.0' 2026-12-30T18:25Z)
+own=$(sweep 'Daily sweep: merged since v2.0.0' 2027-01-01T17:14Z)
+jq -s . <<<"$old$older" >"$tmp/fx/sweeps"
+jq -s . <<<"$own$old$older" >"$tmp/fx/sweeps-own"
+echo '[]' >"$tmp/fx/sweeps-none"
+jq -s . <<<"$old$(sweep 'Daily sweep: merged since v1.0.0' 2027-06-01T00:00Z someone)" >"$tmp/fx/sweeps-other"
+: >"$GH_LOG"
+check 'a release newer than the last sweep starts an hour before that sweep' 2026-12-31T16:55:00Z "$(start sweeps 2027-01-01T12:45:10Z)"
+check 'a second sweep of the same release starts at the same place' 2026-12-31T16:55:00Z "$(start sweeps-own 2027-01-01T12:45:10Z)"
+check 'a release older than the last sweep starts at the release' 2026-12-31T09:00:10Z "$(start sweeps 2026-12-31T09:00:10Z)"
+check 'the first sweep ever starts at the release' 2027-01-01T12:45:10Z "$(start sweeps-none 2027-01-01T12:45:10Z)"
+check 'an issue the workflow did not open is ignored' 2026-12-31T16:55:00Z "$(start sweeps-other 2027-07-01T00:00:00Z)"
+check 'since reads closed sweeps too' yes "$(grep -qF 'state=all' "$GH_LOG" && echo yes || echo no)"
+FAIL_ON='labels=daily-sweep' "$SCRIPT" since 2027-01-01T12:45:10Z t >/dev/null 2>&1
+check 'a failed read of the sweeps is exit 2, never a shorter list' 2 "$?"
+"$SCRIPT" since yesterday t >/dev/null 2>&1
+check 'since with a bad time is a usage error' 2 "$?"
 
 echo "daily-sweep fixtures: $pass passed, $fail failed"
 [ "$fail" -eq 0 ]

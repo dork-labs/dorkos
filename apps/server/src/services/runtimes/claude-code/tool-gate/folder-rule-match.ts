@@ -14,7 +14,14 @@
 const EDIT_TOOLS: ReadonlySet<string> = new Set(['edit', 'write', 'multiedit', 'notebookedit']);
 
 /** The tools one file-read rule reaches in Claude Code. */
-const READ_TOOLS: ReadonlySet<string> = new Set(['read', 'grep', 'glob', 'ls', 'notebookread']);
+const READ_TOOLS: ReadonlySet<string> = new Set([
+  'read',
+  'grep',
+  'glob',
+  'ls',
+  'notebookread',
+  'lsp',
+]);
 
 /** The tools that run a shell command (`shell-guard/shell-path-guard.ts` lists the same). */
 const SHELL_TOOLS: ReadonlySet<string> = new Set(['bash', 'monitor', 'powershell']);

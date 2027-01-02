@@ -92,7 +92,6 @@ function pick(
   }
 }
 
-const SIX = [1, 2, 3, 4, 5, 6];
 const TEN = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
 // The full sweep's list (the queue with every suite planned, the push run on
 // main and the canary), read from the real step (ledger 261031-150702, ten since
@@ -217,6 +216,22 @@ describe('ten-way unit file work division in the queue', () => {
   });
 });
 
+describe('the memory watch (ledger 270101-210706)', () => {
+  // A shard froze in the queue on Jan 1, 2027 before the watch had started.
+  it('starts once, before both suite steps', () => {
+    const start = 'run: bash scripts/ci-memory-watch.sh start';
+    expect(workflow.split(start)).toHaveLength(2);
+    for (const suite of [
+      "Run every package's test suite",
+      "Run the affected packages' test suites",
+    ]) {
+      const at = workflow.indexOf(`- name: ${suite} (shard`);
+      expect(at, `no step named "${suite}"`).toBeGreaterThan(-1);
+      expect(workflow.indexOf(start)).toBeLessThan(at);
+    }
+  });
+});
+
 describe('how many shards a run gets (ledger 261031-150702)', () => {
   it('reads the matrix from the picker job, which test-shard needs', () => {
     expect(workflow).toMatch(/^ {2}test-shard:\n {4}needs: \[test-shard-count\]\n/m);
@@ -233,14 +248,14 @@ describe('how many shards a run gets (ledger 261031-150702)', () => {
     }
   );
   // The queue runs its plan (DOR-5130): ten for every suite or a plan that
-  // reaches packages/shared, six for one that reaches apps/server, two for
-  // anything narrower. Any doubt keeps ten.
+  // reaches apps/server or packages/shared, two for anything narrower. Any
+  // doubt keeps ten.
   it.each([
     [{ scope: 'full' }, TEN],
     [{ scope: '' }, TEN],
     [{ scope: 'selected', dirs: '' }, TEN],
     [{ scope: 'selected', dirs: 'apps/client packages/shared ' }, TEN],
-    [{ scope: 'selected', dirs: 'apps/client apps/server ' }, SIX],
+    [{ scope: 'selected', dirs: 'apps/client apps/server ' }, TEN],
     [{ scope: 'selected', dirs: 'apps/client packages/shared-ui ' }, [1, 2]],
     [{ scope: 'selected', dirs: 'apps/server-notes packages/ci-steward ' }, [1, 2]],
   ])('merge_group with plan %j gets %j', (plan, expected) => {

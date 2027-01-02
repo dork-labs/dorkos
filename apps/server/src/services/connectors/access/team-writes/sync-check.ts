@@ -8,7 +8,8 @@
  * same agent, on the same connection, so it needs that agent's own Read access there. It goes to the
  * broker directly, not through a tool: nothing here marks the turn, asks a person, or hands the
  * answer to the model.
- * Its usage row is kept and says it is DorkOS's own check, so no list shows it as the agent's call.
+ * Its usage row is kept and says it is DorkOS's own check, as does the request a DorkOS account
+ * sends, so no list shows it as the agent's call.
  * `sync-answers.ts` reads the answer, and everything but a clear one is "can't tell".
  *
  * Every id is the agent's own text. It only ever travels as a GraphQL variable.
@@ -139,7 +140,7 @@ async function ask<T>(
       } as ConnectorExecutionTarget,
       principal,
       authorityBinding,
-      surface: 'mcp',
+      surface: 'dorkos-check',
       signal,
     },
     {

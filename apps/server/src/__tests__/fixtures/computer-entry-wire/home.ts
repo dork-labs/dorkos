@@ -202,12 +202,20 @@ export class TestHome {
     if (!answer.ok) throw new Error(`the copy was refused: ${JSON.stringify(answer.error)}`);
   }
 
-  /** Start a run in the agent's folder, as its words or a `/compact`; the computer's answer. */
-  async start(runId: string, cwd: string, compact = false): Promise<unknown> {
+  /**
+   * Start a run in the agent's folder, as its words or a `/compact`; the
+   * computer's answer. `over` changes who sent it.
+   */
+  async start(
+    runId: string,
+    cwd: string,
+    compact = false,
+    over: Partial<ReturnType<typeof turnStartOf>['run']> = {}
+  ): Promise<unknown> {
     const start = turnStartOf(runId);
     const { content, ...run } = start.run;
     const says = compact ? { commandIntent: { id: 'compact' as const } } : { content };
-    const request = { ...start, run: { ...run, ...says, cwd } };
+    const request = { ...start, run: { ...run, ...says, cwd, ...over } };
     const answer = await this.live().sendControl(
       ['turn.start', 'turn.start.run'],
       (id) => encodeTurnStartFrame(id, request),

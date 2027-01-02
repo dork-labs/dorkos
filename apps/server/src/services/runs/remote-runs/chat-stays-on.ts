@@ -15,13 +15,15 @@ import { remoteTargetOf, type RemoteTargetSources } from './remote-target.js';
  * @param sources - The bindings, the placements and the computers.
  * @param nameOf - The home's own name for a computer, by its reference.
  * @param sessionId - The chat.
+ * @param agentId - The agent the message is for, when known; else the chat's own.
  */
 export function chatStaysOn(
   sources: RemoteTargetSources,
   nameOf: (hostRef: string) => string | undefined,
-  sessionId: string
+  sessionId: string,
+  agentId?: string
 ): SessionStaysOn | undefined {
-  const target = remoteTargetOf(sources, sessionId, undefined);
+  const target = remoteTargetOf(sources, sessionId, agentId);
   if (target.kind !== 'wait' || target.wait !== 'bound_elsewhere') return undefined;
   const hostId = sources.bindingOf(sessionId)?.hostId;
   const computerName = hostId === undefined ? undefined : nameOf(hostId);
