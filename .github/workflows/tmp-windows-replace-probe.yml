@@ -4,14 +4,16 @@ on:
     branches: ['probe/windows-atomic-replace']
 permissions:
   contents: read
+env:
+  DO_NOT_TRACK: '1'
 jobs:
   probe:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, windows-2022]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 8
+        load: ['1 0', '2 2', '4 0', '6 4']
+    runs-on: windows-latest
+    timeout-minutes: 10
     defaults:
       run:
         shell: bash
@@ -22,10 +24,6 @@ jobs:
       - uses: actions/setup-node@v7.2.0
         with:
           node-version: 24
-      - run: node .probe/probe.cjs held 0
-      - run: node .probe/probe.cjs share-read 0
-      - run: node .probe/probe.cjs share-none 0
-      - run: node .probe/probe.cjs share-delete 0
-      - run: node .probe/probe.cjs race1 30
-      - run: node .probe/probe.cjs race4 30
-      - run: node .probe/probe.cjs hold5 30
+      - name: What is watching this disk
+        run: powershell -NoProfile -Command "Get-MpComputerStatus | Select-Object RealTimeProtectionEnabled,AntivirusEnabled | Format-List; fltmc; Get-Service WSearch -ErrorAction SilentlyContinue | Format-List Status"
+      - run: node .probe/hunt.cjs ${{ matrix.load }} 180
