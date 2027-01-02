@@ -1,9 +1,7 @@
 /** Standalone completion for one source-owned Windows test child. */
 import { Buffer } from 'node:buffer';
 import { randomBytes } from 'node:crypto';
-import process from 'node:process';
-import { resolveWindowsCustodyArtifact } from './artifact.mjs';
-import { WINDOWS_CUSTODY_INPUTS, WINDOWS_CUSTODY_PROTOCOL } from './build-inputs.mjs';
+import { resolvePreparedWindowsGuardian } from './prepared-guardian.mjs';
 import { isAbsoluteWindowsPath } from './guardian-protocol.mjs';
 import {
   captureWindowsPortDeadline,
@@ -17,16 +15,7 @@ import { openWindowsOwnerChannel } from './owner-channel.mjs';
 const MAX_OUTPUT_BYTES = 1_048_576;
 
 const windows = {
-  async resolveHelper(manifestSha256) {
-    if (process.platform !== 'win32') throw new Error('Windows custody requires a Windows host');
-    const artifact = await resolveWindowsCustodyArtifact({
-      architecture: process.arch,
-      protocolVersion: WINDOWS_CUSTODY_PROTOCOL,
-      sourceFiles: WINDOWS_CUSTODY_INPUTS,
-      manifestSha256,
-    });
-    return artifact.path;
-  },
+  resolveHelper: resolvePreparedWindowsGuardian,
   launch: launchPrivateWindowsGuardian,
   open: openWindowsOwnerChannel,
 };
