@@ -16,7 +16,7 @@
  *
  * @module services/relay/binding-store
  */
-import { readFile, stat, writeFile } from 'node:fs/promises';
+import { stat, writeFile } from 'node:fs/promises';
 import { join as pathJoin, dirname } from 'node:path';
 import { withFileLock } from '@dorkos/shared/atomic-write';
 import { randomUUID } from 'node:crypto';
@@ -28,6 +28,7 @@ import {
   type AdapterBinding,
   type UpdateBindingRequest,
 } from '@dorkos/shared/relay-schemas';
+import { readFileThroughSwap } from '@dorkos/shared/file-swap';
 import { z } from 'zod';
 import { logError, logger } from '../../lib/logger.js';
 import { chatTakenSentence } from './chat-routes/chat-taken-sentence.js';
@@ -526,7 +527,7 @@ export class BindingStore {
 
   private async load(): Promise<void> {
     try {
-      const raw = await readFile(this.filePath, 'utf-8');
+      const raw = await readFileThroughSwap(this.filePath);
       // Stamp legacy entries before any schema default can fire — once
       // `AdapterBindingSchema` applies its own default the old value is gone.
       const json = carryForwardBindingDefaults(JSON.parse(raw) as unknown);

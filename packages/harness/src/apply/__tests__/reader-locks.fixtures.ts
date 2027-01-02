@@ -4,8 +4,12 @@
  * Windows can refuse to open a file for a moment while a rename replaces it.
  * That is a lock, not a gap: in 8.8 million reads on a Windows runner the only
  * two failures were `EPERM`, and the file was still listed in its folder both
- * times (DOR-5802). A read that finds NO file (`ENOENT`) is a gap in
- * `writeFileAtomic`, and fails on every platform.
+ * times (DOR-5802).
+ *
+ * A read that finds NO file (`ENOENT`) fails on every platform. On Windows a
+ * plain read really can find none while a rename lands, so there the tests look
+ * again through `@dorkos/shared/file-swap` and record a failure only when that
+ * reader found none either. On macOS and Linux the plain read is the verdict.
  */
 import { expect } from 'vitest';
 
@@ -40,7 +44,8 @@ export function expectOnlyShortLocks(
   expect(
     Object.fromEntries(gaps),
     `Reads failed while the file was being replaced (longest stretch ${failed.longestMs} ms). ` +
-      `ENOENT means the file was gone for a moment, which writeFileAtomic must never allow.`
+      `ENOENT means a reader found no file: a plain read on macOS or Linux, a read through ` +
+      `@dorkos/shared/file-swap on Windows.`
   ).toEqual({});
   expect(
     failed.longestMs,

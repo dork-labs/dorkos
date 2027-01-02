@@ -18,10 +18,10 @@
  * @module services/extensions/extension-project-settings
  */
 import { createHash } from 'node:crypto';
-import fs from 'fs/promises';
 import path from 'path';
 import { writeFileAtomic } from '@dorkos/shared/atomic-write';
 import { PROJECT_SETTINGS_MAX_BYTES } from '@dorkos/shared/extension-decision-schemas';
+import { readFileThroughSwap } from '@dorkos/shared/file-swap';
 import { logger } from '../../../lib/logger.js';
 
 /** Who last wrote a project's settings. */
@@ -89,7 +89,7 @@ export class ExtensionProjectSettingsStore {
    */
   async read(extensionId: string, root: string): Promise<StoredProjectSettings | null> {
     try {
-      const raw = await fs.readFile(this.fileFor(extensionId, root), 'utf-8');
+      const raw = await readFileThroughSwap(this.fileFor(extensionId, root));
       const parsed = JSON.parse(raw) as StoredProjectSettings;
       // A hash collision, or a file copied by hand, must not answer for a
       // different project.

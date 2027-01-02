@@ -8,10 +8,10 @@
  * @module lib/secret-store/extension-secrets
  */
 import { createCipheriv, createDecipheriv, randomBytes, scryptSync } from 'node:crypto';
-import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { withFileLock } from '@dorkos/shared/atomic-write';
 import { assertValidExtensionId } from '@dorkos/shared/extension-id';
+import { readFileThroughSwap } from '@dorkos/shared/file-swap';
 import { recordSecretWrite, secretPairFor } from './secret-write-ledger.js';
 import { claimSecretBytes } from './secret-file.js';
 
@@ -184,7 +184,7 @@ export class ExtensionSecretStore {
    */
   private async loadSecrets(): Promise<Record<string, string>> {
     try {
-      const data = await readFile(this.secretsFilePath, 'utf-8');
+      const data = await readFileThroughSwap(this.secretsFilePath);
       return JSON.parse(data) as Record<string, string>;
     } catch {
       return {};

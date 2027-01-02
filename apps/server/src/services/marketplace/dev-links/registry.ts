@@ -14,8 +14,10 @@
  *
  * @module services/marketplace/dev-links/registry
  */
-import { lstat, mkdir, open, readFile, readlink, realpath, rename } from 'node:fs/promises';
+import { randomUUID } from 'node:crypto';
+import { lstat, mkdir, open, readlink, realpath, rename, rm } from 'node:fs/promises';
 import path from 'node:path';
+import { readFileThroughSwap, renameOver } from '@dorkos/shared/file-swap';
 import {
   DEV_LINKS_FILE,
   isActiveDevLink,
@@ -52,7 +54,7 @@ export async function readDevLinks(dorkHome: string): Promise<DevLinksReading> {
   const file = devLinksFilePath(dorkHome);
   let text: string;
   try {
-    text = await readFile(file, 'utf-8');
+    text = await readFileThroughSwap(file);
   } catch (err) {
     if ((err as NodeJS.ErrnoException).code === 'ENOENT') return { links: [] };
     return { unreadable: `Can't read ${file}: ${(err as Error).message}` };
@@ -94,17 +96,26 @@ export function updateDevLinks(
     }
     const body = { version: 1 as const, links: await change(current) };
     await mkdir(path.dirname(file), { recursive: true });
-    const temp = `${file}.${process.pid}.tmp`;
-    const handle = await open(temp, 'w');
+    // Named so `readFileThroughSwap` knows it for this file's swap.
+    const temp = path.join(
+      path.dirname(file),
+      `.${path.basename(file)}.${process.pid}.${randomUUID()}.tmp`
+    );
     try {
-      await handle.writeFile(`${JSON.stringify(body, null, 2)}\n`, 'utf-8');
-      // Durable before it replaces the old file, so a crash cannot leave a
-      // renamed but empty registry.
-      await handle.sync();
-    } finally {
-      await handle.close();
+      const handle = await open(temp, 'w');
+      try {
+        await handle.writeFile(`${JSON.stringify(body, null, 2)}\n`, 'utf-8');
+        // Durable before it replaces the old file, so a crash cannot leave a
+        // renamed but empty registry.
+        await handle.sync();
+      } finally {
+        await handle.close();
+      }
+      await renameOver(temp, file);
+    } catch (err) {
+      await rm(temp, { force: true });
+      throw err;
     }
-    await rename(temp, file);
   });
   writeChains.set(
     file,

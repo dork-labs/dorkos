@@ -50,6 +50,7 @@ import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { readFileThroughSwapSync } from '@dorkos/shared/file-swap';
 import { project } from '../../engine.js';
 import { applyPlan, checkPlan } from '../../apply/apply.js';
 import { CODEX_HOOKS_TARGET, GENERATED_HOOK_TARGETS } from '../../generate/hooks.js';
@@ -310,6 +311,21 @@ async function waitForReady(writers: Writer[]): Promise<void> {
   }
 }
 
+/**
+ * One plain read. Only on Windows, where a rename can hide the file for a moment
+ * (DOR-5802), a read that found no file looks again the way DorkOS's readers do.
+ */
+function readDuringSwaps(path: string): string {
+  try {
+    return readFileSync(path, 'utf8');
+  } catch (error) {
+    if (process.platform !== 'win32' || (error as NodeJS.ErrnoException).code !== 'ENOENT') {
+      throw error;
+    }
+    return readFileThroughSwapSync(path);
+  }
+}
+
 /** Every generated hook file present in a repo, with its bytes and its sidecar's. */
 function generatedPairs(repo: string): { target: string; bytes: string; sidecar?: string }[] {
   return GENERATED_HOOK_TARGETS.flatMap((target) => {
@@ -469,7 +485,7 @@ describe('J-12 — two writers on one repo', () => {
       if (Date.now() > deadline) throw new Error('the writers never finished');
       for (let i = 0; i < 64; i++) {
         try {
-          const bytes = readFileSync(codexHooks, 'utf8');
+          const bytes = readDuringSwaps(codexHooks);
           observed.set(bytes, (observed.get(bytes) ?? 0) + 1);
           failingSince = undefined;
         } catch (error) {
@@ -484,8 +500,7 @@ describe('J-12 — two writers on one repo', () => {
 
     expectOverlap([stale, current]);
     expect(observed.size).toBeGreaterThan(0);
-    // Rename replaces the file rather than emptying and refilling it, so a reader
-    // never finds the path unoccupied either. Windows may lock it for a moment.
+    // No reader is left without a file either. Windows may lock it for a moment.
     expectOnlyShortLocks(failedReads);
 
     const strangers = [...observed.keys()]

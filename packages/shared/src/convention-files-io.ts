@@ -9,13 +9,17 @@
  * @module shared/convention-files-io
  */
 import { join } from 'node:path';
-import { lstat, readFile } from 'node:fs/promises';
+import { lstat } from 'node:fs/promises';
 import { withFileLock } from './atomic-write.js';
+import { readFileThroughSwap } from './file-swap.js';
 import type { ConventionFileName } from './convention-files.js';
 import { MANIFEST_DIR } from './manifest.js';
 
 /**
  * Read a convention file from disk. Returns null if not found.
+ *
+ * "Not found" drops an agent's boundaries from a turn, or blanks its editor, so
+ * a save landing on Windows must not read as it: see `./file-swap.js`.
  *
  * @param projectPath - Absolute path to the agent's project directory
  * @param filename - Convention file name, from `CONVENTION_FILES`
@@ -26,7 +30,7 @@ export async function readConventionFile(
 ): Promise<string | null> {
   try {
     const filePath = join(projectPath, MANIFEST_DIR, filename);
-    return await readFile(filePath, 'utf-8');
+    return await readFileThroughSwap(filePath);
   } catch {
     return null;
   }

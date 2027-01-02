@@ -3,9 +3,15 @@
  * per-path serialisation around both.
  *
  * Writing to a temp file and renaming it into place is the right pattern — the
- * marketplace install engine does it deliberately (ADR-0304) — because
- * `rename(2)` is atomic on a single filesystem, so a reader never observes a
- * half-written file.
+ * marketplace install engine does it deliberately (ADR-0304) — because a
+ * reader then never observes a half-written file, on any platform.
+ *
+ * On macOS and Linux it never finds the file missing either. **On Windows it
+ * can**, for a moment, while a rename lands; and Windows refuses the rename
+ * outright while a reader has the file open. `./file-swap.ts` has the
+ * measurements. The rename here retries the refusal. A reader for which a false
+ * "missing" does harm reads with `readFileThroughSwap`, or inside
+ * {@link withFileLock}, where no swap by this process can be under way.
  *
  * Doing it with a *fixed* temp name is not, and the failure is worse than it
  * looks. When two writers target one destination via `dest + '.tmp'`:
@@ -35,23 +41,21 @@
  * The lock is a promise chain in this process's memory. That is sufficient
  * here, and deliberately so:
  *
- * - **No shipping non-server process writes any file routed through this
- *   module.** That is the load-bearing claim, and it is narrower than "one
- *   process per `dorkHome`": the instance lock
- *   (`apps/server/src/lib/instance-lock.ts`) is advisory — its own ADR notes
- *   it does not stop anything else from writing under `~/.dork` — and real
- *   non-server writers exist there (the CLI migrates `config.json` and opens
- *   `dork.db`, and the logger writes before the lock is even taken). None
- *   of those files come through here. Anyone routing a new file through this module owns checking that no
- *   second process writes it.
- * - **Two known cross-process edges, both accepted.** Local-scope extension
+ * - **The server is the one process that writes most files routed through this
+ *   module.** That is narrower than "one process per `dorkHome`": the instance
+ *   lock (`apps/server/src/lib/instance-lock.ts`) is advisory, and the CLI
+ *   writes there too. Anyone routing a new file through this module owns
+ *   checking what a second process writing it would cost.
+ * - **Known cross-process edges, all accepted.** An agent's `agent.json`, a
+ *   schedule's `SKILL.md` and `marketplaces.json` can also be written by the
+ *   CLI, by an agent's own tools or by hand. Local-scope extension
  *   data lives under `{cwd}/.dork/`, keyed to the project rather than to a
  *   `dorkHome` — two servers with different data directories opened on the
  *   same project can both write it. And an agent's `MEMORY.md` is a file the
  *   operator is invited to edit by hand in a real text editor, so that editor
- *   is a second writer by design rather than by accident. Both degrade to
+ *   is a second writer by design rather than by accident. All degrade to
  *   last-writer-wins per the next bullet, never to corruption; what an operator
- *   can lose in the second case is one note saved during the seconds their
+ *   can lose in the last case is one note saved during the seconds their
  *   editor held the file open.
  *
  *   **The IN-APP editor is not one of these edges, and used to be worse than
@@ -68,9 +72,9 @@
  *   the failure mode that makes on-disk lock files subtle.
  * - **The residual risk is bounded, not silent corruption.** If a file routed
  *   through here is ever written by two processes, the unique temp name plus
- *   atomic rename still guarantee every reader sees a whole, valid file. What
- *   is lost is mutual exclusion, degrading to last-writer-wins — never a torn
- *   or crossed file.
+ *   atomic rename still guarantee every read that opens the file gets a whole
+ *   one. What is lost is mutual exclusion, degrading to last-writer-wins —
+ *   never a torn or crossed file.
  *
  * ## Deadlock and leak safety
  *
@@ -96,8 +100,8 @@
  * ## Durability
  *
  * Neither the temp file nor its directory is fsynced. The guarantee is
- * process-crash safety: the rename either happened or it did not, and readers
- * always see a complete file. On power loss the rename may be lost and the
+ * process-crash safety: the rename either happened or it did not, and a file
+ * that opens is complete. On power loss the rename may be lost and the
  * previous contents survive — old data, never torn data. This matches the
  * durability bar everywhere else in this repo; an opt-in fsync for the
  * credential file is a possible follow-up, not a present behaviour.
@@ -106,8 +110,9 @@
  */
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { randomUUID } from 'node:crypto';
-import { chmod, mkdir, rename, rm, writeFile } from 'node:fs/promises';
+import { chmod, mkdir, rm, writeFile } from 'node:fs/promises';
 import { basename, dirname, join, resolve } from 'node:path';
+import { renameOver } from './file-swap.js';
 
 /**
  * Tail of the pending write queue for each destination path, keyed by resolved
@@ -174,7 +179,7 @@ async function writeUnlocked(
       encoding: 'utf-8',
       ...(options?.mode !== undefined ? { mode: options.mode } : {}),
     });
-    await rename(tempPath, filePath);
+    await renameOver(tempPath, filePath);
     if (options?.mode !== undefined) await chmod(filePath, options.mode);
   } catch (err) {
     // Never leave a stray temp file behind on a failed write. The destination
@@ -250,7 +255,8 @@ export function withFileLock<T>(
  *
  * The whole-file counterpart to {@link withFileLock}: use it when the new
  * contents do not depend on the current contents. Parent directories are
- * created. A reader either sees the previous file or this one, never a mix.
+ * created. A reader sees the previous file or this one, never a mix. On Windows
+ * it may find no file for a moment (see `./file-swap.ts`).
  *
  * @param filePath - Absolute destination path.
  * @param data - File contents, written as UTF-8.

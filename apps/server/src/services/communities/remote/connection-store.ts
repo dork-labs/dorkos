@@ -5,8 +5,7 @@
  *
  * @module services/communities/remote/connection-store
  */
-import { randomUUID } from 'node:crypto';
-import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { mkdir, rm } from 'node:fs/promises';
 import path from 'node:path';
 import { z } from 'zod';
 import { CommunityRefSchema, type CommunityRef } from '@dorkos/shared/community-adapter';
@@ -18,6 +17,8 @@ import {
   CommunityConnectionAccessSchema,
   type CommunityConnectionAccess,
 } from '@dorkos/shared/community-wire';
+import { writeFileAtomic } from '@dorkos/shared/atomic-write';
+import { readFileThroughSwap } from '@dorkos/shared/file-swap';
 import {
   EncryptedFileCredentialStore,
   type CredentialStore,
@@ -162,7 +163,7 @@ export class RemoteConnectionStore {
 
   private async read(): Promise<ConnectionRecord[]> {
     try {
-      return z.array(RecordSchema).parse(JSON.parse(await readFile(this.file, 'utf8')));
+      return z.array(RecordSchema).parse(JSON.parse(await readFileThroughSwap(this.file)));
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code === 'ENOENT') return [];
       throw error;
@@ -171,13 +172,7 @@ export class RemoteConnectionStore {
 
   private async write(records: ConnectionRecord[]): Promise<void> {
     await mkdir(this.directory, { recursive: true, mode: 0o700 });
-    const temporary = path.join(this.directory, `.connections-${randomUUID()}.tmp`);
-    try {
-      await writeFile(temporary, JSON.stringify(records), { mode: 0o600, flag: 'wx' });
-      await rename(temporary, this.file);
-    } finally {
-      await rm(temporary, { force: true });
-    }
+    await writeFileAtomic(this.file, JSON.stringify(records), { mode: 0o600 });
   }
 
   /**
@@ -225,7 +220,7 @@ export class RemoteConnectionStore {
   > {
     let text: string;
     try {
-      text = await readFile(this.file, 'utf8');
+      text = await readFileThroughSwap(this.file);
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null;
       throw error;

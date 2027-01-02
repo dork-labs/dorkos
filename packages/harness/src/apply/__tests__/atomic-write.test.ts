@@ -17,6 +17,11 @@
  * version matches, and the truncate-to-zero a plain `writeFileSync` starts with
  * is `(0, '', '')`.
  *
+ * Every sample is a PLAIN read, on every platform. The one exception is a plain
+ * read on Windows that finds no file, which a rename there can cause (DOR-5802):
+ * the child reads again through `@dorkos/shared/file-swap`, and that read must
+ * find a whole version.
+ *
  * **The seeded red.** Swapping `writeFileAtomic`'s body for a bare
  * `writeFileSync(target, content)` and re-running failed on the first attempt:
  * of ~1,400 samples the child caught 66 bad reads in 14 distinct shapes — 15 of
@@ -31,6 +36,7 @@
  */
 import { afterEach, describe, expect, it } from 'vitest';
 import { spawn } from 'node:child_process';
+import { createRequire } from 'node:module';
 import {
   chmodSync,
   existsSync,
@@ -40,6 +46,7 @@ import {
   readdirSync,
   readFileSync,
   realpathSync,
+  renameSync,
   rmSync,
   statSync,
   symlinkSync,
@@ -47,6 +54,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { readFileThroughSwap } from '@dorkos/shared/file-swap';
 import { ATOMIC_TMP_SUFFIX, writeFileAtomic } from '../atomic-write.js';
 import { expectOnlyShortLocks, type FailedReads } from './reader-locks.fixtures.js';
 
@@ -75,11 +83,26 @@ const MIN_SAMPLES = 200;
  */
 const READER_SOURCE = `
 const fs = require('node:fs');
+const { readFileThroughSwapSync } = require(process.env.SWAP_READER_PATH);
 const target = process.env.TARGET_PATH;
 const seen = new Map();
 let samples = 0;
 const failedReads = { codes: {}, longestMs: 0 };
 let failingSince;
+function note(buf) {
+  const key = buf.length + ':' + String.fromCharCode(buf[0]) + ':' + String.fromCharCode(buf[buf.length - 1]);
+  seen.set(key, (seen.get(key) || 0) + 1);
+  samples++;
+  failingSince = undefined;
+}
+function sample() {
+  try {
+    return note(fs.readFileSync(target));
+  } catch (error) {
+    if (process.platform !== 'win32' || error.code !== 'ENOENT') throw error;
+  }
+  note(Buffer.from(readFileThroughSwapSync(target)));
+}
 fs.writeFileSync(process.env.READY_PATH, 'ready');
 const deadline = Date.now() + 60000;
 const sleeper = new Int32Array(new SharedArrayBuffer(4));
@@ -93,11 +116,7 @@ for (;;) {
   // extra syscall per read would halve the sampling rate.
   for (let i = 0; i < 64; i++) {
     try {
-      const buf = fs.readFileSync(target);
-      const key = buf.length + ':' + String.fromCharCode(buf[0]) + ':' + String.fromCharCode(buf[buf.length - 1]);
-      seen.set(key, (seen.get(key) || 0) + 1);
-      samples++;
-      failingSince = undefined;
+      sample();
     } catch (error) {
       const code = error.code || String(error);
       failedReads.codes[code] = (failedReads.codes[code] || 0) + 1;
@@ -236,6 +255,7 @@ describe('writeFileAtomic — what a concurrent reader can see', () => {
       env: {
         ...process.env,
         TARGET_PATH: target,
+        SWAP_READER_PATH: createRequire(import.meta.url).resolve('@dorkos/shared/file-swap'),
         READY_PATH: readyPath,
         START_PATH: startPath,
         SAMPLED_PATH: sampledPath,
@@ -282,8 +302,7 @@ describe('writeFileAtomic — what a concurrent reader can see', () => {
 
     // A run that barely sampled proves nothing, so it fails rather than passing.
     expect(report.samples).toBeGreaterThan(MIN_SAMPLES);
-    // Rename never unlinks the target, so the file is never absent either.
-    // Windows may lock it for a moment.
+    // No reader is left without a file either. Windows may lock it for a moment.
     expectOnlyShortLocks(report.failedReads);
 
     const badReads = report.seen.filter(([key]) => key !== a.key && key !== b.key);
@@ -298,6 +317,51 @@ describe('writeFileAtomic — what a concurrent reader can see', () => {
     // a reader that slept through every write.
     expect(report.seen.map(([key]) => key).sort()).toEqual([a.key, b.key].sort());
   }, 90_000);
+});
+
+/**
+ * The Windows gap, made by hand because it is too rare to wait for: 50 in about
+ * 600,000 real swaps (DOR-5802). The target is gone, the writer's temp is beside
+ * it, and the rename lands a moment later. On macOS and Linux the gap does not
+ * exist and the reader does not wait, so only the Windows job can run this.
+ */
+describe.runIf(process.platform === 'win32')('a swap on Windows', () => {
+  it('AP-10: finds the new file where a plain read finds none', async () => {
+    const dir = makeTempDir('atomic-gap-');
+    const target = join(dir, 'hooks.json');
+    const temp = join(dir, `.hooks.json.${process.pid}.0123456789ab${ATOMIC_TMP_SUFFIX}`);
+    writeFileSync(temp, 'new');
+    expect(() => readFileSync(target, 'utf8')).toThrow(/ENOENT/);
+
+    const read = readFileThroughSwap(target);
+    setTimeout(() => renameSync(temp, target), 100);
+
+    await expect(read).resolves.toBe('new');
+  });
+
+  it('AP-10: lands the write once a reader that holds the file lets go', async () => {
+    const dir = makeTempDir('atomic-held-');
+    const target = join(dir, 'hooks.json');
+    writeFileSync(target, 'old');
+    // Another process holds it: this thread is the one that waits.
+    const holder = spawn(process.execPath, [
+      '-e',
+      `const fs = require('node:fs'); const fd = fs.openSync(process.argv[1], 'r');` +
+        `fs.writeFileSync(process.argv[2], ''); setTimeout(() => fs.closeSync(fd), 300);`,
+      target,
+      join(dir, 'held'),
+    ]);
+    const exited = new Promise((resolve) => holder.on('close', resolve));
+    await waitForReady(join(dir, 'held'));
+    // The premise: while it is held, a bare rename is refused.
+    writeFileSync(join(dir, 'bare'), 'bare');
+    expect(() => renameSync(join(dir, 'bare'), target)).toThrow(/EPERM/);
+
+    writeFileAtomic(target, 'new');
+
+    expect(readFileSync(target, 'utf8')).toBe('new');
+    await exited;
+  });
 });
 
 describe('writeFileAtomic — the write itself', () => {

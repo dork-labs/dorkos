@@ -44,7 +44,7 @@ The `exports` map in `package.json` lists every subpath; these are the most used
 | `./dorkbot-templates`   | DorkBot system-agent templates                                      |
 | `./logger`              | Shared structured logger                                            |
 
-Some subpaths touch the filesystem or other Node built-ins and are Node-only: `./convention-files-io`, `./manifest`, `./extension-secrets`, `./extension-settings`, and others such as `./atomic-write`, `./safe-git` and `./instance-lock`. Check a module's imports before using it in the browser client.
+Some subpaths touch the filesystem or other Node built-ins and are Node-only: `./convention-files-io`, `./manifest`, `./extension-secrets`, `./extension-settings`, and others such as `./atomic-write`, `./file-swap`, `./safe-git` and `./instance-lock`. Check a module's imports before using it in the browser client.
 
 ## Conventions
 
