@@ -165,6 +165,20 @@ describe('which card shows', () => {
     height.mockRestore();
   });
 
+  it('makes a card on its way out inert, so it takes no more answers', async () => {
+    const { show } = draw(a);
+    await drawn();
+    const leaving = single()!.closest('[data-prompt-keys-for]');
+    expect(leaving).not.toHaveAttribute('inert');
+    show(b);
+    // Still on the page while it fades.
+    expect(leaving).toBeInTheDocument();
+    expect(leaving).toHaveAttribute('inert');
+    await drawn();
+    expect(leaving).not.toBeInTheDocument();
+    expect(single()!.closest('[data-prompt-keys-for]')).not.toHaveAttribute('inert');
+  });
+
   it('keeps the shown card when a request or a question lands ahead of it', async () => {
     const { user, show } = draw(b, c);
     await drawn();
