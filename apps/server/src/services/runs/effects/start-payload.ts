@@ -103,7 +103,8 @@ type PickRun = Pick<TurnRun, 'sessionId' | 'chatSeq' | 'accountRef' | 'origin'>;
  * (DOR-5849). From then on the chat's own transcript says which account it is on.
  *
  * Nobody else's start carries it: an agent may not choose every account a
- * person may, DorkOS credits above all.
+ * person may, DorkOS credits above all. "A person" is the owner while sign-up
+ * allows one account; if it ever allows more, credits need an owner check here.
  *
  * @param runs - The run record.
  * @param run - The run being handed over.
@@ -136,7 +137,7 @@ function pickedAccountOf(runs: Pick<RunStore, 'listForChat'>, run: PickRun): str
   return pick && !pick.startsWith('doe:') ? pick : undefined;
 }
 
-/** Whether a run's account is a person's pick: they sent it, moved it there, or it resumed one. */
+/** Whether a run's account may stand as the chat's pick: a person sent it, or the chat was moved or resumed there. */
 function carriesPick({ accountRef, origin }: PickRun): boolean {
   if (accountRef === null || origin === null) return false;
   return (

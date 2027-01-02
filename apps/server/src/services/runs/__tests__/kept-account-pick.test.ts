@@ -131,11 +131,15 @@ describe('a send that names no account', () => {
     }
   );
 
-  it.each(['meadow', 'dorkos-credits'])(
-    'does not put an agent’s send on the person’s pick (%s)',
-    async (picked) => {
+  it.each([
+    ['agent-launch', 'meadow'],
+    ['agent-launch', 'dorkos-credits'],
+    ['heartbeat', 'meadow'],
+  ] as const)(
+    'does not put a start no person sent on the person’s pick (%s, %s)',
+    async (kind, picked) => {
       earlier('failed', { kind: 'interactive' }, picked);
-      await getRunRecord()!.handOver({ ...typed(), origin: { kind: 'agent-launch' } });
+      await getRunRecord()!.handOver({ ...typed(), origin: { kind } });
       expect(handed).toHaveLength(1);
       expect(wentOn()).toBeUndefined();
     }
