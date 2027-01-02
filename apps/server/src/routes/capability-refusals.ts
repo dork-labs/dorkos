@@ -227,6 +227,10 @@ const TOOL_REFUSALS: Readonly<Record<string, Refusal>> = {
     code: 'forbidden',
     detail: 'This agent isn’t given that action. A person gives it on the Connections page.',
   },
+  CONNECTOR_ACTION_WITHHELD: {
+    code: 'forbidden',
+    detail: 'DorkOS turned this broken action off. Use the app’s plain insert text action.',
+  },
   CONNECTOR_AGENT_NOT_OWNED: { code: 'forbidden', detail: 'That agent isn’t one of yours.' },
   // The account is paused, signed out or waiting on its owner: not the caller's input.
   CONNECTOR_NOT_EXECUTABLE: {

@@ -41,7 +41,7 @@
     "apps/server/src/services/connectors/bootstrap.ts": 688,
     "apps/server/src/services/connectors/connection-store.ts": 773,
     "apps/server/src/services/connectors/events/subscription-store.ts": 548,
-    "apps/server/src/services/connectors/execution/access-query-service.ts": 662,
+    "apps/server/src/services/connectors/execution/access-query-service.ts": 658,
     "apps/server/src/services/connectors/management-review-service.ts": 680,
     "apps/server/src/services/connectors/reconciliation-service.ts": 1568,
     "apps/server/src/services/connectors/resources/authentication-flow-service.ts": 807,
