@@ -4,6 +4,7 @@ import {
   assertPersonDraftSource,
   readDraftSource,
   type PersonDraftWitness,
+  type PersonChatBinding,
 } from './person-draft-settings.js';
 import { reservedChats } from '../../../lib/session-start/reserved-chats.js';
 import { RequiredSessionIdentityError } from '../../../lib/replay/required-session-identity-error.js';
@@ -131,6 +132,65 @@ export function snapshotBindingBirth(birth: BindingBirth | undefined) {
 
 /** Seeds are prepared by the registry before SQL; the transaction retains the original INSERT/CLAIM. */
 export function bindSessionWrite(
+  db: Db,
+  sessionId: string,
+  runtime: string,
+  origin: TurnOrigin,
+  agentPath: string | undefined,
+  seed: Partial<typeof sessionMetadata.$inferInsert>,
+  claimMode: SettingsUpdate,
+  expectedRequiredId: string | undefined,
+  context: BindingBirth | undefined,
+  draft?: PersonDraftWitness
+): boolean {
+  const bound = writeBinding(
+    'local',
+    db,
+    sessionId,
+    runtime,
+    origin,
+    agentPath,
+    seed,
+    claimMode,
+    expectedRequiredId,
+    context,
+    draft
+  );
+  if (context?.kind === 'relay-binding') context.publish();
+  // Every path that starts a chat binds it here, once (DOR-5002).
+  if (bound) reportChatOpened(origin);
+  return bound;
+}
+
+/**
+ * Bind a person's forwarded chat inside the home's run transaction. The
+ * forwarding row has no local defaults. The computer owns its launch settings.
+ * A later binding failure can still roll this back, so publish nothing here.
+ */
+export function bindForwardedPersonChat(
+  db: Db,
+  sessionId: string,
+  runtime: string,
+  agentPath: string,
+  source: PersonChatBinding
+): boolean {
+  return writeBinding(
+    'forwarded',
+    db,
+    sessionId,
+    runtime,
+    { kind: 'interactive' },
+    agentPath,
+    {},
+    {},
+    undefined,
+    'birth' in source ? source.birth : undefined,
+    'draft' in source ? source.draft : undefined
+  );
+}
+
+function writeBinding(
+  placement: 'local' | 'forwarded',
   db: Db,
   sessionId: string,
   runtime: string,
@@ -279,15 +339,15 @@ export function bindSessionWrite(
     // — 1 for a fresh insert, 1 for a claim, and 0 when `setWhere` refused an
     // already-bound row. That is exactly "this call bound the session".
     if (draft) {
-      if (result.changes !== 1) throw new SessionBirthWriteError('metadata');
+      // The pending draft already matched in this transaction. A missed
+      // forwarding write must retry the queued message, not cancel it as stale.
+      if (result.changes !== 1)
+        throw new SessionBirthWriteError(placement === 'forwarded' ? 'write' : 'metadata');
       assertPersonDraftSource(tx, sessionId, draft);
       const retired = chatBirthSources<DbTransaction>().retireDraftSource(tx, sessionId);
       if (retired !== 1) throw new SessionBirthWriteError('write');
     }
     return result.changes > 0;
   });
-  if (context?.kind === 'relay-binding') context.publish();
-  // Every path that starts a chat binds it here, once (DOR-5002).
-  if (bound) reportChatOpened(origin);
   return bound;
 }
