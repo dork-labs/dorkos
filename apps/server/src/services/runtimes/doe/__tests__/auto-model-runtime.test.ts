@@ -55,7 +55,7 @@ vi.mock('../auto-model.js', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../auto-model.js')>()),
   listDoeCreditsModels: async () => auto.list,
   doeCreditsReady: () => auto.ready,
-  peekDoeCreditsPick: () => auto.peek,
+  peekDoeMenuProtocol: () => auto.peek?.protocol,
 }));
 
 const picked: DoeInferenceConfig = {

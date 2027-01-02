@@ -161,6 +161,27 @@ export interface StatusItemNodesInput {
   extensions: { ctx: StatusBarSlotContext; items: readonly StatusBarContribution[] };
 }
 
+/** The same session controls serve the visible chip and an unpinned recovery action. */
+export function modelPicker(input: StatusItemNodesInput, anchorOnly = false) {
+  const { sessionId, status, runtimeChip, onUpdateSession } = input;
+  return (
+    <ModelConfigPopover
+      model={status.model}
+      onChangeModel={(model) => onUpdateSession({ model })}
+      effort={status.effort}
+      onChangeEffort={(effort) => onUpdateSession({ effort: effort ?? undefined })}
+      fastMode={status.fastMode}
+      onChangeFastMode={(fastMode) => onUpdateSession({ fastMode })}
+      disabled={!sessionId}
+      sessionId={sessionId || undefined}
+      runtime={runtimeChip.runtime}
+      onCredits={input.account.onCredits}
+      compact={input.density !== 'full'}
+      anchorOnly={anchorOnly}
+    />
+  );
+}
+
 /** A usage with every cost figure removed, for a runtime that cannot track cost. */
 function withoutCost(usage: UsageStatus): UsageStatus {
   const { costUsd: _costUsd, costBasis: _costBasis, ...rest } = usage;
@@ -180,7 +201,7 @@ function withoutCost(usage: UsageStatus): UsageStatus {
 export function buildStatusItemNodes(
   input: StatusItemNodesInput
 ): Partial<Record<StatusBarItemKey, ReactNode>> {
-  const { sessionId, agent, status, runtimeChip, onUpdateSession } = input;
+  const { sessionId, agent, status, runtimeChip } = input;
   const nodes: Partial<Record<StatusBarItemKey, ReactNode>> = {};
   // One boolean, threaded to every item that can be verbose. The budget counts
   // slots, so a count is only honest while the slots are all about one size —
@@ -249,21 +270,7 @@ export function buildStatusItemNodes(
     );
   }
 
-  nodes.model = (
-    <ModelConfigPopover
-      model={status.model}
-      onChangeModel={(model) => onUpdateSession({ model })}
-      effort={status.effort}
-      onChangeEffort={(effort) => onUpdateSession({ effort: effort ?? undefined })}
-      fastMode={status.fastMode}
-      onChangeFastMode={(fastMode) => onUpdateSession({ fastMode })}
-      disabled={!sessionId}
-      sessionId={sessionId || undefined}
-      runtime={runtimeChip.runtime}
-      onCredits={input.account.onCredits}
-      compact={compactItems}
-    />
-  );
+  nodes.model = modelPicker(input);
 
   // A way of working (Plan) holding the session leaves this item with nothing to
   // report — the trust dial has no stop selected while Plan runs it (spec

@@ -29,6 +29,7 @@ export type CreditsUnavailableReason =
   | 'folder-sign-in'
   | 'stopped'
   | 'choose-model'
+  | 'no-recommendation'
   | 'model-unverified'
   | 'no-models';
 
@@ -40,6 +41,7 @@ export type CreditsUnavailableReason =
 export class CreditsUnavailableError extends Error {
   /** Stable code the client keys the actions on. */
   get code(): string {
+    if (this.reason === 'no-recommendation') return 'credits_model_choice_required';
     return this.reason === 'choose-model' || this.reason === 'model-unverified'
       ? 'credits_model_unavailable'
       : 'credits_unavailable';
@@ -75,7 +77,7 @@ export function creditsRefusalEvent(err: unknown): StreamEvent | null {
     data: {
       message: err.message,
       code: err.code,
-      category: err.code === 'credits_model_unavailable' ? 'model_unavailable' : 'execution_error',
+      category: err.code === 'credits_unavailable' ? 'execution_error' : 'model_unavailable',
       reason: err.reason,
     },
   };
@@ -138,6 +140,8 @@ function creditsRefusalSentence(reason: CreditsUnavailableReason, runtimeLabel: 
       return `This folder's ${runtimeLabel} settings name their own sign-in, so it can't run on DorkOS credits and nothing was sent. Use your ${runtimeLabel} sign-in here, or stop using credits in this project.`;
     case 'choose-model':
       return 'DorkOS credits don’t cover this model. Choose another model.';
+    case 'no-recommendation':
+      return 'Choose a model to use with DorkOS credits.';
     case 'model-unverified':
       return 'DorkOS couldn’t verify model coverage. Try again or choose another model.';
     case 'no-models':

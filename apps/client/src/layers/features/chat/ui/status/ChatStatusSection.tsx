@@ -52,7 +52,7 @@ import { useMediaQuery, useNow } from '@/layers/shared/model';
 import { compactComposerGate } from '../../model/build-palette-commands';
 import { useCompactionChip } from '../../model/status/use-compaction-chip';
 import { useUsageReveal } from '../../model/use-usage-reveal';
-import { buildStatusItemNodes } from './status-item-nodes';
+import { buildStatusItemNodes, modelPicker, type StatusItemNodesInput } from './status-item-nodes';
 import { ExtensionStatusRows } from './ExtensionStatusItems';
 import { DirectMessageSafetyLine } from './DirectMessageSafetyLine';
 
@@ -402,7 +402,7 @@ export function ChatStatusSection({
   const inlineCompact = compaction.visible && budget.density === 'full';
   const promotedCompactAction = compaction.visible && !inlineCompact;
 
-  const nodes = buildStatusItemNodes({
+  const itemInput: StatusItemNodesInput = {
     sessionId,
     agent: {
       name: agentName,
@@ -437,18 +437,13 @@ export function ChatStatusSection({
     supportsCostTracking: activeCaps?.supportsCostTracking ?? true,
     runningSubagents,
     liveSubagentCount,
-    // `lifecycle === 'idle'`, never `!isStreaming`. The sentence this gates
-    // promises the agent picks up again when the children finish, and that is
-    // only true of an idle session: a `blocked` one is waiting on the OPERATOR
-    // and will not move whatever the children do, and an `error`/`interrupted`
-    // one is not going to pick anything up at all. `isStreaming` collapses all
-    // three into "not streaming" (see `renderedStatusFrom`), so the raw
-    // projected lifecycle is the only input that can tell them apart.
+    // Only idle sessions resume when children finish. A blocked session needs a person.
     waitingOnSubagents: diagnostics.lifecycle === 'idle',
     connectionState: syncConnectionState,
     density: budget.density,
     extensions: { ctx: extensionCtx, items: extensionItems.visible },
-  });
+  };
+  const nodes = buildStatusItemNodes(itemInput);
 
   const { items, overflow } = applyStatusBudget(
     selectPromotedItems({ ctx: promotionContext, pins, nodes, density: budget.density }),
@@ -462,6 +457,10 @@ export function ChatStatusSection({
     // `relative` for the offer overlay below, which floats above this strip
     // rather than taking a row in it — see `MakeDefaultStopLine`'s `placement`.
     <div ref={barRef} className={lineHidden ? 'relative' : 'relative pt-2'}>
+      {!lineHidden &&
+        sessionId &&
+        !items.some((item) => item.key === 'model') &&
+        modelPicker(itemInput, true)}
       {/* The offer, when the dial's popover is shut. Floating, so the composer
           never gains a blank line for a remark that is usually not there. */}
       {!lineHidden && !pickerOpen && makeDefault.line && (
