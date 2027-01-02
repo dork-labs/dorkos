@@ -16,12 +16,6 @@ covers:
   - 'feat(relay): one notice for each chat and sender when a chat stays behind'
   - "feat(server): save a chat's start and agent with its first turn elsewhere"
   - 'refactor(server): one check decides whether a first start keeps its agent'
-  - 'fix(server): the cards for stopped work say what to do next'
-  - 'fix(server): the newest run for a message is the last one made'
-  - "feat(rooms): a room's next turn follows its agent to another computer"
-  - 'feat(rooms): a side turn follows an agent to its new computer'
-  - "feat(todos): a to-do's Direct chat follows an agent to its new computer"
-  - 'feat(rooms): a seat whose agent moved changes no account where it was'
 ---
 
 ### Changed
