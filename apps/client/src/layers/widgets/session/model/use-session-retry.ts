@@ -4,6 +4,7 @@ import type { ErrorEvent, QueuedMessage } from '@dorkos/shared/schemas';
 import { useLatest, useStableCallback } from '@/layers/shared/lib';
 import {
   useAgentBirthRecord,
+  useAppStore,
   useTransport,
   type ChatMessage,
   type ChatStatus,
@@ -127,6 +128,10 @@ export function useSessionRetry(options: RetryOptions) {
   })!;
   const handleSigninComplete = useStableCallback(() => {
     const sid = options.sessionId ?? '';
+    // Signing in is the newer choice: an account held from a send that never
+    // arrived (DorkOS credits, say) must not pay for this one (DOR-5849).
+    const { retryAccount, setRetryAccount } = useAppStore.getState();
+    if (retryAccount?.sessionId === sid) setRetryAccount(null);
     if (claim.claimedElsewhere(sid)) return false;
     const text = resumeText(options);
     if (text === null) return false;

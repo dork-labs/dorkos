@@ -2,6 +2,7 @@
 covers:
   - 'fix(chat): name the account a retry or DorkOS credits runs on (DOR-5849)'
   - 'fix(chat): "Use your own sign-in" shows the right account and is not forgotten (DOR-5849)'
+  - 'fix(chat): signing in clears an account held for a retry (DOR-5849)'
 ---
 
 ### Fixed
