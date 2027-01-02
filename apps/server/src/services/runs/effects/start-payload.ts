@@ -110,7 +110,7 @@ type PickRun = Pick<TurnRun, 'sessionId' | 'chatSeq' | 'accountRef' | 'origin'>;
  * @param run - The run being handed over.
  * @param payload - Its saved `start_turn` payload.
  */
-export function savedStartOf(
+export function startToHandOver(
   runs: Pick<RunStore, 'listForChat'>,
   run: PickRun,
   payload: unknown

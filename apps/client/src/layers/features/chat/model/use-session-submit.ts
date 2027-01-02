@@ -488,13 +488,11 @@ export function useSessionSubmit({
           postOptions.account = launchAccountRef.current;
         }
         // A one-shot account for this send: "Use your own sign-in" on a turn
-        // refused for want of DorkOS credits. Consumed here, never sent twice.
-        const retryAccount = useAppStore.getState().retryAccount;
-        if (retryAccount?.sessionId === targetSessionId) {
-          postOptions.account = retryAccount.id;
-          showRetryAccount(queryClient, cwd, retryAccount);
-          useAppStore.getState().setRetryAccount(null);
-        }
+        // refused for want of DorkOS credits. Spent once the server takes the send.
+        const held = useAppStore.getState().retryAccount;
+        const retryAccount = held?.sessionId === targetSessionId ? held : null;
+        if (retryAccount) postOptions.account = retryAccount.id;
+        if (retryAccount) showRetryAccount(queryClient, cwd, retryAccount);
 
         // Background a surface attached to this turn (Ask DorkBot, BC-48). Asked
         // on every send and answered at most once per conversation — the latch is
@@ -512,6 +510,8 @@ export function useSessionSubmit({
         );
         selected?.accepted(ready.clearInput);
         unacceptedCreates.delete(targetSessionId);
+        if (retryAccount && useAppStore.getState().retryAccount === retryAccount)
+          useAppStore.getState().setRetryAccount(null);
         if (routeContext) {
           const confirmed = { ...routeContext, draft: false };
           setSessionRouteContext(targetSessionId, confirmed);

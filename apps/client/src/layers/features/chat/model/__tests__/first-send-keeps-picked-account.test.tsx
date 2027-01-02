@@ -277,6 +277,33 @@ describe('a chat started on a picked account that is not the default', () => {
     expect(screen.queryByText(/Acct 2/)).not.toBeInTheDocument();
   });
 
+  it('names the account the server reports when a retry asks for "your own sign-in"', async () => {
+    useAppStore.setState({ pendingAccount: { id: CREDITS_ACCOUNT_ID, sessionId: DRAFT } });
+    openWindow(DRAFT, [], [DEFAULT, PICKED]);
+    await screen.findByRole('group', { name: 'DorkOS credits' });
+    await userEvent.click(screen.getByRole('button', { name: 'Send' }));
+    await waitFor(() => expect(postMessage).toHaveBeenCalledTimes(1));
+    // What the button sends: this computer's own sign-in, whichever row that is.
+    act(() => useAppStore.getState().setRetryAccount({ id: 'default', sessionId: DRAFT }));
+    await userEvent.click(screen.getByRole('button', { name: 'Send' }));
+    await waitFor(() => expect(postMessage).toHaveBeenCalledTimes(2));
+    snapshot(DRAFT, DEFAULT, 'streaming');
+    expect(await screen.findByRole('group', { name: 'Acct 1' })).toBeInTheDocument();
+    expect(screen.queryByText('default')).not.toBeInTheDocument();
+  });
+
+  it('asks for the one-time account again when that send never reached the server', async () => {
+    await sendOnPicked([DEFAULT, PICKED]);
+    act(() => useAppStore.getState().setRetryAccount({ id: 'acct-1', sessionId: DRAFT }));
+    postMessage.mockRejectedValueOnce(new Error('offline'));
+    await userEvent.click(screen.getByRole('button', { name: 'Send' }));
+    await waitFor(() => expect(postMessage).toHaveBeenCalledTimes(2));
+    await userEvent.click(screen.getByRole('button', { name: 'Send' }));
+    await waitFor(() => expect(postMessage).toHaveBeenCalledTimes(3));
+    expect(postMessage.mock.calls[2]![3]).toMatchObject({ account: 'acct-1' });
+    await waitFor(() => expect(useAppStore.getState().retryAccount).toBeNull());
+  });
+
   it('keeps the account a started chat is on, whatever a retry asked for', async () => {
     openWindow(
       DRAFT,

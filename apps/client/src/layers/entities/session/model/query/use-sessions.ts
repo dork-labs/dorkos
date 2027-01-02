@@ -6,6 +6,7 @@ import { useSessionId } from '../navigation/use-session-id';
 import { sessionKeys } from '../../api/query-keys';
 import { sessionListQueryOptions } from '../../api/session-list-query';
 import { useSessionDetail } from './use-session-detail';
+import { IMPLICIT_ACCOUNT_ID } from '@dorkos/shared/account-usage';
 import type { Session, SessionOrigin, SessionStartedBy } from '@dorkos/shared/types';
 
 /**
@@ -28,6 +29,10 @@ export function insertOptimisticSession(
  * (DOR-5849). A row that already names its account's folder is left alone: the
  * session runs there, and the server ignores what a later send asks for.
  *
+ * `default` is this computer's own sign-in. Only the server knows which
+ * registered account that is, so the row names none and the label follows what
+ * the server reports.
+ *
  * @param queryClient - The cache the session list lives in.
  * @param selectedCwd - The list's working directory.
  * @param pick - The session, and the account this send names.
@@ -37,10 +42,9 @@ export function showRetryAccount(
   selectedCwd: string | null,
   pick: { id: string; sessionId: string }
 ) {
+  const accountId = pick.id === IMPLICIT_ACCOUNT_ID ? undefined : pick.id;
   queryClient.setQueryData<Session[]>(sessionKeys.list(selectedCwd), (old) =>
-    old?.map((row) =>
-      row.id === pick.sessionId && !row.account ? { ...row, accountId: pick.id } : row
-    )
+    old?.map((row) => (row.id === pick.sessionId && !row.account ? { ...row, accountId } : row))
   );
 }
 
