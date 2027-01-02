@@ -30,7 +30,8 @@ import {
 } from '@/layers/shared/ui';
 import { AskCard } from './AskCard';
 import { AskTimeAnnouncer, AskTimeLeft } from './AskTimeLeft';
-import { AlwaysAllowAdds, AlwaysAllowChoice } from './AlwaysAllowChoice';
+import { AlwaysAllowAdds } from './AlwaysAllowAdds';
+import { AlwaysAllowChoice } from './AlwaysAllowChoice';
 import { DenyReasonField } from './DenyReasonField';
 import { StartedByProgramLine } from './StartedByProgramLine';
 import { alwaysAllowScopeLabel } from '../lib/always-allow-scope-label';
@@ -463,13 +464,18 @@ export function ApprovalPrompt({
           ))}
         {/* What the standing yes adds, in full. With a choice to make, the choice lists it. */}
         {offersAlways && allowable && !onNetwork && !asksBreadth && approvalAlwaysAllowAdds && (
-          <AlwaysAllowAdds adds={approvalAlwaysAllowAdds} className="mb-2" />
+          <AlwaysAllowAdds
+            adds={approvalAlwaysAllowAdds}
+            scope={approvalAlwaysAllowScope}
+            className="mb-2"
+          />
         )}
         {choosing && mcp && (
           <AlwaysAllowChoice
             toolLabel={mcp.toolLabel}
+            server={mcp.server}
             serverLabel={mcp.serverLabel}
-            scopeLabel={scopeLabel}
+            scope={approvalAlwaysAllowScope}
             agentLabel={agentName}
             adds={approvalAlwaysAllowAdds}
             disabled={responding}

@@ -231,7 +231,13 @@ export {
 // so that one turn cannot be described two ways (BC-37). Withdrawing it from
 // the barrel is what makes that a structural fact rather than a convention: the
 // only importable path to it is a relative one inside `shared/lib`.
-export { getToolLabel, getMcpServerBadge, parseMcpToolName } from './tool-labels';
+export {
+  getToolLabel,
+  getMcpServerBadge,
+  quotedMcpServerLabel,
+  parseMcpToolName,
+  sharesMcpServerLabel,
+} from './tool-labels';
 export { ToolArgumentsDisplay } from './tool-arguments-formatter';
 export {
   AGENT_EMOJI_SET,

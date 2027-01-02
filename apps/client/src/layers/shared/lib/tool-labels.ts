@@ -41,6 +41,40 @@ function humanizeSnakeCase(s: string): string {
  */
 const OPENCODE_DORKOS_PREFIX = 'dorkos_';
 
+/**
+ * An MCP server's name as a person reads it.
+ *
+ * @param server - The server part of `mcp__<server>__<tool>`.
+ */
+function mcpServerLabel(server: string): string {
+  return Object.hasOwn(MCP_SERVER_LABELS, server)
+    ? MCP_SERVER_LABELS[server]!
+    : humanizeSnakeCase(server);
+}
+
+/**
+ * A server's name inside a sentence: a known one plain, any other in quotes.
+ *
+ * @param server - The server part of `mcp__<server>__<tool>`.
+ */
+export function quotedMcpServerLabel(server: string): string {
+  const label = mcpServerLabel(server);
+  return Object.hasOwn(MCP_SERVER_LABELS, server) ? label : `“${label}”`;
+}
+
+/**
+ * Whether a server reads like a known one without being it: `GitHub` and
+ * `github` are two servers with one label.
+ *
+ * @param server - The server part of `mcp__<server>__<tool>`.
+ */
+export function sharesMcpServerLabel(server: string): boolean {
+  const label = mcpServerLabel(server).toLowerCase();
+  return Object.entries(MCP_SERVER_LABELS).some(
+    ([known, name]) => known !== server && name.toLowerCase() === label
+  );
+}
+
 /** Parse an MCP tool name into server + tool components. */
 export function parseMcpToolName(toolName: string): {
   server: string;
@@ -65,7 +99,7 @@ export function parseMcpToolName(toolName: string): {
   if (parts.length < 3) return null;
   const server = parts[1];
   const tool = parts.slice(2).join('__');
-  const serverLabel = MCP_SERVER_LABELS[server] ?? humanizeSnakeCase(server);
+  const serverLabel = mcpServerLabel(server);
   const toolLabel = humanizeSnakeCase(tool);
   return { server, serverLabel, tool, toolLabel };
 }

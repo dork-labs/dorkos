@@ -7,11 +7,15 @@ import {
   waitFor,
   act,
   fireEvent,
+  within,
 } from '@testing-library/react';
 import { createRef, type ReactElement } from 'react';
 import { createMockTransport } from '@dorkos/test-utils';
 import { TransportProvider } from '@/layers/shared/model';
+import { settleCardsAtOnce } from '@/test-helpers/settled-yes';
 import { ApprovalPrompt, type ApprovalPromptHandle } from '../ui/ApprovalPrompt';
+
+settleCardsAtOnce();
 
 const network = vi.hoisted(() => ({ on: false, remote: false }));
 vi.mock('@/layers/entities/config', () => ({
@@ -148,10 +152,55 @@ describe('the request on the card', () => {
     expect(card()).toHaveTextContent('Path: /tmp');
   });
 
-  it('lists what Always allow adds', () => {
-    const adds = ['Bash(echo:*)', 'folder: /projects/made-up'];
+  const list = () => document.querySelector<HTMLElement>('[data-slot="always-allow-adds"]')!;
+  const rows = () => within(list()).getAllByRole('listitem');
+
+  it('lists what Always allow changes, the widest first, each with its exact rule', () => {
+    const adds = ['Bash(touch p *)', 'folder: /projects/made-up', 'mode: acceptEdits'];
+    render(
+      <ApprovalPrompt
+        {...shell}
+        approvalAlwaysAllowScope="session"
+        approvalAlwaysAllowAdds={adds}
+      />
+    );
+    expect(list()).toHaveTextContent(/^Always allow, in this chat, changes:/);
+    expect(rows().map((row) => row.textContent)).toEqual([
+      'folder: /projects/made-up',
+      'Change and delete files in its folders without asking, for this chatmode: acceptEdits',
+      'Any command that starts with touch pBash(touch p *)',
+    ]);
+  });
+
+  it.each([
+    ['session', 'Always allow, in this chat, covers:'],
+    ['project', 'Always allow, in this project, covers:'],
+    ['user', 'Always allow, in all your Claude chats, covers:'],
+    [undefined, 'Always allow covers:'],
+  ] as const)('says how far a yes reaches (%s)', (scope, heading) => {
+    render(
+      <ApprovalPrompt
+        {...shell}
+        approvalAlwaysAllowScope={scope}
+        approvalAlwaysAllowAdds={['Bash']}
+      />
+    );
+    expect(within(list()).getByText(heading)).toBeInTheDocument();
+  });
+
+  it('draws a command as code, and marks a hidden character in a rule', () => {
+    const adds = ['Bash(echo `a`)', 'Bash(touch a\u202eb)'];
     render(<ApprovalPrompt {...shell} approvalAlwaysAllowAdds={adds} />);
-    const list = document.querySelector('[data-slot="always-allow-adds"]');
-    expect(list).toHaveTextContent('Always allow adds:Bash(echo:*)folder: /projects/made-up');
+    expect(rows()[0]).toHaveTextContent('Bash(touch aU+202Eb)');
+    expect(rows()[0]!.querySelector('[data-slot="request-mark"]')).not.toBeNull();
+    expect(rows()[1]!.querySelector('code')).toHaveTextContent('echo `a`');
+  });
+
+  it('sends only the yes, whatever the list says', async () => {
+    const ref = createRef<ApprovalPromptHandle>();
+    const adds = ['Bash(npm test)', 'Bash', 'folder: /projects/made-up'];
+    render(<ApprovalPrompt ref={ref} {...shell} approvalAlwaysAllowAdds={adds} />);
+    act(() => ref.current!.alwaysAllow());
+    await waitFor(() => expect(mockApproveTool.mock.calls).toEqual([['session-1', 'tc-1', true]]));
   });
 });

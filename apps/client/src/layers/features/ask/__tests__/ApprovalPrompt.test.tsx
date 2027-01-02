@@ -529,7 +529,7 @@ describe('Always allow on an MCP card that offers its whole server (DOR-4101)', 
     expect((just as HTMLInputElement).checked).toBe(true);
     expect(document.activeElement).toBe(just);
     expect(
-      screen.getByText('Every tool from Made Up, including ones it adds later')
+      screen.getByText('Every tool from “Made Up”, including ones it adds later')
     ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /^Always allow Create Issue$/ })).toBeInTheDocument();
     // No stand-in for a name the card doesn't know (DOR-4117).
@@ -540,7 +540,7 @@ describe('Always allow on an MCP card that offers its whole server (DOR-4101)', 
     render(<ApprovalPrompt {...mcpProps} approvalAlwaysAllowBreadth="server" />);
     fireEvent.click(screen.getByRole('button', { name: 'Always allow…' }));
     fireEvent.click(
-      screen.getByRole('radio', { name: /^Every tool from Made Up, including ones it adds later$/ })
+      screen.getByRole('radio', { name: 'Every tool from “Made Up”, including ones it adds later' })
     );
     fireEvent.click(screen.getByRole('button', { name: /^Always allow every tool$/ }));
     await waitFor(() =>

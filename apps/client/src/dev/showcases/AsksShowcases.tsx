@@ -37,6 +37,7 @@ import { ShowcaseLabel } from '../ShowcaseLabel';
 import { ShowcaseDemo } from '../ShowcaseDemo';
 import { MOCK_SESSION_ID, TOOL_CALL_APPROVAL } from '../mock-chat-data';
 import { createPlaygroundTransport } from '../playground-transport';
+import { AlwaysAllowLists } from './AlwaysAllowLists';
 
 const playgroundTransport = createPlaygroundTransport();
 
@@ -473,6 +474,7 @@ function InlineApprovalPrompt() {
           />
         ))}
       </ShowcaseDemo>
+      <AlwaysAllowLists />
       {/* "Always allow…" opens a choice in place: the one tool, or every tool
           from the server, including ones it adds later (DOR-4101). */}
       <ShowcaseLabel>Always Allow — an MCP server that offers every tool</ShowcaseLabel>
@@ -480,12 +482,12 @@ function InlineApprovalPrompt() {
         <ApprovalPrompt
           sessionId={MOCK_SESSION_ID}
           toolCallId={`${TOOL_CALL_APPROVAL.toolCallId}-breadth-server`}
-          toolName="mcp__github__create_issue"
-          input='{"title":"Made-up issue"}'
+          toolName="mcp__meeting_notes__create_note"
+          input='{"title":"Made-up note"}'
           approvalHasSuggestions
           approvalAlwaysAllowScope="project"
           approvalAlwaysAllowBreadth="server"
-          approvalAlwaysAllowAdds={['mcp__github']}
+          approvalAlwaysAllowAdds={['mcp__meeting_notes']}
         />
       </ShowcaseDemo>
       <ShowcaseLabel>Work a program started</ShowcaseLabel>

@@ -1,51 +1,25 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import { ShieldCheck } from 'lucide-react';
-import type { AlwaysAllowBreadth } from '@dorkos/shared/types';
+import type { AlwaysAllowBreadth, AlwaysAllowScope } from '@dorkos/shared/types';
 import { cn } from '@/layers/shared/lib';
-import { ApprovalRequestText, Button } from '@/layers/shared/ui';
+import { Button } from '@/layers/shared/ui';
+import { alwaysAllowLines, everyToolFrom } from '../lib/always-allow-lines';
+import { alwaysAllowScopeLabel } from '../lib/always-allow-scope-label';
 import { WRAPPING_ACTION_CLASS } from '../lib/wrapping-action';
-
-/** The words a whole-server pick carries, so a test can pin them. */
-const EVERY_TOOL_LINE = (server: string) =>
-  `Every tool from ${server}, including ones it adds later`;
+import { AlwaysAllowAdds, AlwaysAllowRule } from './AlwaysAllowAdds';
 
 /** The confirm button once the whole server is picked; the radio names the server. */
 const EVERY_TOOL_BUTTON = 'Always allow every tool';
 
-/** What Always allow adds, each change whole and on its own line. */
-export function AlwaysAllowAdds({
-  adds,
-  className,
-}: {
-  adds: readonly string[];
-  className?: string;
-}) {
-  if (adds.length === 0) return null;
-  return (
-    <div data-slot="always-allow-adds" className={cn('text-muted-foreground text-xs', className)}>
-      <p>Always allow adds:</p>
-      <ul className="max-h-32 overflow-y-auto">
-        {adds.map((line, i) => (
-          <li
-            key={i}
-            dir="ltr"
-            className="text-foreground font-mono [overflow-wrap:anywhere] whitespace-pre-wrap [unicode-bidi:isolate]"
-          >
-            <ApprovalRequestText text={line} />
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-}
-
 interface AlwaysAllowChoiceProps {
   /** The tool on the card, as a person reads it. */
   toolLabel: string;
+  /** The server part of `mcp__<server>__<tool>`. */
+  server: string;
   /** The tool's server, as a person reads it. */
   serverLabel: string;
-  /** Where the grant is kept ("this project"), when the server named it. */
-  scopeLabel?: string;
+  /** How far the grant reaches, when the server named it. */
+  scope?: AlwaysAllowScope;
   /** Who is asking, when the card knows; never a placeholder (DOR-4117). */
   agentLabel?: string;
   /** What the whole-server pick adds, listed while it is picked. */
@@ -67,8 +41,9 @@ interface AlwaysAllowChoiceProps {
  */
 export function AlwaysAllowChoice({
   toolLabel,
+  server,
   serverLabel,
-  scopeLabel,
+  scope,
   agentLabel,
   adds,
   disabled,
@@ -76,6 +51,7 @@ export function AlwaysAllowChoice({
   onBack,
 }: AlwaysAllowChoiceProps) {
   const name = useId();
+  const scopeLabel = alwaysAllowScopeLabel(scope);
   const [breadth, setBreadth] = useState<AlwaysAllowBreadth>('tool');
   const checkedRef = useRef<HTMLInputElement>(null);
 
@@ -106,10 +82,14 @@ export function AlwaysAllowChoice({
     },
     {
       value: 'server',
-      label: EVERY_TOOL_LINE(serverLabel),
+      label: everyToolFrom(server),
       line: `${agentLabel ?? 'It'} won’t ask again for anything ${serverLabel} can do.`,
     },
   ];
+
+  // One rule the picked option already says in full: only the rule itself is added.
+  const picked = breadth === 'server' ? alwaysAllowLines(adds ?? [], scope) : [];
+  const saidAbove = picked.length === 1 && picked[0]!.words?.join() === everyToolFrom(server);
 
   return (
     // A fieldset's default min-inline-size is min-content, which let one long
@@ -150,11 +130,12 @@ export function AlwaysAllowChoice({
               className="text-muted-foreground text-2xs block"
             >
               {option.line}
+              {saidAbove && option.value === 'server' && <AlwaysAllowRule rule={picked[0]!.rule} />}
             </span>
           </span>
         </div>
       ))}
-      {breadth === 'server' && adds && <AlwaysAllowAdds adds={adds} />}
+      {breadth === 'server' && adds && !saidAbove && <AlwaysAllowAdds adds={adds} scope={scope} />}
       <div className="flex flex-wrap items-center gap-2 pt-1">
         <Button
           size="sm"
