@@ -21,7 +21,7 @@ const face: ComputerTurnPort = {
     handed.push(request);
     if (!refuseNext) return { accepted: true };
     refuseNext = false;
-    return { refused: 'start_failed' };
+    return { refused: 'invalid_agent_path' };
   },
   withdraw: () => true,
   holds: () => false,

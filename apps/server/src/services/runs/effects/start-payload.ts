@@ -132,7 +132,7 @@ function pickedAccountOf(runs: Pick<RunStore, 'listForChat'>, run: PickRun): str
   const earlier = runs.listForChat(run.sessionId).filter((other) => other.chatSeq < run.chatSeq);
   if (earlier.some((other) => other.ending === 'completed')) return undefined;
   // A resume goes on from the turn just before it, whoever sent that one.
-  const pick = (resumes ? earlier.slice(-1) : earlier).findLast(carriesPick)?.accountRef;
+  const pick = (resumes ? earlier.slice(-1) : earlier).filter(carriesPick).at(-1)?.accountRef;
   // A `doe:` account is a profile its runtime already keeps for the chat.
   return pick && !pick.startsWith('doe:') ? pick : undefined;
 }

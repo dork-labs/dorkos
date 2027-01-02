@@ -57,7 +57,7 @@ function newerReading(
 function isReadingOf(
   usage: AccountUsage,
   account: { accountId: string | null; path: string | null },
-  accounts: readonly { id: string | null; path: string }[]
+  accounts: readonly { id?: string | null; path: string }[]
 ): boolean {
   const registered = accounts.find((entry) =>
     account.accountId !== null ? entry.id === account.accountId : entry.path === account.path
