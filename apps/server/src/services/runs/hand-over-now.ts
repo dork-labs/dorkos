@@ -58,6 +58,7 @@ import { chatRunsOf } from './run-view.js';
 import type { SpaceTurnPort } from './turn-port.js';
 import type { RemoteStartDeps } from './effects/handlers/start-remote.js';
 import { leaveToRemote } from './remote-runs/remote-elsewhere.js';
+import { isRoomSideTurn, sentNow } from './remote-runs/room-turns/sent-now.js';
 
 /**
  * How long a run handed over now keeps the worker away from its `start_turn`:
@@ -220,6 +221,13 @@ async function letGoNow(
   goOnAccount(deps, run, verdict);
   // A run that belongs to another computer is never handed to this Mac's face (W15).
   const elsewhere = leaveToRemote(deps.remote, deps.starts, run);
+  // A room's side turn holds the seat and waits for no computer: it goes now, or its caller asks again.
+  if (elsewhere.kind !== 'here' && isRoomSideTurn(run, start)) {
+    const went = elsewhere.kind === 'sent_on' && (await sentNow(deps, runId));
+    return went
+      ? { kind: 'handed', runId, ...continuedOf(run), ...followedOf(run) }
+      : refusedBusy();
+  }
   if (elsewhere.kind === 'waits') return waiting(elsewhere.wait);
   if (elsewhere.kind === 'ended') return { kind: 'refused', runId, reason: 'chat_not_reachable' };
   if (elsewhere.kind === 'sent_on') return waiting();

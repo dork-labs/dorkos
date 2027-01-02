@@ -14,8 +14,10 @@ import { RUN_LEASE_MS } from '../../runs/index.js';
 import { gatedRunner, outcomeRunner, settleUntil, viewerOf } from './room-test-harness.js';
 import type { ScriptedTurnRunner } from './room-test-harness.js';
 import { boot, hops, type World } from './room-waiting-runs.fixtures.js';
+import { setRoomSeatPlaces, type SeatPlace } from '../reseat/seat-places.js';
 
 afterEach(() => {
+  setRoomSeatPlaces(null);
   vi.restoreAllMocks();
 });
 
@@ -152,6 +154,39 @@ describe('K12, the continuation leg', () => {
     const chain = third.h.record.store.runsInChain(first.chainId);
     expect(chain[1]?.status).toBe('running');
     expect(third.runOf(b)).toMatchObject({ status: 'queued', waitReason: 'agent_busy' });
+  });
+});
+
+describe('a continuation whose agent moved to another computer', () => {
+  it.each([
+    { what: 'stays behind', place: (): SeatPlace => 'left' },
+    {
+      what: 'can’t be read',
+      place: (): SeatPlace => {
+        throw new Error('The placement could not be read.');
+      },
+    },
+  ])('ends with its chain’s one line when its chat $what', async ({ place }) => {
+    const prepareMove = vi.fn();
+    const next = outcomeRunner(() => ({ text: null }));
+    const { a, after, first } = await cutInA({
+      next,
+      beforeWork: (w) => {
+        const cut = w.h.store.getRoomSession(w.rooms[0]!.id, w.ana);
+        setRoomSeatPlaces({
+          placeOf: ({ sessionId }) => (sessionId === cut ? place() : 'takes_turns'),
+          prepareMove,
+        });
+      },
+    });
+    await passes(after);
+    const chain = after.h.record.store.runsInChain(first.chainId);
+    expect(chain).toHaveLength(2);
+    expect(chain[1]).toMatchObject({ status: 'cancelled', sessionId: first.sessionId });
+    expect(prepareMove).not.toHaveBeenCalled();
+    expect(next.turns.filter((turn) => turn.roomId === a.id)).toEqual([]);
+    expect(lines(after, a)).toHaveLength(1);
+    expect(lines(after, a)).not.toContain('agent_unavailable');
   });
 });
 

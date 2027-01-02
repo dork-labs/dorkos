@@ -15,7 +15,8 @@ import { agentKey, type HeldRecord, type HoldEnd } from '../room-claims.js';
 import { type RoomCollection } from '../room-collect.js';
 import type { SlotBusy } from '../limits/room-slots.js';
 import type { RoomTriggerDispatcher } from '../room-trigger.js';
-import { collectionOf, withdrawWaiting } from './waiting-runs.js';
+import { collectionOf } from './owed-run.js';
+import { withdrawWaiting } from './waiting-runs.js';
 
 /**
  * Record that this room's message is waiting behind a turn somewhere else, and

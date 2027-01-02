@@ -28,6 +28,7 @@ import {
 import { env } from '../../../env.js';
 import { roomLaunchStepFor } from '../repo/room-launch-step.js';
 import type { ChainOrigin, ProtectedHandoffCarry } from '@dorkos/shared/turn-start-carries';
+import { seatForAside } from './aside-after-move.js';
 import { pendingSeatLaunch, settleSeatLaunch } from './reseat.js';
 import { followTurnChat, noteTurnChat, type SeatedTurn } from './turn-seat.js';
 import type { TurnFailure } from '../turn-guards/turn-waits.js';
@@ -254,6 +255,12 @@ export async function runAsideInDispatch(
       input.sessionId = binding.sessionId;
       self.noteSessionBound(room.id, authorId, binding.sessionId);
     }
+    // An agent that moved to another computer takes this turn there, in a new chat (W20).
+    const notRun = await seatForAside(self, input);
+    if (notRun) {
+      if (notRun.outcome === 'halted') outcome = 'halted';
+      return notRun;
+    }
     recovered = await prepareFailedHandoffSeat(self, input);
     const carried = input.prepareCarry?.() ?? input.carried;
     const { cwd } = place;
@@ -307,6 +314,7 @@ export async function runAsideInDispatch(
       room,
       authorId,
       agentPath: input.agentPath,
+      agentId: self.deps.agents.byPath(input.agentPath)?.id,
       cwd,
       additionalDirectories: place.additionalDirectories,
       worktree: place.worktree,

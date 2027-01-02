@@ -26,7 +26,6 @@
 import { ulid } from 'ulidx';
 import {
   and,
-  desc,
   isNull,
   eq,
   inArray,
@@ -383,7 +382,8 @@ export class RunStore {
   }
 
   /**
-   * The newest run whose words wait at this source (`<kind>:<id>`), whatever its status.
+   * The newest run whose words wait at this source (`<kind>:<id>`), whatever its status: the last
+   * one made, since a source's runs can be in several chats and each chat counts its own.
    *
    * @param sourceRef - Where its caller keeps its words.
    */
@@ -392,7 +392,7 @@ export class RunStore {
       .select()
       .from(turnRuns)
       .where(eq(turnRuns.sourceRef, sourceRef))
-      .orderBy(desc(turnRuns.chatSeq))
+      .orderBy(sql`${turnRuns}.rowid desc`)
       .get();
     return row ? toRun(row) : undefined;
   }

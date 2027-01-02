@@ -52,6 +52,7 @@ import { remoteRunOwner } from '../../wire-receipts/remote-owner.js';
 import type { ChatComputerBindings } from '../../remote-runs/chat-bindings.js';
 import { remoteTargetOf, staysForGood } from '../../remote-runs/remote-target.js';
 import { endStaying } from '../../remote-runs/remote-elsewhere.js';
+import { isRoomSideTurn } from '../../remote-runs/room-turns/sent-now.js';
 import { refuseAtHome } from '../../remote-runs/refused-at-home.js';
 import { changedSinceRead, type RemoteQueueSources } from '../../remote-runs/remote-queue-rows.js';
 import { FORWARDING_RUNTIME_PREFIX } from '@dorkos/shared/wire/reads';
@@ -153,16 +154,25 @@ export async function remoteHandTo(
   const retry = (waiting: WaitReason) => ({
     kind: 'wait' as const,
     // A chat never follows its agent: nothing but a move changes this wait (§9).
-    // While that move is still under way, it is asked again.
+    // While that move is still under way, it is asked again. So is a room's turn, whose
+    // next build moves its agent's seat to a new chat.
     retryAt:
-      waiting === 'bound_elsewhere' && staysForGood(remote, request.sessionId, agentId) !== null
+      waiting === 'bound_elsewhere' &&
+      request.origin.kind !== 'room' &&
+      staysForGood(remote, request.sessionId, agentId) !== null
         ? PARKED_UNTIL
         : ctx.now() + retryDelayMs(effect.attempts),
     outcome: { waiting, failures: failuresOf(effect) },
   });
-  const waitFor = (reason: WaitReason) => {
+  // A room's side turn waits for no computer: it ends, and its caller asks again in its own time.
+  const sideTurn = isRoomSideTurn(request, deps.starts.savedStart(request.runId));
+  const waitFor = (reason: WaitReason, retryAt?: number): EffectAnswer => {
+    if (sideTurn) {
+      deps.starts.cancel(request.runId, 'refused_busy');
+      return { kind: 'done' };
+    }
     deps.starts.waiting(request.runId, reason);
-    return retry(reason);
+    return { ...retry(reason), ...(retryAt === undefined ? {} : { retryAt }) };
   };
   // Its chat stays for good where its agent left it: it ends, or its words wait there (W20).
   const endOrWait = (reason: WaitReason): EffectAnswer => {
@@ -202,7 +212,7 @@ export async function remoteHandTo(
     return { kind: 'done' };
   }
   const nextAt = nextStartAt(detail, placement.hostId, ctx.now());
-  if (nextAt !== null) return { ...waitFor('computer_not_ready'), retryAt: nextAt };
+  if (nextAt !== null) return waitFor('computer_not_ready', nextAt);
   // Asked in the transaction that writes `starting`: a move asked since the read above sends nothing.
   const goesNow = (): WaitReason | null => {
     const now = remoteTargetOf(remote, request.sessionId, agentId);
@@ -284,7 +294,7 @@ export async function remoteHandTo(
     }
     // A stop recorded while the start was on its way reaches the computer now (W16).
     if (heldThere(outcome)) await stopLateStops(deps, remote, face, { run, send });
-    return applyStep(deps, remote, face, { run, send, agentId }, step, retry);
+    return applyStep(deps, remote, face, { run, send, agentId, sideTurn }, step, retry);
   } catch {
     // Past `starting` the start may have left: the computer's status decides, never a cancel.
     remote.leases.left(run.id, send);
@@ -351,12 +361,12 @@ function applyStep(
   deps: StartTurnDeps,
   remote: RemoteStartDeps,
   face: RemoteComputerFace,
-  attempt: { run: TurnRun; send: number; agentId: string | undefined },
+  attempt: { run: TurnRun; send: number; agentId: string | undefined; sideTurn: boolean },
   step: RemoteHandOverStep,
   retry: (waiting: WaitReason) => EffectAnswer
 ): EffectAnswer {
   if (step.kind === 'await' || step.kind === 'resend') return { kind: 'await' };
-  const { run, send, agentId } = attempt;
+  const { run, send, agentId, sideTurn } = attempt;
   const applied = deps.runs.transaction(() => {
     const now = deps.runs.get(run.id);
     if (now?.status !== 'starting' || now.ownerEpoch !== run.ownerEpoch) return false;
@@ -366,6 +376,7 @@ function applyStep(
     // start has a start owner, `handTo` never asks `remoteHandTo` for a run with
     // one, and an extension start with no intent is cancelled, never deferred.
     if (step.kind === 'cancel') return deps.starts.cancel(run.id, step.why);
+    if (sideTurn) return deps.starts.cancel(run.id, 'refused_busy');
     deps.runs.move(now, 'queued', { ownerEpoch: null, leaseUntil: null, waitReason: step.wait });
     return true;
   });
@@ -376,7 +387,7 @@ function applyStep(
   if (step.kind === 'requeue' && step.noLease) {
     noteDisagreement(remote, run.sessionId, agentId);
   }
-  return step.kind === 'cancel' ? { kind: 'done' } : retry(step.wait);
+  return step.kind === 'cancel' || sideTurn ? { kind: 'done' } : retry(step.wait);
 }
 
 /**

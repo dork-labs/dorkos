@@ -449,8 +449,8 @@ export function turnInputOf(
     endIfBusy: true,
     // Omitted, never an empty string, for a room with no files.
     ...(conventions !== null ? { systemPromptAppend: conventions } : {}),
-    // The bound on THIS turn from who wrote the message, never stored; the folders placement
-    // granted it (invariant I5); a mark it carries.
+    ...(request.agentId !== undefined ? { agentId: request.agentId } : {}),
+    // This turn's bound from who wrote it, never stored; its folders (I5); a mark it carries.
     ...bounds,
     ...(carriedMarks?.outsider ? { carriedMarks: { outsider: true as const } } : {}),
     ...(request.accountHint !== undefined ? { accountHint: request.accountHint } : {}),

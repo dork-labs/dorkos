@@ -170,7 +170,6 @@ export function notifyPersonHandler(deps: NotifyPersonDeps = {}): EffectHandler 
           ...watch,
           sessionLabel: sessionLabelFor(deps.placeOf?.(watch.sessionId).cwd),
           name: deps.appNameOf?.(watch.extensionId) ?? watch.extensionId,
-          staysOn: deps.staysOn?.(watch.sessionId) ?? {},
         };
         return tell(ctx, (onStored) => notify('wake.expired', payload, { onStored }));
       }

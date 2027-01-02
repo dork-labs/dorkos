@@ -33,6 +33,7 @@ import type { CreateRoomRequest } from '@dorkos/shared/room-schemas';
 import type { AuthorRecord, AuthorRegistry } from '../author-registry.js';
 import type { RoomViewer } from '../../core/member-checks/member-gate.js';
 import type { RoomStore } from '../room-store.js';
+import { directTurnSeat, type DirectTurnSeat } from './direct-turn-seat.js';
 
 /** An agent's Direct chat: the room underneath it and the session it opens. */
 export interface DirectChat {
@@ -116,6 +117,21 @@ export class DirectChats {
       owner
     );
     return this.seat(room.id, agent);
+  }
+
+  /**
+   * Ready a Direct chat's seat for one turn its caller starts itself.
+   *
+   * @param chat - The Direct chat.
+   * @param agentId - Its agent's id.
+   * @throws When it can't be read, or its agent can't take a turn yet.
+   */
+  turnSeat(
+    chat: Pick<DirectChat, 'roomId' | 'sessionId' | 'agentAuthorId'>,
+    agentId: string
+  ): Promise<DirectTurnSeat> {
+    const { roomId, sessionId, agentAuthorId: authorId } = chat;
+    return directTurnSeat(this.deps.store, { roomId, sessionId, authorId, agentId });
   }
 
   /**

@@ -13,6 +13,7 @@ import { runtimeRegistry } from '../../core/runtime-registry.js';
 import { requiredLaunchStore } from '../reseat/required-launch-owner.js';
 import type { AsideRun } from './aside.js';
 import type { RoomTriggerDispatcher } from '../room-trigger.js';
+import { agentMoved } from './moved-agent.js';
 import { announceMove } from './reseat.js';
 
 /** Attempt recovery only before this handoff has started work on its old session. */
@@ -48,7 +49,9 @@ export async function prepareFailedHandoffSeat(
       self.deps.store.getRoomSession(input.room.id, input.authorId) === old &&
       (input.admissionDeadlineAt === undefined || Date.now() < input.admissionDeadlineAt) &&
       budget.room !== 0 &&
-      budget.global !== 0
+      budget.global !== 0 &&
+      // Its agent is on another computer: no account here can take this seat.
+      !agentMoved(self, { ...input, roomId: input.room.id, sessionId: old })
     );
   };
   const mover = self.deps.seatMover?.() ?? getRoomSeatMover();

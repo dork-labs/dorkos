@@ -186,6 +186,8 @@ const NOT_GATES: Record<string, string> = {
     'puts a mark the home’s stores take on a remote run and in its rules copy',
   'startup/computers/remote-chat-marks.ts':
     'keeps a remote turn’s marks on its chat’s row, and the key limit beside them',
+  'startup/computers/moved-chats/room-seat-places.ts':
+    'carries the old chat’s mark to the new chat of a seat whose agent moved',
   'startup/computers/remote-clean-turn.ts':
     'whether a clean start on another computer ends the chat’s read mark',
   'startup/records/task-run-holds.ts':

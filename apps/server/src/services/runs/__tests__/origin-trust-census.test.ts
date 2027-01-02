@@ -93,6 +93,8 @@ const BASELINE: Record<string, number> = {
   'server/services/runs/admission.ts': 9,
   'server/services/runs/effects/handlers/follow-moved-chat.ts': 1,
   'server/services/runs/effects/handlers/start-handover.ts': 1,
+  // A room's waiting turn is asked again, never parked: its next build moves its seat (W20).
+  'server/services/runs/effects/handlers/start-remote.ts': 1,
   // + a program's direct send with no key record gets it, which lowers and raises nothing.
   'server/services/runs/effects/handlers/start-turn.ts': 2,
   'server/services/runs/effects/move-waiting-run.ts': 1,
@@ -107,6 +109,8 @@ const BASELINE: Record<string, number> = {
   'server/services/runs/recovery/run-recovery.ts': 4,
   // Another chat's words are never a person's to reword, as on this Mac (W18).
   'server/services/runs/remote-runs/remote-row-changes.ts': 1,
+  // Which room turns are side turns: those end when their chat is busy, and never wait (W20).
+  'server/services/runs/remote-runs/room-turns/sent-now.ts': 1,
   'server/services/runs/room-line.ts': 1,
   'server/services/runs/run-queries.ts': 1,
   'server/services/runs/schedule-cap.ts': 1,

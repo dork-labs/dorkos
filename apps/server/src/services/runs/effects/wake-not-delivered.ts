@@ -50,8 +50,6 @@ interface AppWakeNotDelivered {
   name: string;
   /** The watch that ended, when its chat stays on the computer its agent left. */
   watchId?: string;
-  /** Where that chat stays, as far as it is still known. */
-  staysOn?: SessionStaysOn;
 }
 
 /** What names one stay of a chat, for one kind of start. */
@@ -164,8 +162,8 @@ function untoldAnswerKey({ approvalId }: { approvalId: string }): string {
 /** What each ending of an untold approval says, after its action's name. */
 const UNTOLD: Readonly<Record<UntoldEnding, (action: string) => string>> = {
   unused: (action) => `${action} was allowed, but nothing ran. Start a new chat.`,
-  granted: (action) => `${action} was allowed, but the chat couldn’t be told.`,
-  denied: (action) => `${action} wasn’t allowed, but the chat couldn’t be told.`,
+  granted: (action) => `${action} was allowed, but the chat wasn’t told. Check whether it ran.`,
+  denied: (action) => `${action} wasn’t allowed. To carry on, start a new chat.`,
   expired: (action) => `Nobody answered ${action} in time. Start a new chat.`,
   renamed: (action) => `${action} changed, so its request ended. Start a new chat.`,
 };
@@ -190,10 +188,10 @@ function whyNotWoken(p: WakeNotDeliveredPayloads['wake.expired']): string {
       p.where === 'home' ? 'your main computer' : (p.staysOn.computerName ?? 'another computer');
     return `Its agent moved, but the chat stays on ${place}. Start a new chat.`;
   }
-  if ('work' in p) return 'A restart stopped its background work. Open the chat to carry on.';
+  if ('work' in p)
+    return 'A restart stopped its background work. To carry on, send the chat a message.';
   if (p.watchId !== undefined) {
-    const computer = p.staysOn?.computerName ?? 'another computer';
-    return `That chat stays on ${computer}, so its watch ended. Use a new chat.`;
+    return 'The chat’s agent moved, so this app’s updates to it stopped. Use a new chat.';
   }
   return p.sessionLabel === 'A chat'
     ? 'Its update waited too long and was dropped.'

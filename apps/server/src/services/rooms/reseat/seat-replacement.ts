@@ -118,6 +118,8 @@ export async function replaceRoomSeat(
     // move; the marks once the summary they are for is written, with nothing awaited in between.
     await deps.saveSettings(newSessionId, replacementSettings, old);
     seedContext = summary;
+    // Asked last, with nothing awaited before the move.
+    if (seat.agentMoved?.()) throw new Error('The agent of this seat moved to another computer.');
     const summarised = plan.trigger === 'person' && seedContext !== undefined;
     if (old !== null) (summarised ? carrySummaryMarks : carrySessionMarks)(old, newSessionId);
     const within = old !== null && summarised ? recordsOf(seat, old, newSessionId) : undefined;

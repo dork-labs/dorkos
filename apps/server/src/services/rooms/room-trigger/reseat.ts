@@ -38,11 +38,13 @@ import type { RoomTurnReply, RoomTurnResult } from '../room-turn-port.js';
 import {
   AGENT_RESEAT_MIN_PCT,
   type PendingLaunch,
+  type RoomSeatMover,
   type Seat,
   type SeatMove,
 } from '../reseat/seat-mover.js';
 import type { RoomTriggerDispatcher } from '../room-trigger.js';
 import type { SilenceContext } from '../notices/notice-log.js';
+import { agentMoved } from './moved-agent.js';
 import { outcomeKeyOf } from './outcome.js';
 
 /** What a turn launches with after a move: the account to start on and the summary. */
@@ -77,13 +79,20 @@ export function takeContinuation(
   return continuations.get(self)?.delete(continuationKey(roomId, authorId, entryId)) === true;
 }
 
-function seatOf(room: Room, target: TriggerTarget): Seat {
-  return {
+/** A seat as the mover needs it, with whether its agent moved away read each time it asks. */
+function seatOf(
+  self: RoomTriggerDispatcher,
+  room: Room,
+  agent: { authorId: string; agentPath: string },
+  sessionId: string | null
+): Seat {
+  const seat = {
     roomId: room.id,
-    authorId: target.authorId,
-    agentPath: target.agentPath,
-    sessionId: target.sessionId,
+    authorId: agent.authorId,
+    agentPath: agent.agentPath,
+    sessionId,
   };
+  return { ...seat, agentMoved: () => agentMoved(self, seat) };
 }
 
 /** Whether a room's lines and a moved agent's summary must name no account (Must 7). */
@@ -192,7 +201,7 @@ export async function prepareSeat(
   try {
     let launch = mover.pendingLaunch(room.id, target.authorId, target.sessionId);
     if (launch === undefined) {
-      const move = await mover.beforeTurn(seatOf(room, target), entry.id, {
+      const move = await mover.beforeTurn(seatOf(self, room, target, target.sessionId), entry.id, {
         hideAccounts: hideAccountsIn(self, room.id),
       });
       if (move !== null) {
@@ -320,7 +329,7 @@ export async function reseatAfterLimit(
   self.takeReactedViaTool(room.id, target.authorId);
   let result: Awaited<ReturnType<typeof mover.afterLimit>>;
   try {
-    result = await mover.afterLimit(seatOf(room, target), entry.id, {
+    result = await mover.afterLimit(seatOf(self, room, target, target.sessionId), entry.id, {
       alreadyPosted,
     });
   } catch (err) {
@@ -367,7 +376,8 @@ export async function reseatAfterLimit(
  * @param byAgent - The seat's own agent asked (DOR-3145): its limits apply.
  * @returns The seat's new session.
  * @throws {RoomError} `AGENT_WORKING` while it answers here; `NOTHING_TO_MOVE`
- *   before it has answered here at all; `AGENT_MAY_NOT_MOVE_YET` when its agent
+ *   before it has answered here at all, or once its agent moved to another
+ *   computer, where its next turn starts a new chat; `AGENT_MAY_NOT_MOVE_YET` when its agent
  *   asked and a limit says not now; `NO_ACCOUNT_LEFT` when no account it may use
  *   can take it.
  */
@@ -390,23 +400,34 @@ export async function reseatByHand(
     );
   }
   const mover = self.deps.seatMover?.() ?? null;
-  const move =
-    mover === null
-      ? null
-      : await mover.byHand(
-          {
-            roomId: room.id,
-            authorId: agent.authorId,
-            agentPath: agent.agentPath,
-            sessionId: self.deps.store.getRoomSession(room.id, agent.authorId),
-          },
-          {
-            ...(accountId !== undefined ? { accountId } : {}),
-            by: self.notices.nameOf(byAuthorId),
-            hideAccounts: hideAccountsIn(self, room.id),
-            ...(byAgent ? { byAgent: true as const } : {}),
-          }
-        );
+  const seat = seatOf(
+    self,
+    room,
+    agent,
+    self.deps.store.getRoomSession(room.id, agent.authorId) ?? null
+  );
+  const refuseMoved = () => {
+    if (!seat.agentMoved?.()) return;
+    throw new RoomError(
+      'NOTHING_TO_MOVE',
+      `${agent.displayName} can't switch accounts right now. Try again after its next answer.`
+    );
+  };
+  let move: Awaited<ReturnType<RoomSeatMover['byHand']>> = null;
+  try {
+    if (mover !== null) {
+      move = await mover.byHand(seat, {
+        ...(accountId !== undefined ? { accountId } : {}),
+        by: self.notices.nameOf(byAuthorId),
+        hideAccounts: hideAccountsIn(self, room.id),
+        ...(byAgent ? { byAgent: true as const } : {}),
+      });
+    }
+  } catch (err) {
+    // The agent may have left while the move was being prepared: that is the answer then.
+    refuseMoved();
+    throw err;
+  }
   if (move !== null && typeof move === 'object' && 'refused' in move) {
     throw new RoomError(
       'AGENT_MAY_NOT_MOVE_YET',
@@ -423,7 +444,10 @@ export async function reseatByHand(
       `${agent.displayName} hasn't answered here yet, so there's nothing to move.`
     );
   }
-  if (move === null) throw new RoomError('NO_ACCOUNT_LEFT', 'No other account has usage left.');
+  if (move === null) {
+    refuseMoved();
+    throw new RoomError('NO_ACCOUNT_LEFT', 'No other account has usage left.');
+  }
   announceMove(self, room, null, agent, move);
   return { sessionId: move.newSessionId };
 }
@@ -446,7 +470,7 @@ export async function reseatOptionsFor(
   const mover = self.deps.seatMover?.() ?? null;
   if (mover === null) return { current: null, accounts: [], seated };
   const { current, accounts } = await mover.options(
-    { roomId: room.id, authorId: agent.authorId, agentPath: agent.agentPath, sessionId },
+    seatOf(self, room, agent, sessionId),
     byAgent ? { byAgent: true } : {}
   );
   return {

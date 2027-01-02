@@ -32,12 +32,24 @@ export interface TodoDirectChat {
   readonly roomId: string;
   /** The chat's own session, where a person's to-do runs. */
   readonly sessionId: string;
+  /** The agent's author id in the room. */
+  readonly agentAuthorId: string;
 }
+
+/** The Direct chat's seat, ready for one to-do's turn. */
+export type TodoChatSeat = Awaited<ReturnType<DirectChatsNow['turnSeat']>>;
+
+type DirectChatsNow = NonNullable<ReturnType<typeof getDirectChats>>;
 
 /** The parts of the rooms a to-do reaches, as seams so tests drive fakes. */
 export interface TodoDirectChatPort {
   /** The person's Direct chat with an agent, found or made; undefined when rooms are not up. */
   chatFor(agentPath: string, displayName: string): TodoDirectChat | undefined;
+  /**
+   * Ready the Direct chat's seat for a to-do's turn: when its agent moved to another computer, the
+   * turn's own write gives it a new chat there. Rejects when the turn can't start yet.
+   */
+  seatFor(chat: TodoDirectChat, agentId: string): Promise<TodoChatSeat>;
   /** Post a to-do's card into a room, once: a second call for the same to-do does nothing. */
   postCardOnce(roomId: string, todoId: string): void;
   /**
@@ -74,7 +86,13 @@ export function todoDirectChatPort(db: Db): TodoDirectChatPort {
       const chats = getDirectChats();
       if (!chats) return undefined;
       const chat = chats.ensureForAgent(agentPath, displayName);
-      return { roomId: chat.roomId, sessionId: chat.sessionId };
+      const { roomId, sessionId, agentAuthorId } = chat;
+      return { roomId, sessionId, agentAuthorId };
+    },
+    async seatFor(chat, agentId) {
+      const chats = getDirectChats();
+      if (!chats) throw new Error('The rooms are not up yet.');
+      return chats.turnSeat(chat, agentId);
     },
     postCardOnce(roomId, todoId) {
       if (hasCard(db, roomId, todoId)) return;

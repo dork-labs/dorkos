@@ -12,32 +12,8 @@ import type { Room, RoomEntry } from '@dorkos/shared/room-schemas';
 import { logger } from '../../../lib/logger.js';
 import type { RoomTriggerDispatcher } from '../room-trigger.js';
 import type { RoomTurnResult } from '../room-turn-port.js';
+import { tellSeatFollowers } from '../reseat/seat-followers.js';
 import { announceContinued } from './reseat.js';
-
-/** A seat that moved with its turn: whose it is, and the chats it left and took. */
-export interface FollowedSeat {
-  roomId: string;
-  authorId: string;
-  fromSessionId: string;
-  toSessionId: string;
-}
-
-/** Who is told when a seat follows its turn, per dispatcher. */
-const seatFollowers = new WeakMap<RoomTriggerDispatcher, (seat: FollowedSeat) => void>();
-
-/**
- * Tell `follow` each time a seat moves with its turn, in the same step as the move, so work that
- * waits on the seat keeps its hold on it.
- *
- * @param triggers - The dispatcher whose turns move seats.
- * @param follow - Told the seat; must not throw.
- */
-export function onSeatFollowed(
-  triggers: RoomTriggerDispatcher,
-  follow: (seat: FollowedSeat) => void
-): void {
-  seatFollowers.set(triggers, follow);
-}
 
 /** The turn whose seat follows its chat. */
 export interface SeatedTurn {
@@ -77,7 +53,7 @@ export function followTurnChat(
   // The record first: nothing the seat's followers do may cost it.
   if (moved && ran.continued) announceContinued(self, room, entry, agent, ran.continued);
   if (moved && fromSessionId !== null) {
-    seatFollowers.get(self)?.({
+    tellSeatFollowers(store, {
       roomId: room.id,
       authorId: agent.authorId,
       fromSessionId,
